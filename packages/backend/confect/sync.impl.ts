@@ -38,15 +38,23 @@ import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh 
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
 import {
     blankPush,
+    blankRow,
+    broughtSince,
     echoesBlank,
+    erasureOf,
     everShared,
+    isBlank,
+    isOwed,
+    madeFrom,
     noteClock,
+    noteErasedDevices,
+    outrank,
+    overErased,
     refusedByErasure,
     skewOf,
     syncStateOf,
-    withRestoredAt,
-    broughtSince,
 } from "./lib/ledgerErasure";
+import type { Erasure } from "./lib/ledgerErasure";
 import { exchangeRatesFor } from "./lib/ledgerRates";
 import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
@@ -403,29 +411,20 @@ const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
 });
 
 // A profile the server first hears of after an erase was already covered by it, unless it is shared.
-const erasedAtOf = Effect.fn("Sync.erasedAtOf")(function* erasedAtOf(
+const erasureFor = Effect.fn("Sync.erasureFor")(function* erasureFor(
     accountId: string,
-    ledger: { readonly joined: boolean },
-    profileId: string | undefined,
-    own: number | undefined
+    ledger: { readonly joined: boolean; readonly key: string },
+    profileId: string | undefined
 ) {
-    if (own !== undefined || profileId === undefined || ledger.joined) {
-        return own ?? null;
+    const state = yield* syncStateOf(ledger.key);
+    const own = state === null ? null : erasureOf(state);
+    if (own !== null || profileId === undefined || ledger.joined) {
+        return own;
     }
-    const personal = (yield* syncStateOf(accountId))?.erasedAt;
-    return personal === undefined || (yield* everShared(profileId)) ? null : personal;
-});
-
-const coveredByErasure = Effect.fn("Sync.coveredByErasure")(function* coveredByErasure(
-    erasedAt: number,
-    row: PushRow,
-    existing: SyncedDoc | null,
-    skew: number
-) {
-    if (!refusedByErasure(erasedAt, row, existing, skew)) {
-        return false;
-    }
-    return row.table !== "profiles" || !(yield* everShared(row.localId));
+    const personal = yield* syncStateOf(accountId);
+    return personal === null || personal.erasedAt === undefined || (yield* everShared(profileId))
+        ? null
+        : { at: personal.erasedAt, clocks: undefined, through: 0 };
 });
 
 // A refused row's photo may have arrived with it, after the erase went through the others.
@@ -445,7 +444,10 @@ const BUDGET_TABLES = new Set<SyncedTable>([
     "categories",
 ]);
 
-/** Lets a row through, or leaves a tombstone in its place when it was there before the person erased everything. */
+/**
+ * Lets a row through, or keeps it out when it was there before the person erased everything. A row is always weighed
+ * against what the erase leaves of it, so it takes the stored one first if it has not come to it yet.
+ */
 const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
     accountId: string,
     ledger: { readonly joined: boolean; readonly key: string },
@@ -455,25 +457,56 @@ const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
 ) {
     const { deviceId, sentAt } = args;
     const { erasedDevices } = counter;
-    const erasedAt = yield* erasedAtOf(accountId, ledger, args.profileId, counter.erasedAt);
+    const erasure = yield* erasureFor(accountId, ledger, args.profileId);
     const skew = sentAt === undefined ? skewOf(counter.clocks, deviceId) : now - sentAt;
+    /** A phone that had not heard goes on charging the schedules it still has, each time as a new entry. */
+    const isMadeFromErased = Effect.fn("Sync.isMadeFromErased")(function* isMadeFromErased(
+        held: Erasure,
+        row: PushRow
+    ) {
+        let source = madeFrom(row, args.rows);
+        // Bounded, for two rows that name each other.
+        for (let left = args.rows.length; source !== null && left > 0; left -= 1) {
+            const stored = yield* findExisting(ledger.key, source);
+            if (stored !== null) {
+                return isBlank(stored) || isOwed(held, stored);
+            }
+            source = madeFrom(source, args.rows);
+        }
+        return false;
+    });
     return {
         admit: Effect.fn("Sync.admit")(function* admit(row: PushRow, seq: number) {
-            if (erasedAt === null) {
-                return { moved: [], row };
+            const isShared = row.table === "profiles" && (yield* everShared(row.localId));
+            if (erasure === null || isShared) {
+                return { moved: [], row, seq };
             }
-            const brought = broughtSince(erasedAt, args, { erasedDevices, skew });
-            const existing = yield* findExisting(ledger.key, row);
+            const { at } = erasure;
+            const moved: number[] = [];
+            let next = seq;
+            let existing = yield* findExisting(ledger.key, row);
+            if (existing !== null && isOwed(erasure, existing)) {
+                yield* noteErasedDevices(ledger.key, new Set([existing.deviceId]));
+                yield* blankRow(row.table, existing, { at, seq: next });
+                moved.push(...cellInstants(row, existing));
+                next += 1;
+                existing = yield* findExisting(ledger.key, row);
+            }
             if (echoesBlank(row, existing)) {
-                return { moved: [], row: null };
+                return { moved, row: null, seq: next };
             }
-            if (brought || !(yield* coveredByErasure(erasedAt, row, existing, skew))) {
-                return { moved: [], row: withRestoredAt(erasedAt, row, existing, { brought, now, skew }) };
+            const brought = broughtSince(at, args, { erasedDevices, skew }, row, existing);
+            const isRefused =
+                refusedByErasure(at, row, existing, { brought, skew }) ||
+                (existing === null && !brought && (yield* isMadeFromErased(erasure, row)));
+            if (!isRefused) {
+                return { moved, row: overErased(row, existing, { at, now }), seq: next };
             }
-            const stamp = { accountId, deviceId: ERASED_BY, seq, userId: ledger.key };
-            yield* upsert(blankPush(row, existing, now), existing, stamp);
+            yield* existing === null
+                ? upsert(blankPush(row, at), null, { accountId, deviceId: ERASED_BY, seq: next, userId: ledger.key })
+                : outrank(existing, row, next);
             yield* dropPhotoOf(accountId, row);
-            return { moved: cellInstants(row, existing), row: null };
+            return { moved: [...moved, ...cellInstants(row, existing)], row: null, seq: next + 1 };
         }),
         noteClock: sentAt === undefined ? Effect.void : noteClock(ledger.key, deviceId, skew),
     };
@@ -515,9 +548,9 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     // in one batch require the second lookup to observe the first row's upsert.
     for (const sent of args.rows) {
         const admitted = yield* gate.admit(sent, nextSeq);
+        movedCells.push(...admitted.moved);
+        nextSeq = admitted.seq;
         if (admitted.row === null) {
-            movedCells.push(...admitted.moved);
-            nextSeq += 1;
             skipped += 1;
             continue;
         }

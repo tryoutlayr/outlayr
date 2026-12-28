@@ -53,7 +53,8 @@ import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
 import { restoreEntry, tombstone } from "./deletion-plan";
-import { forgetTraces, noteResidue } from "./erased-traces";
+import { forgetTraces, noteResidue, unlessWiped } from "./erased-traces";
+import type { WipeCheck } from "./erased-traces";
 import { ledgerZoneOf } from "./ledger-zone";
 import { legacyOccurrenceOwner, oneOff } from "./occurrence-guard";
 import { photoFileName } from "./photo-store-core";
@@ -1461,7 +1462,7 @@ export const applyPulledRows = Effect.fn("SyncCore.applyPulledRows")(function* a
     db: Database,
     page: { rows: readonly PulledRow[]; cursor: number },
     now: Date = new Date(),
-    { keepCursor = false }: { keepCursor?: boolean } = {}
+    { check = Effect.void, keepCursor = false }: { check?: WipeCheck; keepCursor?: boolean } = {}
 ) {
     if (page.rows.length === 0) {
         return nothingApplied();
@@ -1469,7 +1470,14 @@ export const applyPulledRows = Effect.fn("SyncCore.applyPulledRows")(function* a
 
     return yield* withForeignKeysOff(
         db,
-        transaction(db, writePulledRows(db, page, now, keepCursor), failedAt("transaction"))
+        transaction(
+            db,
+            check.pipe(
+                Effect.mapError(failedAt("transaction")),
+                Effect.andThen(writePulledRows(db, page, now, keepCursor))
+            ),
+            failedAt("transaction")
+        )
     );
 });
 
@@ -1511,6 +1519,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
     let heldAt: number | undefined;
     let applied = 0;
     const touched = new Set<SyncedTable>();
+    const check = yield* unlessWiped(db).pipe(Effect.mapError(failedAt("read")));
     const fetchPage = (after: number) =>
         pull({ cursor: after, limit: PULL_PAGE_LIMIT, ...(tables && { tables }) }).pipe(
             Effect.mapError(failedAt("pull"))
@@ -1537,6 +1546,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
         const rows = page.rows.filter((row) => !scope?.markersOnly.has(row.table) || row.restoredAt != null);
         const stored = Math.min(page.cursor, heldAt ?? page.cursor);
         const result = yield* applyPulledRows(db, { ...page, cursor: stored, rows }, now, {
+            check,
             keepCursor: tables !== undefined,
         });
         heldAt = result.heldAt ?? heldAt;

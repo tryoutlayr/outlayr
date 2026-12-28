@@ -13,6 +13,11 @@ const NOTION_VERSION = "2026-03-11";
 const PAGE_SIZE = 100;
 const REQUEST_TIMEOUT = Duration.seconds(30);
 export const NOTION_PROVIDER_ID = "notion";
+
+export const notionAccountWhere = (userId: string) => [
+    { field: "userId", operator: "eq" as const, value: userId },
+    { field: "providerId", operator: "eq" as const, value: NOTION_PROVIDER_ID },
+];
 export const MAX_NOTION_ROWS = 10_000;
 
 export class NotionError extends Schema.TaggedError<NotionError>()("NotionError", {

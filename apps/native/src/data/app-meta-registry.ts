@@ -170,6 +170,8 @@ const BOOKKEEPING = defineMeta({
     eraseResidue: { elements: Schema.String, scope: "device" },
     // The last erase of the account this device has heard of, on the server's clock.
     erasedSeen: { default: 0, schema: NumberText, scope: "device" },
+    // The last erase of everything asked for here, on this phone's own clock.
+    wipedAt: { default: 0, schema: NumberText, scope: "device" },
     enrichmentOutbox: { elements: Schema.String, scope: "device" },
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },

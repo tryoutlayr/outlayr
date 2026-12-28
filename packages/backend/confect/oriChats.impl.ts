@@ -9,8 +9,9 @@ import type { MutationCtx as ConvexMutationCtx } from "../convex/_generated/serv
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import { findLink } from "./guestLinks";
-import { optionalBillingId, requireBillingId, requireUserId } from "./lib/auth";
+import { optionalBillingId, refuseOther, requireBillingId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
+import { dieAsConvexError } from "./lib/convexError";
 import { refsTo } from "./lib/refsTo";
 import {
     chatsOf,
@@ -319,18 +320,22 @@ const serverTime = FunctionImpl.make(
 const removeAll = FunctionImpl.make(
     spec,
     "removeAll",
-    Effect.fn("OriChats.removeAll")(function* removeAll({ before, guestId }) {
-        const ctx = yield* MutationCtx;
-        const userId = yield* requireBillingId(ctx);
-        if (guestId === undefined) {
-            return yield* forgetChats(ctx, { before, userId });
-        }
-        const link = yield* findLink(ctx.db, guestId);
-        // Some may not have moved to the account yet. One that moves in between is found on the next call.
-        const unmoved = link?.accountId !== userId || (yield* forgetChats(ctx, { before, userId: guestId }));
-        const moved = yield* forgetChats(ctx, { before, fromGuest: guestId, userId });
-        return unmoved && moved;
-    }, Effect.orDie)
+    Effect.fn("OriChats.removeAll")(
+        function* removeAll({ before, guestId, userId }) {
+            const ctx = yield* MutationCtx;
+            yield* refuseOther(yield* requireBillingId(ctx), userId);
+            if (guestId === undefined) {
+                return yield* forgetChats(ctx, { before, userId });
+            }
+            const link = yield* findLink(ctx.db, guestId);
+            // Some may not have moved to the account yet. One that moves in between is found on the next call.
+            const unmoved = link?.accountId !== userId || (yield* forgetChats(ctx, { before, userId: guestId }));
+            const moved = yield* forgetChats(ctx, { before, fromGuest: guestId, userId });
+            return unmoved && moved;
+        },
+        Effect.catchTags({ OtherAccount: dieAsConvexError }),
+        Effect.orDie
+    )
 );
 
 const removeGuestChats = FunctionImpl.make(

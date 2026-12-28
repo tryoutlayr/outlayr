@@ -153,14 +153,23 @@ const push = (t: TestClient, { broughtAt, id, old, profileId, runs = 0, who }: D
 const pull = async (t: TestClient, who: SeededIdentity, profileId?: string) =>
     (await asIdentity(t, who).query(api.sync.pullSince, { cursor: 0, profileId })).rows;
 
+/** Without the starting categories the erase itself leaves. */
 const live = async (t: TestClient, who: SeededIdentity, profileId?: string) =>
     (await pull(t, who, profileId))
-        .filter((row) => row.deletedAt === null && row.table !== "appMeta")
+        .filter((row) => row.deletedAt === null && row.table !== "appMeta" && row.deviceId !== "erased")
         .map((row) => row.localId)
         .sort();
 
-const erase = (t: TestClient, who: SeededIdentity, before = Date.now()) =>
-    asIdentity(t, who).mutation(api.dataErasure.erase, { before });
+const erase = (
+    t: TestClient,
+    who: SeededIdentity,
+    before = Date.now(),
+    starters: { id: string; name: string }[] = []
+) => asIdentity(t, who).mutation(api.dataErasure.erase, { before, starters, userId: who.userId });
+
+/** Voice notes are kept under what the session token says, not under the account's id. */
+const voiceKeyOf = (t: TestClient, who: SeededIdentity) =>
+    asIdentity(t, who).run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? "");
 
 const jobs = (t: TestClient) => t.run((ctx) => ctx.db.query("dataErasures").collect());
 
@@ -242,7 +251,7 @@ describe("erasing everything", () => {
         await expect(erase(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
         const rows = await pull(t, owner);
         expect(JSON.stringify(rows).toLowerCase()).not.toContain("secret");
-        expect(rows.filter((row) => row.table !== "appMeta").every((row) => row.deletedAt !== null)).toBeTruthy();
+        await expect(live(t, owner)).resolves.toStrictEqual([]);
         expect(rows.find((row) => row.localId === "currency")?.fields).toStrictEqual({ value: "VES" });
         await expect(live(t, stranger)).resolves.toStrictEqual(["theirs"]);
         await expect(t.run((ctx) => ctx.db.query("merchantRules").collect())).resolves.toStrictEqual([]);
@@ -290,6 +299,39 @@ describe("erasing everything", () => {
         await push(t, fast, [entry("before-on-fast", writtenBefore + 2 * HOUR)]);
 
         await expect(live(t, owner)).resolves.toStrictEqual(["after-on-slow"]);
+    });
+
+    it("refuses a clock that is not a number, which would let anything in", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await erase(t, owner);
+
+        await expect(push(t, { id: "phone", runs: Number.NaN, who: owner }, [entry("old", 1)])).rejects.toThrow();
+    });
+
+    it("answers only the person who asked", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const other = await seedAuthUser(t);
+        await push(t, { id: "phone", who: other }, [entry("theirs", START)]);
+        pass(MINUTE);
+
+        await expect(
+            asIdentity(t, other).mutation(api.dataErasure.erase, { before: Date.now(), userId: owner.userId })
+        ).rejects.toThrow("another account");
+        await settle(t);
+        await expect(live(t, other)).resolves.toStrictEqual(["theirs"]);
+    });
+
+    it("has nobody wait for an erase that never started", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const emptied = (before: number) =>
+            asIdentity(t, owner).query(api.dataErasure.emptied, { before, userId: owner.userId });
+        await erase(t, owner, START);
+        await settle(t);
+        await expect(emptied(START)).resolves.toStrictEqual([]);
+        await expect(emptied(START + 1)).rejects.toThrow("No erase to wait for");
     });
 
     it("erases only up to the moment the person asked, when the call arrives a day late", async () => {
@@ -356,11 +398,11 @@ describe("erasing everything", () => {
             ...categoryPush(id ?? "", "Starter"),
             updatedAt: 0,
         });
-        const deleted = (id: string | undefined): PushRows[number] => ({
-            ...categoryPush(id ?? "", "Mine"),
-            deletedAt: Date.now(),
-            updatedAt: Date.now(),
-        });
+        const deleted = (id: string | undefined): PushRows[number] => {
+            const { fields, ...row } = categoryPush(id ?? "", "Mine");
+            const now = Date.now();
+            return { ...row, deletedAt: now, fields: { ...fields, dateCreated: now }, updatedAt: now };
+        };
         const phone: Device = { id: "phone", who: owner };
         const web: Device = { id: "web", who: owner };
         await push(t, phone, [starter(groceries), starter(fuel)]);
@@ -372,7 +414,10 @@ describe("erasing everything", () => {
 
         // One was erased, one the account never held, and one was deleted since.
         await push(t, web, [starter(groceries), starter(rent), starter(fuel), starter("not-a-starting-one")]);
-        await expect(live(t, owner)).resolves.toStrictEqual([groceries, rent].sort());
+        const categories = (await pull(t, owner)).filter((row) => row.deletedAt === null).map((row) => row.localId);
+        expect(categories).toHaveLength(13);
+        expect(categories).toStrictEqual(expect.arrayContaining([groceries, rent]));
+        expect(categories).not.toContain(fuel);
 
         await push(t, { ...web, profileId: WORK }, [starter(groceries)]);
         await expect(live(t, owner, WORK)).resolves.toStrictEqual([groceries]);
@@ -434,6 +479,32 @@ describe("erasing everything", () => {
         await expect(live(t, owner)).resolves.toStrictEqual(["mine-1", "mine-2", "mine-3"]);
     });
 
+    it("goes on from the page it was cut off after", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const rows = Array.from({ length: 250 }, (_, n) => entry(`entry-${n}`, START));
+        for (let start = 0; start < rows.length; start += 50) {
+            await push(t, { id: "phone", who: owner }, rows.slice(start, start + 50));
+        }
+        pass(MINUTE);
+        await erase(t, owner);
+        const left = async () => (await live(t, owner)).length;
+        while ((await left()) === rows.length) {
+            vi.advanceTimersByTime(1);
+            await t.finishInProgressScheduledFunctions();
+        }
+        await lose(t);
+        await expect(left()).resolves.toBe(50);
+        const [half] = await jobs(t);
+        expect(half?.after).toBeGreaterThan(0);
+
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+        await expect(left()).resolves.toBe(0);
+        await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+
     it("finishes after being cut off halfway, and lets nothing back in meanwhile", async () => {
         const t = harness();
         const owner = await seedAuthUser(t);
@@ -452,6 +523,236 @@ describe("erasing everything", () => {
 
         await expect(live(t, owner)).resolves.toStrictEqual([]);
         await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+});
+
+describe("what comes from a device that has not heard of the erase", () => {
+    const STARTER = seededCategoryId("Rent", false);
+    const category = (name: string, updatedAt: number, dateCreated = 1): PushRows[number] => {
+        const row = categoryPush(STARTER, name);
+        return { ...row, fields: { ...row.fields, dateCreated }, updatedAt };
+    };
+    const plan = (amount: number, updatedAt: number): PushRows[number] => ({
+        deletedAt: null,
+        fields: { amount, categoryId: STARTER, currency: "USD", month: Date.UTC(2027, 0, 1) },
+        localId: "rent:2027-01",
+        table: "budgetPlans",
+        updatedAt,
+    });
+    const values = async (t: TestClient, who: SeededIdentity) => {
+        const rows = await pull(t, who);
+        return Object.fromEntries(
+            rows.flatMap(({ deletedAt, fields, localId }) =>
+                deletedAt === null && fields.value !== null && localId.length < 36
+                    ? [[localId, fields.value ?? fields.amount ?? fields.name]]
+                    : []
+            )
+        );
+    };
+
+    it("never beats a setting changed or cleared since, even from a clock that runs ahead", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        const fast: Device = { id: "fast", runs: 2 * HOUR, who: owner };
+        await push(t, phone, [setting("moneyGoal", "old", START), setting("recurring", "old", START)]);
+        pass(MINUTE);
+        const unsent = Date.now() + 2 * HOUR;
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+        await push(t, phone, [
+            setting("moneyGoal", "new", Date.now()),
+            { ...setting("recurring", "", Date.now()), fields: { value: null } } as PushRows[number],
+        ]);
+
+        await push(t, fast, [setting("moneyGoal", "older", unsent), setting("recurring", "older", unsent)]);
+
+        await expect(values(t, owner)).resolves.toStrictEqual({ moneyGoal: "new" });
+        // The device takes what it is sent only if it is the newer one.
+        const goal = (await pull(t, owner)).find((row) => row.localId === "moneyGoal");
+        expect(goal?.updatedAt).toBeGreaterThan(unsent);
+    });
+
+    it("keeps an entry deleted since the erase deleted, with nothing left in it", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [entry("lunch", START)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+        await push(t, phone, [{ ...entry("lunch", Date.now()), deletedAt: Date.now() }]);
+
+        expect(JSON.stringify(await pull(t, owner))).not.toContain("Secret");
+    });
+
+    it("lets a plan for the same month be made again", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [plan(100, START)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+        await push(t, phone, [plan(250, Date.now())]);
+
+        await expect(values(t, owner)).resolves.toStrictEqual({ "rent:2027-01": 250 });
+    });
+
+    it.each(["reader", "web-tab"])("stays erased when an older build sends all of it again: %s", async (id) => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const ledger = [
+            entry("lunch", START),
+            category("Therapy", START),
+            plan(100, START),
+            setting("moneyGoal", "old", START),
+        ];
+        await push(t, { id: "phone", who: owner }, ledger);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+        const reader: Device = { id, old: true, who: owner };
+
+        // Turning sync off and on queues the whole ledger, and it had edited the plan before the erase.
+        await push(t, reader, ledger);
+        await push(t, reader, [plan(300, START + 1000), entry("lunch", Date.now())]);
+
+        const rows = await pull(t, owner);
+        expect(JSON.stringify(rows)).not.toMatch(/Secret|Therapy/);
+        await expect(values(t, owner)).resolves.toStrictEqual({});
+        // The web restores a backup under ids of its own.
+        await push(t, reader, [entry("restored", Date.now())]);
+        await expect(live(t, owner)).resolves.toContain("restored");
+    });
+
+    it("takes in a guest from an older build, with the starting category they renamed", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await push(t, { id: "phone", who: owner }, [entry("lunch", START), category("Therapy", START)]);
+        pass(HOUR);
+        await erase(t, owner);
+        await settle(t);
+        pass(HOUR);
+        await push(t, { id: "guest", old: true, who: owner }, [
+            entry("mine", START + MINUTE),
+            category("Alquiler", START + MINUTE),
+        ]);
+
+        await expect(live(t, owner)).resolves.toContain("mine");
+        const rent = (await pull(t, owner)).find((row) => row.localId === STARTER);
+        expect(rent).toMatchObject({ deletedAt: null, fields: { name: "Alquiler" } });
+    });
+
+    it("judges each row by the clock its device had, not by the one it has when the erase gets there", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const slow: Device = { id: "slow", runs: -2 * HOUR, who: owner };
+        await push(t, slow, [entry("old", Date.now() - 2 * HOUR)]);
+        pass(MINUTE);
+        const asked = Date.now();
+        pass(MINUTE);
+        await push(t, slow, [entry("since", Date.now() - 2 * HOUR)]);
+        await erase(t, owner, asked);
+        await lose(t);
+        pass(MINUTE);
+        await push(t, slow, [entry("during", Date.now() - 2 * HOUR)]);
+        // The person sets the clock right.
+        await push(t, { ...slow, runs: 0 }, [entry("fixed", Date.now())]);
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["during", "fixed", "since"]);
+    });
+
+    it("scrubs a photo path of the first versions when it reaches a row before the erase does", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [entry("lunch", START)]);
+        await t.run(async (ctx) => {
+            for (const row of await ctx.db.query("transactions").collect()) {
+                await ctx.db.patch(row._id, { imageUri: "file:///secret.jpg" });
+            }
+        });
+        pass(MINUTE);
+        await push(t, phone, [{ ...entry("lunch", START + 1), deletedAt: START + 1 }]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await lose(t);
+        await push(t, phone, [entry("lunch", START + 2)]);
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        expect(JSON.stringify(await t.run((ctx) => ctx.db.query("transactions").collect()))).not.toContain("secret");
+    });
+});
+
+describe("the starting categories", () => {
+    const FUEL = seededCategoryId("Fuel", false);
+    const RENT = seededCategoryId("Rent", false);
+
+    it("are there again without any device, in the language it was asked in", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await push(t, { id: "phone", who: owner }, [
+            { ...categoryPush(RENT, "Therapy"), updatedAt: START },
+            { ...categoryPush(FUEL, "Fuel"), deletedAt: START, updatedAt: START },
+            { ...categoryPush("custom", "Custom"), updatedAt: START },
+        ]);
+        pass(MINUTE);
+        await erase(t, owner, Date.now(), [{ id: RENT, name: "Alquiler" }]);
+        await settle(t);
+
+        const rows = (await pull(t, owner)).filter((row) => row.deletedAt === null);
+        expect(rows).toHaveLength(14);
+        expect(rows.find((row) => row.localId === RENT)?.fields).toMatchObject({ name: "Alquiler", preset: "Rent" });
+        expect(rows.find((row) => row.localId === FUEL)?.fields).toMatchObject({ name: "Fuel", preset: "Fuel" });
+    });
+
+    it("lose to what the person did to them since, and not to a device that has not heard", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const slow: Device = { id: "slow", runs: -2 * HOUR, who: owner };
+        const old = (id: string, name: string, updatedAt: number) => ({ ...categoryPush(id, name), updatedAt });
+        await push(t, { id: "tablet", who: owner }, [old(RENT, "Therapy", START), old(FUEL, "Drives", START)]);
+        pass(MINUTE);
+        const asked = Date.now();
+        pass(MINUTE);
+        const since = Date.now() - 2 * HOUR;
+        pass(HOUR);
+        await erase(t, owner, asked);
+        await settle(t);
+        const seeded = (await pull(t, owner)).find((row) => row.localId === FUEL);
+
+        // Both devices were offline: one starts over with the erase, the other still shows what was erased.
+        const own = (id: string, name: string, dateCreated: number, updatedAt: number) => {
+            const row = categoryPush(id, name);
+            return { ...row, fields: { ...row.fields, dateCreated }, updatedAt };
+        };
+        await push(t, slow, [
+            { ...own(RENT, "Rent", since, since), deletedAt: since },
+            own(FUEL, "My fuel", Number(seeded?.fields["dateCreated"]), since),
+        ]);
+        await push(t, { id: "tablet", who: owner }, [
+            old(RENT, "Therapy", Date.now()),
+            { ...old(FUEL, "Drives", Date.now()), deletedAt: Date.now() },
+        ]);
+
+        const rows = await pull(t, owner);
+        expect(rows.find((row) => row.localId === RENT)?.deletedAt).not.toBeNull();
+        expect(rows.find((row) => row.localId === FUEL)).toMatchObject({
+            deletedAt: null,
+            fields: { name: "My fuel" },
+        });
+        expect(JSON.stringify(rows)).not.toMatch(/Therapy|Drives/);
     });
 });
 
@@ -519,6 +820,171 @@ describe("a shared profile", () => {
         await settle(t);
 
         await expect(live(t, owner, HOME)).resolves.toStrictEqual(["rent"]);
+    });
+});
+
+describe("a profile being erased", () => {
+    async function halfway(t: TestClient) {
+        const owner = await seedProUser(t);
+        const friend = await seedAuthUser(t);
+        await push(t, { id: "phone", who: owner }, [registryRow(HOME, START)]);
+        await push(t, { id: "phone", profileId: HOME, who: owner }, [entry("rent", START)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await lose(t);
+        return { friend, owner };
+    }
+
+    it("lets nobody in until it is empty", async () => {
+        const t = harness();
+        const { friend, owner } = await halfway(t);
+
+        await expect(
+            asIdentity(t, owner).mutation(api.profileSharing.createInvite, { look: LOOK, profileId: HOME })
+        ).rejects.toMatchObject({ data: { code: "PROFILE_DELETED" } });
+        // One that was made by a server that had not learned to refuse.
+        await t.run((ctx) =>
+            ctx.db.insert("profileInvites", {
+                claimedAt: null,
+                code: "ABCD2345",
+                createdAt: Date.now(),
+                expiresAt: Date.now() + HOUR,
+                look: LOOK,
+                ownerId: owner.userId,
+                profileId: HOME,
+            })
+        );
+        await expect(
+            asIdentity(t, friend).mutation(api.profileSharing.claim, { code: "ABCD2345" })
+        ).resolves.toMatchObject({ status: "invalid" });
+    });
+
+    it("is left alone from the moment someone is in it", async () => {
+        const t = harness();
+        const { friend, owner } = await halfway(t);
+        await t.run((ctx) =>
+            ctx.db.insert("profileMembers", {
+                joinedAt: Date.now(),
+                leftAt: null,
+                look: LOOK,
+                memberId: friend.userId,
+                ownerId: owner.userId,
+                profileId: HOME,
+            })
+        );
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        await expect(live(t, friend, HOME)).resolves.toStrictEqual(["rent"]);
+        await push(t, { id: "phone", profileId: HOME, who: owner }, [entry("unsent", START)]);
+        await expect(live(t, friend, HOME)).resolves.toStrictEqual(["rent", "unsent"]);
+    });
+});
+
+describe("photos", () => {
+    /** A bucket with what is in it, and whether it answers. */
+    function fakeBucket() {
+        const bucket = { down: false, held: new Set<string>() };
+        for (const [name, value] of Object.entries({
+            S3_ACCESS_KEY_ID: "key",
+            S3_BUCKET: "photos",
+            S3_ENDPOINT: "https://bucket.test",
+            S3_REGION: "us-east-1",
+            S3_SECRET_ACCESS_KEY: "secret",
+            STORAGE_PROVIDER: "s3",
+        })) {
+            vi.stubEnv(name, value);
+        }
+        vi.stubGlobal("fetch", async ({ method, url }: Request) => {
+            const key = [...bucket.held].find((held) => new URL(url).pathname.endsWith(held));
+            if (bucket.down) {
+                return new Response(null, { status: 403 });
+            }
+            if (method === "DELETE") {
+                bucket.held.delete(key ?? "");
+                return new Response(null, { status: 204 });
+            }
+            return key === undefined
+                ? new Response(null, { status: 404 })
+                : new Response(null, { headers: { "content-length": "5", etag: '"etag"' }, status: 200 });
+        });
+        return bucket;
+    }
+
+    const sizes = (t: TestClient) =>
+        t.run(async (ctx) => (await ctx.db.query("photoSizes").collect()).map((row) => row.key));
+
+    const cron = async (t: TestClient) => {
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+    };
+
+    it("are remembered until the bucket no longer has them", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const bucket = fakeBucket();
+        const key = photoKeyFor(owner.userId, "secret.jpg");
+        bucket.held.add(key);
+        await t.run((ctx) => ctx.db.insert("photoSizes", { bytes: 5, key, userId: owner.userId }));
+        await push(t, { id: "phone", who: owner }, [entry("lunch", START, { imageKey: key })]);
+        pass(MINUTE);
+        bucket.down = true;
+        await erase(t, owner);
+        await settle(t);
+        await cron(t);
+        await expect(sizes(t)).resolves.toStrictEqual([key]);
+
+        bucket.down = false;
+        await cron(t);
+        await cron(t);
+        expect([...bucket.held]).toStrictEqual([]);
+        await expect(sizes(t)).resolves.toStrictEqual([]);
+    });
+
+    it("go again when a link handed out before the erase is used after it", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const bucket = fakeBucket();
+        const { key } = await asIdentity(t, owner).mutation(api.photos.requestUpload, { name: "secret.jpg" });
+        pass(MINUTE);
+        await erase(t, owner);
+        const drained = Date.now() + MINUTE;
+        for (let turn = 0; turn < 60; turn += 1) {
+            vi.advanceTimersByTime(MINUTE / 60);
+            await t.finishInProgressScheduledFunctions();
+        }
+        expect(Date.now()).toBeGreaterThanOrEqual(drained);
+        bucket.held.add(key);
+        await settle(t);
+        await cron(t);
+        await cron(t);
+
+        expect([...bucket.held]).toStrictEqual([]);
+        await expect(sizes(t)).resolves.toStrictEqual([]);
+    });
+
+    it("stay when a row that is not erased names them by then", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const bucket = fakeBucket();
+        const key = photoKeyFor(owner.userId, "receipt.jpg");
+        bucket.held.add(key);
+        await t.run((ctx) => ctx.db.insert("photoSizes", { bytes: 5, key, userId: owner.userId }));
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [entry("lunch", START, { imageKey: key })]);
+        pass(MINUTE);
+        bucket.down = true;
+        await erase(t, owner);
+        await settle(t);
+        await push(t, { ...phone, broughtAt: Date.now() }, [entry("lunch", START, { imageKey: key })]);
+        bucket.down = false;
+        await cron(t);
+        await cron(t);
+
+        expect([...bucket.held]).toStrictEqual([key]);
+        await expect(sizes(t)).resolves.toStrictEqual([key]);
     });
 });
 
@@ -600,6 +1066,137 @@ describe("what is connected", () => {
 
         expect(ended).toStrictEqual(["acct_old"]);
         expect(notion).toHaveBeenCalledTimes(2);
+        await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+
+    it("ends a public link and a webhook the person was using", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const app = asIdentity(t, owner);
+        const token = "a".repeat(40);
+        await app.mutation(api.webhooks.setInboundToken, { token });
+        const { slug } = await app.mutation(api.sharedReports.publish, {
+            expires: "never",
+            report: {
+                columns: [],
+                currency: "USD",
+                grouping: "month",
+                measure: "spending",
+                name: "Secret report",
+                rise: null,
+                rows: [],
+                rowsBy: "category",
+                totals: { average: 0, change: null, total: 0, values: [] },
+                unit: "amount",
+            },
+            reportId: "report-1",
+        });
+        const post = async () => {
+            const { status } = await t.fetch("/hooks/in", {
+                body: JSON.stringify({ amount: 5, currency: "USD", kind: "expense", note: "coffee" }),
+                headers: { Authorization: `Bearer ${token}` },
+                method: "POST",
+            });
+            return status;
+        };
+        await expect(post()).resolves.toBe(202);
+        await expect(t.query(api.sharedReports.view, { slug })).resolves.not.toBeNull();
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(post()).resolves.toBe(401);
+        await expect(t.query(api.sharedReports.view, { slug })).resolves.toBeNull();
+        await expect(t.run((ctx) => ctx.db.query("inboundWrites").collect())).resolves.toStrictEqual([]);
+    });
+
+    it("keeps the Notion link and the voice notes made since", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await linkNotionAccount(t, owner.userId, "old-token");
+        const tokenIdentifier = await voiceKeyOf(t, owner);
+        const speak = (captureId: string) =>
+            t.run(async (ctx) => {
+                const threadId = await ctx.db.insert("voiceThreads", { userId: tokenIdentifier });
+                await ctx.db.insert("voiceTurns", { order: 0, said: captureId, threadId });
+                await ctx.db.insert("voiceCaptures", { captureId, reuses: 0, userId: tokenIdentifier });
+            });
+        await speak("old");
+        pass(MINUTE);
+        await erase(t, owner);
+        pass(MINUTE);
+        await linkNotionAccount(t, owner.userId, "new-token");
+        await speak("new");
+        await settle(t);
+
+        const left = await t.run(async (ctx) => ({
+            captures: (await ctx.db.query("voiceCaptures").collect()).map((row) => row.captureId),
+            links: (
+                await ctx.runQuery(components.betterAuth.adapter.findMany, {
+                    model: "account",
+                    paginationOpts: { cursor: null, numItems: 10 },
+                    where: [{ field: "providerId", value: "notion" }],
+                })
+            ).page.length,
+            turns: (await ctx.db.query("voiceTurns").collect()).map((row) => row.said),
+        }));
+        expect(left).toStrictEqual({ captures: ["new"], links: 1, turns: ["new"] });
+    });
+
+    it("is not done until the chats and the voice notes are gone too", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const voiceKey = await voiceKeyOf(t, owner);
+        await t.run(async (ctx) => {
+            for (let n = 0; n < 25; n += 1) {
+                await ctx.db.insert("oriChats", {
+                    activity: { length: 0, revision: 0 },
+                    lastActiveAt: START,
+                    message: { length: 0, revision: 0 },
+                    saved: 0,
+                    threadId: `thread-${n}`,
+                    userId: owner.userId,
+                    waiting: 0,
+                });
+            }
+            await ctx.db.insert("voiceThreads", { userId: voiceKey });
+        });
+        pass(MINUTE);
+        await erase(t, owner);
+        await lose(t);
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        const left = await t.run(async (ctx) => [
+            ...(await ctx.db.query("oriChats").collect()),
+            ...(await ctx.db.query("voiceThreads").collect()),
+        ]);
+        expect(left).toStrictEqual([]);
+        await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+
+    it("keeps a token it can't open while the server may be set up wrong", async () => {
+        vi.stubEnv("NOTION_CLIENT_ID", "notion-client");
+        vi.stubEnv("NOTION_CLIENT_SECRET", "notion-secret");
+        vi.stubEnv("BETTER_AUTH_SECRET", "the-right-secret-of-this-server-0123456789");
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await linkNotionAccount(t, owner.userId);
+        const notion = vi.fn(async () => Response.json({}));
+        vi.stubGlobal("fetch", notion);
+        pass(MINUTE);
+        await erase(t, owner);
+        vi.stubEnv("BETTER_AUTH_SECRET", "a-wrong-secret-someone-deployed-0123456789");
+        await settle(t);
+        expect(notion).not.toHaveBeenCalled();
+        await expect(jobs(t)).resolves.toMatchObject([{ stage: "services" }]);
+
+        vi.stubEnv("BETTER_AUTH_SECRET", "the-right-secret-of-this-server-0123456789");
+        pass(24 * HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+        expect(notion).toHaveBeenCalledOnce();
         await expect(jobs(t)).resolves.toStrictEqual([]);
     });
 });

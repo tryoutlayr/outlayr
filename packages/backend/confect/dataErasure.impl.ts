@@ -8,6 +8,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
+import type { Id, TableNames } from "../convex/_generated/dataModel";
 import type { Docs } from "./_generated/docs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
@@ -16,6 +17,7 @@ import {
     DatabaseWriter,
     MutationCtx,
     MutationRunner,
+    QueryCtx,
     QueryRunner,
     Scheduler,
 } from "./_generated/services";
@@ -26,38 +28,44 @@ import profileMembersTable from "./_generated/tables/profileMembers";
 import profilesTable from "./_generated/tables/profiles";
 import syncStateTable from "./_generated/tables/syncState";
 import { configuredClients, isAlreadyDisconnected } from "./banking";
-import bankingSpec from "./banking.spec";
 import spec from "./dataErasure.spec";
 import { PURGE_BATCH, releaseObject } from "./lib/account";
-import { requireUserId } from "./lib/auth";
+import { refuseOther, requireUserId } from "./lib/auth";
 import { tryOpenGrant } from "./lib/bankGrant";
 import { decryptStoredToken } from "./lib/betterAuth";
 import { notionConfig } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { MONEY_TABLES, scheduleCellRefresh } from "./lib/ledgerCells";
-import { blankRow, everShared, isBlank, predates, skewOf, syncStateOf, noteErasedDevices } from "./lib/ledgerErasure";
+import {
+    blankRow,
+    erasureOf,
+    everShared,
+    isOwed,
+    noteErasedDevices,
+    putBackStarters,
+    syncStateOf,
+} from "./lib/ledgerErasure";
+import type { Erasure } from "./lib/ledgerErasure";
 import { isReferenced } from "./lib/profileLedger";
 import { refsTo } from "./lib/refsTo";
+import { componentProvider, storageSetup } from "./lib/storageSetup";
 import { liveUser, refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { SYNCED_TABLE_HANDLES } from "./lib/syncTableHandles";
 import type { SyncedHandle } from "./lib/syncTableHandles";
 import { SYNCED_TABLES } from "./lib/syncTables";
 import type { SyncedTable } from "./lib/syncTables";
 import { readUnion } from "./lib/tableUnion";
-import { NOTION_PROVIDER_ID, revokeToken } from "./notion";
-import notionSpec from "./notion.spec";
+import { deleteThreadBatch, forgetCaptures } from "./lib/voiceThreads";
+import { notionAccountWhere, revokeToken } from "./notion";
 import oriChatsSpec from "./oriChats.spec";
+import { UPLOAD_WEIGH_DELAY_SECONDS } from "./photos";
 import { COPY_BATCH } from "./sharedReports";
 import { syncOwner } from "./sync";
-import voiceEntrySpec from "./voiceEntry.spec";
 
 const refs = refsTo({
-    banking: bankingSpec,
     dataErasure: spec,
-    notion: notionSpec,
     oriChats: oriChatsSpec,
-    voiceEntry: voiceEntrySpec,
 });
 
 type Job = Docs["dataErasures"];
@@ -67,6 +75,8 @@ const GRANT_BATCH = 6;
 
 /** Few, because each is looked for in every ledger that could still name it. */
 const PHOTO_BATCH = 20;
+
+const DUE_PHOTOS = 100;
 
 const RESUME_BATCH = 20;
 
@@ -155,8 +165,13 @@ const markLedgers = Effect.fn("DataErasure.markLedgers")(function* markLedgers(u
         const state = yield* syncStateOf(key);
         const table = writer.table(syncStateTable);
         if (state !== null) {
-            // The projection holds balances, and nothing rewrites it until the cells do.
-            yield* table.patch(state._id, { accountProjection: null, erasedAt: at });
+            yield* table.patch(state._id, {
+                // It holds balances, and nothing rewrites it until the cells do.
+                accountProjection: null,
+                erasedAt: at,
+                erasedClocks: state.clocks,
+                erasedThrough: state.nextSeq,
+            });
         } else if (key === userId) {
             yield* table.insert({ erasedAt: at, nextSeq: 1, userId });
         }
@@ -193,16 +208,14 @@ const closeWebhooks = Effect.fn("DataErasure.closeWebhooks")(function* closeWebh
 const takeBanks = Effect.fn("DataErasure.takeBanks")(function* takeBanks(userId: string, at: number) {
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
-    const scheduler = yield* Scheduler;
     const rows = yield* reader
         .table(bankAccountsTable)
         .index("by_userId", (q) => q.eq("userId", userId).lt("_creationTime", at))
         .collect();
     for (const row of rows) {
         yield* writer.table(bankAccountsTable).delete(row._id);
-        yield* scheduler.runAfter(Duration.zero, refs.internal.banking.dropBankEntries, { bankAccountId: row._id });
     }
-    return rows
+    const banks = rows
         .filter((row) => row.status !== "disconnected")
         .map((row) => ({
             accountId: row.accountId,
@@ -210,35 +223,34 @@ const takeBanks = Effect.fn("DataErasure.takeBanks")(function* takeBanks(userId:
             grant: row.grant ?? null,
             provider: row.provider,
         }));
+    return { bankRows: rows.map((row) => row._id), banks };
 });
 
 const decodeNotionLink = Schema.decodeUnknownOption(
-    Schema.Struct({ accessToken: Schema.optional(Schema.NullOr(Schema.String)), createdAt: Schema.Number })
+    Schema.Struct({ accessToken: Schema.optional(Schema.NullOr(Schema.String)) })
 );
 
 const takeNotion = Effect.fn("DataErasure.takeNotion")(function* takeNotion(userId: string, at: number) {
     const ctx = yield* MutationCtx;
+    const paginationOpts = { cursor: null, numItems: NOTION_LINKS };
+    const where = [...notionAccountWhere(userId), { field: "createdAt", operator: "lt" as const, value: at }];
     // The adapter answers `any`.
     const links: { readonly page: readonly unknown[] } = yield* Effect.promise(() =>
-        ctx.runQuery(components.betterAuth.adapter.findMany, {
-            model: "account",
-            paginationOpts: { cursor: null, numItems: NOTION_LINKS },
-            where: [
-                { field: "userId", operator: "eq", value: userId },
-                { field: "providerId", operator: "eq", value: NOTION_PROVIDER_ID },
-            ],
-        })
+        ctx.runQuery(components.betterAuth.adapter.findMany, { model: "account", paginationOpts, where })
     );
-    const old = links.page.flatMap((link) => {
-        const decoded = decodeNotionLink(link);
-        return Option.isSome(decoded) && decoded.value.createdAt < at ? [decoded.value] : [];
-    });
-    // A person has one link. If it is newer than the erase, it stays.
-    if (old.length === 0) {
-        return [];
+    if (links.page.length > 0) {
+        yield* Effect.promise(async () => {
+            // SAFETY: as in `deleteAuthRows` (`accountDeletion.impl.ts`); one page clears a user's single Notion link.
+            await ctx.runMutation(
+                components.betterAuth.adapter.deleteMany as never,
+                { input: { model: "account", where }, paginationOpts } as never
+            );
+        });
     }
-    yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.notion.forget, { userId });
-    return old.flatMap(({ accessToken }) => (accessToken ? [accessToken] : []));
+    return links.page.flatMap((link) => {
+        const accessToken = Option.getOrUndefined(decodeNotionLink(link))?.accessToken;
+        return accessToken ? [accessToken] : [];
+    });
 });
 
 const advance = Effect.fn("DataErasure.advance")(function* advance(
@@ -250,35 +262,48 @@ const advance = Effect.fn("DataErasure.advance")(function* advance(
     yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.dataErasure.step, { jobId, run });
 });
 
+const hasBegun = Effect.fn("DataErasure.hasBegun")(function* hasBegun(userId: string, at: number) {
+    const done = (yield* syncStateOf(userId))?.erasedAt;
+    return done !== undefined && done >= at;
+});
+
+const leftAlone = Effect.fn("DataErasure.leftAlone")(function* leftAlone(userId: string, job: Job | null) {
+    return job === null || job.stage === "services" ? yield* sharedProfileIds(userId) : null;
+});
+
 const erase = FunctionImpl.make(
     spec,
     "erase",
     Effect.fn("DataErasure.erase")(
-        function* erase({ before }) {
+        function* erase({ before, starters, userId: whose }) {
             const ctx = yield* MutationCtx;
             const userId = yield* requireUserId(ctx);
+            yield* refuseOther(userId, whose);
             yield* refuseWhileDeleting(userId);
             const at = Math.min(before, yield* Clock.currentTimeMillis);
             const job = yield* jobOf(userId);
-            const done = (yield* syncStateOf(userId))?.erasedAt;
-            if (done !== undefined && done >= at) {
-                return job === null || job.stage === "services" ? yield* sharedProfileIds(userId) : null;
+            if (yield* hasBegun(userId, at)) {
+                return yield* leftAlone(userId, job);
             }
-            const banks = yield* takeBanks(userId, at);
+            const { bankRows, banks } = yield* takeBanks(userId, at);
             const notionTokens = yield* takeNotion(userId, at);
             yield* closeWebhooks(userId, at);
+            const identity = yield* Effect.promise(() => ctx.auth.getUserIdentity());
             const start = {
                 after: 0,
                 at,
                 attempts: 0,
+                bankRows: [...(job?.bankRows ?? []), ...bankRows],
                 banks: [...(job?.banks ?? []), ...banks],
                 dueAt: 0,
                 ledgers: yield* markLedgers(userId, at),
                 notionTokens: [...(job?.notionTokens ?? []), ...notionTokens],
                 run: (job?.run ?? 0) + 1,
                 stage: "access" as const,
+                starters: starters ?? [],
                 table: 0,
                 userId,
+                voiceKey: identity?.tokenIdentifier ?? null,
             };
             const jobs = (yield* DatabaseWriter).table(dataErasuresTable);
             const jobId = job?._id ?? (yield* jobs.insert(start));
@@ -286,17 +311,31 @@ const erase = FunctionImpl.make(
                 yield* jobs.patch(job._id, start);
             }
             yield* advance({ _id: jobId, run: start.run }, {});
-            const scheduler = yield* Scheduler;
-            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, { before: at, userId });
-            const identity = yield* Effect.promise(() => ctx.auth.getUserIdentity());
-            if (identity !== null) {
-                yield* scheduler.runAfter(Duration.zero, refs.internal.voiceEntry.forgetUser, {
-                    userId: identity.tokenIdentifier,
-                });
-            }
             return null;
         },
-        Effect.catchTags({ AccountDeleting: dieAsConvexError, Unauthenticated: dieAsConvexError }),
+        Effect.catchTags({
+            AccountDeleting: dieAsConvexError,
+            OtherAccount: dieAsConvexError,
+            Unauthenticated: dieAsConvexError,
+        }),
+        Effect.orDie
+    )
+);
+
+const emptied = FunctionImpl.make(
+    spec,
+    "emptied",
+    Effect.fn("DataErasure.emptied")(
+        function* emptied({ before, userId: whose }) {
+            const userId = yield* requireUserId(yield* QueryCtx);
+            yield* refuseOther(userId, whose);
+            if (!(yield* hasBegun(userId, before))) {
+                // "Not yet" would have the phone wait for good. This has it send the erase again.
+                return yield* Effect.die(new Error("No erase to wait for"));
+            }
+            return yield* leftAlone(userId, yield* jobOf(userId));
+        },
+        Effect.catchTags({ OtherAccount: dieAsConvexError, Unauthenticated: dieAsConvexError }),
         Effect.orDie
     )
 );
@@ -313,23 +352,21 @@ const revokeAgents = Effect.fn("DataErasure.revokeAgents")(function* revokeAgent
 
 /** One page of one table. Answers where the next page of that table starts, or null when it has no more. */
 const eraseRows = Effect.fn("DataErasure.eraseRows")(function* eraseRows(
-    { after, at }: Job,
+    after: number,
     ledgerKey: string,
-    table: SyncedTable
+    table: SyncedTable,
+    erasure: Erasure
 ) {
     const rows = yield* (yield* readUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table]))
         .index("by_user_and_seq", (q) => q.eq("userId", ledgerKey).gt("seq", after))
         .take(PURGE_BATCH);
     const counter = yield* seqCounter(ledgerKey);
-    const now = yield* Clock.currentTimeMillis;
     const movedCells: number[] = [];
     const writers = new Set<string>();
     let { nextSeq } = counter;
     for (const row of rows) {
         const kept =
-            isBlank(row) ||
-            !predates(at, row, skewOf(counter.clocks, row.deviceId)) ||
-            (table === "profiles" && "localId" in row && (yield* everShared(row.localId)));
+            !isOwed(erasure, row) || (table === "profiles" && "localId" in row && (yield* everShared(row.localId)));
         if (kept) {
             continue;
         }
@@ -337,7 +374,7 @@ const eraseRows = Effect.fn("DataErasure.eraseRows")(function* eraseRows(
             movedCells.push(row.date);
         }
         writers.add(row.deviceId);
-        yield* blankRow(table, row, { now, seq: nextSeq });
+        yield* blankRow(table, row, { at: erasure.at, seq: nextSeq });
         nextSeq += 1;
     }
     yield* counter.advanceTo(nextSeq, moneyTables.has(table) ? movedCells : undefined);
@@ -352,40 +389,60 @@ const dropLedgerRecords = Effect.fn("DataErasure.dropLedgerRecords")(function* d
     at: number
 ) {
     const { db } = yield* MutationCtx;
-    const batches = yield* Effect.promise(() =>
-        Promise.all([
-            // Copies of the rows, however new: the next read builds them again.
+    // One table at a time: a page of each together could read more than a transaction may.
+    const pages: (() => Promise<{ _id: Id<TableNames> }[]>)[] = [
+        // Copies of the rows, however new: the next read builds them again.
+        () =>
             db
                 .query("ledgerWindows")
                 .withIndex("by_userId", (q) => q.eq("userId", ledgerKey))
                 .take(COPY_BATCH),
+        () =>
             db
                 .query("merchantRules")
                 .withIndex("by_userId", (q) => q.eq("userId", ledgerKey).lt("_creationTime", at))
                 .take(PURGE_BATCH),
+        () =>
             db
                 .query("convertedPayments")
                 .withIndex("by_userId", (q) => q.eq("userId", ledgerKey).lt("_creationTime", at))
                 .take(PURGE_BATCH),
+        () =>
             db
                 .query("enrichmentJobs")
                 .withIndex("by_user_device_and_status", (q) => q.eq("userId", ledgerKey))
                 .filter((q) => q.lt(q.field("_creationTime"), at))
                 .take(PURGE_BATCH),
+        () =>
             db
                 .query("budgetAlertMarks")
                 .withIndex("by_ledger_and_budget", (q) => q.eq("ledgerKey", ledgerKey))
                 .filter((q) => q.lt(q.field("_creationTime"), at))
                 .take(PURGE_BATCH),
+        () =>
             db
                 .query("budgetAlertChecks")
                 .withIndex("by_ledger", (q) => q.eq("ledgerKey", ledgerKey).lt("_creationTime", at))
                 .take(PURGE_BATCH),
-        ])
-    );
-    const rows = batches.flat();
-    yield* Effect.promise(() => Promise.all(rows.map((row) => db.delete(row._id))));
-    return rows.length === 0;
+    ];
+    for (const page of pages) {
+        const rows = yield* Effect.promise(page);
+        if (rows.length > 0) {
+            yield* Effect.promise(() => Promise.all(rows.map((row) => db.delete(row._id))));
+            return false;
+        }
+    }
+    return true;
+});
+
+/** Someone may have joined it by now, from the owner's side or theirs. It is as if the erase had never named it. */
+const leaveShared = Effect.fn("DataErasure.leaveShared")(function* leaveShared(ledgerKey: string) {
+    const state = yield* syncStateOf(ledgerKey);
+    if (state !== null) {
+        yield* (yield* DatabaseWriter)
+            .table(syncStateTable)
+            .patch(state._id, { erasedAt: undefined, erasedClocks: undefined, erasedThrough: undefined });
+    }
 });
 
 const eraseLedgers = Effect.fn("DataErasure.eraseLedgers")(function* eraseLedgers(job: Job) {
@@ -393,19 +450,81 @@ const eraseLedgers = Effect.fn("DataErasure.eraseLedgers")(function* eraseLedger
     if (ledgerKey === undefined) {
         return { stage: "account" as const };
     }
+    if (ledgerKey !== job.userId && (yield* everShared(ledgerKey.slice(job.userId.length + 1)))) {
+        yield* leaveShared(ledgerKey);
+        return { after: 0, ledgers: rest, table: 0 };
+    }
+    const state = yield* syncStateOf(ledgerKey);
+    const erasure = state === null ? null : erasureOf(state);
     const table = SYNCED_TABLES[job.table];
-    if (table !== undefined) {
-        const after = yield* eraseRows(job, ledgerKey, table);
-        return after === null ? { after: 0, table: job.table + 1 } : { after };
+    if (erasure !== null && table !== undefined) {
+        const after = yield* eraseRows(job.after, ledgerKey, table, erasure);
+        if (after !== null) {
+            return { after };
+        }
+        if (table === "categories" && ledgerKey === job.userId) {
+            const counter = yield* seqCounter(ledgerKey);
+            const names = new Map(job.starters.map(({ id, name }) => [id, name]));
+            yield* counter.advanceTo(yield* putBackStarters(ledgerKey, { at: job.at, seq: counter.nextSeq }, names));
+        }
+        return { after: 0, table: job.table + 1 };
     }
     return (yield* dropLedgerRecords(ledgerKey, job.at)) ? { after: 0, ledgers: rest, table: 0 } : {};
 });
 
+const dropVoice = Effect.fn("DataErasure.dropVoice")(function* dropVoice(voiceKey: string, at: number) {
+    const { db } = yield* MutationCtx;
+    const drained = yield* forgetCaptures(db, voiceKey, at);
+    const thread = yield* Effect.promise(() =>
+        db
+            .query("voiceThreads")
+            .withIndex("by_userId", (q) => q.eq("userId", voiceKey).lt("_creationTime", at))
+            .first()
+    );
+    if (thread !== null) {
+        yield* deleteThreadBatch(db, thread._id);
+    }
+    return drained && thread === null;
+});
+
+/** Each chat goes in one transaction with the record that drains it, so none is left once no row is. */
+const dropChats = Effect.fn("DataErasure.dropChats")(function* dropChats(userId: string, at: number) {
+    const { db } = yield* MutationCtx;
+    const { runMutation } = yield* MutationRunner;
+    const left = yield* Effect.promise(() =>
+        db
+            .query("oriChats")
+            .withIndex("by_userId", (q) => q.eq("userId", userId).lt("_creationTime", at))
+            .first()
+    );
+    if (left !== null) {
+        yield* runMutation(refs.internal.oriChats.forgetUser, { before: at, userId });
+    }
+    return left === null;
+});
+
 const dropAccountRecords = Effect.fn("DataErasure.dropAccountRecords")(function* dropAccountRecords({
     at,
+    bankRows,
     userId,
+    voiceKey,
 }: Job) {
     const { db } = yield* MutationCtx;
+    if (!(yield* dropChats(userId, at)) || (voiceKey !== null && !(yield* dropVoice(voiceKey, at)))) {
+        return false;
+    }
+    for (const bankAccountId of bankRows) {
+        const entries = yield* Effect.promise(() =>
+            db
+                .query("bankEntries")
+                .withIndex("by_bankAccountId", (q) => q.eq("bankAccountId", bankAccountId))
+                .take(PURGE_BATCH)
+        );
+        if (entries.length > 0) {
+            yield* Effect.promise(() => Promise.all(entries.map((row) => db.delete(row._id))));
+            return false;
+        }
+    }
     for (const table of ["webhookDeliveries", "webhookEvents", "inboundWrites", "mcpCreateRequests"] as const) {
         const rows = yield* Effect.promise(() =>
             db
@@ -442,18 +561,33 @@ const ledgersWithPhotos = Effect.fn("DataErasure.ledgersWithPhotos")(function* l
     ];
 });
 
+const isNamedIn = Effect.fn("DataErasure.isNamedIn")(function* isNamedIn(key: string, ledgers: readonly string[]) {
+    for (const ledgerKey of ledgers) {
+        if (yield* isReferenced(ledgerKey, key)) {
+            return true;
+        }
+    }
+    return false;
+});
+
+/**
+ * Its record stays, to look again once no upload link handed out before can still work. A bucket answers later than
+ * this, and a link used after it would leave the photo there with nothing that names it.
+ */
 const releaseUnnamed = Effect.fn("DataErasure.releaseUnnamed")(function* releaseUnnamed(
     photo: Docs["photoSizes"],
     ledgers: readonly string[]
 ) {
     const ctx = yield* MutationCtx;
-    for (const ledgerKey of ledgers) {
-        if (yield* isReferenced(ledgerKey, photo.key)) {
-            return;
-        }
+    const isNamed = yield* isNamedIn(photo.key, ledgers);
+    if (isNamed) {
+        yield* Effect.promise(() => ctx.db.patch(photo._id, { goneBy: undefined }));
+        return false;
     }
     yield* releaseObject(ctx, photo.key);
-    yield* Effect.promise(() => ctx.db.delete(photo._id));
+    const goneBy = (yield* Clock.currentTimeMillis) + UPLOAD_WEIGH_DELAY_SECONDS * 1000;
+    yield* Effect.promise(() => ctx.db.patch(photo._id, { goneBy }));
+    return true;
 });
 
 const erasePhotos = Effect.fn("DataErasure.erasePhotos")(function* erasePhotos({ after, at, userId }: Job) {
@@ -471,19 +605,73 @@ const erasePhotos = Effect.fn("DataErasure.erasePhotos")(function* erasePhotos({
     return photos.at(-1)?._creationTime ?? null;
 });
 
+const photoSizeOf = Effect.fn("DataErasure.photoSizeOf")(function* photoSizeOf(key: string) {
+    const { db } = yield* MutationCtx;
+    return yield* Effect.promise(() =>
+        db
+            .query("photoSizes")
+            .withIndex("by_key", (q) => q.eq("key", key))
+            .first()
+    );
+});
+
 const dropPhoto = FunctionImpl.make(
     spec,
     "dropPhoto",
     Effect.fn("DataErasure.dropPhoto")(function* dropPhoto({ key, userId }) {
-        const { db } = yield* MutationCtx;
-        const photo = yield* Effect.promise(() =>
+        const photo = yield* photoSizeOf(key);
+        return photo?.userId === userId && (yield* releaseUnnamed(photo, yield* ledgersWithPhotos(userId)));
+    }, Effect.orDie)
+);
+
+const duePhotos = FunctionImpl.make(
+    spec,
+    "duePhotos",
+    Effect.fn("DataErasure.duePhotos")(function* duePhotos() {
+        const { db } = yield* QueryCtx;
+        const now = yield* Clock.currentTimeMillis;
+        const due = yield* Effect.promise(() =>
             db
                 .query("photoSizes")
-                .withIndex("by_key", (q) => q.eq("key", key))
-                .first()
+                .withIndex("by_goneBy", (q) => q.gt("goneBy", 0).lt("goneBy", now))
+                .take(DUE_PHOTOS)
         );
-        if (photo?.userId === userId) {
-            yield* releaseUnnamed(photo, yield* ledgersWithPhotos(userId));
+        return due.map(({ key, userId }) => ({ key, userId }));
+    }, Effect.orDie)
+);
+
+const forgetPhoto = FunctionImpl.make(
+    spec,
+    "forgetPhoto",
+    Effect.fn("DataErasure.forgetPhoto")(function* forgetPhoto({ key }) {
+        const photo = yield* photoSizeOf(key);
+        // Asked for again meanwhile, it is a new photo's.
+        if (photo?.goneBy !== undefined) {
+            const { db } = yield* MutationCtx;
+            yield* Effect.promise(() => db.delete(photo._id));
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+/** Only the store can say a photo is gone, so each is let go of again until it does. */
+const endPhotos = FunctionImpl.make(
+    spec,
+    "endPhotos",
+    Effect.fn("DataErasure.endPhotos")(function* endPhotos() {
+        const ctx = yield* ActionCtx;
+        const { runMutation } = yield* MutationRunner;
+        const { runQuery } = yield* QueryRunner;
+        const provider = componentProvider(yield* storageSetup);
+        for (const photo of yield* runQuery(refs.internal.dataErasure.duePhotos, {})) {
+            const { key } = photo;
+            const stored = yield* Effect.tryPromise(() =>
+                ctx.runAction(components.storage.objects.confirmUpload, { key, provider })
+            ).pipe(Effect.option);
+            const released = yield* runMutation(refs.internal.dataErasure.dropPhoto, photo);
+            if (released && Option.isSome(stored) && stored.value.kind === "missing") {
+                yield* runMutation(refs.internal.dataErasure.forgetPhoto, { key });
+            }
         }
         return null;
     }, Effect.orDie)
@@ -566,13 +754,20 @@ const heldServices = FunctionImpl.make(
                 banks.push(bank);
             }
         }
-        return { banks, notionTokens: job.notionTokens };
+        return { attempts: job.attempts, banks, notionTokens: job.notionTokens };
     }, Effect.orDie)
 );
 
+/**
+ * A server set up with the wrong secret opens nothing either, and that is put right long before the last try, a week
+ * later. What still does not open by then opens for nobody.
+ */
+const isUnreadable = (attempts: number) => attempts > RETRY_AFTER.length + 7;
+
 const endBank = Effect.fn("DataErasure.endBank")(function* endBank(
     bank: Job["banks"][number],
-    clients: Effect.Success<ReturnType<typeof configuredClients>>
+    clients: Effect.Success<ReturnType<typeof configuredClients>>,
+    attempts: number
 ) {
     const provider = clients.find(({ name }) => name === bank.provider)?.client;
     if (provider === undefined) {
@@ -583,9 +778,8 @@ const endBank = Effect.fn("DataErasure.endBank")(function* endBank(
     if (grant !== null) {
         const opened = yield* tryOpenGrant(yield* ActionCtx, grant);
         if (Option.isNone(opened)) {
-            // It opens for nobody any more, so no retry can do better.
             yield* Console.error(`[erase] cannot open the ${bank.provider} grant for ${bank.accountId}`);
-            return true;
+            return isUnreadable(attempts);
         }
         grant = opened.value;
     }
@@ -600,7 +794,7 @@ const endBank = Effect.fn("DataErasure.endBank")(function* endBank(
     );
 });
 
-const endNotion = Effect.fn("DataErasure.endNotion")(function* endNotion(sealed: string) {
+const endNotion = Effect.fn("DataErasure.endNotion")(function* endNotion(sealed: string, attempts: number) {
     const ctx = yield* ActionCtx;
     const config = yield* notionConfig;
     if (Option.isNone(config)) {
@@ -610,7 +804,7 @@ const endNotion = Effect.fn("DataErasure.endNotion")(function* endNotion(sealed:
     const token = yield* Effect.tryPromise(() => decryptStoredToken(ctx, sealed)).pipe(Effect.option);
     if (Option.isNone(token)) {
         yield* Console.error("[erase] cannot open the Notion token");
-        return true;
+        return isUnreadable(attempts);
     }
     return yield* revokeToken(Redacted.make(token.value), config.value.clientId, config.value.clientSecret).pipe(
         Effect.as(true),
@@ -639,12 +833,12 @@ const endServices = FunctionImpl.make(
             const notionTokens: string[] = [];
             // One at a time, and each failure alone: a bank that is down must not keep Notion linked.
             for (const bank of held.banks) {
-                if (!(yield* endBank(bank, clients))) {
+                if (!(yield* endBank(bank, clients, held.attempts))) {
                     banks.push(bank);
                 }
             }
             for (const token of held.notionTokens) {
-                if (!(yield* endNotion(token))) {
+                if (!(yield* endNotion(token, held.attempts))) {
                     notionTokens.push(token);
                 }
             }
@@ -685,14 +879,16 @@ const resume = FunctionImpl.make(
         for (const job of overdue) {
             yield* advance(job, {});
         }
+        yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.dataErasure.endPhotos, {});
         return null;
     }, Effect.orDie)
 );
 
 export default GroupImpl.make(spec).pipe(
     Layer.provide(erase),
+    Layer.provide(emptied),
     Layer.provide(step),
-    Layer.provide(dropPhoto),
+    Layer.provide(Layer.mergeAll(dropPhoto, duePhotos, forgetPhoto, endPhotos)),
     Layer.provide(heldServices),
     Layer.provide(endServices),
     Layer.provide(keepServices),

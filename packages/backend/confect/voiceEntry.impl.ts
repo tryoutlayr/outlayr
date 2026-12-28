@@ -39,23 +39,20 @@ import { readSight } from "./lib/oriSight";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
+import { clearStreamCredits, deleteThreadBatch, forgetCaptures, MAX_STREAM_CREDITS } from "./lib/voiceThreads";
 import { chatHistory } from "./oriStores";
 import type { CaptureAttempt } from "./receiptScan.spec";
 import { isPro } from "./revenuecat";
 import {
     beginTurn,
     checkCaptureId,
-    clearStreamCredits,
     countsAsResult,
     reserveVoice,
     reclaimCredit,
-    deleteThreadBatch,
     ENDED_THREAD_GRACE_MS,
     failure,
-    forgetCaptures,
     listTurns,
     liveCredit,
-    MAX_STREAM_CREDITS,
     nextOrder,
     ModelOutput,
     ownsThread,

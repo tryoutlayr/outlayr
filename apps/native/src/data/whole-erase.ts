@@ -1,17 +1,17 @@
 import { isErasedSetting } from "@outlayr/money/erase";
-import { and, inArray, isNotNull, isNull } from "drizzle-orm";
+import { eq, isNotNull, isNull } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
-import { categories, profiles } from "@/db/schema";
+import { profiles } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import type { Language } from "@/i18n/languages";
 
 import { Meta } from "./app-meta-core";
 import { SYNCED_META_NAMES } from "./app-meta-registry";
-import { seedCategories, seededRows } from "./categories-core";
+import { seedCategories } from "./categories-core";
 import { forgetTraces, noteResidue } from "./erased-traces";
 import { photoFileName } from "./photo-store-core";
 import { tombstoneProfile } from "./profiles-core";
@@ -60,7 +60,9 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
                     }
                     yield* query(() => db.delete(rows));
                 }
-                yield* forgetTraces(db, yield* Clock.currentTimeMillis);
+                const now = yield* Clock.currentTimeMillis;
+                yield* forgetTraces(db, now);
+                yield* Meta.set(db, "wipedAt", now);
                 yield* Meta.remove(db, [
                     ...SYNCED_META_NAMES.filter(isErasedSetting),
                     "broughtAt",
@@ -77,51 +79,15 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
     yield* Effect.sync(() => invalidateAll(SYNCED_TABLES));
 });
 
-// Older than any edit, so a rename or a delete another device has yet to send wins over a row put back here.
-const OLDEST = new Date(0);
-
-/**
- * Puts back the starting categories an erase blanked, on whichever device sees them first: the one that erased may not
- * sync, or be the web. One the person deleted keeps its name, and stays deleted.
- */
-export const seedAfterErase = Effect.fn("WholeErase.seedAfter")(function* seedAfterErase(
-    db: Database,
-    language: Language
-) {
-    const seeds = seededRows(language, OLDEST);
-    const blanked = yield* query(() =>
-        db
-            .select({ id: categories.id })
-            .from(categories)
-            .where(
-                and(
-                    inArray(
-                        categories.id,
-                        seeds.map((seed) => seed.id)
-                    ),
-                    isNotNull(categories.deletedAt),
-                    isNull(categories.name),
-                    isNull(categories.preset)
-                )
-            )
-    );
-    if (blanked.length === 0) {
-        return;
-    }
-    const ids = blanked.map((row) => row.id);
-    yield* withForeignKeysOff(
-        db,
-        transaction(
-            db,
-            Effect.gen(function* putBack() {
-                yield* query(() => db.delete(categories).where(inArray(categories.id, ids)));
-                yield* query(() => db.insert(categories).values(seeds.filter((seed) => ids.includes(seed.id))));
-            }),
-            failed
-        )
-    );
-    yield* Effect.sync(() => invalidateAll(["categories"]));
-});
+const NO_LOOK = {
+    customColor: null,
+    emoji: null,
+    icon: null,
+    imageColor: null,
+    imageKey: null,
+    imageUri: null,
+    name: "",
+};
 
 /** Their ledgers go when the registry next opens or syncs. `kept` are the ones the server left, for being shared. */
 export const tombstoneProfiles = Effect.fn("WholeErase.tombstoneProfiles")(function* tombstoneProfiles(
@@ -138,6 +104,7 @@ export const tombstoneProfiles = Effect.fn("WholeErase.tombstoneProfiles")(funct
     for (const { dateCreated, id } of live) {
         if (!kept.includes(id) && (dateCreated?.getTime() ?? 0) <= askedAt) {
             yield* tombstoneProfile(registry, id);
+            yield* query(() => registry.update(profiles).set(NO_LOOK).where(eq(profiles.id, id)));
         }
     }
 });

@@ -98,7 +98,7 @@ const checkPhotoQuota = Effect.fn("Photos.checkPhotoQuota")(function* checkPhoto
         .table(photoSizesTable)
         .index("by_user", (q) => q.eq("userId", userId))
         .collect();
-    const used = stored.reduce((total, row) => total + row.bytes, 0);
+    const used = stored.reduce((total, row) => total + (row.goneBy === undefined ? row.bytes : 0), 0);
     if (used >= limit || (bytes !== undefined && used + bytes > limit)) {
         return yield* new PhotoQuotaExceeded({ limit, used });
     }
@@ -118,6 +118,8 @@ const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* reserveU
     const writer = yield* DatabaseWriter;
     const existing = yield* photoSizeOf(key);
     if (existing) {
+        // An erase let go of the photo that had this name, and this one is new.
+        yield* writer.table(photoSizesTable).patch(existing._id, { goneBy: undefined });
         return;
     }
     const unweighed = yield* reader

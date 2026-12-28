@@ -327,25 +327,42 @@ The phone drops its rows and seeds the default categories. The server does the r
 - **The moment is the server's.** The phone keeps when it was asked, on its own clock, and
   turns it into the server's time when it gets through. The mutation records it in
   `syncState.erasedAt` first and erases in pages after, so nothing comes back meanwhile.
+- **What it covers is fixed at that moment.** `erasedThrough` is the `seq` the ledger had, and
+  `erasedClocks` how far each device's clock was off. Later pushes move neither, so a row
+  stored since the erase is never taken, however old its stamps look.
 - **A row's age is the server's too.** Each push carries `sentAt`, and `now - sentAt` is how
-  far that clock is off. A row is old when its later stamp plus that is before the moment, or
-  when the server already had it. An old row that arrives late gets a blank tombstone, never
-  silence, so its device drops it. A tie, or a clock nobody measured, keeps the row.
+  far that clock is off. An old row that arrives late gets a blank tombstone, never silence, so
+  its device drops it. A tie, or a clock nobody measured, keeps the row.
+- **Every push is weighed against what the erase leaves.** A stored row the pages have not
+  reached yet is blanked first, by the push itself. One rule then covers both orders.
 - **An old row can be there on purpose.** A guest's ledger or a backup is older than the erase
   and must get in. The phone says so with `broughtAt`. A build that can't is known by its
-  device: only one in `syncState.erasedDevices` had rows in what was erased.
-- **Default categories share their ids across devices.** One with a `dateCreated` past the
-  moment lifts the blank tombstone, and the server keeps the `restoredAt` that phones have no
-  column for. So does one nobody edited, which goes up as `updatedAt` 0. Any phone that sees a
-  default blanked puts it back that way (`seedAfterErase`): the one that erased may not sync.
-  A deleted category keeps its name, which is how the two are told apart.
+  device: only one in `syncState.erasedDevices` had rows in what was erased. Ids no other
+  install can have tell too, so shared ones (default categories, settings, a month's plan)
+  don't.
+- **A schedule must not go on from an erased entry.** A phone that has not heard charges it as
+  a new entry, under a new id. `madeFrom` finds the entry it came from in the same push, since
+  the id is derived from it, and refuses both. A push cut between the two (500 rows) lets the
+  charge in.
+- **The server leaves the default categories live** (`putBackStarters`), under the names the
+  phone sent. They share their ids across devices, so a `dateCreated` past the moment is what
+  tells a new one from the erased one.
+- **A capture counts from when it was made.** Filed after the erase, it is written with the
+  time of the capture. The phone that erased, or has heard, drops it before it is filed.
 - **Settings are erased unless listed** (`KEPT_SETTINGS`). The web keeps rules, paused charges
   and merchant names in settings no phone declares.
 - **A tombstone sent back is ignored.** Builds before this one stamp a currency on erased rows
   and push them all; answering each with a new tombstone would never end.
 - **Pulls wait.** `cloud-sync.ts` refuses to pull while this phone still owes an erase, or the
-  old rows would come down again.
-- **Profiles that are or were shared are left out** by the server, whatever a phone sends.
+  old rows would come down again. A page already on its way is dropped in the transaction that
+  would write it (`unlessWiped`).
+- **An owed erase belongs to who asked.** The request names them and the server refuses anyone
+  else. The answer can still find someone else's ledger open, so the phone looks again
+  before it takes profiles.
+- **The phone waits with a query** (`emptied`), and asks once. Repeating the mutation made it
+  lose to the server's own pages, which rewrite the job it reads, and closed the socket.
+- **Profiles that are or were shared are left out** by the server, whatever a phone sends. One
+  that is being erased can't be shared until it is gone.
 
 Deploy the backend before any app that sends `sentAt`: an older one refuses the argument.
 

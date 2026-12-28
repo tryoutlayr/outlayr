@@ -17,14 +17,12 @@ export interface ProfileIdentity {
 type ProfileRow = Extract<PushRow, { table: "profiles" }>;
 
 const pushProfileRow = async (row: ProfileRow) => {
-    const args = { deviceId: webDeviceId(), rows: [row], sentAt: Date.now() };
-    const pushed = await convexClient().mutation(api.sync.pushV2, args);
+    const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), rows: [row] });
     recordSuperseded(answerOrThrow(pushed).superseded ?? 0);
 };
 
 const pushProfileRows = async (profileId: string, rows: PushRow[]) => {
-    const args = { deviceId: webDeviceId(), profileId, rows, sentAt: Date.now() };
-    const pushed = await convexClient().mutation(api.sync.pushV2, args);
+    const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), profileId, rows });
     recordSuperseded(answerOrThrow(pushed).superseded ?? 0);
 };
 

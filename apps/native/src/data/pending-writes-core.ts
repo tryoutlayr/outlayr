@@ -36,6 +36,7 @@ import type { SpendDb } from "./budget-spent";
 import { tombstone } from "./deletion-plan";
 import { queueEnrichment } from "./enrichment-queue-core";
 import { captureEntrySaved, usualCardFee } from "./entry-filed-core";
+import { emptiedAt } from "./erased-traces";
 import { inboundEntryId } from "./inbound-entry-id";
 import { readPlans } from "./installments-core";
 import { ledgerZoneOf } from "./ledger-zone";
@@ -533,11 +534,16 @@ const settleOccurrence = Effect.fn("PendingWrites.settleOccurrence")(function* s
 
 type Filed = Extract<PendingWriteDecision, { kind: "file" | "merge" | "settle" }>;
 
+/** Null for one from the server, whose date is the purchase's and can be days before it was sent. */
+const capturedAt = (write: PendingWrite) => (inboundEntryId(write.id) === null ? write.date : null);
+
 const createEntry = Effect.fn("PendingWrites.createEntry")(function* createEntry(
     db: Database,
     write: PendingWrite,
-    { account, autolog, categoryId, currency, logoCandidate, lookup, note }: Extract<Filed, { kind: "file" }>
+    { account, autolog, categoryId, currency, logoCandidate, lookup, note }: Extract<Filed, { kind: "file" }>,
+    now: Date
 ) {
+    const captured = capturedAt(write);
     const fee = yield* attemptSync("read", () =>
         usualCardFee(db, { account, categoryId, currency, income: write.income, merchant: note })
     );
@@ -554,7 +560,12 @@ const createEntry = Effect.fn("PendingWrites.createEntry")(function* createEntry
             income: write.income,
             note,
         },
-        { id: write.captureId ?? inboundEntryId(write.id) ?? undefined, logoCandidate }
+        {
+            id: write.captureId ?? inboundEntryId(write.id) ?? undefined,
+            logoCandidate,
+            writtenAt:
+                captured === null ? undefined : DateTime.toDate(DateTime.makeUnsafe(Math.min(captured, now.getTime()))),
+        }
     );
     if (lookup) {
         yield* queueEnrichment(db, id);
@@ -577,7 +588,7 @@ const filedRow = Effect.fn("PendingWrites.filedRow")(function* filedRow(
     if (decision.kind === "settle") {
         return yield* settleOccurrence(db, write, decision.occurrence, now);
     }
-    return yield* createEntry(db, write, decision);
+    return yield* createEntry(db, write, decision, now);
 });
 
 const fileDecision = Effect.fn("PendingWrites.fileDecision")(function* fileDecision(
@@ -741,7 +752,7 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
     // Exactly-once depends on this pending write seeing the ledger row the previous one's SQLite transaction
     // committed, so they must land one at a time.
     for (const queued of jobs) {
-        if (isDismissedPurchase(queued)) {
+        if (isDismissedPurchase(queued) || (capturedAt(queued) ?? Infinity) < (yield* emptiedAt(db))) {
             continue;
         }
         const { amountText, debt, write } = readQueued(queued, reads);

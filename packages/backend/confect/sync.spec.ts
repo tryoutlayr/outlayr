@@ -62,12 +62,12 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             name: "push",
             args: () => ({
                 /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
-                broughtAt: Schema.optional(Schema.Number),
+                broughtAt: Schema.optional(Schema.Finite),
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
                 /** The device's clock, for how far it is from the server's. Installed builds leave it out. */
-                sentAt: Schema.optional(Schema.Number),
+                sentAt: Schema.optional(Schema.Finite),
             }),
             returns: () => PushResult,
         })
@@ -78,12 +78,12 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             name: "pushV2",
             args: () => ({
                 /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
-                broughtAt: Schema.optional(Schema.Number),
+                broughtAt: Schema.optional(Schema.Finite),
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
                 /** The device's clock, for how far it is from the server's. Installed builds leave it out. */
-                sentAt: Schema.optional(Schema.Number),
+                sentAt: Schema.optional(Schema.Finite),
             }),
             returns: () => Schema.NullOr(PushResult),
         })

@@ -94,6 +94,8 @@ export default GroupSpec.make()
                 before: Schema.Number,
                 /** Only the chats of this guest, who asked and then signed in to the account that calls. */
                 guestId: Schema.optional(ClientId),
+                /** Who asked. Anyone else is refused. */
+                userId: Schema.String,
             }),
             name: "removeAll",
             returns: () => Schema.Boolean,

@@ -16,8 +16,12 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  */
 export default {
 ["erase"]: RegisteredConvexFunction.register({ ...definitions["erase"], handler: forward(definitions["erase"].handler) }),
+["emptied"]: RegisteredConvexFunction.register({ ...definitions["emptied"], handler: forward(definitions["emptied"].handler) }),
 ["step"]: RegisteredConvexFunction.register({ ...definitions["step"], handler: forward(definitions["step"].handler) }),
 ["dropPhoto"]: RegisteredConvexFunction.register({ ...definitions["dropPhoto"], handler: forward(definitions["dropPhoto"].handler) }),
+["duePhotos"]: RegisteredConvexFunction.register({ ...definitions["duePhotos"], handler: forward(definitions["duePhotos"].handler) }),
+["forgetPhoto"]: RegisteredConvexFunction.register({ ...definitions["forgetPhoto"], handler: forward(definitions["forgetPhoto"].handler) }),
+["endPhotos"]: RegisteredConvexFunction.register({ ...definitions["endPhotos"], handler: forward(definitions["endPhotos"].handler) }),
 ["heldServices"]: RegisteredConvexFunction.register({ ...definitions["heldServices"], handler: forward(definitions["heldServices"].handler) }),
 ["endServices"]: RegisteredConvexFunction.register({ ...definitions["endServices"], handler: forward(definitions["endServices"].handler) }),
 ["keepServices"]: RegisteredConvexFunction.register({ ...definitions["keepServices"], handler: forward(definitions["keepServices"].handler) }),

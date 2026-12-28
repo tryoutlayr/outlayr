@@ -1,10 +1,13 @@
-import { SEEDED_CATEGORY_NAMES, seededCategoryId } from "@outlayr/money/category-rules";
+import { SEEDED_CATEGORY_NAMES, seededCategoryId, SUGGESTED_CATEGORY_PRESETS } from "@outlayr/money/category-rules";
 import { ERASED_BY, ERASED_DATE, isErasedSetting } from "@outlayr/money/erase";
+import { occurrenceId } from "@outlayr/money/occurrence";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import type { Docs } from "../_generated/docs";
 import { DatabaseReader, DatabaseWriter } from "../_generated/services";
+import categoriesTable from "../_generated/tables/categories";
+import dataErasuresTable from "../_generated/tables/dataErasures";
 import profileInvitesTable from "../_generated/tables/profileInvites";
 import profileMembersTable from "../_generated/tables/profileMembers";
 import syncStateTable from "../_generated/tables/syncState";
@@ -243,72 +246,182 @@ export const everShared = Effect.fn("LedgerErasure.everShared")(function* everSh
     return Option.isSome(claimed);
 });
 
+/** Until its rows are gone, a profile no one ever shared must stay that way, or the erase would take a friend's too. */
+export const isBeingErased = Effect.fn("LedgerErasure.isBeingErased")(function* isBeingErased(
+    ownerId: string,
+    profileId: string
+) {
+    const job = yield* (yield* DatabaseReader)
+        .table(dataErasuresTable)
+        .index("by_userId", (q) => q.eq("userId", ownerId))
+        .first();
+    const isUnderWay = Option.exists(job, ({ stage }) => stage === "access" || stage === "ledgers");
+    return isUnderWay && !(yield* everShared(profileId));
+});
+
 interface Stamps {
     readonly restoredAt?: number | null | undefined;
     readonly updatedAt: number;
 }
 
+/** What a ledger held when it was erased: every row under `through`, aged by the clocks its devices had by then. */
+export interface Erasure {
+    readonly at: number;
+    readonly clocks: Clocks | undefined;
+    readonly through: number;
+}
+
+export const erasureOf = (state: Docs["syncState"]): Erasure | null =>
+    state.erasedAt === undefined
+        ? null
+        : { at: state.erasedAt, clocks: state.erasedClocks, through: state.erasedThrough ?? 0 };
+
 // `skew` turns a device's clock into the server's: a phone an hour behind must not lose what it wrote after the erase.
 const writtenBefore = (at: number, row: Stamps, skew: number) =>
     Math.max(row.updatedAt, row.restoredAt ?? 0) + skew < at;
 
+const restoredSince = (at: number, row: Pick<Stamps, "restoredAt">, skew: number) => (row.restoredAt ?? 0) + skew >= at;
+
 /** Every install gives a default category the same id, so one seeded since the erase takes over the erased row. */
 const seededSince = (at: number, dateCreated: number | null, skew: number) => (dateCreated ?? 0) + skew >= at;
 
-const startingCategories: ReadonlySet<string> = new Set(
-    (["expense", "income"] as const).flatMap((kind) =>
-        SEEDED_CATEGORY_NAMES[kind].map((name) => seededCategoryId(name, kind === "income"))
-    )
+const STARTERS = (["expense", "income"] as const).flatMap((kind) =>
+    SEEDED_CATEGORY_NAMES[kind].map((name, sortOrder) => {
+        const income = kind === "income";
+        const look = SUGGESTED_CATEGORY_PRESETS[kind].find((preset) => preset.name === name);
+        return {
+            fields: {
+                color: look?.color ?? null,
+                customName: false,
+                emoji: null,
+                icon: look?.icon ?? null,
+                income,
+                parentId: null,
+                preset: name,
+                sortOrder,
+            },
+            id: seededCategoryId(name, income),
+        };
+    })
 );
+
+const starterIds: ReadonlySet<string> = new Set(STARTERS.map(({ id }) => id));
 
 /** One nobody edited, which devices send as the oldest version. No erase covers it: it says nothing of the person. */
 const isUntouchedStarter = (row: PushRow) =>
-    row.table === "categories" && row.updatedAt === 0 && row.deletedAt === null && startingCategories.has(row.localId);
+    row.table === "categories" && row.updatedAt === 0 && row.deletedAt === null && starterIds.has(row.localId);
 
-/** Also a row the erase covered and someone edited later, unless they brought it back on purpose. */
-export function predates(at: number, row: SyncedDoc, skew: number): boolean {
-    if ("key" in row) {
-        return isErasedSetting(row.key) && row.value !== null && writtenBefore(at, row, skew);
-    }
-    const broughtBack =
-        (row.restoredAt ?? 0) + skew >= at || ("parentId" in row && seededSince(at, row.dateCreated, skew));
-    return writtenBefore(at, row, skew) || (row._creationTime < at && !broughtBack);
-}
+const isErased = (row: SyncedDoc) => row.deviceId === ERASED_BY;
 
-export const isBlank = (row: SyncedDoc) => "deletedAt" in row && row.deletedAt !== null && row.deviceId === ERASED_BY;
+export const isBlank = (row: SyncedDoc) =>
+    isErased(row) && ("key" in row ? row.value === null : "deletedAt" in row && row.deletedAt !== null);
 
 /**
- * Whether a pushed row was there when the person erased, however late it arrives. One the server still holds live is
- * left to the erase, which has not reached it yet and blanks it with whatever was written since.
+ * Whether a stored row is one the erase still has to take: also one it covered and someone edited later, unless they
+ * brought it back on purpose. A row stored since then was let in by the push, whatever its age.
  */
-export function refusedByErasure(erasedAt: number, row: PushRow, existing: SyncedDoc | null, skew: number): boolean {
-    if (!writtenBefore(erasedAt, row, skew) || isUntouchedStarter(row)) {
+export function isOwed({ at, clocks, through }: Erasure, row: SyncedDoc): boolean {
+    if (isErased(row)) {
         return false;
     }
-    if (row.table === "appMeta") {
-        return isErasedSetting(row.localId);
+    const skew = skewOf(clocks, row.deviceId);
+    const isOld = row.seq < through && writtenBefore(at, row, skew);
+    if ("key" in row) {
+        return isOld && row.value !== null && isErasedSetting(row.key);
     }
-    return existing === null || ("deletedAt" in existing && existing.deletedAt !== null);
+    const broughtBack = restoredSince(at, row, skew) || ("parentId" in row && seededSince(at, row.dateCreated, skew));
+    return isOld || (row._creationTime < at && !broughtBack);
 }
 
+interface Pushed {
+    /** Here on purpose, by adopting a ledger or restoring a backup. */
+    readonly brought: boolean;
+    readonly skew: number;
+}
+
+const startedSince = (at: number, existing: SyncedDoc | null) =>
+    existing !== null && "parentId" in existing && (existing.dateCreated ?? 0) >= at ? existing.dateCreated : null;
+
+/** Whether a category is one the erase left, or one a device seeded since, and not a copy of the old one. */
+const isNewStarter = (at: number, row: PushRow, existing: SyncedDoc | null, skew: number) =>
+    row.table === "categories" &&
+    (isUntouchedStarter(row) ||
+        seededSince(at, row.fields.dateCreated, skew) ||
+        (row.fields.dateCreated !== null && row.fields.dateCreated === startedSince(at, existing)));
+
+/** Whether a pushed row is, or edits, something the person erased. `existing` is what the erase left of it. */
+export function refusedByErasure(
+    at: number,
+    row: PushRow,
+    existing: SyncedDoc | null,
+    { brought, skew }: Pushed
+): boolean {
+    if (brought || isNewStarter(at, row, existing, skew)) {
+        return false;
+    }
+    if (writtenBefore(at, row, skew)) {
+        return row.table !== "appMeta" || isErasedSetting(row.localId);
+    }
+    // A setting and a month's plan are written whole, so one written since holds nothing of the old one.
+    const isWhole = row.table === "appMeta" || row.table === "budgetPlans";
+    const tookItsPlace = existing !== null && (isErased(existing) || startedSince(at, existing) !== null);
+    return !isWhole && tookItsPlace && !restoredSince(at, row, skew);
+}
+
+/** A copy of what was erased is always older than what is in its place, which is one tick past the last version. */
+const copiesErased = (row: PushRow, existing: SyncedDoc | null) =>
+    existing !== null &&
+    isErased(existing) &&
+    // The ledger of someone who never saw this one has the starting categories too.
+    (!starterIds.has(row.localId) || row.updatedAt < existing.updatedAt);
+
 /**
- * Whether an old row is here on purpose, not left over from what was erased. An install that can't say it brought a
- * ledger is known by the device: one that wrote nothing the erase took has its own.
+ * Whether an old row is here on purpose, not left over from what was erased. An older build can't say it brought a
+ * ledger, so the row and the device tell: no copy of an erased row, from a phone that wrote nothing the erase took.
  */
 export function broughtSince(
-    erasedAt: number,
+    at: number,
     {
         broughtAt,
         deviceId,
         sentAt,
     }: { readonly broughtAt?: number; readonly deviceId: string; readonly sentAt?: number },
-    { erasedDevices, skew }: { readonly erasedDevices: readonly string[] | undefined; readonly skew: number }
+    { erasedDevices, skew }: { readonly erasedDevices: readonly string[] | undefined; readonly skew: number },
+    row: PushRow,
+    existing: SyncedDoc | null
 ): boolean {
     if (sentAt === undefined) {
-        return erasedDevices?.includes(deviceId) !== true;
+        const isBrowser = deviceId.startsWith("web-");
+        return !isBrowser && erasedDevices?.includes(deviceId) !== true && !copiesErased(row, existing);
     }
-    return broughtAt !== undefined && broughtAt + skew >= erasedAt;
+    return broughtAt !== undefined && broughtAt + skew >= at;
 }
+
+/**
+ * The entry a new one was made from: the charge before it in its schedule, or the purchase a card fee is for. A device
+ * moves a schedule on after its charges, so the charge before is in the same push.
+ */
+export const madeFrom = (row: PushRow, pushed: readonly PushRow[]): PushRow | null => {
+    if (row.table !== "transactions") {
+        return null;
+    }
+    const { date, feeForId, onceRecurring } = row.fields;
+    if (feeForId != null) {
+        return (
+            pushed.find((other) => other.table === row.table && other.localId === feeForId) ?? {
+                ...row,
+                localId: feeForId,
+            }
+        );
+    }
+    const day = new Date(date);
+    const isBefore = (other: PushRow) =>
+        other.table === "transactions" &&
+        other.fields.onceRecurring &&
+        other.fields.date < date &&
+        occurrenceId(other.localId, day) === row.localId;
+    return onceRecurring ? (pushed.find(isBefore) ?? null) : null;
+};
 
 /** A device sending back the very tombstone it was given. Older builds do, after filling in a missing currency. */
 export const echoesBlank = (row: PushRow, existing: SyncedDoc | null) =>
@@ -322,43 +435,49 @@ export const echoesBlank = (row: PushRow, existing: SyncedDoc | null) =>
  * Phones have no `restoredAt` on some tables, categories among them, so the server keeps it for them. Without it a
  * default category or a backup's row could never leave its tombstone, and a later edit of it would lose to it.
  */
-export function withRestoredAt<Row extends PushRow>(
-    erasedAt: number,
-    row: Row,
+export function overErased(
+    row: PushRow,
     existing: SyncedDoc | null,
-    from: { readonly brought: boolean; readonly now: number; readonly skew: number }
-): Row {
-    if (row.table === "appMeta" || row.deletedAt !== null) {
-        return row;
-    }
-    const restoredAt = row.restoredAt ?? 0;
+    { at, now }: { readonly at: number; readonly now: number }
+): PushRow {
     if (existing === null) {
-        // An erase still going through the ledger would take it for one of the old ones.
-        const isOld = (from.brought || isUntouchedStarter(row)) && writtenBefore(erasedAt, row, from.skew);
-        return isOld ? { ...row, restoredAt: Math.max(restoredAt, from.now) } : row;
-    }
-    if (!("deletedAt" in existing)) {
         return row;
     }
-    if (existing.deletedAt === null) {
-        return { ...row, restoredAt: Math.max(restoredAt, existing.restoredAt ?? 0) || null };
+    // What the erase left loses to anything the person does since, whatever clock they do it by.
+    const updatedAt = isErased(existing) ? Math.max(row.updatedAt, existing.updatedAt + 1) : row.updatedAt;
+    if (row.table === "appMeta" || !("deletedAt" in existing)) {
+        return { ...row, updatedAt };
     }
-    const seeded =
-        isUntouchedStarter(row) ||
-        (row.table === "categories" && seededSince(erasedAt, row.fields.dateCreated, from.skew));
-    const lifts = isBlank(existing) && (from.brought || seeded || restoredAt + from.skew >= erasedAt);
-    return lifts ? { ...row, restoredAt: Math.max(restoredAt, from.now, era(existing) + 1) } : row;
+    const kept = Math.max(row.restoredAt ?? 0, existing.restoredAt ?? 0) || null;
+    if (!isErased(existing)) {
+        return existing.deletedAt === null ? { ...row, restoredAt: kept } : row;
+    }
+    const since = era(existing) + 1;
+    const stamps =
+        row.deletedAt === null
+            ? { deletedAt: null, restoredAt: Math.max(kept ?? 0, isBlank(existing) ? now : 0, since) }
+            : { deletedAt: Math.max(row.deletedAt, since), restoredAt: since };
+    if (row.table === "categories") {
+        const dateCreated = Math.max(row.fields.dateCreated ?? 0, at);
+        return { ...row, ...stamps, fields: { ...row.fields, dateCreated }, updatedAt };
+    }
+    return { ...row, ...stamps, updatedAt };
+}
+
+interface Stamp {
+    readonly at: number;
+    readonly seq: number;
 }
 
 /** Leaves a tombstone with nothing in it, which every device takes over its own copy. */
 export const blankRow = Effect.fn("LedgerErasure.blankRow")(function* blankRow(
     table: SyncedTable,
     existing: SyncedDoc,
-    stamp: { readonly now: number; readonly seq: number }
+    { at, seq }: Stamp
 ) {
     const rows = yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table]);
     // One tick later, not now: a phone with a slow clock must still be able to write over a setting.
-    const written = { deviceId: ERASED_BY, seq: stamp.seq, updatedAt: existing.updatedAt + 1 };
+    const written = { deviceId: ERASED_BY, seq, updatedAt: existing.updatedAt + 1 };
     if (table === "appMeta") {
         yield* rows.patch(existing._id, { ...written, value: null });
         return;
@@ -367,23 +486,79 @@ export const blankRow = Effect.fn("LedgerErasure.blankRow")(function* blankRow(
         ...BLANK[table],
         ...(table === "transactions" && { imageUri: null }),
         ...written,
-        deletedAt: Math.max(stamp.now, "deletedAt" in existing ? era(existing) : 0),
+        // The moment of the erase, however late it gets here, so what a person deletes since comes after it.
+        deletedAt: Math.max(at, "deletedAt" in existing ? era(existing) : 0),
         restoredAt: null,
     });
 });
 
-/** The same tombstone in place of a pushed row. Its stamps beat the copy the device still holds. */
-export function blankPush(row: PushRow, existing: SyncedDoc | null, now: number): PushRow {
-    const updatedAt = Math.max(row.updatedAt, existing?.updatedAt ?? 0) + 1;
+/** The same tombstone for a pushed row the server never had. Its stamps beat the copy the device still holds. */
+export function blankPush(row: PushRow, at: number): PushRow {
+    const updatedAt = row.updatedAt + 1;
     if (row.table === "appMeta") {
         return { ...row, fields: { value: null }, updatedAt };
     }
     // SAFETY: `BLANK` holds values of the same table's own fields.
     return {
         ...row,
-        deletedAt: Math.max(now, era(row), existing !== null && "deletedAt" in existing ? era(existing) : 0),
+        deletedAt: Math.max(at, era(row)),
         fields: { ...row.fields, ...BLANK[row.table] },
         restoredAt: null,
         updatedAt,
     } as PushRow;
 }
+
+/** Sends a device what the server has in place of the row it pushed, as the later version of the two. */
+export const outrank = Effect.fn("LedgerErasure.outrank")(function* outrank(
+    existing: SyncedDoc,
+    row: PushRow,
+    seq: number
+) {
+    const stamps = { seq, updatedAt: Math.max(existing.updatedAt, row.updatedAt + 1) };
+    const rows = yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[row.table]);
+    if (row.table === "appMeta" || !("deletedAt" in existing) || era(row) < era(existing) || era(row) === 0) {
+        yield* rows.patch(existing._id, stamps);
+        return;
+    }
+    yield* rows.patch(existing._id, {
+        ...stamps,
+        ...(existing.deletedAt === null ? { restoredAt: era(row) + 1 } : { deletedAt: era(row) }),
+    });
+});
+
+/**
+ * Leaves the starting categories as a new account has them, so an erase needs no device to put them back. One the
+ * person already changed or deleted since stays theirs. Answers the next `seq`.
+ */
+export const putBackStarters = Effect.fn("LedgerErasure.putBackStarters")(function* putBackStarters(
+    userId: string,
+    { at, seq }: Stamp,
+    names: ReadonlyMap<string, string>
+) {
+    const reader = yield* DatabaseReader;
+    const table = (yield* DatabaseWriter).table(categoriesTable);
+    let nextSeq = seq;
+    for (const { fields, id } of STARTERS) {
+        const existing = yield* reader
+            .table(categoriesTable)
+            .get("by_user_and_localId", userId, id)
+            .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+        if (existing !== null && !isBlank(existing)) {
+            continue;
+        }
+        const starter = {
+            ...fields,
+            // As late as the erase, which tells an edit of this one from an edit of the one that was erased.
+            dateCreated: at,
+            deletedAt: null,
+            deviceId: ERASED_BY,
+            name: names.get(id) ?? fields.preset,
+            seq: nextSeq,
+        };
+        yield* existing === null
+            ? table.insert({ ...starter, localId: id, restoredAt: null, updatedAt: 0, userId })
+            : table.patch(existing._id, { ...starter, restoredAt: era(existing) + 1 });
+        nextSeq += 1;
+    }
+    return nextSeq;
+});

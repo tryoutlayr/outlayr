@@ -64,7 +64,6 @@ export const seqCounter = Effect.fn("Sync.seqCounter")(function* seqCounter(user
         }),
         cells: state?.cells,
         clocks: state?.clocks,
-        erasedAt: state?.erasedAt,
         erasedDevices: state?.erasedDevices,
         nextSeq,
     };

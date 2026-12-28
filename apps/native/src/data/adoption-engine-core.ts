@@ -8,6 +8,7 @@ import { oriOutcomes } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 
 import { Meta } from "./app-meta-core";
+import { unlessWiped } from "./erased-traces";
 import { refreshLogoCandidate } from "./logo-backfill-state";
 import { PULL_PAGE_LIMIT, PUSH_BATCH_LIMIT, withForeignKeysOff, writePulledRows } from "./sync-engine-core";
 import type { LocalValue, PulledRow, PullFn, PushFn, WireRow } from "./sync-engine-core";
@@ -98,6 +99,7 @@ const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: 
 // write leaves the phone as it was.
 export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFromAccount")(
     function* replaceLocalFromAccount(db: Database, pull: PullFn, now: Date = new Date()) {
+        const check = yield* unlessWiped(db);
         const rows = [...(yield* readAccountLog(pull)).values()];
         const cursor = rows.reduce((last, row) => Math.max(last, row.seq), 0);
 
@@ -106,6 +108,7 @@ export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFro
             transaction(
                 db,
                 Effect.gen(function* replace() {
+                    yield* check;
                     // `transaction` holds one SQLite connection, so the wipe's statements are issued on it one at a
                     // time.
                     for (const table of SYNCED_TABLES) {

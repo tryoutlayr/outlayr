@@ -37,6 +37,7 @@ const STORED_TODAY = {
     broughtAt: ["1762650000000"],
     eraseResidue: [JSON.stringify(["photo.jpg"]), "[]"],
     erasedSeen: ["0", "1762650000000"],
+    wipedAt: ["0", "1762650000000"],
     autologWaiting: [
         JSON.stringify([
             {

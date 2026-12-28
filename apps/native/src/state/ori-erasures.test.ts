@@ -85,12 +85,13 @@ describe("erasing the chats with Ori", () => {
         mockSession.online = true;
         await run(settleErasures(db));
 
-        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: undefined }]]);
+        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: undefined, userId: "ana" }]]);
         expect(kept(db)).toStrictEqual(["new"]);
         await expect(waiting()).resolves.toStrictEqual([]);
     });
 
     it("keeps what says a change was saved until the server has no chat left, and asks for the same moment", async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout"] });
         const db = transactionalDatabase();
         await save(db, "old");
         await run(askErasure(ANA));
@@ -105,6 +106,39 @@ describe("erasing the chats with Ori", () => {
         await run(settleErasures(db));
         expect(new Set(mockRemoveAll.mock.calls.map(([{ before }]) => before))).toStrictEqual(new Set([NOW + SKEW]));
         expect(kept(db)).toStrictEqual([]);
+        // The retry of the first one, which finds nothing left to do.
+        await vi.runAllTimersAsync();
+    });
+
+    it("asks again by itself while the server fails, waiting longer each time", async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout"] });
+        const db = transactionalDatabase();
+        await run(askErasure(ANA));
+        mockSession.online = true;
+        mockRemoveAll.mockImplementation(() => {
+            throw new Error("server down");
+        });
+        const first = run(settleErasures(db));
+        await vi.advanceTimersByTimeAsync(0);
+        await first;
+        for (let second = 0; second < 20; second += 1) {
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+        expect(mockRemoveAll).toHaveBeenCalledTimes(3);
+        mockRemoveAll.mockReturnValue(true);
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(new Set(mockRemoveAll.mock.calls.map(([{ before }]) => before))).toStrictEqual(new Set([NOW + SKEW]));
+        await expect(waiting()).resolves.toStrictEqual([]);
+    });
+
+    it("drops what Ori saved in Personal too when another profile is open", async () => {
+        const profile = transactionalDatabase();
+        await save(mockRegistry, "in Personal");
+        await save(profile, "in the profile");
+        await run(askErasure(ANA));
+        mockSession.online = true;
+        await run(settleErasures(profile));
+        expect([...kept(mockRegistry), ...kept(profile)]).toStrictEqual([]);
     });
 
     it("never erases the chats of someone else who signs in on this phone, and waits for who asked", async () => {
@@ -127,7 +161,7 @@ describe("erasing the chats with Ori", () => {
         Object.assign(mockSession, { guest: false, online: true, userId: "ana" });
         await run(settleOutcomes(db));
 
-        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: "guest-1" }]]);
+        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: "guest-1", userId: "ana" }]]);
     });
 
     it("leaves no unsent words to open an erased chat again, not even from the chat on screen", async () => {

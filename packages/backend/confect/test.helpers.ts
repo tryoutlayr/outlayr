@@ -52,6 +52,7 @@ interface SeedOptions {
     email?: string;
     guest?: boolean;
     name?: string;
+    sessionMs?: number;
 }
 
 const registeredInstances = new WeakSet<object>();
@@ -95,7 +96,7 @@ export async function seedAuthUser(t: AnyTestConvex, options?: SeedOptions): Pro
             input: {
                 data: {
                     createdAt: now,
-                    expiresAt: now + SESSION_TTL_MS,
+                    expiresAt: now + (options?.sessionMs ?? SESSION_TTL_MS),
                     token: `session-token-${uniqueSuffix}`,
                     updatedAt: now,
                     userId: user._id,

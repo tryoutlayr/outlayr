@@ -295,7 +295,7 @@ describe("Ori's saved chats", () => {
         vi.advanceTimersByTime(1000);
         await open(owner.request, "new");
 
-        const erase = () => owner.app.mutation(api.oriChats.removeAll, { before });
+        const erase = () => owner.app.mutation(api.oriChats.removeAll, { before, userId: owner.userId });
         await expect(erase()).resolves.toBeFalsy();
         await t.finishAllScheduledFunctions(vi.runAllTimers);
         await expect(erase()).resolves.toBeTruthy();

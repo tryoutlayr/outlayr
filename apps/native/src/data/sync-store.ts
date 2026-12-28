@@ -7,7 +7,6 @@ import { getCalendars } from "expo-localization";
 
 import type { Database } from "@/db/client";
 import type { SyncLimit } from "@/domain/sync-limit";
-import { runtimeLanguage } from "@/i18n/runtime";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
@@ -23,7 +22,6 @@ import type { SyncCoreError } from "./sync-engine-core";
 import { getSyncCursor, isSyncEnabled, outboxPendingCount, setSyncedAt } from "./sync-outbox-core";
 import type { SyncOutboxError } from "./sync-outbox-core";
 import { invalidateAll } from "./table-invalidation";
-import { seedAfterErase } from "./whole-erase";
 
 const SyncStage = Schema.Literals(["pass", "count", "cursor", "gate", "stamp", "signedOut"]);
 
@@ -90,10 +88,6 @@ export const make = Effect.gen(function* make() {
         yield* Effect.try({ catch: failedAt("pass"), try: () => invalidateAll(tables) });
         // An earlier page can advance the cursor before the owner's choice arrives. A local seed would win LWW.
         if (caughtUp) {
-            // Erasing everything takes whole profiles, so only Personal goes on.
-            if (activeProfileId() === undefined) {
-                yield* seedAfterErase(db, runtimeLanguage()).pipe(Effect.mapError(failedAt("pass")));
-            }
             yield* seedHomeTimeZone(db, () =>
                 activeLedgerIsJoined() ? null : (getCalendars()[0]?.timeZone ?? null)
             ).pipe(Effect.mapError(failedAt("pass")));

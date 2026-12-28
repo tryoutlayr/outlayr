@@ -45,6 +45,7 @@ import type { VoiceQuestion } from "./lib/voiceQuestion";
 import { normalizeGuide, normalizeOpen } from "./lib/voiceSetupSteps";
 import { StepOutput } from "./lib/voiceStep";
 import type { EntryStepOutput } from "./lib/voiceStep";
+import { MAX_STREAM_CREDITS } from "./lib/voiceThreads";
 import type { CaptureAttempt } from "./receiptScan.spec";
 import { isPro } from "./revenuecat";
 import spec from "./voiceEntry.spec";
@@ -68,9 +69,6 @@ export const CONTEXT_TURNS = 12;
 // The privacy backstop for a thread whose `endThread` never ran, measured from its last turn rather than its opening.
 export const THREAD_TTL_MS = 60 * 60 * 1000;
 export const ENDED_THREAD_GRACE_MS = TRANSCRIBE_TIMEOUT_MS + PARSE_TIMEOUT_MS + 5000;
-
-// Bound the number of unused stream credits one thread can hold.
-export const MAX_STREAM_CREDITS = 20;
 
 export const PROPOSE_DRAFT_TOOL = "proposeDraft";
 
@@ -701,21 +699,6 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     return { attempt, order, ...earlier, reuse: false, turnId };
 });
 
-export const clearStreamCredits = Effect.fn("VoiceEntry.clearStreamCredits")(function* clearStreamCredits(
-    db: MutationCtx["db"],
-    threadId: string
-) {
-    const credits = yield* Effect.promise(() =>
-        db
-            .query("voiceStreamCredits")
-            .withIndex("by_threadId", (q) => q.eq("threadId", threadId))
-            .take(MAX_STREAM_CREDITS)
-    );
-    for (const credit of credits) {
-        yield* Effect.promise(() => db.delete(credit._id));
-    }
-});
-
 /** One request reuses its capture for the stream, the words and a few retries. Past this it counts again. */
 const MAX_CAPTURE_REUSES = 6;
 
@@ -798,45 +781,6 @@ export const reserveVoice = Effect.fn("VoiceEntry.reserveVoice")(function* reser
     const { runMutation } = yield* MutationRunner;
     yield* checkCaptureId(attempt.captureId);
     yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { ...attempt, dictate }));
-});
-
-export const forgetCaptures = Effect.fn("VoiceEntry.forgetCaptures")(function* forgetCaptures(
-    db: MutationCtx["db"],
-    userId: string
-) {
-    const captures = yield* Effect.promise(() =>
-        db
-            .query("voiceCaptures")
-            .withIndex("by_userId_and_captureId", (q) => q.eq("userId", userId))
-            .take(DELETE_BATCH)
-    );
-    for (const capture of captures) {
-        yield* Effect.promise(() => db.delete(capture._id));
-    }
-    return captures.length < DELETE_BATCH;
-});
-
-export const DELETE_BATCH = 200;
-
-export const deleteThreadBatch = Effect.fn("VoiceEntry.deleteThreadBatch")(function* deleteThreadBatch(
-    db: MutationCtx["db"],
-    threadId: Id<"voiceThreads">
-) {
-    const turns = yield* Effect.promise(() =>
-        db
-            .query("voiceTurns")
-            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId))
-            .take(DELETE_BATCH)
-    );
-    for (const turn of turns) {
-        yield* Effect.promise(() => db.delete(turn._id));
-    }
-    if (turns.length === DELETE_BATCH) {
-        return false;
-    }
-    yield* Effect.promise(() => db.delete(threadId));
-    yield* clearStreamCredits(db, threadId);
-    return true;
 });
 
 export const TURNS_SHOWN = 40;

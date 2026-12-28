@@ -1,6 +1,7 @@
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { FunctionReference } from "convex/server";
 import { getFunctionName, makeFunctionReference } from "convex/server";
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -28,6 +29,8 @@ let mockPhone: Phone;
 let mockServer: ReturnType<typeof syncHarness>;
 let mockProfile: string | undefined;
 let mockCalls: string[] = [];
+/** Runs once, between the answer of the server to this call and the phone getting it. */
+let mockBeforeAnswer: { readonly call: string; readonly run: () => Promise<void> } | null = null;
 
 const mockUserId = () => mockPhone.account?.userId ?? mockPhone.guestId ?? null;
 const mockCall = (reference: FunctionReference<"mutation" | "query"> | string, args: Record<string, unknown>) =>
@@ -43,9 +46,15 @@ const mockCall = (reference: FunctionReference<"mutation" | "query"> | string, a
             return name === "oriChats:serverTime" ? Date.now() : true;
         }
         const as = authenticatedAs(mockServer, account);
-        return name.startsWith("sync:pullSince")
+        const answer: unknown = await (name.startsWith("sync:pullSince") || name === "dataErasure:emptied"
             ? as.query(makeFunctionReference<"query">(name), args)
-            : as.mutation(makeFunctionReference<"mutation">(name), args);
+            : as.mutation(makeFunctionReference<"mutation">(name), args));
+        if (mockBeforeAnswer?.call === name && answer !== null) {
+            const { run: between } = mockBeforeAnswer;
+            mockBeforeAnswer = null;
+            await between();
+        }
+        return answer;
     })();
 
 vi.mock("expo-notifications", () => ({}));
@@ -74,20 +83,23 @@ import { seedCategories } from "@/data/categories-core";
 import { clearResidue, EraseResidueError } from "@/data/erased-traces";
 import type { ResidueStores } from "@/data/erased-traces";
 import { completeAdoption } from "@/data/ledger-adoption";
+import { applyPendingWrites } from "@/data/pending-writes-core";
+import { backfillRecurring } from "@/data/recurrence-backfill";
 import { runSync } from "@/data/sync-engine-core";
 import { enqueueAllForSync, setSyncEnabled } from "@/data/sync-outbox-core";
-import { seedAfterErase } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
-import { accounts, categories, profiles, transactions } from "@/db/schema";
+import { accounts, categories, outbox, profiles, transactions } from "@/db/schema";
 import { transactionalDatabase } from "@/db/test-database";
+import { transaction } from "@/db/transaction";
 import { choiceActions } from "@/domain/ledger-adoption";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { syncTransport } from "@/lib/cloud-sync";
+import type { PendingWrite } from "@/lib/queue-file";
 import { appRuntime } from "@/lib/runtime";
 import { subscribeSyncNudge } from "@/lib/sync-nudge";
 
 import { api } from "../../../../packages/backend/convex/_generated/api";
-import { eraseEverythingCommand } from "./lifecycle-commands";
+import { eraseEverythingCommand, reconcileAdoption } from "./lifecycle-commands";
 import { settleErasures } from "./ori-erasures";
 
 const HOME = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
@@ -128,7 +140,6 @@ async function sync(phone: Phone) {
     mockPhone = phone;
     // One pass to send and read, one more to read what the server left in place of what it refused.
     await run(runSync(phone.db, syncTransport()));
-    await run(seedAfterErase(phone.db, "en"));
     await run(runSync(phone.db, syncTransport()));
 }
 
@@ -139,7 +150,9 @@ async function settle(phone: Phone) {
 
 const STORES: ResidueStores = {
     clearCalculator: Effect.void,
-    clearSpotlight: () => Effect.void,
+    clearExports: Effect.void,
+    clearSpotlight: Effect.void,
+    openKept: Effect.succeed([]),
     removePhoto: () => undefined,
 };
 
@@ -165,6 +178,7 @@ beforeEach(() => {
     mockServer = syncHarness();
     mockProfile = undefined;
     mockCalls = [];
+    mockBeforeAnswer = null;
 });
 
 afterEach(() => {
@@ -395,5 +409,283 @@ describe("erasing everything", () => {
         await run(clearResidue(phone.db, stores));
         await run(clearResidue(phone.db, stores));
         expect(removed).toStrictEqual(["old.jpg"]);
+    });
+
+    it("leaves the profiles of the next person alone when they sign in before the answer arrives", async () => {
+        const ana = await seedProUser(mockServer);
+        const luis = await seedProUser(mockServer);
+        const phone = await phoneOf(ana);
+        await sync(phone);
+        phone.online = false;
+        pass(MINUTE);
+        await eraseEverything(phone);
+        phone.online = true;
+        mockBeforeAnswer = {
+            call: "dataErasure:emptied",
+            run: async () => {
+                const made = new Date(START - MINUTE);
+                phone.account = luis;
+                await run(Meta.set(phone.db, "ledgerAdoption", luis.userId));
+                await phone.db
+                    .insert(profiles)
+                    .values({ dateCreated: made, id: WORK, name: "Luis's", updatedAt: made });
+            },
+        };
+        await settle(phone);
+        expect(mockBeforeAnswer).toBeNull();
+        await expect(profilesOn(phone)).resolves.toStrictEqual([WORK]);
+    });
+
+    it("drops a page that was on its way when the ledger was emptied", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        await log(phone, "old");
+        await sync(phone);
+        const later = await phoneOf(phone.account);
+        pass(MINUTE);
+        mockBeforeAnswer = {
+            call: "sync:pullSinceV2",
+            run: async () => {
+                later.online = false;
+                await eraseEverything(later);
+            },
+        };
+        mockPhone = later;
+        await expect(run(runSync(later.db, syncTransport()))).rejects.toThrow();
+        await expect(notesOn(later)).resolves.toStrictEqual([]);
+        await expect(run(Meta.get(later.db, "syncCursor"))).resolves.toBe(0);
+    });
+
+    it("does nothing for an erase that was not saved", async () => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        await log(phone, "kept");
+        await sync(phone);
+        const removed: string[] = [];
+        const stores = { ...STORES, removePhoto: (name: string) => removed.push(name) };
+        const { promise: saved, resolve: finish } = Promise.withResolvers<null>();
+        const { promise: asked, resolve: ask } = Promise.withResolvers<null>();
+        const askedAt = Date.now();
+        const saving = run(
+            transaction(
+                phone.db,
+                Effect.gen(function* fails() {
+                    yield* Meta.set(phone.db, "eraseResidue", ["kept.jpg"]);
+                    yield* Meta.set(phone.db, "oriChatErasures", [
+                        { askedAt, before: null, everything: true, userId: ana.userId },
+                    ]);
+                    ask(null);
+                    yield* Effect.promise(() => saved);
+                    return yield* Effect.fail("disk full");
+                }),
+                String
+            ).pipe(Effect.ignore)
+        );
+        await asked;
+        const working = Promise.all([settle(phone), run(clearResidue(phone.db, stores))]);
+        await new Promise((resolve) => {
+            setTimeout(resolve, 50);
+        });
+        finish(null);
+        await Promise.all([saving, working]);
+        expect(mockCalls).not.toContain("dataErasure:erase");
+        expect(removed).toStrictEqual([]);
+    });
+
+    it("leaves out what was captured before it and filed after, on every phone", async () => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const tablet = await phoneOf(ana);
+        await sync(phone);
+        await sync(tablet);
+        const captured = (id: string): PendingWrite => ({
+            amount: 5,
+            category: null,
+            date: Date.now(),
+            id,
+            income: false,
+            note: id,
+        });
+        const file = ({ db }: Phone, ...jobs: PendingWrite[]) => run(applyPendingWrites(db, jobs, new Date()));
+        const old = captured("before");
+        const inbound = { ...captured("inbound:1"), note: "from an automation" };
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        pass(MINUTE);
+        // The tablet files it before it hears of the erase, the phone after.
+        await file(tablet, old, captured("since"));
+        await file(phone, { ...old, id: "before too" }, inbound);
+        await sync(tablet);
+        await file(tablet, { ...old, id: "late" });
+        await sync(tablet);
+        await sync(phone);
+        await sync(tablet);
+        for (const device of [phone, tablet]) {
+            await expect(notesOn(device)).resolves.toStrictEqual(["from an automation", "since"]);
+        }
+    });
+
+    it("keeps a photo that a profile which stays still shows", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        const home = await phoneOf(null);
+        const show = async (on: Phone, note: string, imageUri: string) => {
+            await log(on, note);
+            await on.db.update(transactions).set({ imageUri }).where(eq(transactions.note, note));
+        };
+        await show(phone, "moved", "file:///photos/moved.jpg");
+        await show(phone, "gone", "file:///photos/gone.jpg");
+        await show(home, "moved", "file:///photos/moved.jpg");
+        const removed: string[] = [];
+        await eraseEverything(phone, {
+            ...STORES,
+            openKept: Effect.succeed([home.db]),
+            removePhoto: (name) => removed.push(name),
+        });
+        expect(removed).toStrictEqual(["gone.jpg"]);
+    });
+
+    it("sends back no name of a profile it took", async () => {
+        const ana = await seedProUser(mockServer);
+        const phone = await phoneOf(ana);
+        const made = new Date();
+        await phone.db.insert(profiles).values({ dateCreated: made, id: WORK, name: "Work", updatedAt: made });
+        await sync(phone);
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        await sync(phone);
+        const names = await mockServer.run(async (ctx) =>
+            (await ctx.db.query("profiles").collect()).map(({ name }) => name)
+        );
+        expect(names).toStrictEqual([""]);
+        expect((await phone.db.select().from(profiles)).map(({ name }) => name)).toStrictEqual([""]);
+    });
+
+    it("goes on clearing the rest when the search index can't be emptied, and owes that", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        const cleared: string[] = [];
+        const refused = {
+            ...STORES,
+            clearExports: Effect.sync(() => {
+                cleared.push("exports");
+            }),
+            clearSpotlight: Effect.fail(new EraseResidueError({ cause: "index down" })),
+        };
+        await expect(eraseEverything(phone, refused)).resolves.toBeFalsy();
+        expect(cleared).toStrictEqual(["exports"]);
+        await expect(run(Meta.has(phone.db, "eraseResidue"))).resolves.toBeTruthy();
+        await run(clearResidue(phone.db, STORES));
+        await expect(run(Meta.has(phone.db, "eraseResidue"))).resolves.toBeFalsy();
+    });
+
+    it("gives the starting categories to an untouched phone when the account never uploaded any", async () => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const atFirst = await categoriesOn(phone);
+        // As accounts are today: starting categories nobody edited were never sent.
+        await run(Meta.set(phone.db, "currency", "EUR"));
+        const at = new Date();
+        await phone.db.insert(categories).values({
+            dateCreated: at,
+            id: "custom",
+            income: false,
+            name: "Custom",
+            sortOrder: 99,
+            updatedAt: at,
+        });
+        await phone.db.delete(outbox).where(and(eq(outbox.tableName, "categories"), ne(outbox.localId, "custom")));
+        await sync(phone);
+        await run(setSyncEnabled(phone.db, false));
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+
+        pass(MINUTE);
+        const fresh = await phoneOf(null);
+        fresh.account = ana;
+        mockPhone = fresh;
+        await expect(run(reconcileAdoption({ accountId: ana.userId, db: fresh.db }))).resolves.toBe("settled");
+        await sync(fresh);
+        await expect(categoriesOn(fresh)).resolves.toStrictEqual(atFirst);
+    });
+
+    it("lets no schedule it took charge again, and leaves new and restored ones working", async () => {
+        const month = 31 * 24 * 60 * MINUTE;
+        const ana = await seedAuthUser(mockServer, { sessionMs: 6 * month });
+        const phone = await phoneOf(ana);
+        const tablet = await phoneOf(ana);
+        const subscribe = async ({ db }: Phone, note: string, recurringType: number) => {
+            const at = new Date();
+            const id = crypto.randomUUID();
+            const calendar = { date: at, day: at, month: at, updatedAt: at };
+            await db.insert(transactions).values({
+                ...calendar,
+                amount: 9,
+                id,
+                income: false,
+                note,
+                onceRecurring: true,
+                recurringAnchorDay: 28,
+                recurringType,
+            });
+            await db.insert(transactions).values({
+                ...calendar,
+                amount: 1,
+                currency: "USD",
+                feeForId: id,
+                feeRate: 0.1,
+                id: crypto.randomUUID(),
+                income: false,
+                note: `${note} fee`,
+            });
+        };
+        const charge = async ({ db }: Phone) => {
+            const carriers = await db
+                .select({ id: transactions.id })
+                .from(transactions)
+                .where(and(isNull(transactions.deletedAt), ne(transactions.recurringType, RECURRING_TYPE.none)));
+            for (const { id } of carriers) {
+                await run(backfillRecurring(db, id));
+            }
+        };
+        await subscribe(phone, "gym", RECURRING_TYPE.monthly);
+        await subscribe(phone, "coffee", RECURRING_TYPE.daily);
+        await sync(phone);
+        await sync(tablet);
+        pass(month);
+        await charge(tablet);
+        await sync(tablet);
+        await sync(phone);
+        const backup = await run(buildArchive(phone.db, new Date()));
+
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        pass(month);
+        await charge(tablet);
+        pass(month);
+        await charge(tablet);
+        await subscribe(tablet, "piano", RECURRING_TYPE.monthly);
+        await sync(tablet);
+        await sync(phone);
+        for (const device of [phone, tablet]) {
+            await expect(notesOn(device)).resolves.toStrictEqual(["piano", "piano fee"]);
+        }
+
+        await run(restoreArchive(phone.db, backup));
+        await sync(phone);
+        await sync(tablet);
+        const chargesOn = async (device: Phone, note: string) =>
+            (await notesOn(device)).filter((other) => other === note).length;
+        const restored = await chargesOn(tablet, "gym");
+        expect(restored).toBeGreaterThan(0);
+        pass(month);
+        await charge(tablet);
+        await sync(tablet);
+        await sync(phone);
+        for (const device of [phone, tablet]) {
+            await expect(chargesOn(device, "gym")).resolves.toBeGreaterThan(restored);
+            await expect(chargesOn(device, "piano")).resolves.toBe(2);
+        }
     });
 });

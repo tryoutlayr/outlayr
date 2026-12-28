@@ -65,6 +65,15 @@ export const shareFile = Effect.fn("DataTransfer.shareFile")(function* shareFile
     );
 });
 
+/** Only `shareFile` writes straight into the cache: everything else there has its own directory. */
+export const clearSharedFiles = (): void => {
+    for (const entry of Paths.cache.list()) {
+        if (entry instanceof File) {
+            entry.delete();
+        }
+    }
+};
+
 export interface PickedFile {
     name: string;
     text: string;

@@ -1,18 +1,23 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import { useMeta } from "@/data/app-meta";
 import { Meta } from "@/data/app-meta-core";
 import type { MetaValue } from "@/data/app-meta-registry";
+import { seededRows } from "@/data/categories-core";
 import { dropOutcomesUntil, failed } from "@/data/ori-outcomes-core";
 import { profileRegistry } from "@/data/profile-registry";
 import { tombstoneProfiles } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
+import { runtimeLanguage } from "@/i18n/runtime";
 import { authClient, storedCookie } from "@/lib/auth-client";
-import { cloudMutation, reachableUserId } from "@/lib/convex";
+import { cloudMutation, cloudQuery, reachableUserId } from "@/lib/convex";
 import { requestSyncNudge } from "@/lib/sync-nudge";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 
@@ -26,6 +31,8 @@ const CLOCK_TIMEOUT = "5 seconds";
 const ERASE_TIMEOUT = "30 seconds";
 const NEXT_PAGE = "1 second";
 const SESSION_TIMEOUT = "10 seconds";
+const FIRST_RETRY_MS = 5000;
+const LAST_RETRY_MS = 300_000;
 
 class SessionUnknown extends Schema.TaggedError<SessionUnknown>()("SessionUnknown", { cause: Schema.Defect() }) {}
 
@@ -121,17 +128,18 @@ const momentOf = Effect.fn("OriErasures.moment")(function* momentOf(registry: Da
     return before;
 });
 
-/** Asks again while the answer is `null` or `false`. Null when someone else is signed in by then. */
+/** Asks `again` while the answer is `null` or `false`. Null when someone else is signed in by then. */
 const untilErased = Effect.fn("OriErasures.untilErased")(function* untilErased<A, E>(
     userId: string,
-    ask: Effect.Effect<A, E>
+    ask: Effect.Effect<A, E>,
+    again = ask
 ) {
-    for (;;) {
+    for (let next = ask; ; next = again) {
         // A mutation started signed in as someone else would erase what is theirs.
         if (reachableUserId() !== userId) {
             return null;
         }
-        const answer = yield* ask.pipe(Effect.timeout(ERASE_TIMEOUT));
+        const answer = yield* next.pipe(Effect.timeout(ERASE_TIMEOUT));
         if (answer !== null && answer !== false) {
             return answer;
         }
@@ -144,31 +152,87 @@ const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasu
     const { askedAt, everything, guestId, userId } = erasure;
     const before = yield* momentOf(registry, erasure);
     if (everything === true) {
-        const shared = yield* untilErased(userId, cloudMutation(api.dataErasure.erase, { before }));
+        const starters = seededRows(runtimeLanguage(), DateTime.toDate(DateTime.makeUnsafe(askedAt))).map(
+            ({ id, name }) => ({ id, name })
+        );
+        const shared = yield* untilErased(
+            userId,
+            cloudMutation(api.dataErasure.erase, { before, starters, userId }),
+            cloudQuery(api.dataErasure.emptied, { before, userId })
+        );
         if (shared === null) {
             return;
         }
-        yield* tombstoneProfiles(registry, askedAt, shared);
+        yield* transaction(
+            registry,
+            Effect.gen(function* takeProfiles() {
+                // While the answer came someone else can have signed in, and these profiles be theirs.
+                const owner = yield* Meta.get(registry, "ledgerAdoption");
+                if (owner === null || owner === userId) {
+                    yield* tombstoneProfiles(registry, askedAt, shared);
+                }
+            }),
+            failed
+        );
     }
-    if ((yield* untilErased(userId, cloudMutation(api.oriChats.removeAll, { before, guestId }))) === null) {
+    if ((yield* untilErased(userId, cloudMutation(api.oriChats.removeAll, { before, guestId, userId }))) === null) {
         return;
     }
     // Not before: until its chat is gone, only this says that a change was already saved.
-    yield* dropOutcomesUntil(db, userId, askedAt);
+    for (const ledger of new Set([registry, db])) {
+        yield* dropOutcomesUntil(ledger, userId, askedAt);
+    }
     yield* changeErasures(registry, (erasures) => erasures.filter((other) => !isSame(other, erasure)));
     if (everything === true) {
         // No pull could run until now, and nothing else wakes the sync for what the other devices wrote since.
         yield* Effect.sync(requestSyncNudge);
     }
-}, logged("Failed to erase what the person asked to"));
+});
+
+const oneAtATime = Semaphore.makeUnsafe(1).withPermits(1);
+
+/** Answers whether something the server could have done by now is still to do. */
+const eraseOwed = Effect.fn("OriErasures.eraseOwed")(function* eraseOwed(db: Database) {
+    const registry = profileRegistry();
+    let isLeft = false;
+    // In its turn among the writes: they share one connection, which shows an erase that can still fail.
+    for (const erasure of yield* transaction(registry, Meta.get(registry, "oriChatErasures"), failed)) {
+        if (reachableUserId() === erasure.userId) {
+            const done = yield* Effect.exit(erase(db, erasure));
+            if (Exit.isFailure(done)) {
+                isLeft = true;
+                yield* Effect.logError("Failed to erase what the person asked to", done.cause);
+            }
+        }
+    }
+    return isLeft;
+}, oneAtATime);
+
+let isRetrying = false;
+
+/** Coming back online asks again by itself, but a server that failed gives no such sign. */
+const keepAsking = Effect.fn("OriErasures.keepAsking")(function* keepAsking(db: Database) {
+    let wait = FIRST_RETRY_MS;
+    do {
+        yield* Effect.sleep(wait);
+        wait = Math.min(wait * 2, LAST_RETRY_MS);
+    } while (yield* eraseOwed(db));
+}, logged("Failed to ask again for what to erase"));
 
 /** Asks the server for what is waiting, only as the person who wanted it. Safe to repeat. */
 export const settleErasures = Effect.fn("OriErasures.settle")(function* settleErasures(db: Database) {
-    for (const erasure of yield* Meta.get(profileRegistry(), "oriChatErasures")) {
-        if (reachableUserId() === erasure.userId) {
-            yield* erase(db, erasure);
-        }
+    if (!(yield* eraseOwed(db)) || isRetrying) {
+        return;
     }
+    isRetrying = true;
+    yield* Effect.forkDetach(
+        Effect.ensuring(
+            keepAsking(db),
+            Effect.sync(() => {
+                isRetrying = false;
+            })
+        )
+    );
 }, logged("Failed to read which chats with Ori to erase"));
 
 /** Whether a chat is one the person erased and the server still has. */
