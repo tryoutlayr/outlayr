@@ -37,13 +37,21 @@ export interface OriChoice {
     onPress: () => void;
 }
 
-export type OriReply =
-    | { kind: "working"; stage: OriStage }
+export type OriWholeReply =
     | { changes: readonly OriPastChange[]; kind: "changed"; touched: readonly OriTouch[] }
     // Built where the hook meets the screen: `OriAnswer` from a `VoiceQuestion`, `OriGuide` from the `guide` of a
     // `GuideAnswer`, or `OriNotice` from a title and a body.
     | { actions?: readonly OriChoice[]; body: ReactNode; kind: "answered" }
-    | { choices: readonly OriChoice[]; kind: "asked"; prompt: string }
+    | { choices: readonly OriChoice[]; kind: "asked"; prompt: string };
+
+export type OriReply =
+    | OriWholeReply
+    | { kind: "working"; stage: OriStage }
+    /**
+     * It arrived whole, but the server could not store it, so it is missing when the chat opens again. Its changes can
+     * be saved like any others. There is no Retry: the same words would propose them twice.
+     */
+    | { kind: "unkept"; reply: OriWholeReply }
     | { kind: "failed"; reason: VoiceFailure }
     | { kind: "stopped" };
 
