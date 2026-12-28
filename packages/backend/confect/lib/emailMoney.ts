@@ -10,7 +10,7 @@ const FEE = new RegExp(
     "giu"
 );
 const BALANCE = new RegExp(
-    String.raw`(?<!\p{L})(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit)|(?:saldo|balance)(?=\s*:))(?!\p{L})[^\d\n]{0,40}(?:${FIGURE.source})`,
+    String.raw`(?<!\p{L})(?:(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit))(?!\p{L})(?:\s*:\s*)?|(?:saldo|balance)\s*:\s*)[^\d\n]{0,40}(?:${FIGURE.source})`,
     "giu"
 );
 const CURRENCY_BEFORE = /(?:(?<!\p{L})Bs\.?[ ]?[SFDsfd]?\.?|\p{Sc}|(?<!\p{L})([A-Z]{3,4}))\s*$/u;
@@ -57,10 +57,16 @@ function namedBy(match: RegExpExecArray | null): readonly string[] | null {
 
 /** False when the figure's own marks name only other currencies. */
 function fitsMark(text: string, start: number, end: number, currency: string): boolean {
-    const before = CURRENCY_BEFORE.exec(text.slice(Math.max(0, start - 60), start));
+    // On its own line only: a word in capitals above or below can spell a currency.
+    const before = CURRENCY_BEFORE.exec(
+        text
+            .slice(Math.max(0, start - 60), start)
+            .split("\n")
+            .at(-1) ?? ""
+    );
     // In "12.00 USD 45.00 EUR" the first mark belongs to the figure in front of it.
     const own = before !== null && !/\d\s*$/u.test(before.input.slice(0, before.index)) ? before : null;
-    const after = text.slice(end, end + 30);
+    const [after = ""] = text.slice(end, end + 30).split("\n", 1);
     const named = [own, CURRENCY_AFTER.exec(after), NAMED_AFTER.exec(after)]
         .map(namedBy)
         .filter((codes) => codes !== null)
@@ -107,6 +113,14 @@ function checkedMoney(money: EmailRead["money"], text: string): EmailRead["money
     return amount === null ? null : { amount, currency };
 }
 
+/** Blanks every figure that no fee label introduces. */
+function labelledFees(text: string): string {
+    const labels = [...text.matchAll(FEE)].map(({ 0: label, index }) => ({ from: index, to: index + label.length }));
+    return text.replaceAll(FIGURE, (figure, offset: number) =>
+        labels.some(({ from, to }) => offset >= from && offset < to) ? figure : "#"
+    );
+}
+
 /** The model's amounts, each kept only when the text prints it as one. */
 export function checkedAmounts(
     output: Pick<EmailRead, "fee" | "kind" | "money" | "received">,
@@ -124,7 +138,7 @@ export function checkedAmounts(
             money === null
                 ? null
                 : printedMoney(
-                      output.fee === money.amount ? (figures.match(FEE) ?? []).join("\n") : figures,
+                      output.fee === money.amount ? labelledFees(figures) : figures,
                       output.fee,
                       money.currency
                   ),

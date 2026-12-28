@@ -154,6 +154,7 @@ describe("messages that must never reach the model", () => {
         ["Activa tu dispositivo", "Referencia 00417733. Llama al 0212-555.0100."],
         ["Notificación", "Nuevo acceso a tu cuenta desde Chrome. Saldo disponible: Bs. 9.310,00."],
         ["Account activity", "New login from Chrome.\nBalance: USD 45.00"],
+        ["Account activity", "New login from Chrome.\nBalance:\nUSD 45.00"],
     ])("discards %s: %s", async (subject, body) => {
         const email = await opened(plainEmail(subject, body));
         const { model, requests } = fakeModel([answers(EMAILS.banescoCard.expected)]);
@@ -209,6 +210,7 @@ describe("cleanEmailRead", () => {
         ["Purchase of $45.00 CAD at PANADERIA LA ESPIGA.", "CAD", true],
         ["Rate 12.00 USD\n45.00 EUR at PANADERIA LA ESPIGA.", "EUR", true],
         ["Purchase of $45.00 at PANADERIA LA ESPIGA.", "CAD", true],
+        ["Purchase at PANADERIA LA ESPIGA of $45.00\nALL TIMES ARE EASTERN", "USD", true],
     ])("checks the currency beside the figure: %s as %s", async (body, currency, kept) => {
         const money = { amount: 45, currency };
         await expect(
@@ -223,6 +225,7 @@ describe("cleanEmailRead", () => {
         await expect(fee("Payment of 45.00 USD. Fee: 2.00 EUR.", 2)).resolves.toMatchObject({ fee: null });
         await expect(fee("Payment of 45.00 USD. Fee: 2.00 USD.", 2)).resolves.toMatchObject({ fee: 2 });
         await expect(fee("Payment of 45.00 USD. Fee: 45.00 USD.", 45)).resolves.toMatchObject({ fee: 45 });
+        await expect(fee("Payment of 45.00 USD. Fee: 45.00 EUR.", 45)).resolves.toMatchObject({ fee: null });
     });
 
     it("refuses bolívares read as dollars, and the amount repeated as its fee", async () => {

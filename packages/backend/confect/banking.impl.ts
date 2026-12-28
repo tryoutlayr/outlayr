@@ -2532,7 +2532,8 @@ const fileTransactions = FunctionImpl.make(
         };
 
         const affected = new Set<Id<"bankAccounts">>([id]);
-        for (const tx of txs) {
+        // Voids first: Plaid can list a payment's replacement ahead of its removal.
+        for (const tx of txs.toSorted((a, b) => Number(b.status === "void") - Number(a.status === "void"))) {
             const entry = toBankEntry(row.provider, tx, filing.offsetAt);
             if (entry === null) {
                 continue;

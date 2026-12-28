@@ -672,8 +672,10 @@ describe("moves between the user's own accounts", () => {
             w,
             [{ ...tx, status: "pending" }],
             [tx],
-            [{ ...tx, status: "void" }],
-            [{ ...tx, id: "tx_2" }],
+            [
+                { ...tx, id: "tx_2" },
+                { ...tx, status: "void" },
+            ],
             [{ ...tx, description: "RENT", id: "tx_3" }]
         );
 
@@ -682,6 +684,7 @@ describe("moves between the user's own accounts", () => {
             income: 0,
             spent: 250,
         });
+        await expect(live(w)).resolves.toMatchObject([{ note: "RENT" }]);
     });
 
     it("do not swallow a move to another of the user's accounts", async () => {
