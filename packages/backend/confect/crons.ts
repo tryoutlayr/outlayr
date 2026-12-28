@@ -40,6 +40,7 @@ export default CronJobs.make()
     )
     .add(CronJob.make("refresh open stats", Cron.parseUnsafe("10 0 * * *"), refs.internal.openStats.refresh))
     .add(CronJob.make("drop expired shared reports", Duration.hours(1), refs.internal.sharedReports.dropExpired, {}))
+    .add(CronJob.make("finish erasing people's data", Duration.minutes(5), refs.internal.dataErasure.resume, {}))
     .add(CronJob.make("finish erasing deleted chats", Duration.hours(24), refs.internal.oriChats.resumeDrains, {}))
     .add(
         CronJob.make("erase idle guests' chats", Duration.hours(1), refs.internal.oriChats.forgetIdleGuests, {

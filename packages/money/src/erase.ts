@@ -87,3 +87,6 @@ export const TOMBSTONED_MAIN_BUDGET = {
     startDate: null,
     type: 0,
 } as const;
+
+/** The settings that hold money, beside the ledger's own rows. The other synced settings stay. */
+export const ERASED_SETTINGS = ["dismissedPaydays", "dismissedSubscriptions", "moneyGoal"] as const;

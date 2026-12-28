@@ -33,6 +33,10 @@ export default Table.make(() =>
                 pendingSince: Schema.optional(Schema.Number),
             })
         ),
+        /** How far each device's clock is from the server's, to age the rows it wrote. */
+        clocks: Schema.optional(Schema.Array(Schema.Struct({ deviceId: Schema.String, skew: Schema.Number }))),
+        /** On the server's clock. Rows written before it are gone for good, and one that still arrives is refused. */
+        erasedAt: Schema.optional(Schema.Number),
         nextSeq: Schema.Number,
         userId: Schema.String,
     })

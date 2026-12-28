@@ -64,6 +64,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
+                /** The device's clock, for how far it is from the server's. Installed builds leave it out. */
+                sentAt: Schema.optional(Schema.Number),
             }),
             returns: () => PushResult,
         })
@@ -76,6 +78,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
+                /** The device's clock, for how far it is from the server's. Installed builds leave it out. */
+                sentAt: Schema.optional(Schema.Number),
             }),
             returns: () => Schema.NullOr(PushResult),
         })

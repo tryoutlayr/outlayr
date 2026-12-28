@@ -1,0 +1,520 @@
+/// <reference types="vite/client" />
+
+import mcpTest from "@convex-dev/mcp/test";
+import rateLimiterTest from "@convex-dev/rate-limiter/test";
+import { BankingError } from "@outlayr/banking/provider";
+import type { BankAccountRef } from "@outlayr/banking/provider";
+import { bankingProviders } from "@outlayr/banking/registry";
+import { storageComponent } from "@outlayr/storage/test";
+import revenuecatTest from "convex-revenuecat/test";
+import { convexTest } from "convex-test";
+import type { TestConvex } from "convex-test";
+import type { FunctionArgs } from "convex/server";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { api, components, internal } from "../convex/_generated/api";
+import schema from "../convex/schema";
+import { photoKeyFor } from "./lib/photoKeys";
+import { asIdentity, categoryPush, linkNotionAccount, modules, seedAuthUser, seedProUser } from "./test.helpers";
+import type { SeededIdentity } from "./test.helpers";
+
+type TestClient = TestConvex<typeof schema>;
+type PushRows = FunctionArgs<typeof api.sync.push>["rows"];
+
+const HOME = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
+const WORK = "5d2e7a14-93b8-4f61-8c0d-1e6b3f9a2c47";
+const LOOK = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null, name: "Secret profile" };
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const START = Date.UTC(2027, 0, 11, 12);
+
+function harness() {
+    const t = convexTest(schema, modules);
+    mcpTest.register(t);
+    revenuecatTest.register(t);
+    rateLimiterTest.register(t);
+    t.registerComponent("storage", storageComponent.schema, storageComponent.modules);
+    return t;
+}
+
+const { stripe } = bankingProviders;
+
+beforeEach(() => {
+    vi.useFakeTimers({ now: START });
+    vi.stubEnv("PROFILE_SHARING", "true");
+});
+
+afterEach(() => {
+    bankingProviders.stripe = stripe;
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+});
+
+const settle = (t: TestClient) => t.finishAllScheduledFunctions(vi.runAllTimers);
+
+const pass = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+/** What was queued is lost, as when the server restarts halfway. */
+const lose = (t: TestClient) => {
+    const now = Date.now();
+    // It also turns the fake clock back.
+    vi.clearAllTimers();
+    vi.setSystemTime(now);
+    return t.run(async (ctx) => {
+        for (const row of await ctx.db.system.query("_scheduled_functions").collect()) {
+            if (row.state.kind === "pending") {
+                await ctx.scheduler.cancel(row._id);
+            }
+        }
+    });
+};
+
+function entry(
+    localId: string,
+    updatedAt: number,
+    stamps: { imageKey?: string; restoredAt?: number } = {}
+): Extract<PushRows[number], { table: "transactions" }> {
+    const date = Date.UTC(2026, 5, 1);
+    return {
+        deletedAt: null,
+        fields: {
+            accountId: "checking",
+            amount: 20,
+            amountUsd: 20,
+            categoryId: "food",
+            currency: "USD",
+            customColor: null,
+            date,
+            day: date,
+            details: null,
+            emoji: null,
+            exchangeRate: 1,
+            exchangeRateType: "official",
+            icon: null,
+            imageColor: null,
+            imageKey: stamps.imageKey ?? null,
+            income: false,
+            month: date,
+            note: `Secret ${localId}`,
+            onceRecurring: false,
+            recurringCoefficient: 1,
+            recurringEndDate: null,
+            recurringType: 0,
+        },
+        localId,
+        restoredAt: stamps.restoredAt,
+        table: "transactions",
+        updatedAt,
+    };
+}
+
+const setting = (key: string, value: string, updatedAt: number): PushRows[number] => ({
+    deletedAt: null,
+    fields: { value },
+    localId: key,
+    table: "appMeta",
+    updatedAt,
+});
+
+const registryRow = (profileId: string, updatedAt: number): PushRows[number] => ({
+    deletedAt: null,
+    fields: { ...LOOK, dateCreated: 1, sortOrder: 0 },
+    localId: profileId,
+    table: "profiles",
+    updatedAt,
+});
+
+interface Device {
+    readonly id: string;
+    readonly profileId?: string;
+    /** How far its clock is ahead of the server's. */
+    readonly runs?: number;
+    readonly who: SeededIdentity;
+}
+
+const push = (t: TestClient, { id, profileId, runs = 0, who }: Device, rows: PushRows) =>
+    asIdentity(t, who).mutation(api.sync.pushV2, { deviceId: id, profileId, rows, sentAt: Date.now() + runs });
+
+const pull = async (t: TestClient, who: SeededIdentity, profileId?: string) =>
+    (await asIdentity(t, who).query(api.sync.pullSince, { cursor: 0, profileId })).rows;
+
+const live = async (t: TestClient, who: SeededIdentity, profileId?: string) =>
+    (await pull(t, who, profileId))
+        .filter((row) => row.deletedAt === null && row.table !== "appMeta")
+        .map((row) => row.localId)
+        .sort();
+
+const erase = (t: TestClient, who: SeededIdentity, before = Date.now()) =>
+    asIdentity(t, who).mutation(api.dataErasure.erase, { before });
+
+const jobs = (t: TestClient) => t.run((ctx) => ctx.db.query("dataErasures").collect());
+
+async function share(t: TestClient, owner: SeededIdentity, member: SeededIdentity) {
+    const { code } = await asIdentity(t, owner).mutation(api.profileSharing.createInvite, {
+        look: LOOK,
+        profileId: HOME,
+    });
+    await asIdentity(t, member).mutation(api.profileSharing.claim, { code });
+}
+
+async function storePhoto(t: TestClient, who: SeededIdentity, name: string) {
+    const key = photoKeyFor(who.userId, name);
+    await t.run(async (ctx) => {
+        const storageId = await ctx.storage.store(new Blob(["photo"]));
+        await ctx.db.insert("photoObjects", { key, storageId });
+        await ctx.db.insert("photoSizes", { bytes: 5, key, userId: who.userId });
+    });
+    return key;
+}
+
+const photoKeys = (t: TestClient) =>
+    t.run(async (ctx) => (await ctx.db.query("photoObjects").collect()).map((row) => row.key));
+
+const linkBank = (t: TestClient, { userId }: SeededIdentity, accountId: string) =>
+    t.run((ctx) =>
+        ctx.db.insert("bankAccounts", {
+            accountId,
+            filesInto: "checking",
+            institution: "Bank",
+            kind: "cash",
+            last4: "4242",
+            linkedAt: Date.now(),
+            name: "Checking",
+            provider: "stripe",
+            status: "active",
+            userId,
+        })
+    );
+
+/** Never the real one: every call lands here. */
+function fakeStripe(disconnect: (ref: BankAccountRef) => Effect.Effect<void, BankingError>) {
+    bankingProviders.stripe = {
+        connect: stripe.connect.pipe(Config.map(Option.map((client) => ({ ...client, disconnect })))),
+    };
+}
+
+describe("erasing everything", () => {
+    it("leaves nothing readable, keeps the settings and touches nobody else", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const stranger = await seedAuthUser(t);
+        const now = Date.now();
+        await push(t, { id: "phone", who: owner }, [
+            { ...categoryPush("food", "Secret food"), updatedAt: now },
+            entry("lunch", now),
+            setting("moneyGoal", "secret goal", now),
+            setting("currency", "VES", now),
+        ]);
+        await push(t, { id: "other", who: stranger }, [entry("theirs", now)]);
+        await t.run((ctx) =>
+            ctx.db.insert("merchantRules", {
+                categoryId: "food",
+                currency: null,
+                descriptor: "secret shop",
+                displayName: "Secret shop",
+                key: "secretshop",
+                userId: owner.userId,
+            })
+        );
+        pass(MINUTE);
+
+        await expect(erase(t, owner)).resolves.toBeFalsy();
+        await settle(t);
+
+        await expect(erase(t, owner, START + MINUTE)).resolves.toBeTruthy();
+        const rows = await pull(t, owner);
+        expect(JSON.stringify(rows).toLowerCase()).not.toContain("secret");
+        expect(rows.filter((row) => row.table !== "appMeta").every((row) => row.deletedAt !== null)).toBeTruthy();
+        expect(rows.find((row) => row.localId === "currency")?.fields).toStrictEqual({ value: "VES" });
+        await expect(live(t, stranger)).resolves.toStrictEqual(["theirs"]);
+        await expect(t.run((ctx) => ctx.db.query("merchantRules").collect())).resolves.toStrictEqual([]);
+        await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+
+    it("refuses what an offline device wrote before it, and keeps what it wrote after", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const tablet: Device = { id: "tablet", who: owner };
+        await push(t, tablet, [entry("synced", Date.now()), entry("edited", Date.now())]);
+        pass(HOUR);
+        await erase(t, owner);
+        await settle(t);
+        pass(HOUR);
+
+        await push(t, tablet, [
+            entry("unsent", START + MINUTE),
+            entry("undone", START + MINUTE, { restoredAt: START + MINUTE }),
+            entry("edited", Date.now()),
+            setting("moneyGoal", "old goal", START + MINUTE),
+            entry("new", Date.now()),
+        ]);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["new"]);
+        const rows = await pull(t, owner);
+        // The tombstone has to come back, or the tablet would go on showing its own copy.
+        expect(rows.find((row) => row.localId === "unsent")?.deletedAt).toBeGreaterThan(START + MINUTE);
+        expect(rows.find((row) => row.localId === "moneyGoal")?.fields).toStrictEqual({ value: null });
+        expect(JSON.stringify(rows)).not.toContain("Secret unsent");
+    });
+
+    it("goes by the server's clock, not by a phone that is hours off", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const slow: Device = { id: "slow", runs: -2 * HOUR, who: owner };
+        const fast: Device = { id: "fast", runs: 2 * HOUR, who: owner };
+        const writtenBefore = Date.now();
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+
+        await push(t, slow, [entry("after-on-slow", Date.now() - 2 * HOUR)]);
+        await push(t, fast, [entry("before-on-fast", writtenBefore + 2 * HOUR)]);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["after-on-slow"]);
+    });
+
+    it("erases only up to the moment the person asked, when the call arrives a day late", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const slow: Device = { id: "slow", runs: -2 * HOUR, who: owner };
+        await push(t, slow, [entry("old", Date.now() - 2 * HOUR)]);
+        pass(MINUTE);
+        const asked = Date.now();
+        pass(MINUTE);
+        await push(t, slow, [entry("since", Date.now() - 2 * HOUR), entry("late", START + MINUTE / 2 - 2 * HOUR)]);
+        pass(24 * HOUR);
+
+        await erase(t, owner, asked);
+        await settle(t);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["since"]);
+        // The same request again, as after an answer that got lost.
+        await push(t, slow, [entry("newer", Date.now() - 2 * HOUR)]);
+        await expect(erase(t, owner, asked)).resolves.toBeTruthy();
+        await settle(t);
+        await expect(live(t, owner)).resolves.toStrictEqual(["newer", "since"]);
+    });
+
+    it("lets a phone that starts over bring the default categories back, and edit them", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const seed = (name: string, dateCreated: number, updatedAt = dateCreated): PushRows[number] => {
+            const row = categoryPush("food", name);
+            return { ...row, fields: { ...row.fields, dateCreated }, updatedAt };
+        };
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [seed("Food", START), entry("lunch", START)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await lose(t);
+        // One before the server reached the old row, and one after.
+        await push(t, phone, [seed("Food", Date.now())]);
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+        await expect(live(t, owner)).resolves.toStrictEqual(["food"]);
+
+        await erase(t, owner);
+        await settle(t);
+        await expect(live(t, owner)).resolves.toStrictEqual([]);
+        await push(t, phone, [seed("Food", Date.now())]);
+        // An offline tablet's edit of the category that was erased stays out.
+        await push(t, { id: "tablet", who: owner }, [seed("Old food", START, START + 1)]);
+        await push(t, phone, [seed("Renamed", Date.now(), Date.now() + 1)]);
+
+        const food = (await pull(t, owner)).find((row) => row.localId === "food");
+        expect(food).toMatchObject({ deletedAt: null, fields: { name: "Renamed" } });
+        // Another phone holds the tombstone, which only a later restore beats.
+        expect(food?.restoredAt).toBeGreaterThan(START + HOUR);
+    });
+
+    it("lets a backup restored since bring its rows back", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [entry("lunch", START)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+
+        await push(t, phone, [entry("lunch", START, { restoredAt: Date.now() })]);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["lunch"]);
+    });
+
+    it("finishes after being cut off halfway, and lets nothing back in meanwhile", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await push(t, { id: "phone", who: owner }, [entry("first", Date.now()), entry("second", Date.now())]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await lose(t);
+        await expect(live(t, owner)).resolves.toStrictEqual(["first", "second"]);
+
+        // An edit made before the row was reached must not carry it past the erase.
+        pass(MINUTE);
+        await push(t, { id: "phone", who: owner }, [entry("first", Date.now())]);
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        await expect(live(t, owner)).resolves.toStrictEqual([]);
+        await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+});
+
+describe("a shared profile", () => {
+    it("survives a member who calls the erase themselves", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const member = await seedAuthUser(t);
+        await push(t, { id: "owner", profileId: HOME, who: owner }, [entry("rent", Date.now())]);
+        await share(t, owner, member);
+        await push(t, { id: "member", profileId: HOME, who: member }, [entry("groceries", Date.now())]);
+        await push(t, { id: "member", who: member }, [entry("own", Date.now())]);
+        pass(MINUTE);
+
+        await erase(t, member);
+        await settle(t);
+
+        await expect(live(t, member)).resolves.toStrictEqual([]);
+        await expect(live(t, owner, HOME)).resolves.toStrictEqual(["groceries", "rent"]);
+        // The member can go on in it, and nothing they had not sent yet is lost to the others.
+        await push(t, { id: "member", profileId: HOME, who: member }, [entry("unsent", START)]);
+        await expect(live(t, owner, HOME)).resolves.toStrictEqual(["groceries", "rent", "unsent"]);
+    });
+
+    it("is left out for its owner too, even after everyone left, while the owner's other profiles go", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const member = await seedAuthUser(t);
+        const shared = await storePhoto(t, owner, "shared.jpg");
+        const own = await storePhoto(t, owner, "own.jpg");
+        await push(t, { id: "phone", who: owner }, [
+            registryRow(HOME, Date.now()),
+            registryRow(WORK, Date.now()),
+            entry("personal", Date.now(), { imageKey: own }),
+        ]);
+        await push(t, { id: "phone", profileId: WORK, who: owner }, [entry("invoice", Date.now())]);
+        await push(t, { id: "phone", profileId: HOME, who: owner }, [entry("rent", Date.now(), { imageKey: shared })]);
+        await share(t, owner, member);
+        await asIdentity(t, member).mutation(api.profileSharing.leave, { profileId: HOME });
+        pass(MINUTE);
+
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(live(t, owner)).resolves.toStrictEqual([HOME]);
+        await expect(live(t, owner, HOME)).resolves.toStrictEqual(["rent"]);
+        await expect(live(t, owner, WORK)).resolves.toStrictEqual([]);
+        await expect(photoKeys(t)).resolves.toStrictEqual([shared]);
+    });
+
+    it("counts as shared when the one member deleted their account", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const member = await seedAuthUser(t);
+        await push(t, { id: "phone", profileId: HOME, who: owner }, [entry("rent", Date.now())]);
+        await share(t, owner, member);
+        await t.run(async (ctx) => {
+            for (const row of await ctx.db.query("profileMembers").collect()) {
+                await ctx.db.delete(row._id);
+            }
+        });
+        pass(MINUTE);
+
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(live(t, owner, HOME)).resolves.toStrictEqual(["rent"]);
+    });
+});
+
+describe("what is connected", () => {
+    it("ends assistants, webhooks and public links, and leaves those made since", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const connect = (hash: string) =>
+            t.run(async (ctx) => {
+                await ctx.runMutation(components.mcp.grants.createApiKey, {
+                    hash,
+                    name: hash,
+                    resource: "https://example.convex.site/mcp",
+                    scopes: ["ledger:write"],
+                    userId: owner.userId,
+                });
+                await ctx.db.insert("webhookTokens", {
+                    createdAt: Date.now(),
+                    hint: hash,
+                    tokenHash: hash,
+                    userId: owner.userId,
+                });
+            });
+        for (let n = 0; n < 8; n += 1) {
+            await connect(`old-${n}`);
+        }
+        pass(MINUTE);
+        const asked = Date.now();
+        pass(MINUTE);
+        await connect("new");
+
+        await erase(t, owner, asked);
+        await settle(t);
+
+        const left = await t.run(async (ctx) => ({
+            grants: (await ctx.runQuery(components.mcp.grants.list, { userId: owner.userId })).map(({ name }) => name),
+            tokens: (await ctx.db.query("webhookTokens").collect()).map(({ hint }) => hint),
+        }));
+        expect(left).toStrictEqual({ grants: ["new"], tokens: ["new"] });
+    });
+
+    it("erases the ledger while a bank and Notion are down, and tries both again", async () => {
+        vi.stubEnv("STRIPE_BANKING_WEBHOOK_SECRET", "whsec_banking_test");
+        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_banking");
+        vi.stubEnv("NOTION_CLIENT_ID", "notion-client");
+        vi.stubEnv("NOTION_CLIENT_SECRET", "notion-secret");
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await linkBank(t, owner, "acct_old");
+        await linkNotionAccount(t, owner.userId);
+        await push(t, { id: "phone", who: owner }, [entry("lunch", Date.now())]);
+        let down = true;
+        const ended: string[] = [];
+        fakeStripe((ref) => {
+            if (down) {
+                return Effect.fail(
+                    new BankingError({ operation: "disconnect", provider: "stripe", reason: "transport" })
+                );
+            }
+            ended.push(ref.id);
+            return Effect.void;
+        });
+        const notion = vi.fn(async () => Response.json({}, { status: down ? 503 : 200 }));
+        vi.stubGlobal("fetch", notion);
+        pass(MINUTE);
+
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(live(t, owner)).resolves.toStrictEqual([]);
+        await expect(erase(t, owner, START + MINUTE)).resolves.toBeTruthy();
+        await expect(t.run((ctx) => ctx.db.query("bankAccounts").collect())).resolves.toStrictEqual([]);
+        await expect(jobs(t)).resolves.toMatchObject([{ banks: [{ accountId: "acct_old" }], stage: "services" }]);
+
+        down = false;
+        pass(24 * HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        expect(ended).toStrictEqual(["acct_old"]);
+        expect(notion).toHaveBeenCalledTimes(2);
+        await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+});

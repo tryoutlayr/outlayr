@@ -21,6 +21,7 @@ import captureOperationsTable from "./tables/captureOperations";
 import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
+import dataErasuresTable from "./tables/dataErasures";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
 import exchangeRatesTable from "./tables/exchangeRates";
 import featureRequestsTable from "./tables/featureRequests";
@@ -112,6 +113,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly captureReservations: typeof captureReservationsTable;
   readonly categories: typeof categoriesTable;
   readonly convertedPayments: typeof convertedPaymentsTable;
+  readonly dataErasures: typeof dataErasuresTable;
   readonly enrichmentJobs: typeof enrichmentJobsTable;
   readonly exchangeRates: typeof exchangeRatesTable;
   readonly featureRequests: typeof featureRequestsTable;
@@ -191,6 +193,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   captureReservations: captureReservationsTable,
   categories: categoriesTable,
   convertedPayments: convertedPaymentsTable,
+  dataErasures: dataErasuresTable,
   enrichmentJobs: enrichmentJobsTable,
   exchangeRates: exchangeRatesTable,
   featureRequests: featureRequestsTable,

@@ -12,6 +12,7 @@ import { utcDayStart } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { ConvexError } from "convex/values";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { isNumber } from "effect/Predicate";
@@ -20,7 +21,7 @@ import type { MutationCtx as ConvexMutationCtx, QueryCtx as ConvexQueryCtx } fro
 import type { Docs, TransactionsDoc } from "./_generated/docs";
 import type { Id } from "./_generated/id";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
-import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx } from "./_generated/services";
+import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import accountsTable from "./_generated/tables/accounts";
 import appMetaTable from "./_generated/tables/appMeta";
 import budgetsTable from "./_generated/tables/budgets";
@@ -28,16 +29,28 @@ import convertedPaymentsTable from "./_generated/tables/convertedPayments";
 import profilesTable from "./_generated/tables/profiles";
 import syncStateTable from "./_generated/tables/syncState";
 import transactionsTable from "./_generated/tables/transactions";
+import dataErasureSpec from "./dataErasure.spec";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { compactRows, expandRows } from "./lib/compactSync";
 import { dieAsConvexError } from "./lib/convexError";
 import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh } from "./lib/ledgerCells";
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
+import {
+    blankPush,
+    ERASED_BY,
+    everShared,
+    noteClock,
+    refusedByErasure,
+    skewOf,
+    syncStateOf,
+    withRestoredAt,
+} from "./lib/ledgerErasure";
 import { exchangeRatesFor } from "./lib/ledgerRates";
 import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
 import { dieNotProfileMember, endSharing, isReferenced, resolveLedger } from "./lib/profileLedger";
+import { refsTo } from "./lib/refsTo";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { compareVersions, era } from "./lib/syncOrder";
 import { SYNCED_TABLE_HANDLES } from "./lib/syncTableHandles";
@@ -62,6 +75,8 @@ import {
 } from "./sync";
 import type { FreeLimitKind, PushRow, SyncedDoc } from "./sync";
 import spec from "./sync.spec";
+
+const refs = refsTo({ dataErasure: dataErasureSpec });
 
 const findExisting = Effect.fn("Sync.findExisting")(function* findExisting(userId: string, row: PushRow) {
     const reader = yield* DatabaseReader;
@@ -283,6 +298,7 @@ interface PushArgs {
     readonly deviceId: string;
     readonly profileId?: string;
     readonly rows: readonly PushRow[];
+    readonly sentAt?: number;
 }
 
 const FREE_LIMITS = {
@@ -384,6 +400,77 @@ const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
     return "date" in winner && moneyTables.has(table) ? [winner.date] : [];
 });
 
+// A profile the server first hears of after an erase was already covered by it, unless it is shared.
+const erasedAtOf = Effect.fn("Sync.erasedAtOf")(function* erasedAtOf(
+    accountId: string,
+    ledger: { readonly joined: boolean },
+    profileId: string | undefined,
+    own: number | undefined
+) {
+    if (own !== undefined || profileId === undefined || ledger.joined) {
+        return own ?? null;
+    }
+    const personal = (yield* syncStateOf(accountId))?.erasedAt;
+    return personal === undefined || (yield* everShared(profileId)) ? null : personal;
+});
+
+const coveredByErasure = Effect.fn("Sync.coveredByErasure")(function* coveredByErasure(
+    erasedAt: number,
+    row: PushRow,
+    existing: SyncedDoc | null,
+    skew: number
+) {
+    if (!refusedByErasure(erasedAt, row, existing, skew)) {
+        return false;
+    }
+    return row.table !== "profiles" || !(yield* everShared(row.localId));
+});
+
+// A refused row's photo may have arrived with it, after the erase went through the others.
+const dropPhotoOf = Effect.fn("Sync.dropPhotoOf")(function* dropPhotoOf(accountId: string, row: PushRow) {
+    const key = "imageKey" in row.fields ? row.fields.imageKey : null;
+    if (key !== null && ownsPhotoKey(accountId, key)) {
+        const scheduler = yield* Scheduler;
+        yield* scheduler.runAfter(Duration.zero, refs.internal.dataErasure.dropPhoto, { key, userId: accountId });
+    }
+});
+
+const BUDGET_TABLES = new Set<SyncedTable>([
+    "transactions",
+    "transactionSplits",
+    "budgets",
+    "mainBudget",
+    "categories",
+]);
+
+/** Lets a row through, or leaves a tombstone in its place when it was there before the person erased everything. */
+const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
+    accountId: string,
+    ledger: { readonly joined: boolean; readonly key: string },
+    { deviceId, profileId, sentAt }: PushArgs,
+    counter: Effect.Success<ReturnType<typeof seqCounter>>,
+    now: number
+) {
+    const erasedAt = yield* erasedAtOf(accountId, ledger, profileId, counter.erasedAt);
+    const skew = sentAt === undefined ? skewOf(counter.clocks, deviceId) : now - sentAt;
+    return {
+        admit: Effect.fn("Sync.admit")(function* admit(row: PushRow, seq: number) {
+            if (erasedAt === null) {
+                return { moved: [], row };
+            }
+            const existing = yield* findExisting(ledger.key, row);
+            if (!(yield* coveredByErasure(erasedAt, row, existing, skew))) {
+                return { moved: [], row: withRestoredAt(erasedAt, row, existing, { now, skew }) };
+            }
+            const stamp = { accountId, deviceId: ERASED_BY, seq, userId: ledger.key };
+            yield* upsert(blankPush(row, existing, now), existing, stamp);
+            yield* dropPhotoOf(accountId, row);
+            return { moved: cellInstants(row, existing), row: null };
+        }),
+        noteClock: sentAt === undefined ? Effect.void : noteClock(ledger.key, deviceId, skew),
+    };
+});
+
 const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationCtx, accountId: string, args: PushArgs) {
     const ledger = yield* resolveLedger(accountId, args.profileId);
     // Profiles stay Pro, and a joined one rides on its owner's entitlement; the personal ledger syncs on every plan.
@@ -404,6 +491,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     const before = capped ? yield* freeLimitCounts(userId) : null;
     const now = yield* Clock.currentTimeMillis;
     const counter = yield* seqCounter(userId);
+    const gate = yield* erasureGate(accountId, ledger, args, counter, now);
     let { nextSeq } = counter;
     let accepted = 0;
     let skipped = 0;
@@ -417,8 +505,15 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
 
     // Rows are applied in order: `seq` is handed out one per accepted row, and two rows for the same localId
     // in one batch require the second lookup to observe the first row's upsert.
-    for (const pushed of args.rows) {
-        const row = yield* withoutForeignPhoto(accountId, userId, pushed);
+    for (const sent of args.rows) {
+        const admitted = yield* gate.admit(sent, nextSeq);
+        if (admitted.row === null) {
+            movedCells.push(...admitted.moved);
+            nextSeq += 1;
+            skipped += 1;
+            continue;
+        }
+        const row = yield* withoutForeignPhoto(accountId, userId, admitted.row);
         // Before every other rule: a converted original belongs to the server, so no payload (live, edit or
         // tombstone) may overwrite or lift it. The stored tombstone is re-emitted once per batch, even when
         // the payload would have lost, because the pushing device's cursor has to see it again.
@@ -478,13 +573,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         movedCells.push(...cellInstants(row, existing));
         nextSeq += 1;
         accepted += 1;
-        if (
-            row.table === "transactions" ||
-            row.table === "transactionSplits" ||
-            row.table === "budgets" ||
-            row.table === "mainBudget" ||
-            row.table === "categories"
-        ) {
+        if (BUDGET_TABLES.has(row.table)) {
             budgetTouched = true;
         }
         if (row.table === "profiles" && row.deletedAt !== null && args.profileId === undefined) {
@@ -508,6 +597,9 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
 
     const changesMapping = args.rows.some((row) => row.table === "accounts" || row.table === "installmentPlans");
     yield* counter.advanceTo(nextSeq, changesMapping ? undefined : movedCells);
+    if (nextSeq > counter.nextSeq) {
+        yield* gate.noteClock;
+    }
     yield* scheduleCellRefresh(userId, counter.cells, movedCells);
     if (loggedEntry) {
         yield* noteLoggedDay(accountId);
