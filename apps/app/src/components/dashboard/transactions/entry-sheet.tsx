@@ -49,6 +49,7 @@ import { EntryPane } from "./entry-pane";
 import { usePaneKeys } from "./entry-pane-shell";
 import { EntryRecord } from "./entry-record";
 import { installmentTags, tally, transferMoves } from "./model";
+import { QuestionPane } from "./question-pane";
 import { QueueBarTitle, QueueDone } from "./review-queue";
 import type { QueueChromeProps } from "./review-queue";
 import { useRowWrites } from "./row-actions";
@@ -435,7 +436,20 @@ export function EntryDetail({
     });
     const canEditAll = canDeskPane(ledger, row);
     let content: ReactNode;
-    if (row && canEditAll) {
+    if (row && "income" in row && queue?.question) {
+        content = (
+            <QuestionPane
+                busy={queue.busy}
+                key={row.id}
+                keys="inline"
+                {...queue.question}
+                onClose={onClose}
+                onSkip={queue.onSkip}
+                onStep={onStep}
+                row={row}
+            />
+        );
+    } else if (row && canEditAll) {
         content = (
             <EntryPane
                 active
@@ -481,7 +495,7 @@ export function EntryDetail({
         <div className="app-tx-detail flex min-h-0 flex-1 flex-col">
             <DetailBar
                 more={
-                    row ? (
+                    row && (canEditAll || !queue?.question) ? (
                         <EntryMore
                             onClose={onClose}
                             onDelete={() => setDoomed(row)}
@@ -567,7 +581,7 @@ export function EntrySheet({
         ) ?? null;
     const open = openProp ?? row !== null;
     const deskPane = deskBody && canDeskPane(ledger, shown);
-    const moreRow = queue ? row : (row ?? null);
+    const moreRow = queue?.question && !canDeskPane(ledger, row) ? null : row;
     const more = moreRow ? (
         <EntryMore
             onClose={onClose}
@@ -592,6 +606,19 @@ export function EntrySheet({
                         skipped={queue.skippedCount}
                     />
                 </div>
+            );
+        } else if (row && "income" in row && queue.question) {
+            body = (
+                <QuestionPane
+                    busy={queue.busy}
+                    key={row.id}
+                    keys="sheet"
+                    {...queue.question}
+                    onClose={onClose}
+                    onSkip={queue.onSkip}
+                    onStep={onStep}
+                    row={row}
+                />
             );
         } else if (row && canDeskPane(ledger, row)) {
             body = (

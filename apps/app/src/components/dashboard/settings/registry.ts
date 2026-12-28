@@ -102,7 +102,7 @@ const SECTION_ALIASES: Partial<Record<SectionId, readonly string[]>> = {
     about: ["about", "info", "version"],
     account: ["account", "sign in", "sessions", "password"],
     categories: ["categories", "category", "budget categories"],
-    connections: ["connections", "agents", "banks", "bank sync", "webhooks"],
+    connections: ["connections", "agents", "banks", "bank sync", "bank emails", "webhooks"],
     currency: ["currency", "money format", "native currency"],
     data: ["data", "export", "import", "backup", "erase", "delete data"],
     email: ["email", "email address"],
@@ -159,6 +159,7 @@ export function useSettingsRegistry() {
     const about = useIntlayer("dashboard-about");
     const banks = useIntlayer("dashboard-banks");
     const connections = useIntlayer("dashboard-connections");
+    const bankEmails = useIntlayer("dashboard-bank-emails");
     const webhooks = useIntlayer("dashboard-webhooks");
     const syncCopy = useIntlayer("dashboard-sync");
     const data = useIntlayer("dashboard-data");
@@ -210,6 +211,14 @@ export function useSettingsRegistry() {
             section: id,
             value: sectionHint(id),
         })),
+        {
+            aliases: ["bank emails", "email import", "email alerts", "forward email", "gmail", "outlook"],
+            id: "nested.bankEmails",
+            kind: "section",
+            label: bankEmails.row.title.value,
+            route: "/settings/connections/bank-emails",
+            section: "connections",
+        },
         {
             aliases: ["webhooks", "hooks", "receive and send entries", "inbound", "outbound"],
             id: "nested.webhooks",
@@ -465,6 +474,7 @@ export function useSettingsRegistry() {
             "sign in again",
             "reauthentication",
         ]),
+        field("connections.bankEmails", "connections", bankEmails.row.section.value, ["bank emails", "email import"]),
         field("connections.webhooks", "connections", webhooks.webhooks.value, ["webhooks", "receive and send entries"]),
         field("connections.webhooks.receive", "connections", webhooks.receive.value, ["receive webhooks"], {
             route: "/settings/connections/webhooks",

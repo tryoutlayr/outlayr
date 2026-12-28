@@ -344,6 +344,17 @@ const routeTitles = {
             ja: "カテゴリ",
             ko: "카테고리",
         }),
+        settingsBankEmails: t({
+            en: "Bank emails",
+            de: "Bank-E-Mails",
+            es: "Correos del banco",
+            fr: "E-mails bancaires",
+            pt: "E-mails do banco",
+            it: "Email della banca",
+            nl: "Bankmails",
+            ja: "銀行メール",
+            ko: "은행 이메일",
+        }),
         settingsConnections: t({
             en: "Connections",
             de: "Verbindungen",

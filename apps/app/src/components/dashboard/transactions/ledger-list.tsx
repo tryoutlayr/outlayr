@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useDateFormat, timeOfDay } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
+import { BankLogo, QuestionMeta } from "./email-facts";
 import { dayRunsOf, tally } from "./model";
 import { TxEmpty } from "./tx-empty";
 import type { LedgerList as LedgerListModel } from "./use-ledger-list";
@@ -72,6 +73,10 @@ function markOf(
     }
     if (standsAlone) {
         return <FeeTile />;
+    }
+    const held = list.questions.heldBank(row.id);
+    if (held !== null) {
+        return <BankLogo bank={held} />;
     }
     if ("topId" in row && !raw?.imageKey) {
         const look = list.catalog.category(row.topId);
@@ -148,6 +153,11 @@ interface LedgerRowProps {
     selected: boolean;
 }
 
+const askedOf = (list: LedgerListModel, id: string) => {
+    const question = list.questions.byRow.get(id);
+    return question ? <QuestionMeta bank={question.bank} held={list.questions.isHeld(id)} /> : null;
+};
+
 function LedgerRow({
     hidden,
     hideReview,
@@ -181,7 +191,9 @@ function LedgerRow({
     const fee = transfer && row.fees.length > 0 ? tally(ledger, [row]).out : null;
     const tone = !transfer && "income" in row && row.income ? "text-app-income" : "text-app-ink";
     const local = localOf(transfer, row, raw, ledger, money);
+    const fixed = planned || list.questions.isHeld(row.id);
     const mark = markOf(transfer, standsAlone, name, raw, list, row);
+    const asked = hideReview ? askedOf(list, row.id) : null;
     return (
         <div
             className={cn(
@@ -192,7 +204,7 @@ function LedgerRow({
             data-parts
             data-state={stateOf(picked, selected)}
         >
-            {planned ? (
+            {fixed ? (
                 <span className="relative z-1 flex size-6 shrink-0 items-center justify-center" data-mark>
                     {mark}
                 </span>
@@ -222,10 +234,10 @@ function LedgerRow({
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-start outline-none"
                 data-entry-opener={row.id}
                 data-parts
-                onClick={(event) => (picking && !planned ? onPick(row.id, event.shiftKey) : onOpen(row))}
+                onClick={(event) => (picking && !fixed ? onPick(row.id, event.shiftKey) : onOpen(row))}
                 onFocus={() => onFocus(row.id)}
                 onKeyDown={(event) => {
-                    if (event.key === " " && !planned) {
+                    if (event.key === " " && !fixed) {
                         event.preventDefault();
                         onPick(row.id, event.shiftKey);
                     }
@@ -262,14 +274,16 @@ function LedgerRow({
                                 ) : null}
                             </>
                         ) : (
-                            <CategoryMeta
-                                account={account}
-                                categoryLabel={missing ? category || home.uncategorized.value : category}
-                                color={top?.color}
-                                missing={missing}
-                                reviewLabel={words.review.tag}
-                                reviewed={reviewed}
-                            />
+                            (asked ?? (
+                                <CategoryMeta
+                                    account={account}
+                                    categoryLabel={missing ? category || home.uncategorized.value : category}
+                                    color={top?.color}
+                                    missing={missing}
+                                    reviewLabel={words.review.tag}
+                                    reviewed={reviewed}
+                                />
+                            ))
                         )}
                     </span>
                 </span>

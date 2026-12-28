@@ -30,6 +30,7 @@ import { catalogOf } from "../home/catalog";
 import { timeOfDay, useCategoryName, useDateFormat } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
+import { EntryEmail, TransferEmails } from "./email-facts";
 import { merchantOf } from "./entry-form-parts";
 import { InstallmentLine, RecurringLine } from "./entry-links";
 import { useEntryCommit } from "./entry-pane-commit";
@@ -46,6 +47,7 @@ import { SplitDialog } from "./split-dialog-lazy";
 import { TagPicker } from "./tag-picker";
 import { TransferImpact } from "./transfer-impact";
 import { entryNotices } from "./use-delete";
+import { useEmailNames } from "./use-email-questions";
 import { useHandler } from "./use-handler";
 
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
@@ -621,6 +623,7 @@ function EntryReadPane({
         return undefined;
     });
     usePaneKeys({ active, mode: keys, onCategory: openCategory, onClose, onDelete, onStep });
+    const emailName = useEmailNames();
     const top = ledger.categories.get(row.topId);
     const parts = liveSplits(records, row.id);
     const split = parts.length > 1;
@@ -634,7 +637,8 @@ function EntryReadPane({
 
     const account = ledger.books.accounts.find((each) => each.localId === row.accountId);
     const accountLabel = account?.name ?? (row.accountId === null ? form.none.value : "");
-    const merchantName = row.note.trim() || fallbackCategory;
+    const emailed = emailName(row, fallbackCategory);
+    const merchantName = emailed || fallbackCategory;
     const when = `${date.full(row.day)} · ${clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}`;
     const docCurrency = entryDoc.currency ?? raw?.currency ?? ledger.currency;
     const foreign = docCurrency !== ledger.currency && ISO_CURRENCY.test(docCurrency) ? docCurrency : null;
@@ -753,6 +757,7 @@ function EntryReadPane({
                     recurring={(raw?.recurringType ?? 0) > 0}
                     rowId={row.id}
                 />
+                <EntryEmail entryId={row.id} />
                 <ReceiptSection
                     amount={entryDoc.amount}
                     currency={docCurrency}
@@ -761,7 +766,12 @@ function EntryReadPane({
                     merchant={merchantName}
                     receiptText={raw?.receipt}
                 />
-                <RuleLine categoryLabel={categoryLabel} merchantName={merchantName} onOpen={() => setRuling(true)} />
+                <RuleLine
+                    categoryLabel={categoryLabel}
+                    merchantName={merchantName}
+                    nameless={emailed !== row.note.trim()}
+                    onOpen={() => setRuling(true)}
+                />
             </PaneShell>
             {ruling ? (
                 <RuleDialog onCreated={() => setRuling(false)} onOpenChange={setRuling} open picked={[row]} />
@@ -903,14 +913,20 @@ function EntryFacts({
 function RuleLine({
     categoryLabel,
     merchantName,
+    nameless,
     onOpen,
 }: {
     categoryLabel: string;
     merchantName: string;
+    /** The name on screen stands in for a missing one, so no rule could match it. */
+    nameless: boolean;
     onOpen: () => void;
 }) {
     const { detail } = useIntlayer("dashboard-transactions");
     const { bulk } = useIntlayer("dashboard-transactions");
+    if (nameless) {
+        return null;
+    }
     const slots = [
         ["merchant", <span key="merchant">{merchantName}</span>],
         [
@@ -1098,6 +1114,7 @@ function TransferPane({
                     value={money(row.arrived, row.arrivedCurrency, "always")}
                 />
             </div>
+            <TransferEmails transferId={row.id} />
             <TransferImpact currency={ledger.currency} fee={fees} />
             {pair === null ? null : (
                 <div className="text-app-label border-border flex min-h-9 items-center justify-between gap-3 border-t">

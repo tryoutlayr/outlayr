@@ -198,6 +198,18 @@ export const features = {
         says: ["email settings", "which emails do I get", "product news emails"],
         steps: [{ see: "Address" }, { see: "Always sent" }, { see: "Sign-in codes" }],
     },
+    // Needs BANK_EMAIL_DOMAIN and BANK_EMAIL_ACCOUNTS on the local Convex, or the page says it isn't available yet.
+    bankEmails: {
+        link: "/settings/connections/bank-emails",
+        proves: "Bank emails asks for permission to read forwarded emails with AI, then asks the server for a private address.",
+        says: ["bank emails", "forward bank emails", "connect Gmail", "connect Outlook", "private email address"],
+        steps: [
+            { see: "Try one email" },
+            { press: 'text="Allow AI to read forwarded bank emails and create entries."' },
+            { press: 'label="Show my address"' },
+            { see: "Your private address" },
+        ],
+    },
     usage: {
         link: "/settings/usage",
         proves: "Usage leads with one monthly allowance for automatic entries, shows ledger counts and opens hourly refill details.",

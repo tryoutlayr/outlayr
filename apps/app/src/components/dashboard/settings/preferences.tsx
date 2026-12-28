@@ -10,11 +10,11 @@ import { SiteLink } from "@/components/site-link";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { chooseAiConsent, useAnyAiConsent } from "@/lib/ai-consent";
 import { DASHBOARD_LOCALES, chooseDashboardLocale } from "@/lib/dashboard-locale";
 import { metaFlag, useMeta } from "@/lib/ledger-settings";
 
 import { SuggestDialog } from "./about/suggest";
+import { useAiConsentSwitch } from "./bank-emails/withdraw";
 import { instantStatusText, useInstantSetting } from "./instant-save";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
 import {
@@ -125,7 +125,7 @@ function PrivacySection() {
     const copy = full.privacy;
     const meta = useMeta();
     const consent = useSyncExternalStore(subscribeConsent, readConsent, () => null);
-    const aiConsent = useAnyAiConsent();
+    const ai = useAiConsentSwitch();
     const smartFill = useInstantSetting("aiEnrichment", String(metaFlag(meta, "aiEnrichment", true)));
     return (
         <SettingsSection title={copy.title}>
@@ -151,12 +151,21 @@ function PrivacySection() {
                     onCheckedChange={(next) => smartFill.set(String(next))}
                 />
             </SettingRow>
-            <SettingRow field={SETTING_FIELD_IDS.preferencesSendToAi} hint={copy.sendToAiHint} label={copy.sendToAi}>
+            <SettingRow
+                field={SETTING_FIELD_IDS.preferencesSendToAi}
+                hint={
+                    <>
+                        {copy.sendToAiHint}
+                        {ai.hint ? <span className="mt-1 block">{ai.hint}</span> : null}
+                    </>
+                }
+                label={copy.sendToAi}
+            >
                 <Switch
                     aria-label={copy.sendToAi.value}
-                    checked={aiConsent}
+                    checked={ai.on}
                     data-setting-control=""
-                    onCheckedChange={chooseAiConsent}
+                    onCheckedChange={ai.choose}
                 />
             </SettingRow>
         </SettingsSection>

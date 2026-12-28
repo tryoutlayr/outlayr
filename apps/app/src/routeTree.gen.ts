@@ -73,6 +73,7 @@ import { Route as AccountAppBudgetsPlanIndexRouteImport } from './routes/_accoun
 import { Route as AccountAppBudgetsPlanMonthRouteImport } from './routes/_account/_app.budgets.plan.$month'
 import { Route as AccountAppSettingsCategoriesIndexRouteImport } from './routes/_account/_app.settings.categories.index'
 import { Route as AccountAppSettingsCategoriesCategoryIdRouteImport } from './routes/_account/_app.settings.categories.$categoryId'
+import { Route as AccountAppSettingsConnectionsBankEmailsRouteImport } from './routes/_account/_app.settings.connections_.bank-emails'
 import { Route as AccountAppSettingsConnectionsWebhooksRouteImport } from './routes/_account/_app.settings.connections_.webhooks'
 
 const AccountRoute = AccountRouteImport.update({
@@ -417,6 +418,12 @@ const AccountAppSettingsCategoriesCategoryIdRoute =
     path: '/categories/$categoryId',
     getParentRoute: () => AccountAppSettingsRoute,
   } as any)
+const AccountAppSettingsConnectionsBankEmailsRoute =
+  AccountAppSettingsConnectionsBankEmailsRouteImport.update({
+    id: '/connections_/bank-emails',
+    path: '/connections/bank-emails',
+    getParentRoute: () => AccountAppSettingsRoute,
+  } as any)
 const AccountAppSettingsConnectionsWebhooksRoute =
   AccountAppSettingsConnectionsWebhooksRouteImport.update({
     id: '/connections_/webhooks',
@@ -485,6 +492,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AccountAppSettingsIndexRoute
   '/budgets/plan/$month': typeof AccountAppBudgetsPlanMonthRoute
   '/settings/categories/$categoryId': typeof AccountAppSettingsCategoriesCategoryIdRoute
+  '/settings/connections/bank-emails': typeof AccountAppSettingsConnectionsBankEmailsRoute
   '/settings/connections/webhooks': typeof AccountAppSettingsConnectionsWebhooksRoute
   '/budgets/plan/': typeof AccountAppBudgetsPlanIndexRoute
   '/settings/categories/': typeof AccountAppSettingsCategoriesIndexRoute
@@ -546,6 +554,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AccountAppSettingsIndexRoute
   '/budgets/plan/$month': typeof AccountAppBudgetsPlanMonthRoute
   '/settings/categories/$categoryId': typeof AccountAppSettingsCategoriesCategoryIdRoute
+  '/settings/connections/bank-emails': typeof AccountAppSettingsConnectionsBankEmailsRoute
   '/settings/connections/webhooks': typeof AccountAppSettingsConnectionsWebhooksRoute
   '/budgets/plan': typeof AccountAppBudgetsPlanIndexRoute
   '/settings/categories': typeof AccountAppSettingsCategoriesIndexRoute
@@ -614,6 +623,7 @@ export interface FileRoutesById {
   '/_account/_app/settings/': typeof AccountAppSettingsIndexRoute
   '/_account/_app/budgets/plan/$month': typeof AccountAppBudgetsPlanMonthRoute
   '/_account/_app/settings/categories/$categoryId': typeof AccountAppSettingsCategoriesCategoryIdRoute
+  '/_account/_app/settings/connections_/bank-emails': typeof AccountAppSettingsConnectionsBankEmailsRoute
   '/_account/_app/settings/connections_/webhooks': typeof AccountAppSettingsConnectionsWebhooksRoute
   '/_account/_app/budgets/plan/': typeof AccountAppBudgetsPlanIndexRoute
   '/_account/_app/settings/categories/': typeof AccountAppSettingsCategoriesIndexRoute
@@ -681,6 +691,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/budgets/plan/$month'
     | '/settings/categories/$categoryId'
+    | '/settings/connections/bank-emails'
     | '/settings/connections/webhooks'
     | '/budgets/plan/'
     | '/settings/categories/'
@@ -742,6 +753,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/budgets/plan/$month'
     | '/settings/categories/$categoryId'
+    | '/settings/connections/bank-emails'
     | '/settings/connections/webhooks'
     | '/budgets/plan'
     | '/settings/categories'
@@ -809,6 +821,7 @@ export interface FileRouteTypes {
     | '/_account/_app/settings/'
     | '/_account/_app/budgets/plan/$month'
     | '/_account/_app/settings/categories/$categoryId'
+    | '/_account/_app/settings/connections_/bank-emails'
     | '/_account/_app/settings/connections_/webhooks'
     | '/_account/_app/budgets/plan/'
     | '/_account/_app/settings/categories/'
@@ -1272,6 +1285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountAppSettingsCategoriesCategoryIdRouteImport
       parentRoute: typeof AccountAppSettingsRoute
     }
+    '/_account/_app/settings/connections_/bank-emails': {
+      id: '/_account/_app/settings/connections_/bank-emails'
+      path: '/connections/bank-emails'
+      fullPath: '/settings/connections/bank-emails'
+      preLoaderRoute: typeof AccountAppSettingsConnectionsBankEmailsRouteImport
+      parentRoute: typeof AccountAppSettingsRoute
+    }
     '/_account/_app/settings/connections_/webhooks': {
       id: '/_account/_app/settings/connections_/webhooks'
       path: '/connections/webhooks'
@@ -1357,6 +1377,7 @@ interface AccountAppSettingsRouteChildren {
   AccountAppSettingsUsageRoute: typeof AccountAppSettingsUsageRoute
   AccountAppSettingsIndexRoute: typeof AccountAppSettingsIndexRoute
   AccountAppSettingsCategoriesCategoryIdRoute: typeof AccountAppSettingsCategoriesCategoryIdRoute
+  AccountAppSettingsConnectionsBankEmailsRoute: typeof AccountAppSettingsConnectionsBankEmailsRoute
   AccountAppSettingsConnectionsWebhooksRoute: typeof AccountAppSettingsConnectionsWebhooksRoute
   AccountAppSettingsCategoriesIndexRoute: typeof AccountAppSettingsCategoriesIndexRoute
 }
@@ -1379,6 +1400,8 @@ const AccountAppSettingsRouteChildren: AccountAppSettingsRouteChildren = {
   AccountAppSettingsIndexRoute: AccountAppSettingsIndexRoute,
   AccountAppSettingsCategoriesCategoryIdRoute:
     AccountAppSettingsCategoriesCategoryIdRoute,
+  AccountAppSettingsConnectionsBankEmailsRoute:
+    AccountAppSettingsConnectionsBankEmailsRoute,
   AccountAppSettingsConnectionsWebhooksRoute:
     AccountAppSettingsConnectionsWebhooksRoute,
   AccountAppSettingsCategoriesIndexRoute:

@@ -26,6 +26,11 @@ export const connectionsQuery = { ...convexQuery(api.mcp.listConnections, {}), .
 export const bankOverviewQuery = { ...convexQuery(api.banking.overviewV2, {}), ...kept };
 export const sharedLinksQuery = { ...convexQuery(api.sharedReports.mine, {}), ...kept };
 export const webhooksQuery = { ...convexQuery(api.webhooks.status, {}), ...kept };
+export const bankEmailQuery = { ...convexQuery(api.bankEmail.setup, {}), ...kept };
+export const bankEmailRecentQuery = { ...convexQuery(api.bankEmail.recent, {}), ...kept };
+export const bankEmailSendersQuery = { ...convexQuery(api.bankEmail.senders, {}), ...kept };
+export const moveQuestionsQuery = { ...convexQuery(api.emailFiling.moveQuestions, {}), ...kept };
+export const emailSourcesQuery = { ...convexQuery(api.emailFiling.sources, {}), ...kept };
 export const joinedProfilesQuery = { ...convexQuery(api.profileSharing.joinedV2, {}), ...kept };
 
 /**
@@ -220,6 +225,13 @@ export function warmSettingsState(client: QueryClient) {
         .fetchQuery({ ...pushEndpointQuery, ...unlessKnown })
         .then(({ endpoint }) => client.prefetchQuery({ ...reminderQuery(endpoint), ...unlessKnown }))
         .catch(() => undefined);
+}
+
+export function warmBankEmailState(client: QueryClient) {
+    void client.prefetchQuery({ ...bankEmailQuery, ...unlessKnown });
+    void client.prefetchQuery({ ...bankEmailRecentQuery, ...unlessKnown });
+    void client.prefetchQuery({ ...bankEmailSendersQuery, ...unlessKnown });
+    void client.prefetchQuery({ ...emailSourcesQuery, ...unlessKnown });
 }
 
 export function warmWebhooksState(client: QueryClient) {
