@@ -231,12 +231,12 @@ function Foot({
         <Arriving value={buttons ? (way?.label ?? "save") : "held"}>
             {held ? <Unsaved draft={draft} /> : null}
             {buttons ? (
-                <View className={cn("min-h-16 gap-3 px-6 py-2", !stacked && "flex-row")}>
+                <View className={cn("min-h-16 gap-3 px-6 py-2", !stacked && "flex-row flex-wrap")}>
                     {way === null ? null : (
-                        <View className={cn(!stacked && draft === null && "flex-1")}>
+                        <View className={cn(!stacked && "grow")}>
                             <Button
                                 className="rounded-full"
-                                fullWidth={stacked || draft === null}
+                                fullWidth={stacked}
                                 onPress={way.onPress}
                                 size="lg"
                                 variant={draft === null ? "primary" : "secondary"}
@@ -246,11 +246,12 @@ function Foot({
                         </View>
                     )}
                     {draft === null ? null : (
-                        <View className={cn(!stacked && "flex-1")}>
+                        // Beside the other button it takes the room; on a line of its own, each fills it.
+                        <View className={cn(!stacked && "grow-[100]")}>
                             <Button
                                 className="rounded-full"
                                 disabled={draft.saving || draftCount(draft) === 0}
-                                fullWidth
+                                fullWidth={stacked}
                                 onPress={on.save}
                                 size="lg"
                                 variant="primary"
