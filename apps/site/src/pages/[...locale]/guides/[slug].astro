@@ -7,12 +7,13 @@ import { screenPlate } from "@/components/answers/plates";
 import { plateCast } from "@/components/app-ui/cast";
 import Body from "@/components/mdx/body.astro";
 import Answer from "@/layouts/answer.astro";
-import { answerPages, fillSnippets, guide as guideData, pageLinks } from "@/lib/answers";
+import { answerPages, fillSnippets, guide as guideData } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { PRELOAD_SCREEN } from "@/lib/preload-screen";
 import { screenImages } from "@/lib/screens";
 import { answerTrail, article, branded, faqPage, itemList, ldJson, metaImage, pageMeta, webPage } from "@/lib/seo";
+import { internalLinks } from "@/server/tiered-links";
 
 export const prerender = false;
 
@@ -24,13 +25,16 @@ const data = await detail("guides", slug, locale);
 if (data instanceof Response) {
     return data;
 }
-const path = `/guides/${slug}`;
+const path = `/guides/${slug}` as const;
 const url = pageUrl(path, locale);
 const page = guideData(await fillSnippets(data, locale));
 const guide = page.body?.length ? null : page;
 const plate = screenPlate(slug);
 const screens = guide && plate ? await screenImages(plate, locale, PLATE_SIZES) : null;
-const [compared, cards] = await Promise.all([answerPages("compare", locale), pageLinks(page.related, locale)]);
+const [compared, { cards, links }] = await Promise.all([
+    answerPages("compare", locale),
+    internalLinks(path, locale, { json: JSON.stringify(page), related: page.related }),
+]);
 const { updated, lastEdited } = page;
 const meta = pageMeta(page.metaTitle ?? branded(page.title), page.description, { kind: "guide", locale });
 ---
@@ -80,7 +84,7 @@ const meta = pageMeta(page.metaTitle ?? branded(page.title), page.description, {
         </Fragment>
     ) : null}
     {page.body?.length ? (
-        <DocGuide cards={cards} doc={page} updated={updated}>
+        <DocGuide cards={cards} doc={page} links={links} updated={updated}>
             <Body body={page.body} />
         </DocGuide>
     ) : null}
@@ -90,6 +94,7 @@ const meta = pageMeta(page.metaTitle ?? branded(page.title), page.description, {
             cast={plateCast(locale)}
             compared={new Map(compared.map((rival) => [rival.slug, rival.title]))}
             guide={guide}
+            links={links}
             screens={screens}
             updated={updated}
         />

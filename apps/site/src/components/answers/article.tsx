@@ -9,10 +9,13 @@ import { Icon } from "@/components/icon";
 import { LocalizedLink } from "@/components/localized-link";
 import { ASIDE, COLUMNS } from "@/components/page";
 import { StoreBadges } from "@/components/store-badges";
+import { TieredLinks } from "@/components/tiered-links";
 import { contentHref } from "@/lib/content-href";
 import { useCopy, useLocale } from "@/lib/copy";
 import { CONTAINER } from "@/lib/layout";
 import { longDate } from "@/lib/site";
+import { leadsDown } from "@/lib/tiered-links";
+import type { TieredLink } from "@/lib/tiered-links";
 
 export interface ArticleSection {
     body: ReactNode;
@@ -41,17 +44,20 @@ export function Figures({ text }: { text: string }) {
 const WWW = /^www\./u;
 const SITE_LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/u;
 
-/** Text that may hold `[label](/path)` links to other pages of the site. */
-export function Linked({ text }: { text: string }) {
+/** Text that may hold `[label](/path)` links to other pages of the site. `page` is the one it appears on. */
+export function Linked({ page, text }: { page: string; text: string }) {
     const { locale } = useLocale();
     const parts = text.split(SITE_LINK);
     return parts.map((part, index) => {
         const kind = index % 3;
+        const href = parts[index + 1] ?? "";
         if (kind === 1) {
-            return (
+            return leadsDown(page, href) ? (
+                part
+            ) : (
                 <a
                     className="fluid text-foreground decoration-border hover:decoration-tint underline underline-offset-4"
-                    href={contentHref(parts[index + 1] ?? "", locale)}
+                    href={contentHref(href, locale)}
                     key={`${part}@${index}`}
                 >
                     {part}
@@ -62,13 +68,17 @@ export function Linked({ text }: { text: string }) {
     });
 }
 
-export function Source({ href }: { href: string }) {
+export function Source({ href, page }: { href: string; page: string }) {
+    const site = new URL(href).hostname.replace(WWW, "");
+    if (leadsDown(page, href)) {
+        return <span className="text-muted ml-2 font-mono text-xs whitespace-nowrap">{site}</span>;
+    }
     return (
         <a
             className="fluid text-muted hover:text-foreground ml-2 inline-flex items-center gap-1 font-mono text-xs whitespace-nowrap"
             href={href}
         >
-            {new URL(href).hostname.replace(WWW, "")}
+            {site}
             <Icon name="arrow-up-right" />
         </a>
     );
@@ -76,8 +86,10 @@ export function Source({ href }: { href: string }) {
 
 export function FactList({
     facts,
+    page,
 }: {
     facts: readonly { label: string; source?: string | undefined; text: string }[];
+    page: string;
 }) {
     return (
         <dl className="border-border mt-8 border-t delay-150" data-reveal>
@@ -86,7 +98,7 @@ export function FactList({
                     <dt className="text-muted font-mono text-xs sm:pt-1">{fact.label}</dt>
                     <dd className="sm:col-span-3">
                         <Figures text={fact.text} />
-                        {fact.source ? <Source href={fact.source} /> : null}
+                        {fact.source ? <Source href={fact.source} page={page} /> : null}
                     </dd>
                 </div>
             ))}
@@ -115,12 +127,12 @@ export function Takeaways({ items }: { items: readonly string[] }) {
     );
 }
 
-export function Prose({ paragraphs }: { paragraphs: readonly string[] }) {
+export function Prose({ page, paragraphs }: { page: string; paragraphs: readonly string[] }) {
     return (
         <div className="text-muted mt-8 flex max-w-2xl flex-col gap-4 text-lg">
             {paragraphs.map((paragraph) => (
                 <p data-reveal key={paragraph}>
-                    {paragraph}
+                    <Linked page={page} text={paragraph} />
                 </p>
             ))}
         </div>
@@ -237,6 +249,7 @@ export function Article({
     hub,
     intro,
     lead,
+    links,
     sections,
     title,
 }: {
@@ -249,6 +262,7 @@ export function Article({
     hub: "/compare" | "/guides" | "/help" | "/tools";
     intro?: ReactNode;
     lead: string;
+    links: readonly TieredLink[];
     sections: readonly ArticleSection[];
     title: ReactNode;
 }) {
@@ -331,6 +345,7 @@ export function Article({
                     <StoreBadges placement="answer" />
                 </div>
             </section>
+            <TieredLinks className="mt-24" links={links} />
             {cards.length > 0 ? (
                 <section aria-labelledby="keep-reading" className="mt-24">
                     <h2 className={H2} data-reveal id="keep-reading">
