@@ -128,14 +128,23 @@ interface ScannedImport {
     plan: InstallmentPlanDraft;
 }
 
-/** What tells the plans of a photo apart, whatever order another reading of it lists them in. */
+/**
+ * What tells the plans of a photo apart, whatever order another reading of it lists them in: the shop, and what is due
+ * when. Those alike in that are ranked by the rest, which two readings may not agree on. Only equal ones are counted.
+ */
 function planTargets(plans: readonly InstallmentPlanDraft[]): string[] {
-    const seen = new Map<string, number>();
-    return plans.map(({ name, provider, rows }) => {
-        const said = [foldName(name ?? provider ?? ""), ...rows.map(({ amount }) => amount)].join(" ");
-        const nth = seen.get(said) ?? 0;
-        seen.set(said, nth + 1);
-        return `${said} ${nth}`;
+    const read = plans.map(({ accountName, currency, name, provider, rows }) => {
+        const due = rows.map(({ amount, dueDate }) => `${dueDate} ${amount}`).sort();
+        const settled = rows.map(({ dueDate, fee, paid }) => `${dueDate} ${paid} ${fee}`).sort();
+        return {
+            rest: JSON.stringify([accountName, currency, provider, settled]),
+            said: [foldName(name ?? provider ?? ""), ...due].join(" "),
+        };
+    });
+    return read.map(({ rest, said }, index) => {
+        const alike = read.filter((other) => other.said === said);
+        const equal = read.slice(0, index).filter((other) => other.said === said && other.rest === rest);
+        return `${said} ${alike.filter((other) => other.rest < rest).length + equal.length}`;
     });
 }
 

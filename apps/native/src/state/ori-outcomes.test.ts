@@ -566,32 +566,36 @@ describe("a change saved on two phones that had not synced", () => {
     });
 
     describe("from a photo of several installment plans", () => {
-        const plan = (name: string, amount: number) => ({
+        const plan = (name: string, amount: number, day = "10") => ({
             accountName: "Cashea",
             currency: "USD",
             name,
             provider: "Cashea",
             rows: [
-                { amount, dueDate: "2026-12-10", fee: 1, paid: true, sequence: 1 },
-                { amount, dueDate: "2027-01-10", fee: 0, paid: false, sequence: 2 },
+                { amount, dueDate: `2026-12-${day}`, fee: 1, paid: true, sequence: 1 },
+                { amount, dueDate: `2027-01-${day}`, fee: 0, paid: false, sequence: 2 },
             ],
         });
         const PLANS = [plan("Shoes", 20), plan("Phone", 45), plan("Lamp", 10)];
-        const importing = (db: Database, accountId: string, indexes: readonly number[]) => {
+        const owed = (db: Database) =>
+            db.all<{ amount: number; dueDate: number }>(
+                sql`SELECT amount, dueDate FROM installments WHERE deletedAt IS NULL ORDER BY dueDate`
+            );
+        const importing = (db: Database, accountId: string, indexes: readonly number[], plans = PLANS) => {
             const account = getAccountById(db, accountId);
             if (account === null) {
                 throw new Error("Expected the account");
             }
             return importScannedOrders({
                 db,
-                imports: PLANS.flatMap((item, index) =>
+                imports: plans.flatMap((item, index) =>
                     indexes.includes(index)
                         ? [{ account, fees: [{ amount: 1, sequence: 1 }], index, name: item.name, plan: item }]
                         : []
                 ),
                 onFeesFailed: () => undefined,
                 onSaved: () => undefined,
-                ori: { change: CHANGE, plans: PLANS },
+                ori: { change: CHANGE, plans },
             });
         };
 
@@ -611,6 +615,33 @@ describe("a change saved on two phones that had not synced", () => {
             // Whichever of them is picked the next time.
             await run(importing(two, card, [2]));
             expect(liveRows(two)).toStrictEqual(once);
+        });
+
+        it("tells two orders of one shop apart by what they are, not by where the photo was read from", async () => {
+            const [early, late] = [plan("Shoes", 20), plan("Shoes", 20, "24")];
+            const paid = { ...early, rows: early.rows.map((row) => ({ ...row, paid: true })) };
+            for (const read of [
+                [early, late],
+                [early, paid],
+                [early, early],
+            ]) {
+                const { card, one, sync, two } = await twoPhones();
+                await run(importing(one, card, [0, 1], read));
+                await run(importing(two, card, [0, 1], read.toReversed()));
+                const once = [liveRows(one), owed(one)];
+                await sync();
+                expect(once[1]).toHaveLength(4);
+                expect([liveRows(one), owed(one)]).toStrictEqual(once);
+                expect([liveRows(two), owed(two)]).toStrictEqual(once);
+            }
+
+            // Each phone keeps another of the two.
+            const { card, one, sync, two } = await twoPhones();
+            await run(importing(one, card, [0], [early, late]));
+            await run(importing(two, card, [0], [late, early]));
+            const both = [...owed(one), ...owed(two)].toSorted((left, right) => left.dueDate - right.dueDate);
+            await sync();
+            expect(owed(one)).toStrictEqual(both);
         });
 
         it("adds none and reports nothing when one of them fails", async () => {
