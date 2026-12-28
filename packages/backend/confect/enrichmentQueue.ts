@@ -174,7 +174,8 @@ const workJob: (ctx: ActionCtx, jobId: Id<"enrichmentJobs">) => Effect.Effect<nu
             return null;
         }
         const result = yield* resolveJob(ctx, row).pipe(
-            Effect.catchTags({ ModelCallError: ({ cause }) => Effect.die(cause) })
+            // Thrown so the pool retries. The cause stays out: it can quote the answer, and Convex logs what is thrown.
+            Effect.catchTags({ ModelCallError: ({ message }) => Effect.die(new Error(message)) })
         );
         yield* Effect.promise(() => ctx.runMutation(internal.enrichmentQueue.finish, { jobId, result }));
         return null;
