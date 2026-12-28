@@ -21,24 +21,33 @@ export const ChatSummary = Schema.Struct({
 /** Without `rowIds`: these travel with what the model reads. */
 const Settled = Schema.Struct(Struct.omit(ChangeOutcome.fields, ["rowIds"]));
 
-const Recorded = Schema.Literals(["gone", "recorded"]);
+/** "unknown": at least one was not a change this chat proposed, and was left out. The others are recorded. */
+const Recorded = Schema.Literals(["gone", "recorded", "unknown"]);
 
-const thread = { threadId: Schema.String, userId: Schema.String };
+const thread = { threadId: ClientId, userId: Schema.String };
+
+export const openRunArgs = {
+    ...thread,
+    /** The chat this request already read, or null when it saw none. */
+    chatId: Schema.NullOr(Id("oriChats")),
+    record: Schema.String,
+    runId: ClientId,
+    startedAt: Schema.Number,
+    status: RunStatus,
+};
 
 export const saveRowsArgs = {
-    ...thread,
-    /** The chat this request already read or created, or null when it saw none. */
-    chatId: Schema.NullOr(Id("oriChats")),
     changed: Schema.Array(
         Schema.Struct({ body: Schema.String, changeIds: Schema.Array(Schema.String), position: Schema.Number })
     ),
+    chatId: Id("oriChats"),
     kind: RowKind,
     length: Schema.Number,
     revision: Schema.Number,
-    /** The run this request opened. Only a run that still exists may create the chat. */
-    runId: Schema.NullOr(Schema.String),
-    storedLength: Schema.Number,
     title: Schema.NullOr(Schema.String),
+    userId: Schema.String,
+    /** Changes whose last mention this save takes away. */
+    withdrawn: Schema.Array(Schema.String),
 };
 
 export default GroupSpec.make()
@@ -48,10 +57,18 @@ export default GroupSpec.make()
     .addFunction(FunctionSpec.publicPaginatedQuery({ item: () => ChatSummary, name: "list" }))
     .addFunction(
         FunctionSpec.publicQuery({
-            args: () => ({ threadId: ClientId }),
+            args: () => ({ cursor: Schema.optional(Schema.NullOr(Schema.String)), threadId: ClientId }),
             name: "get",
             returns: () =>
-                Schema.NullOr(Schema.Struct({ ...ChatSummary.fields, outcomes: Schema.Array(ChangeOutcome) })),
+                Schema.NullOr(
+                    Schema.Struct({
+                        ...ChatSummary.fields,
+                        /** Where older outcomes go on, or null. Only a chat with hundreds of changes has more. */
+                        cursor: Schema.NullOr(Schema.String),
+                        /** Newest change first. */
+                        outcomes: Schema.Array(ChangeOutcome),
+                    })
+                ),
         })
     )
     .addFunction(
@@ -81,13 +98,15 @@ export default GroupSpec.make()
                     chatId: Schema.NullOr(Id("oriChats")),
                     cursor: Schema.NullOr(Schema.String),
                     revision: Schema.Number,
-                    /** Only on the first page of messages. */
-                    settled: Schema.Array(Settled),
                 }),
         })
     )
     .addFunction(
-        FunctionSpec.internalQuery({ args: () => thread, name: "outcomes", returns: () => Schema.Array(Settled) })
+        FunctionSpec.internalQuery({
+            args: () => ({ ...thread, cursor: Schema.NullOr(Schema.String) }),
+            name: "outcomes",
+            returns: () => Schema.Struct({ cursor: Schema.NullOr(Schema.String), outcomes: Schema.Array(Settled) }),
+        })
     )
     .addFunction(
         FunctionSpec.internalMutation({
@@ -102,16 +121,16 @@ export default GroupSpec.make()
             name: "saveRows",
             returns: () =>
                 Schema.Union([
-                    Schema.Struct({ chatId: Id("oriChats"), revision: Schema.Number, status: Schema.Literal("saved") }),
+                    Schema.Struct({ revision: Schema.Number, status: Schema.Literal("saved") }),
                     Schema.Struct({ status: Schema.Literals(["gone", "stale"]) }),
                 ]),
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...thread, record: Schema.String, runId: Schema.String, status: RunStatus }),
+            args: () => openRunArgs,
             name: "openRun",
-            returns: () => Schema.String,
+            returns: () => Schema.Struct({ chatId: Schema.NullOr(Id("oriChats")), record: Schema.String }),
         })
     )
     .addFunction(
@@ -142,11 +161,19 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...thread, chatId: Id("oriChats") }),
+            args: () => ({ chatId: Id("oriChats"), kind: RowKind }),
+            name: "trimChat",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ drainId: Id("oriChatDrains") }),
             name: "drainChat",
             returns: () => Schema.Null,
         })
     )
+    .addFunction(FunctionSpec.internalMutation({ args: () => ({}), name: "resumeDrains", returns: () => Schema.Null }))
     .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({ userId: Schema.String }),

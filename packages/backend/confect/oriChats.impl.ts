@@ -3,30 +3,35 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import type { Doc } from "../convex/_generated/dataModel";
+import type { Id } from "../convex/_generated/dataModel";
 import type { MutationCtx as ConvexMutationCtx } from "../convex/_generated/server";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import { optionalBillingId, requireBillingId } from "./lib/auth";
-import { liveAuthUser } from "./lib/authUser";
 import { refsTo } from "./lib/refsTo";
 import {
-    DELETE_BATCH,
+    chatsOf,
     drainChatBatch,
     findActiveRun,
     findChat,
     findRun,
     loadRows,
-    patchRecord,
+    openRun,
     recordOutcomes,
     saveRows,
     settledChanges,
     summaryOf,
-    withoutRowIds,
+    trimRows,
+    updateRun,
 } from "./oriChats";
 import spec from "./oriChats.spec";
 
 const refs = refsTo({ oriChats: spec });
+
+/** Few, because erasing the stream log of each one takes up to 500 deletes of its own. */
+const FORGET_BATCH = 10;
+
+const RESUME_BATCH = 100;
 
 const latest = FunctionImpl.make(
     spec,
@@ -37,13 +42,7 @@ const latest = FunctionImpl.make(
         if (userId === null) {
             return null;
         }
-        const chat = yield* Effect.promise(() =>
-            ctx.db
-                .query("oriChats")
-                .withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId))
-                .order("desc")
-                .first()
-        );
+        const chat = yield* Effect.promise(() => chatsOf(ctx.db, userId).first());
         return chat === null ? null : summaryOf(chat);
     }, Effect.orDie)
 );
@@ -58,11 +57,7 @@ const list = FunctionImpl.make(
             return { continueCursor: Cursor.Cursor.make(""), isDone: true, page: [] };
         }
         const { continueCursor, isDone, page } = yield* Effect.promise(() =>
-            ctx.db
-                .query("oriChats")
-                .withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId))
-                .order("desc")
-                .paginate(paginationOpts)
+            chatsOf(ctx.db, userId).paginate(paginationOpts)
         );
         return { continueCursor: Cursor.Cursor.make(continueCursor), isDone, page: page.map(summaryOf) };
     }, Effect.orDie)
@@ -71,44 +66,30 @@ const list = FunctionImpl.make(
 const get = FunctionImpl.make(
     spec,
     "get",
-    Effect.fn("OriChats.get")(function* get({ threadId }) {
+    Effect.fn("OriChats.get")(function* get({ cursor = null, threadId }) {
         const ctx = yield* QueryCtx;
         const userId = yield* optionalBillingId(ctx);
         const chat = userId === null ? null : yield* findChat(ctx.db, userId, threadId);
-        if (chat === null) {
+        if (chat === null || chat.lastActiveAt === 0) {
             return null;
         }
-        return { ...summaryOf(chat), outcomes: yield* settledChanges(ctx.db, chat._id) };
+        return { ...summaryOf(chat), ...(yield* settledChanges(ctx.db, chat._id, cursor)) };
     }, Effect.orDie)
 );
 
-// In the caller's transaction, so a reply still being written has nothing left to save into.
+// Without its row, a reply still being written and a run tried again have nothing left to save into.
 const forgetThread = Effect.fn("OriChats.forgetThread")(function* forgetThread(
     ctx: ConvexMutationCtx,
     userId: string,
     threadId: string,
-    chat: Doc<"oriChats"> | null
+    chatId: Id<"oriChats"> | undefined
 ) {
-    const running = yield* Effect.promise(() =>
-        ctx.db
-            .query("oriChatRuns")
-            .withIndex("by_userId_and_threadId_and_status", (q) =>
-                q.eq("userId", userId).eq("threadId", threadId).eq("status", "running")
-            )
-            .collect()
-    );
-    for (const run of running) {
-        yield* Effect.promise(() => ctx.db.delete(run._id));
-    }
     // Every way of deleting a chat passes here, so the erase of its replies' stream log belongs on this line.
-    if (chat !== null) {
-        yield* Effect.promise(() => ctx.db.delete(chat._id));
+    if (chatId !== undefined) {
+        yield* Effect.promise(() => ctx.db.delete(chatId));
+        const drainId = yield* Effect.promise(() => ctx.db.insert("oriChatDrains", { chatId }));
         const scheduler = yield* Scheduler;
-        yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.drainChat, {
-            chatId: chat._id,
-            threadId,
-            userId,
-        });
+        yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.drainChat, { drainId });
     }
 });
 
@@ -118,7 +99,8 @@ const remove = FunctionImpl.make(
     Effect.fn("OriChats.remove")(function* remove({ threadId }) {
         const ctx = yield* MutationCtx;
         const userId = yield* requireBillingId(ctx);
-        yield* forgetThread(ctx, userId, threadId, yield* findChat(ctx.db, userId, threadId));
+        const chat = yield* findChat(ctx.db, userId, threadId);
+        yield* forgetThread(ctx, userId, threadId, chat?._id);
         return null;
     }, Effect.orDie)
 );
@@ -135,10 +117,17 @@ const reportOutcomes = FunctionImpl.make(
 const outcomes = FunctionImpl.make(
     spec,
     "outcomes",
-    Effect.fn("OriChats.outcomes")(function* outcomes({ threadId, userId }) {
+    Effect.fn("OriChats.outcomes")(function* outcomes({ cursor, threadId, userId }) {
         const { db } = yield* QueryCtx;
         const chat = yield* findChat(db, userId, threadId);
-        return chat === null ? [] : withoutRowIds(yield* settledChanges(db, chat._id));
+        if (chat === null) {
+            return { cursor: null, outcomes: [] };
+        }
+        const settled = yield* settledChanges(db, chat._id, cursor);
+        return {
+            cursor: settled.cursor,
+            outcomes: settled.outcomes.map(({ changeId, outcome }) => ({ changeId, outcome })),
+        };
     })
 );
 
@@ -162,36 +151,35 @@ const saveRowsMutation = FunctionImpl.make(
     spec,
     "saveRows",
     Effect.fn("OriChats.saveRowsMutation")(function* saveRowsMutation(args) {
-        return yield* saveRows(yield* MutationCtx, args);
-    })
+        const saved = yield* saveRows(yield* MutationCtx, args);
+        if (saved.status !== "saved") {
+            return saved;
+        }
+        if (saved.shorter) {
+            const scheduler = yield* Scheduler;
+            const { chatId, kind } = args;
+            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.trimChat, { chatId, kind });
+        }
+        return { revision: saved.revision, status: saved.status };
+    }, Effect.orDie)
 );
 
-const openRun = FunctionImpl.make(
+const openRunMutation = FunctionImpl.make(
     spec,
     "openRun",
-    Effect.fn("OriChats.openRun")(function* openRun(run) {
-        const ctx = yield* MutationCtx;
-        const existing = yield* findRun(ctx.db, run.userId, run.runId);
-        if (existing !== null) {
-            return existing.record;
-        }
-        // Like a new chat, a run opened after its account is gone would stay behind.
-        if ((yield* Effect.promise(() => liveAuthUser(ctx, run.userId))) !== null) {
-            yield* Effect.promise(() => ctx.db.insert("oriChatRuns", run));
-        }
-        return run.record;
+    Effect.fn("OriChats.openRunMutation")(function* openRunMutation(run) {
+        return yield* openRun(yield* MutationCtx, run);
     })
 );
 
-const updateRun = FunctionImpl.make(
+const updateRunMutation = FunctionImpl.make(
     spec,
     "updateRun",
-    Effect.fn("OriChats.updateRun")(function* updateRun({ patch, runId, status, userId }) {
+    Effect.fn("OriChats.updateRunMutation")(function* updateRunMutation({ patch, runId, status, userId }) {
         const { db } = yield* MutationCtx;
         const run = yield* findRun(db, userId, runId);
         if (run !== null) {
-            const record = patchRecord(run.record, patch);
-            yield* Effect.promise(() => db.patch(run._id, { record, status: status ?? run.status }));
+            yield* updateRun(db, run, { patch, status });
         }
         return null;
     })
@@ -215,14 +203,48 @@ const activeRun = FunctionImpl.make(
     })
 );
 
+const trimChat = FunctionImpl.make(
+    spec,
+    "trimChat",
+    Effect.fn("OriChats.trimChat")(function* trimChat(rows) {
+        const { db } = yield* MutationCtx;
+        if (!(yield* trimRows(db, rows))) {
+            const scheduler = yield* Scheduler;
+            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.trimChat, rows);
+        }
+        return null;
+    }, Effect.orDie)
+);
+
 const drainChat = FunctionImpl.make(
     spec,
     "drainChat",
-    Effect.fn("OriChats.drainChat")(function* drainChat(chat) {
+    Effect.fn("OriChats.drainChat")(function* drainChat({ drainId }) {
         const { db } = yield* MutationCtx;
-        if (!(yield* drainChatBatch(db, chat))) {
+        const drain = yield* Effect.promise(() => db.get(drainId));
+        if (drain === null) {
+            return null;
+        }
+        if (yield* drainChatBatch(db, drain.chatId)) {
+            yield* Effect.promise(() => db.delete(drainId));
+        } else {
             const scheduler = yield* Scheduler;
-            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.drainChat, chat);
+            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.drainChat, { drainId });
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+const resumeDrains = FunctionImpl.make(
+    spec,
+    "resumeDrains",
+    Effect.fn("OriChats.resumeDrains")(function* resumeDrains() {
+        const { db } = yield* MutationCtx;
+        // Starting one that is still going is harmless: the two share what is left.
+        const drains = yield* Effect.promise(() => db.query("oriChatDrains").take(RESUME_BATCH));
+        const scheduler = yield* Scheduler;
+        for (const { _id: drainId } of drains) {
+            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.drainChat, { drainId });
         }
         return null;
     }, Effect.orDie)
@@ -233,27 +255,16 @@ const forgetUser = FunctionImpl.make(
     "forgetUser",
     Effect.fn("OriChats.forgetUser")(function* forgetUser({ userId }) {
         const ctx = yield* MutationCtx;
-        const { db } = ctx;
         const chats = yield* Effect.promise(() =>
-            db
+            ctx.db
                 .query("oriChats")
                 .withIndex("by_userId_and_threadId", (q) => q.eq("userId", userId))
-                .take(DELETE_BATCH)
+                .take(FORGET_BATCH)
         );
         for (const chat of chats) {
-            yield* forgetThread(ctx, userId, chat.threadId, chat);
+            yield* forgetThread(ctx, userId, chat.threadId, chat._id);
         }
-        // A run whose first message was never saved belongs to no chat.
-        const runs = yield* Effect.promise(() =>
-            db
-                .query("oriChatRuns")
-                .withIndex("by_userId_and_runId", (q) => q.eq("userId", userId))
-                .take(DELETE_BATCH)
-        );
-        for (const run of runs) {
-            yield* Effect.promise(() => db.delete(run._id));
-        }
-        if (chats.length === DELETE_BATCH || runs.length === DELETE_BATCH) {
+        if (chats.length === FORGET_BATCH) {
             const scheduler = yield* Scheduler;
             yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, { userId });
         }
@@ -271,11 +282,13 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(recordOutcomesMutation),
     Layer.provide(loadRowsQuery),
     Layer.provide(saveRowsMutation),
-    Layer.provide(openRun),
-    Layer.provide(updateRun),
+    Layer.provide(openRunMutation),
+    Layer.provide(updateRunMutation),
     Layer.provide(getRun),
     Layer.provide(activeRun),
+    Layer.provide(trimChat),
     Layer.provide(drainChat),
+    Layer.provide(resumeDrains),
     Layer.provide(forgetUser),
     GroupImpl.finalize
 );

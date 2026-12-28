@@ -1,15 +1,23 @@
-import type { ActivityRecord, ModelMessage, RunRecord } from "@tanstack/ai";
+import type {
+    ActivityRecord,
+    ModelMessage,
+    RunRecord,
+    StructuredOutputPart,
+    TanStackMessageMetadata,
+    ToolCall,
+} from "@tanstack/ai";
 import type { ActivityStore, AIPersistence, MessageStore, RunStore } from "@tanstack/ai-persistence";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import { internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { ActionCtx } from "../convex/_generated/server";
 import { runEdge } from "./lib/runEdge";
 import type { Outcome } from "./tables/oriChatChanges";
-import type { RowKind } from "./tables/oriChatRows";
+import { RowKind } from "./tables/oriChatRows";
 
 type Kind = typeof RowKind.Type;
 
@@ -31,8 +39,10 @@ const REMOVED = "[file]";
 const DATA_URL = /data:[\w.+-]+\/[\w.+-]+(?:;[\w.+=-]+)*;base64,[\w+/=-]*/gu;
 // No sentence, id or link runs this long unbroken, while the smallest photo or clip does.
 const BASE64_RUN = /[\w+/-]{1024,}={0,2}/gu;
+/** Convex refuses a document over 1 MiB, and a chat is read back whole on every turn. */
+const MAX_ROW_BYTES = 512 * 1024;
 /** Opaque text the provider needs back unchanged to accept its own earlier reasoning. */
-const PROVIDER_KEYS = new Set(["encryptedValue", "signature", "thoughtSignature"]);
+const PROVIDER_KEYS = new Set(["signature", "thoughtSignature"]);
 
 const mediaMark = (kind: MediaKind) => `[${kind}]`;
 const MEDIA_MARKS = new Set<string>(MediaKind.literals.map(mediaMark));
@@ -44,7 +54,7 @@ function scrubText(key: string, text: string) {
 
 type RowValue = ActivityRecord | ModelMessage | Partial<RunRecord> | string | number | boolean | null | undefined;
 
-/** A `JSON.stringify` replacer, so it sees every value of a row however deep a tool or provider put it. */
+/** A `JSON.stringify` replacer, for the fields that hold whatever an answer or an activity is made of. */
 function withoutFiles(key: string, value: RowValue) {
     if (Predicate.isString(value)) {
         return scrubText(key, value);
@@ -55,16 +65,64 @@ function withoutFiles(key: string, value: RowValue) {
     return isMediaPart(value) ? { content: mediaMark(value.type), type: "text" } : value;
 }
 
-const encode = (value: ActivityRecord | ModelMessage | Partial<RunRecord>) => JSON.stringify(value, withoutFiles);
+/** Without the copy of the answer the library only shows while it streams. */
+interface StoredMessage extends Omit<ModelMessage, "structuredOutput"> {
+    readonly structuredOutput?: Omit<StructuredOutputPart, "partial">;
+}
+
+const encode = (value: ActivityRecord | Partial<RunRecord> | StoredMessage) => JSON.stringify(value, withoutFiles);
+
+// Everything a row may keep. A field the library or a tool adds is dropped until it is listed here, so neither a file
+// nor a ledger row's id can reach the tables, or the model, inside one.
+const STORED = {
+    activity: ["activityType", "content", "id", "index"],
+    answer: ["data", "errorMessage", "raw", "reasoning", "status", "type"],
+    message: ["blockOrder", "createdAt", "error", "id", "name", "role", "toolCallId"],
+    run: ["cancelRequested", "error", "finishedAt", "runId", "startedAt", "status", "threadId", "usage"],
+    tanstack: [
+        "createdAt",
+        "finishReason",
+        "loopStopped",
+        "model",
+        "reasoningItem",
+        "responseId",
+        "responseItems",
+        "run",
+        "runId",
+        "stopReason",
+        "toolResultKind",
+        "toolResultOutcome",
+    ],
+    thinking: ["content", "redacted", "signature"],
+} as const;
+
+const encodeRun = (run: Partial<RunRecord>) => encode(Struct.pick(run, STORED.run));
+
+const hasThoughtSignature = Schema.is(Schema.Struct({ thoughtSignature: Schema.String }));
+
+const storedCall = ({ function: { arguments: input, name }, id, metadata, type }: ToolCall): ToolCall => ({
+    function: { arguments: input, name },
+    id,
+    type,
+    ...(hasThoughtSignature(metadata) && { metadata: { thoughtSignature: metadata.thoughtSignature } }),
+});
+
+const storedContent = (content: ModelMessage["content"]): ModelMessage["content"] =>
+    Array.isArray(content)
+        ? content.map((part) => ({
+              content: part.type === "text" ? part.content : mediaMark(part.type),
+              type: "text" as const,
+          }))
+        : content;
 
 const textOf = (content: ModelMessage["content"]) =>
     Predicate.isString(content)
         ? content
         : (content ?? []).flatMap((part) => (part.type === "text" ? [part.content] : [])).join(" ");
 
-function encodeMessage({ metadata, ...message }: ModelMessage) {
-    const { ori, ...others } = metadata ?? {};
-    const noted: unknown = ori?.media;
+function encodeMessage(message: ModelMessage) {
+    const { metadata, structuredOutput, thinking, toolCalls } = message;
+    const noted: unknown = metadata?.["ori"]?.media;
     const media = new Set(isMediaList(noted) ? noted : []);
     let { content } = message;
     if (message.role === "user" && Array.isArray(content)) {
@@ -77,8 +135,19 @@ function encodeMessage({ metadata, ...message }: ModelMessage) {
         // A provider refuses an empty message, so one that was only a photo says so.
         content = first !== undefined && textOf(texts).trim() === "" ? mediaMark(first) : texts;
     }
-    const kept = { ...others, ...(media.size > 0 && { ori: { media: [...media] } satisfies OriMetadata }) };
-    return encode({ ...message, content, ...(Object.keys(kept).length > 0 && { metadata: kept }) });
+    const tanstack: TanStackMessageMetadata | undefined = metadata?.["tanstack"];
+    const kept = {
+        ...(media.size > 0 && { ori: { media: [...media] } satisfies OriMetadata }),
+        ...(tanstack !== undefined && { tanstack: Struct.pick(tanstack, STORED.tanstack) }),
+    };
+    return encode({
+        ...Struct.pick(message, STORED.message),
+        content: storedContent(content),
+        ...(thinking !== undefined && { thinking: thinking.map((block) => Struct.pick(block, STORED.thinking)) }),
+        ...(toolCalls !== undefined && { toolCalls: toolCalls.map(storedCall) }),
+        ...(structuredOutput !== undefined && { structuredOutput: Struct.pick(structuredOutput, STORED.answer) }),
+        ...(Object.keys(kept).length > 0 && { metadata: kept }),
+    });
 }
 
 function decodeMessage(body: string): ModelMessage {
@@ -148,11 +217,25 @@ interface Stored {
     readonly revision: number;
 }
 
-const SAVE_TRIES = 4;
-
-export class ChatContended extends Schema.TaggedError<ChatContended>()("ChatContended", {}) {
+/** Another reply was saved in this chat since this request read it. Saving over it would erase that turn. */
+export class ChatChanged extends Schema.TaggedError<ChatChanged>()("ChatChanged", {}) {
     override get message(): string {
-        return "Other devices kept writing to this chat";
+        return "Another reply was saved in this chat meanwhile";
+    }
+}
+
+export class RowTooLarge extends Schema.TaggedError<RowTooLarge>()("RowTooLarge", {
+    bytes: Schema.Number,
+    kind: RowKind,
+}) {
+    override get message(): string {
+        return `One ${this.kind} of a chat takes ${this.bytes} bytes, over the ${MAX_ROW_BYTES} it may`;
+    }
+}
+
+export class RunNotOpened extends Schema.TaggedError<RunNotOpened>()("RunNotOpened", {}) {
+    override get message(): string {
+        return "A chat can only be saved after its run is opened";
     }
 }
 
@@ -165,9 +248,8 @@ export function oriPersistence(
     userId: string,
     changeIdsIn: (message: ModelMessage) => readonly string[]
 ) {
-    // The first id seen stays, so the last save of a reply does not recreate a chat deleted meanwhile.
-    const chatIds = new Map<string, Id<"oriChats">>();
-    const runIds = new Map<string, string>();
+    // The first one seen stays, so a request that outlives its chat can't write into another. Null when there is none.
+    const chatIds = new Map<string, Id<"oriChats"> | null>();
     const known = { activity: new Map<string, Stored>(), message: new Map<string, Stored>() };
 
     const loadPage = (threadId: string, kind: Kind, cursor: string | null) =>
@@ -192,9 +274,21 @@ export function oriPersistence(
         if (first.chatId !== null && !chatIds.has(threadId)) {
             chatIds.set(threadId, first.chatId);
         }
-        const stored = { bodies, revision: first.revision } satisfies Stored;
-        known[kind].set(threadId, stored);
-        return { ...stored, settled: first.settled };
+        known[kind].set(threadId, { bodies, revision: first.revision });
+        return bodies;
+    });
+
+    const loadOutcomes = (threadId: string, cursor: string | null) =>
+        Effect.promise(() => ctx.runQuery(internal.oriChats.outcomes, { cursor, threadId, userId }));
+
+    const settledIn = Effect.fn("OriPersistence.settledIn")(function* settledIn(threadId: string) {
+        let { cursor, outcomes } = yield* loadOutcomes(threadId, null);
+        const settled = [...outcomes];
+        while (cursor !== null) {
+            ({ cursor, outcomes } = yield* loadOutcomes(threadId, cursor));
+            settled.push(...outcomes);
+        }
+        return new Map(settled.map(({ changeId, outcome }) => [changeId, outcome]));
     });
 
     const save = Effect.fn("OriPersistence.save")(function* save(
@@ -203,49 +297,59 @@ export function oriPersistence(
         rows: readonly Row[],
         title: string | null
     ) {
-        for (let attempt = 0; attempt < SAVE_TRIES; attempt += 1) {
-            const stored = known[kind].get(threadId) ?? (yield* load(threadId, kind));
-            const changed = rows.flatMap((row, position) =>
-                row.body === stored.bodies[position] ? [] : [{ ...row, position }]
-            );
-            if (changed.length === 0 && rows.length === stored.bodies.length) {
-                return;
-            }
-            const result = yield* Effect.promise(() =>
-                ctx.runMutation(internal.oriChats.saveRows, {
-                    changed,
-                    chatId: chatIds.get(threadId) ?? null,
-                    kind,
-                    length: rows.length,
-                    revision: stored.revision,
-                    runId: runIds.get(threadId) ?? null,
-                    storedLength: stored.bodies.length,
-                    threadId,
-                    title,
-                    userId,
-                })
-            );
-            if (result.status === "saved") {
-                chatIds.set(threadId, result.chatId);
-                known[kind].set(threadId, { bodies: rows.map((row) => row.body), revision: result.revision });
-                return;
-            }
-            if (result.status === "gone") {
-                return;
-            }
-            known[kind].delete(threadId);
+        const chatId = chatIds.get(threadId);
+        if (chatId === null) {
+            return;
         }
-        return yield* new ChatContended();
+        if (chatId === undefined) {
+            return yield* new RunNotOpened();
+        }
+        if (!known[kind].has(threadId)) {
+            yield* load(threadId, kind);
+        }
+        const { bodies, revision } = known[kind].get(threadId) ?? { bodies: [], revision: 0 };
+        const changed = rows.flatMap((row, position) => (row.body === bodies[position] ? [] : [{ ...row, position }]));
+        if (changed.length === 0 && rows.length === bodies.length) {
+            return;
+        }
+        for (const { body } of changed) {
+            const bytes = new TextEncoder().encode(body).byteLength;
+            if (bytes > MAX_ROW_BYTES) {
+                return yield* new RowTooLarge({ bytes, kind });
+            }
+        }
+        const mentioned = new Set(rows.flatMap(({ changeIds }) => changeIds));
+        const replaced =
+            kind === "message"
+                ? bodies.filter((body, position) => body !== rows[position]?.body).map(decodeMessage)
+                : [];
+        const withdrawn = new Set(replaced.flatMap(changeIdsIn).filter((changeId) => !mentioned.has(changeId)));
+        const result = yield* Effect.promise(() =>
+            ctx.runMutation(internal.oriChats.saveRows, {
+                changed,
+                chatId,
+                kind,
+                length: rows.length,
+                revision,
+                title,
+                userId,
+                withdrawn: [...withdrawn],
+            })
+        );
+        if (result.status === "stale") {
+            // What was read stays as it was, so every later save of this request is refused too.
+            return yield* new ChatChanged();
+        }
+        if (result.status === "saved") {
+            known[kind].set(threadId, { bodies: rows.map((row) => row.body), revision: result.revision });
+        }
     });
 
     const messages: MessageStore = {
         async loadThread(threadId: string) {
-            const { bodies, settled } = await runEdge(load(threadId, "message"));
-            return withOutcomes(
-                bodies.map(decodeMessage),
-                new Map(settled.map(({ changeId, outcome }) => [changeId, outcome])),
-                changeIdsIn
-            );
+            const bodies = await runEdge(load(threadId, "message"));
+            const settled = bodies.length === 0 ? new Map() : await runEdge(settledIn(threadId));
+            return withOutcomes(bodies.map(decodeMessage), settled, changeIdsIn);
         },
         async saveThread(threadId, thread) {
             const rows = thread.map((message) => ({ body: encodeMessage(message), changeIds: changeIdsIn(message) }));
@@ -255,23 +359,34 @@ export function oriPersistence(
 
     const activities: ActivityStore = {
         async loadActivities(threadId) {
-            const { bodies } = await runEdge(load(threadId, "activity"));
+            const bodies = await runEdge(load(threadId, "activity"));
             return bodies.map(parseActivity);
         },
         async saveActivities(threadId, list) {
-            const rows = list.map((activity) => ({ body: encode(activity), changeIds: [] }));
+            const rows = list.map((activity) => ({
+                body: encode(Struct.pick(activity, STORED.activity)),
+                changeIds: [],
+            }));
             await runEdge(save(threadId, "activity", rows, null));
         },
     };
 
     const runs: RunStore = {
         async createOrResume(input) {
-            const { runId, status = "running", threadId } = input;
-            runIds.set(threadId, runId);
-            const record = encode({ ...input, status });
-            return parseRun(
-                await ctx.runMutation(internal.oriChats.openRun, { record, runId, status, threadId, userId })
-            );
+            const { runId, startedAt, status = "running", threadId } = input;
+            const opened = await ctx.runMutation(internal.oriChats.openRun, {
+                chatId: chatIds.get(threadId) ?? null,
+                record: encodeRun({ ...input, status }),
+                runId,
+                startedAt,
+                status,
+                threadId,
+                userId,
+            });
+            if (!chatIds.has(threadId)) {
+                chatIds.set(threadId, opened.chatId);
+            }
+            return parseRun(opened.record);
         },
         async findActiveRun(threadId) {
             const record = await ctx.runQuery(internal.oriChats.activeRun, { threadId, userId });
@@ -283,7 +398,7 @@ export function oriPersistence(
         },
         async update(runId, patch) {
             const { status } = patch;
-            await ctx.runMutation(internal.oriChats.updateRun, { patch: encode(patch), runId, status, userId });
+            await ctx.runMutation(internal.oriChats.updateRun, { patch: encodeRun(patch), runId, status, userId });
         },
     };
 
