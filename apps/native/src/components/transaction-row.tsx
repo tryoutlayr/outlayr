@@ -165,10 +165,10 @@ interface RowMetaProps {
     itemCount: number | undefined;
     rateNeeded: boolean;
     restated: boolean;
-    stacked: boolean;
     subtitle: string;
     title: string;
     unplaced: boolean;
+    wrapped: boolean;
 }
 
 function RowMeta({
@@ -180,10 +180,10 @@ function RowMeta({
     itemCount,
     rateNeeded,
     restated,
-    stacked,
     subtitle,
     title,
     unplaced,
+    wrapped,
 }: RowMetaProps) {
     const t = useTranslation();
     const colors = useColors();
@@ -202,7 +202,7 @@ function RowMeta({
                             compact ? COMPACT_ROW_TYPE.subtitle : ROW_TYPE.subtitle,
                             future ? "text-subtle" : "text-muted"
                         )}
-                        numberOfLines={stacked ? 2 : 1}
+                        numberOfLines={wrapped ? 2 : 1}
                     >
                         {shownSubtitle}
                     </Text>
@@ -369,7 +369,10 @@ function rowSubtitle({
     if (transaction.installment) {
         const { of, sequence } = transaction.installment;
         const position = t("installments.cuota", { count: of, index: sequence });
-        const label = dated ? `${formatChargeDate(date, undefined, language, zone)} · ${position}` : position;
+        // Unbroken, so a narrow row wraps between the date and the installment.
+        const label = dated
+            ? `${formatChargeDate(date, undefined, language, zone)} · ${position.replaceAll(" ", "\u00A0")}`
+            : position;
         return withGuessedCategory(label, transaction, false);
     }
     if (future) {
@@ -576,10 +579,10 @@ export function TransactionRow({
                     itemCount={transaction.itemCount}
                     rateNeeded={rateNeeded}
                     restated={original !== null}
-                    stacked={stacked}
                     subtitle={byline}
                     title={transaction.note}
                     unplaced={unplaced}
+                    wrapped={stacked || (dated && transaction.installment != null)}
                 />
             </View>
             {stacked ? null : amount}
