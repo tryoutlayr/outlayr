@@ -89,6 +89,39 @@ describe("Ori's saved chats", () => {
         vi.useRealTimers();
     });
 
+    it("a photo gets as far as the model with no more than the phone sends", async () => {
+        const { app } = await person(convexTest(schema, modules));
+        const send = async (runId: string, content: unknown) => {
+            const response = await app.fetch("/ori/chat", {
+                body: JSON.stringify({
+                    context: [],
+                    forwardedProps: {
+                        accounts: ["Visa"],
+                        aiConsent: 2,
+                        categoryTree: [],
+                        currency: "USD",
+                        language: "en",
+                        outcomes: [],
+                        profileId: null,
+                        regionCode: "US",
+                        today: "2026-12-28",
+                    },
+                    messages: [{ content, id: `message-${runId}`, role: "user" }],
+                    runId,
+                    state: {},
+                    threadId: `thread-${runId}`,
+                    tools: [],
+                }),
+                headers: { "Content-Type": "application/json", "X-Run-Id": runId },
+                method: "POST",
+            });
+            return response.json();
+        };
+        const source = { mimeType: "image/jpeg", type: "data", value: "/9j/4AAQSkY=" };
+
+        await expect(send("photo", [{ source, type: "image" }])).resolves.toStrictEqual({ status: "notConfigured" });
+    });
+
     it("another person holding the thread id can't read, change or delete the chat", async () => {
         const t = convexTest(schema, modules);
         const owner = await person(t);

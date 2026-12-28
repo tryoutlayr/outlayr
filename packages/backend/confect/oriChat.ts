@@ -303,7 +303,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const input =
             image === undefined
                 ? Option.getOrUndefined(decodeWords({ ...props, transcript: text }))
-                : Option.getOrUndefined(decodeLook({ ...props, image }));
+                : Option.getOrUndefined(decodeLook({ ...props, captureId: messageId, image }));
         if (input === undefined || (image === undefined && text === "")) {
             return refusal("invalid");
         }
