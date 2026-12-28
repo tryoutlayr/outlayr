@@ -140,8 +140,9 @@ export function useOriDraft(
     }
 
     const dayOf = (date: Date) => formatRelativeDay(date, new Date(nowMs), language, zone);
-    const deletes = listed.length > 0 && listed.every(({ write }) => write === null || write.do === "delete");
-    const wording = { dayOf, db, deletes: deletes && listed.some(({ write }) => write !== null), t };
+    // A change that still needs an answer, such as its account, has no write yet, but its step tells what it is.
+    const deletes = rows.length > 0 && rows.every(({ change, row }) => (row.write ?? change.step)?.do === "delete");
+    const wording = { dayOf, db, deletes, t };
     const alone = waiting.length === 1 && rows.length <= 1;
 
     const rowOf = ({ change, reviewed: read, row }: DraftRow): OriDraftChange => {
