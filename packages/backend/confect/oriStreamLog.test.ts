@@ -52,12 +52,12 @@ async function setup() {
             request: new Request(`https://x.test/ori?runId=${runId}`, { headers: { "Last-Event-ID": offset } }),
             userId,
         });
-    const produce = (userId = daniel, { on = ctx, runId = "r", startedAt = Date.now(), threadId = "chat" } = {}) => {
+    const produce = (userId = daniel, { on = ctx, runId = "r", threadId = "chat" } = {}) => {
         const abortController = new AbortController();
         const log = oriStreamLog(on, {
             request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
             userId,
-            writer: { abortController, startedAt, threadId },
+            writer: { abortController, threadId },
         });
         return { abortController, log };
     };
@@ -384,23 +384,17 @@ test("erasing a chat closes its logs at once and leaves every other one", async 
     await expect(attach(stranger, "-1", "theirs").snapshot()).resolves.toHaveLength(1);
 });
 
-test("a request still being prepared when its chat was erased cannot open a log", async () => {
-    const { daniel, eraseThread, produce, rows } = await setup();
-    const late = produce();
-    await vi.advanceTimersByTimeAsync(1000);
+test("a message the server only starts on after its chat was deleted cannot open a log", async () => {
+    const { eraseThread, produce, rows, stranger } = await setup();
     await eraseThread("chat");
+    await vi.advanceTimersByTimeAsync(1000);
+    const late = produce();
     await expect(late.log.append([text("a")])).rejects.toThrow("cannot be stored");
     expect(late.abortController.signal.aborted).toBeTruthy();
     await expect(rows()).resolves.toStrictEqual({ chunks: 0, runs: 0 });
 
-    // Its photo took so long that the log itself was only created after the erase.
-    await vi.advanceTimersByTimeAsync(500);
-    const later = produce(daniel, { startedAt: Date.now() - 1000 });
-    await expect(later.log.append([text("a")])).rejects.toThrow("cannot be stored");
-
-    // The same chat begun again afterwards is a new one.
-    await vi.advanceTimersByTimeAsync(1000);
-    await expect(produce().log.append([text("b")])).resolves.toHaveLength(1);
+    await expect(produce(undefined, { threadId: "another" }).log.append([text("b")])).resolves.toHaveLength(1);
+    await expect(produce(stranger).log.append([text("b")])).resolves.toHaveLength(1);
 });
 
 test("deleting a person erases every log of theirs, and nothing writes one back", async () => {

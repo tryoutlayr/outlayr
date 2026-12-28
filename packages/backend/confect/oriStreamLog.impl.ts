@@ -24,7 +24,7 @@ const refs = refsTo({ oriStreamLog: spec });
 const LEASE_MS = 20_000;
 /** Counted from the end of a reply or, when its process died, from its last sign of life. */
 const KEEP_MS = Duration.toMillis(Duration.minutes(5));
-/** Longer than a Convex action can run, so no request that began before the erase is still on its way. */
+/** Longer than a Convex action can run, so nothing sent before the chat was deleted is still being answered. */
 const ERASURE_TTL_MS = Duration.toMillis(Duration.minutes(40));
 const SWEEP_BATCH = 200;
 
@@ -49,20 +49,25 @@ const runById = Effect.fn("OriStreamLog.runById")(function* runById(run: Id<"ori
 });
 
 const isErased = Effect.fn("OriStreamLog.isErased")(function* isErased({
-    startedAt,
     threadId,
     userId,
-}: Pick<Doc<"oriStreamRuns">, "startedAt" | "threadId" | "userId">) {
+}: Pick<Doc<"oriStreamRuns">, "threadId" | "userId">) {
     const reader = yield* DatabaseReader;
-    const erasures = yield* reader
-        .table(oriStreamErasuresTable)
-        .index("by_user_and_erasedAt", (q) => q.eq("userId", userId).gte("erasedAt", startedAt))
-        .collect();
+    // A stop that arrived before its reply names no chat.
+    if (threadId !== null) {
+        const erasure = yield* reader
+            .table(oriStreamErasuresTable)
+            .index("by_user_and_thread", (q) => q.eq("userId", userId).eq("threadId", threadId))
+            .first();
+        if (Option.isSome(erasure)) {
+            return true;
+        }
+    }
     const deletions = yield* reader
         .table(accountDeletionJobsTable)
         .index("by_userId", (q) => q.eq("userId", userId))
         .collect();
-    return erasures.some((erasure) => erasure.threadId === threadId) || deletions.some(deletionStarted);
+    return deletions.some(deletionStarted);
 });
 
 const isGone = Effect.fn("OriStreamLog.isGone")(function* isGone(row: Doc<"oriStreamRuns">) {
@@ -118,8 +123,8 @@ const purgeIn = Effect.fn("OriStreamLog.purgeIn")(function* purgeIn(run: Id<"ori
 const open = FunctionImpl.make(
     spec,
     "open",
-    Effect.fn("OriStreamLog.open")(function* open({ runId, startedAt, threadId, userId, writer, ...batch }) {
-        if ((yield* isErased({ startedAt, threadId, userId })) || !(yield* isLive(userId))) {
+    Effect.fn("OriStreamLog.open")(function* open({ runId, threadId, userId, writer, ...batch }) {
+        if ((yield* isErased({ threadId, userId })) || !(yield* isLive(userId))) {
             return null;
         }
         const now = yield* Clock.currentTimeMillis;
@@ -138,7 +143,6 @@ const open = FunctionImpl.make(
             cancelled: existing !== null,
             endedAt: null,
             finished: false,
-            startedAt,
             tail: 0,
             threadId,
             writer,
@@ -219,7 +223,6 @@ const cancel = FunctionImpl.make(
             leaseUntil: now,
             purgeAt: now + KEEP_MS,
             runId,
-            startedAt: now,
             tail: 0,
             threadId: null,
             userId,
@@ -255,17 +258,15 @@ const endAbandoned = FunctionImpl.make(
 const eraseThread = FunctionImpl.make(
     spec,
     "eraseThread",
-    Effect.fn("OriStreamLog.eraseThread")(function* eraseThread({ erasedAt, threadId, userId }) {
+    Effect.fn("OriStreamLog.eraseThread")(function* eraseThread({ threadId, userId }) {
         const runs = yield* (yield* DatabaseReader)
             .table(oriStreamRunsTable)
             .index("by_user_and_thread", (q) => q.eq("userId", userId).eq("threadId", threadId))
             .collect();
         const table = (yield* DatabaseWriter).table(oriStreamRunsTable);
-        for (const { _id, startedAt } of runs) {
-            if (startedAt <= erasedAt) {
-                yield* table.patch(_id, { purgeAt: 0 });
-                yield* purgeIn(_id, 0);
-            }
+        for (const { _id } of runs) {
+            yield* table.patch(_id, { purgeAt: 0 });
+            yield* purgeIn(_id, 0);
         }
         return null;
     }, Effect.orDie)

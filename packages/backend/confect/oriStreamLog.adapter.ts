@@ -112,11 +112,6 @@ interface OriStreamOptions {
     writer?: {
         /** The one `chat()` and the response helper get too, so a stop reaches the model. */
         abortController: AbortController;
-        /**
-         * `Date.now()` on the route's first line: a chat deleted since then refuses this reply. Without it, a deletion
-         * while the route still reads a photo from the body goes unnoticed.
-         */
-        startedAt?: number;
         threadId: string;
     };
 }
@@ -136,7 +131,6 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
         startOf(resume, runId);
     }
 
-    const startedAt = writer?.startedAt ?? Date.now();
     const writerId = crypto.randomUUID();
     let run: Id<"oriStreamRuns"> | null = null;
     let batches = 0;
@@ -183,7 +177,6 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
             ctx.runMutation(internal.oriStreamLog.open, {
                 ...batch,
                 runId,
-                startedAt,
                 threadId,
                 userId,
                 writer: writerId,
