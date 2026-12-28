@@ -80,15 +80,15 @@ const settingsData = {
             pt: "Apagar",
         }),
         "settings.erase.confirmEverythingBody": t({
-            en: "Every transaction, recurring template, transfer, budget and photo will be deleted. Your accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
-            de: "Jeder Eintrag, jede wiederkehrende Vorlage, jede Umbuchung, jedes Budget und jedes Foto wird gelöscht. Deine Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-            es: "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos y fotos. Tus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
+            en: "Every transaction, recurring template, transfer, budget, photo and chat with Ori will be deleted. Your accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
+            de: "Jeder Eintrag, jede wiederkehrende Vorlage, jede Umbuchung, jedes Budget, jedes Foto und jeder Chat mit Ori wird gelöscht. Deine Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+            es: "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos, fotos y chats con Ori. Tus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
             "es-ES":
-                "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos y fotos. Tus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
-            fr: "Toutes les opérations, modèles récurrents, virements, budgets et photos seront supprimés. Vos comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
-            pt: "Todos os lançamentos, modelos recorrentes, transferências, orçamentos e fotos serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
+                "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos, fotos y chats con Ori. Tus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
+            fr: "Toutes les opérations, modèles récurrents, virements, budgets, photos et conversations avec Ori seront supprimés. Vos comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
+            pt: "Todos os lançamentos, modelos recorrentes, transferências, orçamentos, fotos e conversas com a Ori serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
             "pt-PT":
-                "Todos os registos, modelos recorrentes, transferências, orçamentos e fotos serão apagados. As suas contas, categorias, objetivos de poupança, etiquetas e definições são mantidos. Isto não pode ser desfeito.",
+                "Todos os registos, modelos recorrentes, transferências, orçamentos, fotos e conversas com a Ori serão apagados. As suas contas, categorias, objetivos de poupança, etiquetas e definições são mantidos. Isto não pode ser desfeito.",
         }),
         "settings.erase.confirmEverythingTitle": t({
             en: "Erase everything?",

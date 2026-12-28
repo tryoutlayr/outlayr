@@ -28,10 +28,13 @@ const GOES_BY_ITSELF_MS = 2 * 60_000;
 // What a chat had not sent when it was left. In memory only: photos would weigh too much on disk.
 const left = new Map<string, Left>();
 
+// Chats erased while open. Their screen still hands in what it holds when it moves on to the next one.
+const erased = new Set<string>();
+
 const keyOf = ({ threadId, userId }: OriChat) => `${userId}:${threadId}`;
 
 export function leaveUnsent(chat: OriChat, said: readonly OriSaid[], at: number | null) {
-    if (said.length > 0) {
+    if (said.length > 0 && !erased.has(keyOf(chat))) {
         left.delete(keyOf(chat));
         left.set(keyOf(chat), { at, chat, said });
     }
@@ -48,4 +51,16 @@ export function takeUnsent(chat: OriChat, now: number) {
     return found === undefined
         ? { goes: false, said: [] }
         : { goes: found.at !== null && now - found.at < GOES_BY_ITSELF_MS, said: found.said };
+}
+
+/** Drops the words that wait in every chat of a person, and those the open one would still leave. */
+export function forgetUnsent(userId: string, openThreadId: string | null) {
+    for (const [key, { chat }] of left) {
+        if (chat.userId === userId) {
+            left.delete(key);
+        }
+    }
+    if (openThreadId !== null) {
+        erased.add(keyOf({ threadId: openThreadId, userId }));
+    }
 }

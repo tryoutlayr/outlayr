@@ -12,6 +12,8 @@ import { migratedDatabase } from "@/db/test-database";
 
 let mockEngine: AdoptionEngine | null = null;
 vi.mock("@/lib/adoption-engine", () => ({ adoptionEngine: () => mockEngine }));
+let mockRegistry: Database;
+vi.mock("@/data/profile-registry", () => ({ profileRegistry: () => mockRegistry }));
 let mockProfile: string | undefined;
 vi.mock("@/lib/active-profile", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/active-profile")>()),
@@ -41,6 +43,7 @@ describe("reconcileAdoption", () => {
 
     beforeEach(async () => {
         db = migratedDatabase();
+        mockRegistry = db;
         await Effect.runPromise(seedCategories(db, "en"));
         mockEngine = null;
         mockProfile = undefined;

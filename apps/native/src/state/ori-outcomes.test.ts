@@ -35,6 +35,8 @@ import type { OriPlanSource } from "./ori-plan-source";
 import { undoSavedChange } from "./saved-entry-undo";
 
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
+// Personal is the ledger of every other test here, and no one erases a chat.
+vi.mock("@/data/profile-registry", () => ({ profileRegistry: () => mockRegistry }));
 vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 vi.mock<Partial<typeof import("@/lib/auth-client")>>(import("@/lib/auth-client"), () => ({
     authClient: null,
@@ -60,6 +62,7 @@ const mockSession: { cookie: string; guest: boolean; online: boolean; userId: st
     online: false,
     userId: "ana",
 };
+const mockRegistry = transactionalDatabase();
 const mockServer = vi.fn<(report: Report) => "gone" | "recorded" | "unknown">();
 
 const mockRemoveGuest = vi.fn<(guestId: string) => null>();

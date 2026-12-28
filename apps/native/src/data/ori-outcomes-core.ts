@@ -196,6 +196,20 @@ export const forgetOutcomes = Effect.fn("OriOutcomes.forget")(function* forgetOu
     );
 });
 
+/** Drops the outcomes a person had by a moment, once the chats they belong to are gone. */
+export const dropOutcomesUntil = Effect.fn("OriOutcomes.dropUntil")(function* dropOutcomesUntil(
+    db: Database,
+    userId: string,
+    until: number
+) {
+    yield* attempt(() =>
+        db
+            .delete(oriOutcomes)
+            .where(and(eq(oriOutcomes.userId, userId), lte(oriOutcomes.recordedAt, new Date(until))))
+            .run()
+    );
+});
+
 /**
  * Puts the outcomes of a guest under the account they signed in to, where the server moves their chats. Each one is
  * new again, so it outlasts a move that is still running there.

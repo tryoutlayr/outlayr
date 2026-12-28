@@ -1,14 +1,17 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, usePaginatedQuery_experimental } from "convex/react";
 
+import { useAuthSession } from "@/lib/auth-session";
 import { cloudRuntime } from "@/lib/cloud-runtime";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
+import { useErasedChats } from "@/state/ori-erasures";
 
 const PAGE_SIZE = 30;
 
 export interface OriChat {
     readonly lastActiveAt: number;
     readonly saved: number;
+    readonly startedAt: number;
     readonly threadId: string;
     /** Null until the person types something, as after a first message that was only a photo. */
     readonly title: string | null;
@@ -28,6 +31,7 @@ export interface OriChats {
 function useConvexOriChats(): OriChats {
     const authenticated = useCloudAuthenticated();
     const offline = useCloudSocketDown();
+    const isErased = useErasedChats(useAuthSession().billingId);
     const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
         args: authenticated ? {} : "skip",
@@ -35,7 +39,7 @@ function useConvexOriChats(): OriChats {
         query: api.oriChats.list,
     });
     return {
-        chats: data,
+        chats: data?.filter((chat) => !isErased(chat)),
         failed: status === "error",
         loadMore: () => {
             if (canLoadMore) {

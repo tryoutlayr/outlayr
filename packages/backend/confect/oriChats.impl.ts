@@ -268,26 +268,34 @@ const resumeDrains = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const forgetChats = Effect.fn("OriChats.forgetChats")(function* forgetChats(
-    ctx: ConvexMutationCtx,
-    whose: { readonly fromGuest?: string | undefined; readonly userId: string }
-) {
-    const { fromGuest, userId } = whose;
+interface Whose {
+    readonly before?: number | undefined;
+    readonly fromGuest?: string | undefined;
+    readonly userId: string;
+}
+
+/** Erases one batch and leaves the next to a job. Returns true once none is left. */
+const forgetChats = Effect.fn("OriChats.forgetChats")(function* forgetChats(ctx: ConvexMutationCtx, whose: Whose) {
+    const { before = Number.MAX_VALUE, fromGuest, userId } = whose;
     const chats = yield* Effect.promise(() =>
         (fromGuest === undefined
-            ? ctx.db.query("oriChats").withIndex("by_userId_and_threadId", (q) => q.eq("userId", userId))
+            ? ctx.db.query("oriChats").withIndex("by_userId", (q) => q.eq("userId", userId).lt("_creationTime", before))
             : ctx.db
                   .query("oriChats")
-                  .withIndex("by_userId_and_fromGuest", (q) => q.eq("userId", userId).eq("fromGuest", fromGuest))
+                  .withIndex("by_userId_and_fromGuest", (q) =>
+                      q.eq("userId", userId).eq("fromGuest", fromGuest).lt("_creationTime", before)
+                  )
         ).take(FORGET_BATCH)
     );
     for (const chat of chats) {
         yield* forgetThread(ctx, userId, chat.threadId, chat._id);
     }
-    if (chats.length === FORGET_BATCH) {
-        const scheduler = yield* Scheduler;
-        yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, whose);
+    if (chats.length < FORGET_BATCH) {
+        return true;
     }
+    const scheduler = yield* Scheduler;
+    yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, whose);
+    return false;
 });
 
 const forgetUser = FunctionImpl.make(
@@ -296,6 +304,32 @@ const forgetUser = FunctionImpl.make(
     Effect.fn("OriChats.forgetUser")(function* forgetUser(whose) {
         yield* forgetChats(yield* MutationCtx, whose);
         return null;
+    }, Effect.orDie)
+);
+
+const serverTime = FunctionImpl.make(
+    spec,
+    "serverTime",
+    Effect.fn("OriChats.serverTime")(function* serverTime() {
+        yield* requireBillingId(yield* MutationCtx);
+        return yield* Clock.currentTimeMillis;
+    }, Effect.orDie)
+);
+
+const removeAll = FunctionImpl.make(
+    spec,
+    "removeAll",
+    Effect.fn("OriChats.removeAll")(function* removeAll({ before, guestId }) {
+        const ctx = yield* MutationCtx;
+        const userId = yield* requireBillingId(ctx);
+        if (guestId === undefined) {
+            return yield* forgetChats(ctx, { before, userId });
+        }
+        const link = yield* findLink(ctx.db, guestId);
+        // Some may not have moved to the account yet. One that moves in between is found on the next call.
+        const unmoved = link?.accountId !== userId || (yield* forgetChats(ctx, { before, userId: guestId }));
+        const moved = yield* forgetChats(ctx, { before, fromGuest: guestId, userId });
+        return unmoved && moved;
     }, Effect.orDie)
 );
 
@@ -364,7 +398,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(trimChat),
     Layer.provide(drainChat),
     Layer.provide(resumeDrains),
-    Layer.provide(forgetUser),
+    Layer.provide([forgetUser, serverTime, removeAll]),
     Layer.provide(removeGuestChats),
     Layer.provide(forgetIdleGuests),
     GroupImpl.finalize

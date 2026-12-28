@@ -344,6 +344,37 @@ describe("a guest's chats when the guest signs in", () => {
         await settle();
         await expect(titles()).resolves.toStrictEqual(["continued", "mine"]);
     });
+
+    it.each(["before", "after"] as const)(
+        "what the guest erased goes when the call is made by the account, %s its chats moved",
+        async (when) => {
+            const { link, loseJobs, move, person, settle } = setup();
+            const guest = await person(true);
+            const stranger = await person(false);
+            const account = await person(false);
+            await account.ask("mine", "mine");
+            await guest.ask("erased", "hola");
+            vi.advanceTimersByTime(1000);
+            const before = await guest.app.mutation(api.oriChats.serverTime, {});
+            vi.advanceTimersByTime(1000);
+            await guest.ask("since", "hola");
+            await link(guest.userId, account.userId);
+            if (when === "after") {
+                await move();
+            }
+
+            const erase = { before, guestId: guest.userId };
+            await stranger.app.mutation(api.oriChats.removeAll, erase);
+            await expect(account.app.mutation(api.oriChats.removeAll, erase)).resolves.toBeTruthy();
+            await settle();
+            await loseJobs();
+
+            const { page } = await account.app.query(api.oriChats.list, {
+                paginationOpts: { cursor: null, numItems: 9 },
+            });
+            expect(page.map(({ threadId }) => threadId).toSorted()).toStrictEqual(["mine", "since"]);
+        }
+    );
 });
 
 describe("a chat nobody wrote in for 90 days", () => {

@@ -1113,6 +1113,12 @@ export const features = {
         says: ["change the theme", "make the app dark", "appearance settings"],
         steps: [{ see: "Appearance" }],
     },
+    "erase-everything": {
+        link: "/settings/erase",
+        proves: "Erasing everything says what goes, the chats with Ori among it, before it is confirmed.",
+        says: ["erase all data", "delete everything", "erase my chats with Ori"],
+        steps: [{ press: 'label="Transactions and budgets"' }, { see: "chat with Ori will be deleted" }],
+    },
     "app-tour": {
         link: "/settings",
         proves: "Take the tour restarts the guided tour on Log, walks its three stops to Done, and Settings then shows its spotlight.",
