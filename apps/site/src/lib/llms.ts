@@ -71,7 +71,7 @@ function guideText(path: string, guide: Guide): string {
         const { after, before, href, label, link, title } = guide.reading;
         lines.push(`### ${title}`, `${before}${link} (${label}): <${href}>${after}`);
     }
-    return [...lines, ...questions(guide.faq)].join("\n\n");
+    return [...lines, ...questions(guide.faq)].join("\n\n").replaceAll(SITE_LINK, `](${SITE_URL}/`);
 }
 
 function compareText(page: AnswerPage<"compare">): string {

@@ -1,6 +1,8 @@
 import "./pricing.css";
+import type { SiteLocale } from "@outlayr/shared/i18n";
+
 import { LocalizedLink } from "@/components/localized-link";
-import { useCopy } from "@/lib/copy";
+import { useCopy, useLocale } from "@/lib/copy";
 
 const PICKS = [
     "best-expense-tracker-apps",
@@ -8,15 +10,22 @@ const PICKS = [
     "ynab-alternatives",
     "best-budget-apps",
     "multi-currency-expense-tracker",
-    "expense-tracker-template",
 ] as const;
+
+const LOCAL_PICKS: Partial<Record<SiteLocale, string>> = {
+    en: "best-subscription-tracker-apps",
+    es: "best-subscription-tracker-apps",
+    fr: "best-budget-apps-france",
+    pt: "best-expense-tracker-apps-brazil",
+};
 
 const STAGGER_CAP = 5;
 
 export function Guides({ labels }: { labels: ReadonlyMap<string, string> }) {
     const { footer } = useCopy("site");
     const { allGuides } = useCopy("about");
-    const picks = PICKS.filter((slug) => labels.has(slug));
+    const { locale } = useLocale();
+    const picks = [...PICKS, LOCAL_PICKS[locale] ?? ""].filter((slug) => labels.has(slug));
     if (picks.length === 0) {
         return null;
     }

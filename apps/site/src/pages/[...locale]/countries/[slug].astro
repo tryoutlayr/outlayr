@@ -3,13 +3,14 @@ import { LANGUAGES, pageUrl } from "@outlayr/shared/i18n";
 
 import { CountryPage } from "@/components/countries/country-page";
 import Base from "@/layouts/base.astro";
-import { country, fillSnippets, pageLinks } from "@/lib/answers";
+import { country, fillSnippets } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { neverStale, skipCache } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 import { loadRates } from "@/lib/get-rates";
 import { marketFor } from "@/lib/markets";
 import { breadcrumbList, faqPage, ldJson, pageMeta } from "@/lib/seo";
+import { internalLinks } from "@/server/tiered-links";
 
 export const prerender = false;
 
@@ -25,8 +26,8 @@ if (data instanceof Response) {
 }
 const { hub } = useCopy("countries");
 const page = country(await fillSnippets(data, locale));
-const [cards, loaded] = await Promise.all([
-    pageLinks(page.links, locale),
+const [{ cards, links }, loaded] = await Promise.all([
+    internalLinks(`/countries/${slug}`, locale, { json: JSON.stringify(page), related: page.links }),
     market.rates ? loadRates(market.rates.slug) : null,
 ]);
 if (loaded) {
@@ -52,5 +53,5 @@ const url = pageUrl(`/countries/${slug}`, locale);
         ldJson(faqPage(page.faq, LANGUAGES[locale].lang)),
     ]}
 >
-    <CountryPage cards={cards} market={market} page={page} rates={rates} />
+    <CountryPage cards={cards} links={links} market={market} page={page} rates={rates} />
 </Base>

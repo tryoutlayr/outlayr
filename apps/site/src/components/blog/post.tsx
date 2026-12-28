@@ -5,11 +5,13 @@ import { Citable } from "@/components/citable";
 import { HubTrail } from "@/components/hub-trail";
 import { Icon } from "@/components/icon";
 import { LocalizedLink } from "@/components/localized-link";
+import { TieredLinks } from "@/components/tiered-links";
 import { useCopy, useLocale } from "@/lib/copy";
 import { CONTAINER } from "@/lib/layout";
 import type { Post as PostData } from "@/lib/posts";
 import { postDay } from "@/lib/posts";
 import { SOURCE_URL } from "@/lib/site";
+import type { TieredLink } from "@/lib/tiered-links";
 
 type Post = Omit<PostData, "body" | "entry"> & {
     next: { slug: string; title: string } | null;
@@ -33,7 +35,7 @@ function Shift({ figure }: { figure: NonNullable<PostData["figure"]> }) {
     );
 }
 
-export function BlogPost({ children, post }: { children: ReactNode; post: Post }) {
+export function BlogPost({ children, links, post }: { children: ReactNode; links: readonly TieredLink[]; post: Post }) {
     const blog = useCopy("blog");
     const { locale } = useLocale();
     const { date } = LANGUAGES[locale];
@@ -106,6 +108,7 @@ export function BlogPost({ children, post }: { children: ReactNode; post: Post }
                         </ul>
                     </section>
                 ) : null}
+                <TieredLinks className="mt-16" links={links} />
                 {post.next ? (
                     <LocalizedLink
                         className="fluid border-border group mt-16 flex items-center justify-between gap-6 border-y py-5"
