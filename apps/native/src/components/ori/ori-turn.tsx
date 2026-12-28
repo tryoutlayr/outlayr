@@ -258,10 +258,10 @@ export function OriTurnRow({ correcting, latest, onStop, turn, writes, zone }: T
         under = latest ? <OriChoices choices={reply.choices} /> : null;
     } else if (reply.kind === "answered") {
         under = (
-            <>
+            <View className="pt-3">
                 {reply.body}
                 {latest && reply.actions !== undefined ? <OriChoices choices={reply.actions} /> : null}
-            </>
+            </View>
         );
     } else {
         status = <LatestStatus correcting={correcting} onStop={onStop} reply={reply} writes={writes} />;
