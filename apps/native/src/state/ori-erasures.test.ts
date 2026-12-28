@@ -81,7 +81,7 @@ describe("erasing the chats with Ori", () => {
         mockSession.online = true;
         await run(settleErasures(db));
 
-        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: undefined }]]);
+        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: undefined, userId: "ana" }]]);
         expect(kept(db)).toStrictEqual(["new"]);
         await expect(waiting()).resolves.toStrictEqual([]);
     });
@@ -123,7 +123,7 @@ describe("erasing the chats with Ori", () => {
         Object.assign(mockSession, { guest: false, online: true, userId: "ana" });
         await run(settleOutcomes(db));
 
-        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: "guest-1" }]]);
+        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: "guest-1", userId: "ana" }]]);
     });
 
     it("leaves no unsent words to open an erased chat again, not even from the chat on screen", async () => {

@@ -363,8 +363,10 @@ describe("a guest's chats when the guest signs in", () => {
                 await move();
             }
 
-            const erase = { before, guestId: guest.userId };
-            await stranger.app.mutation(api.oriChats.removeAll, erase);
+            const erase = { before, guestId: guest.userId, userId: account.userId };
+            await stranger.app.mutation(api.oriChats.removeAll, { ...erase, userId: stranger.userId });
+            // It was sent as the account, and someone else was signed in on that phone by the time it left.
+            await expect(stranger.app.mutation(api.oriChats.removeAll, erase)).rejects.toThrow("another account");
             await expect(account.app.mutation(api.oriChats.removeAll, erase)).resolves.toBeTruthy();
             await settle();
             await loseJobs();
