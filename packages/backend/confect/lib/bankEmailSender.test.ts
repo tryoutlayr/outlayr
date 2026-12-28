@@ -55,6 +55,9 @@ describe("sender check", () => {
         ["two From fields", PASS, "From: x@example.com", FROM],
         ["two addresses in From", PASS, "From: avisos@banesco.com, x@example.com"],
         ["no result at all", FROM],
+        ["the sender's result when Cloudflare left none", "Received: from a by b", "X-CF-SpamH-Score: 0", PASS, FROM],
+        ["a result below another server's Received", "Received: from a by b", "Received: from c by d", PASS, FROM],
+        ["a pass that names no domain", "Authentication-Results: mx.cloudflare.net; dmarc=pass", FROM],
     ])("refuses %s", (_, ...headers) => {
         expect(check(...headers).verified).toBeFalsy();
     });

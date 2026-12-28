@@ -230,6 +230,44 @@ const edit = async (w: World, localId: string, fields: Partial<TxRow>) => {
     await w.t.run((ctx) => ctx.db.patch(row._id, { ...fields, deviceId: "phone", updatedAt: row.updatedAt + 1000 }));
 };
 
+type BankTx = Parameters<typeof toBankEntry>[1];
+
+const bankTx = (fields: Partial<BankTx> = {}): BankTx => ({
+    accountId: "acct_1",
+    amountMinor: -1840,
+    currency: "USD",
+    description: "CORNER BAKERY",
+    id: "tx_1",
+    status: "posted",
+    transactedAt: at("2027-01-05T12:00:00Z"),
+    ...fields,
+});
+
+/** Chase linked as a bank account, reporting each batch in turn. */
+const sync = async (w: World, ...batches: BankTx[][]) => {
+    const id = await w.t.run((ctx) =>
+        ctx.db.insert("bankAccounts", {
+            accountId: "acct_1",
+            filesInto: "chase",
+            institution: "Chase",
+            kind: "credit",
+            last4: "1188",
+            linkedAt: 1,
+            name: "Everyday",
+            provider: "stripe",
+            status: "active",
+            userId: w.userId,
+        })
+    );
+    const lease = await w.t.mutation(internal.banking.claimPull, { id });
+    if (lease === null) {
+        throw new Error("expected a lease");
+    }
+    for (const txs of batches) {
+        await w.t.mutation(internal.banking.fileTransactions, { id, lease, txs });
+    }
+};
+
 const only = async (w: World) => {
     const [row, ...rest] = await live(w);
     if (row === undefined || rest.length > 0) {
@@ -456,6 +494,16 @@ describe("an entry that is already there", () => {
         await insertRow(w, "existing", { unreviewed: true });
 
         await expect(send(w, "m1", card({ fee: 0.5 }))).resolves.toMatchObject({ kind: "linked" });
+        await expect(books(w)).resolves.toMatchObject({ balance: { chase: -18.9 } });
+    });
+
+    it("keeps the amount the user confirmed when the email reports a fee", async () => {
+        const w = await world();
+        await insertRow(w, "existing", { unreviewed: false });
+
+        await send(w, "m1", card({ fee: 0.5 }));
+
+        await expect(only(w)).resolves.toMatchObject({ amount: 18.4 });
     });
 
     it.each([
@@ -487,35 +535,8 @@ describe("an entry that is already there", () => {
         const w = await world();
         await send(w, "m1", card());
         const row = await only(w);
-        const id = await w.t.run((ctx) =>
-            ctx.db.insert("bankAccounts", {
-                accountId: "acct_1",
-                filesInto: "chase",
-                institution: "Chase",
-                kind: "credit",
-                last4: "1188",
-                linkedAt: 1,
-                name: "Everyday",
-                provider: "stripe",
-                status: "active",
-                userId: w.userId,
-            })
-        );
-        const lease = await w.t.mutation(internal.banking.claimPull, { id });
-        if (lease === null) {
-            throw new Error("expected a lease");
-        }
-        const tx: Parameters<typeof toBankEntry>[1] = {
-            accountId: "acct_1",
-            amountMinor: -1840,
-            currency: "USD",
-            description: "CORNER BAKERY",
-            id: "tx_1",
-            status: "posted",
-            transactedAt: at("2027-01-05T12:00:00Z"),
-        };
 
-        await w.t.mutation(internal.banking.fileTransactions, { id, lease, txs: [tx] });
+        await sync(w, [bankTx()]);
 
         await expect(only(w)).resolves.toMatchObject({ localId: row.localId });
     });
@@ -639,6 +660,30 @@ describe("moves between the user's own accounts", () => {
         await expect(send(w, "m2", incoming, { bank: "Wise" })).resolves.toMatchObject({ kind: "linked" });
 
         await expect(books(w)).resolves.toStrictEqual({ balance: { chase: -250, wise: 250 }, income: 0, spent: 0 });
+    });
+
+    it("are not filed again when the bank sync reports one side later", async () => {
+        const w = await world();
+        await send(w, "m1", { ...incoming, from: { bank: "Chase", digits: "1188" } }, { bank: "Wise" });
+        const tx = bankTx({ amountMinor: -25_000, description: "TRANSFER TO WISE" });
+
+        // The second report settles the first, and an equal payment after it is another one.
+        await sync(w, [{ ...tx, status: "pending" }], [tx], [{ ...tx, description: "RENT", id: "tx_2" }]);
+
+        await expect(books(w)).resolves.toStrictEqual({
+            balance: { chase: -500, wise: 250 },
+            income: 0,
+            spent: 250,
+        });
+    });
+
+    it("do not swallow a card purchase of the same amount", async () => {
+        const w = await world();
+        await insertTransfer(w);
+
+        await expect(send(w, "m1", card({ money: { amount: 250, currency: "USD" } }))).resolves.toMatchObject({
+            kind: "filed",
+        });
     });
 
     it.each([
@@ -892,6 +937,19 @@ describe("Payoneer to belo to bolívares", () => {
         await expect(w.t.run((ctx) => ctx.db.query("convertedPayments").collect())).resolves.toHaveLength(0);
     });
 
+    it("does not bring back income the user deleted while the question was open", async () => {
+        const w = await world();
+        await send(w, "m3", withdrawal, { bank: "belo", sentAt: NOW - 2 * DAY });
+        await send(w, "m4", landed, { bank: "Banesco" });
+        const parked = (await rows(w)).find((row) => row.income);
+        await edit(w, parked?.localId ?? "", { transferId: null });
+        const { id } = await question(w);
+
+        await reply(w, id, { amount: 201.33, kind: "notMove" });
+
+        await expect(books(w)).resolves.toMatchObject({ income: 0 });
+    });
+
     it("leaves other bolívares alone when the amount differs by a cent", async () => {
         const w = await world();
         await send(w, "m3", withdrawal, { bank: "belo", sentAt: NOW - DAY });
@@ -938,6 +996,17 @@ describe("a reversal", () => {
         await expect(send(w, "m4", { ...refund, reference: "778812" })).resolves.toStrictEqual({ kind: "done" });
 
         await expect(only(w)).resolves.toMatchObject({ amount: 18.4 });
+    });
+
+    it("does not undo another bank's purchase that has the same reference", async () => {
+        const w = await world();
+        await send(w, "m1", card({ reference: "778812" }), { sentAt: NOW - 5 * DAY });
+
+        const other = { ...refund, from: { bank: "Wise", digits: "6640" }, reference: "778812" };
+        await expect(send(w, "m2", other, { bank: "Wise" })).resolves.toStrictEqual({
+            kind: "skipped",
+            reason: "noMatch",
+        });
     });
 
     it("leaves an entry the user edited, and says so", async () => {

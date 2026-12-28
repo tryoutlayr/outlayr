@@ -229,6 +229,11 @@ const patchRecord = Effect.fn("EmailFiling.patchRecord")(function* patchRecord(
     return next;
 });
 
+const sameHolder = (record: EmailEntriesDoc, email: Email) =>
+    record.accountId === null || email.ownId === null
+        ? sameMerchant(record.bank, email.bank)
+        : record.accountId === email.ownId;
+
 const sameAmount = (left: Money | null, right: Money | null) =>
     left === null || right === null ? left === right : left.amount === right.amount && left.currency === right.currency;
 
@@ -240,9 +245,7 @@ const repeatOf = (nearby: Nearby, email: Email) =>
             record.kind !== email.kind ||
             !sameAmount(record.money, email.money) ||
             !sameAmount(record.received, email.received) ||
-            (record.accountId === null || email.ownId === null
-                ? !sameMerchant(record.bank, email.bank)
-                : record.accountId !== email.ownId)
+            !sameHolder(record, email)
         ) {
             return false;
         }
@@ -402,6 +405,10 @@ const insertRow = Effect.fn("EmailFiling.insertRow")(function* insertRow(
 // A transfer the user, an assistant or an earlier email already logged. Each side answers to one email, so the second
 // of two equal transfers is not swallowed by the first.
 const transferClaim = (nearby: Nearby, email: Email) => {
+    // A card pays a shop, and money for someone else is not a move either.
+    if (email.kind === "out" && (!email.person || email.toSelf === false)) {
+        return null;
+    }
     const side = email.kind === "in" ? "in" : "out";
     const taken = new Set(
         nearby.records
@@ -699,9 +706,14 @@ const retireRow = Effect.fn("EmailFiling.retireRow")(function* retireRow(
     filing.filed.entries = filing.filed.entries.filter((entry) => entry.localId !== row.localId);
 });
 
-const restoreRow = Effect.fn("EmailFiling.restoreRow")(function* restoreRow(filing: Filing, localId: string) {
+const restoreRow = Effect.fn("EmailFiling.restoreRow")(function* restoreRow(
+    filing: Filing,
+    localId: string,
+    transferId: string
+) {
     const row = yield* rowOf(filing.userId, localId);
-    if (row === null || row.deletedAt === null) {
+    // Parked under another transfer, or deleted by the user, it is not ours to bring back.
+    if (row === null || row.deletedAt === null || row.transferId !== transferId) {
         return;
     }
     const writer = yield* DatabaseWriter;
@@ -1021,6 +1033,8 @@ const reverseEntry = Effect.fn("EmailFiling.reverse")(function* reverseEntry(
                       record.kind !== "reversal" &&
                       record.money?.currency === money.currency &&
                       (amounts.has(record.money.amount) || amounts.has(totalOf(record.money, record.fee))) &&
+                      sameHolder(record, email) &&
+                      email.date - record.date >= -SAME_MOMENT_MS &&
                       email.date - record.date <= REFERENCED_REVERSAL_MS
               );
     const [named] = referenced;
@@ -1215,7 +1229,15 @@ const fileMovement = Effect.fn("EmailFiling.movement")(function* fileMovement(
         return { kind: "held" as const };
     }
     const amount = totalOf(email.money, email.fee);
-    const target = linkTarget(filing, nearby, email, email.money);
+    const found = linkTarget(filing, nearby, email, email.money);
+    // A notification shows the amount alone, so the bank's own email adds the fee to a row nobody has changed.
+    const feeMissing =
+        found !== null &&
+        email.fee > 0 &&
+        email.trust === "verified" &&
+        found.row.amount === email.money.amount &&
+        (yield* untouched(filing.userId, found.row, null));
+    const target = found !== null && feeMissing ? { ...found, repriced: true } : found;
     const row =
         target === null
             ? yield* insertRow(filing, {
@@ -1543,7 +1565,7 @@ const answerAsPayment = Effect.fn("EmailFiling.answerAsPayment")(function* answe
     }
     // The money that landed was not this one's, so it counts as income again.
     if (record.legId !== undefined) {
-        yield* restoreRow(filing, record.legId);
+        yield* restoreRow(filing, record.legId, yield* transferIdFor(record));
     }
     yield* patchRecord(null, record, { ...link, askedAt: undefined, legId: undefined });
     return answered("done");

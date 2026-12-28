@@ -44,7 +44,7 @@ const EVERYONE = "all";
 const REGISTER_DEADLINE_MS = 30_000;
 /** Rules in use when we want to hear about it, well before the provider's limit. */
 const RULES_WARNING = 150;
-/** Longer than a job's four attempts. One still running after this was lost, and no longer holds up the rest. */
+/** Longer than a job's four attempts. One still running after this was lost, and `advance` starts the one behind it. */
 const JOB_LOST_MS = 60 * 60 * 1000;
 
 const refusals = { AccountDeleting: dieAsConvexError, Unauthenticated: dieAsConvexError } as const;
@@ -178,6 +178,7 @@ const startNext = Effect.fn("BankEmail.startNext")(function* startNext(userId: s
     }
     yield* (yield* DatabaseWriter).table(bankEmailMessagesTable).patch(next._id, { startedAt: now });
     yield* queueWork(next._id);
+    yield* (yield* Scheduler).runAfter(Duration.millis(JOB_LOST_MS), refs.internal.bankEmail.advance, { userId });
 });
 
 /** Asks the provider for an address. The answer lands in the row, where `setup` shows it. */
@@ -392,6 +393,26 @@ const setPaused = FunctionImpl.make(
             if (paused) {
                 yield* closeMessages(yield* openMessages(userId), "dropped");
             }
+            return { kind: "saved" as const };
+        },
+        Effect.catchTags(refusals),
+        Effect.orDie
+    )
+);
+
+const withdrawConsent = FunctionImpl.make(
+    spec,
+    "withdrawConsent",
+    Effect.fn("BankEmail.withdrawConsent")(
+        function* withdrawConsent() {
+            const userId = yield* requireUserId(yield* MutationCtx);
+            yield* refuseWhileDeleting(userId);
+            const row = yield* addressOfUser(userId);
+            if (Option.isNone(row)) {
+                return { kind: "off" as const };
+            }
+            yield* (yield* DatabaseWriter).table(bankEmailAddressesTable).patch(row.value._id, { aiConsent: 0 });
+            yield* closeMessages(yield* openMessages(userId), "dropped");
             return { kind: "saved" as const };
         },
         Effect.catchTags(refusals),
@@ -659,8 +680,20 @@ const expire = FunctionImpl.make(
             yield* (yield* DatabaseWriter)
                 .table(bankEmailMessagesTable)
                 .patch(messageId, { status: message.status === "queued" ? "failed" : "expired" });
-            yield* startNext(message.userId);
+            // Apart, so that nothing that goes wrong with the next email can undo this deletion.
+            yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.bankEmail.advance, {
+                userId: message.userId,
+            });
         }
+        return null;
+    }, Effect.orDie)
+);
+
+const advance = FunctionImpl.make(
+    spec,
+    "advance",
+    Effect.fn("BankEmail.advance")(function* advance({ userId }) {
+        yield* startNext(userId);
         return null;
     }, Effect.orDie)
 );
@@ -811,8 +844,8 @@ const removed = FunctionImpl.make(
 
 export default GroupImpl.make(spec).pipe(
     Layer.provide([setup, recent, senders]),
-    Layer.provide([turnOn, replaceAddress, setPaused, turnOff, decideSender]),
-    Layer.provide([accept, job, stillWanted, finish, expire, expireForwarding, forget]),
+    Layer.provide([turnOn, replaceAddress, setPaused, withdrawConsent, turnOff, decideSender]),
+    Layer.provide([accept, job, stillWanted, finish, expire, advance, expireForwarding, forget]),
     Layer.provide([wantsAddress, registered, markLate, retryRemoval, removalCode, removed]),
     Layer.provide(FunctionImpl.make(spec, "registerAddress", registerAddress)),
     Layer.provide(FunctionImpl.make(spec, "removeAddress", removeAddress)),

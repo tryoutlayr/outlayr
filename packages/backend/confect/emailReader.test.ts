@@ -152,6 +152,7 @@ describe("messages that must never reach the model", () => {
             "Registramos un inicio de sesión desde la IP 10.20.30.40 con iOS 26.20 el 10/11/2026 15:22.",
         ],
         ["Activa tu dispositivo", "Referencia 00417733. Llama al 0212-555.0100."],
+        ["Notificación", "Nuevo acceso a tu cuenta desde Chrome. Saldo disponible: Bs. 9.310,00."],
     ])("discards %s: %s", async (subject, body) => {
         const email = await opened(plainEmail(subject, body));
         const { model, requests } = fakeModel([answers(EMAILS.banescoCard.expected)]);
@@ -198,6 +199,19 @@ describe("cleanEmailRead", () => {
         const { expected, raw } = EMAILS.banescoCard;
         await expect(check(raw, { ...expected, money: { amount: 12_350.75, currency } })).resolves.toMatchObject({
             money: ves(12_350.75),
+        });
+    });
+
+    it("refuses bolívares read as dollars, and the amount repeated as its fee", async () => {
+        const raw = plainEmail("Compra", "Compra por Bs. 45,00 en PANADERIA LA ESPIGA.");
+        const { expected } = EMAILS.banescoCard;
+
+        await expect(check(raw, { ...expected, money: { amount: 45, currency: "USD" } })).resolves.toMatchObject({
+            money: null,
+        });
+        await expect(check(raw, { ...expected, fee: 45, money: ves(45) })).resolves.toMatchObject({
+            fee: null,
+            money: ves(45),
         });
     });
 

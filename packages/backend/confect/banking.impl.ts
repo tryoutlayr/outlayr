@@ -74,7 +74,7 @@ import { editedLocally, restoreStamp, surveyRead } from "./lib/entryEdits";
 import type { SurveyReads } from "./lib/entryEdits";
 import { categoryMemory, createCategory } from "./lib/filingCategory";
 import type { FilingCategory, Remembered } from "./lib/filingCategory";
-import { BANK_DEVICE_ID } from "./lib/filingDevices";
+import { BANK_DEVICE_ID, EMAIL_DEVICE_ID } from "./lib/filingDevices";
 import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { refsTo } from "./lib/refsTo";
@@ -1443,7 +1443,8 @@ const writeBankRecord = Effect.fn("Banking.writeBankRecord")(function* writeBank
     record: BankEntriesDoc | null,
     written: WrittenRow,
     origin: "filed" | "linked" = "filed",
-    userEdited = false
+    userEdited = false,
+    paired: Pick<BankEntriesDoc, "pairedDate" | "transferId"> = {}
 ) {
     if (record !== null) {
         const patch = {
@@ -1471,6 +1472,7 @@ const writeBankRecord = Effect.fn("Banking.writeBankRecord")(function* writeBank
         status: entry.status,
         userId: filing.userId,
         written,
+        ...paired,
     });
 });
 
@@ -1540,6 +1542,47 @@ interface LinkTarget {
     kind: "exact" | "repriced";
     row: TransactionsDoc;
 }
+
+/** One side of a transfer that forwarded emails already filed, which leaves no live row to link. */
+const emailedTransfer = Effect.fn("Banking.emailedTransfer")(function* emailedTransfer(
+    filing: Filing,
+    entry: BankEntry
+) {
+    const reader = yield* DatabaseReader;
+    const transfers = yield* reader
+        .table(transfersTable)
+        .index("by_user_and_deletedAt_and_date", (q) =>
+            q
+                .eq("userId", filing.userId)
+                .eq("deletedAt", null)
+                .gte("date", entry.date - EXACT_SPAN_MS)
+                .lte("date", entry.date + EXACT_SPAN_MS)
+        )
+        .collect();
+    const sides = transfers
+        .filter((transfer) => {
+            const [accountId, amount, currency] = entry.income
+                ? [transfer.toAccountId, transfer.toAmount, transfer.toCurrency]
+                : [transfer.fromAccountId, transfer.fromAmount, transfer.fromCurrency];
+            return (
+                transfer.deviceId === EMAIL_DEVICE_ID &&
+                accountId === filing.filesInto &&
+                currency === entry.currency &&
+                Math.abs(amount - entry.amount) <= LINK_AMOUNT_EPSILON
+            );
+        })
+        .sort((a, b) => Math.abs(a.date - entry.date) - Math.abs(b.date - entry.date));
+    for (const transfer of sides) {
+        const reported = yield* reader
+            .table(bankEntriesTable)
+            .index("by_userId_and_transferId", (q) => q.eq("userId", filing.userId).eq("transferId", transfer.localId))
+            .collect();
+        if (!reported.some((record) => record.bankAccountId === filing.bankAccountId)) {
+            return transfer;
+        }
+    }
+    return null;
+});
 
 const linkTarget = Effect.fn("Banking.linkTarget")(function* linkTarget(filing: Filing, entry: BankEntry) {
     const reader = yield* DatabaseReader;
@@ -1672,11 +1715,26 @@ const fileNewEntry = Effect.fn("Banking.fileNewEntry")(function* fileNewEntry(
     localId: string,
     record: BankEntriesDoc | null
 ) {
+    // The transfer stands for this entry, which never had a row.
+    if (record?.transferId !== undefined) {
+        yield* writeBankRecord(filing, entry, localId, record, record.written);
+        return;
+    }
     // Only a transaction the bank reports for the first time can claim a row the user already logged.
     if (record === null) {
         const target = yield* linkTarget(filing, entry);
         if (target !== null) {
             yield* linkEntry(filing, entry, target);
+            return;
+        }
+        const transfer = yield* emailedTransfer(filing, entry);
+        if (transfer !== null) {
+            // No `pairedAt`: a bank correction must not undo what the emails proved.
+            const baseline: WrittenRow = { amount: entry.amount, date: entry.date, note: entry.note };
+            yield* writeBankRecord(filing, entry, localId, null, baseline, "linked", false, {
+                pairedDate: transfer.date,
+                transferId: transfer.localId,
+            });
             return;
         }
     }

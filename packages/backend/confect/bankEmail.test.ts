@@ -443,7 +443,45 @@ describe("when emails may be read", () => {
     });
 });
 
+describe("withdrawing the AI permission", () => {
+    it("drops what waits and reads nothing until the permission is given again", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        const address = await turnOn(t, owner);
+        await deliver(t, address, { from: BANK });
+
+        await authenticatedAs(t, owner).mutation(api.bankEmail.withdrawConsent, {});
+        await t.finishInProgressScheduledFunctions();
+        await deliver(t, address, { from: BANK, id: "m2" });
+
+        await expect(statuses(t)).resolves.toStrictEqual(["dropped"]);
+        await expect(setupOf(t, owner)).resolves.toMatchObject({ paused: "consent" });
+        await authenticatedAs(t, owner).mutation(api.bankEmail.setPaused, { paused: false });
+        await expect(authenticatedAs(t, owner).mutation(api.bankEmail.turnOn, {})).resolves.toStrictEqual({
+            kind: "needsConsent",
+        });
+        await expect(setupOf(t, owner)).resolves.toMatchObject({ paused: "consent" });
+
+        await askTurnOn(t, owner);
+        await expect(setupOf(t, owner)).resolves.toMatchObject({ paused: null });
+    });
+});
+
 describe("how long an email is kept", () => {
+    it("starts the next email when the job of the one before it was lost", async () => {
+        const t = setup();
+        const address = await turnOn(t, await seedProUser(t));
+        await deliver(t, address, { from: BANK });
+        await deliver(t, address, { from: BANK, id: "m2" });
+        const started = async () => (await messages(t)).map(({ startedAt }) => startedAt !== undefined);
+        await expect(started()).resolves.toStrictEqual([true, false]);
+
+        vi.advanceTimersByTime(HOUR + 1000);
+        await t.finishInProgressScheduledFunctions();
+
+        await expect(started()).resolves.toStrictEqual([true, true]);
+    });
+
     it("deletes an unanswered email within 24 hours", async () => {
         const t = setup();
         await deliver(t, await turnOn(t, await seedProUser(t)), { from: SHOP });

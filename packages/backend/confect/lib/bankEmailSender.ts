@@ -126,19 +126,27 @@ function dmarcPasses(results: string, fromDomain: string) {
         return false;
     }
     const checked = /\sheader\.from\s*=\s*(\S+)/iu.exec(dmarc)?.[1]?.toLowerCase();
-    return checked === undefined || checked === fromDomain || fromDomain.endsWith(`.${checked}`);
+    return checked !== undefined && (checked === fromDomain || fromDomain.endsWith(`.${checked}`));
 }
 
 /**
- * Cloudflare puts its result above whatever the sender wrote, so only the first Authentication-Results field counts
- * and a later one naming Cloudflare is a forgery. DMARC is the result tied to the `From` address people see.
+ * Cloudflare writes one `Received`, then its result, then its spam score, all above whatever the sender wrote. A result
+ * below any of that is the sender's own, even when Cloudflare left none. DMARC is the result tied to the `From` address
+ * people see.
  */
+function cloudflareResults(fields: Fields) {
+    const at = fields.findIndex(({ name }) => name === "authentication-results");
+    const above = fields.slice(0, Math.max(at, 0)).map(({ name }) => name);
+    const own = above.filter((name) => name === "received").length <= 1 && !above.includes("x-cf-spamh-score");
+    return own ? fields[at]?.value : undefined;
+}
+
 export function checkSender(fields: Fields) {
     const [from, second] = fields.filter(({ name }) => name === "from");
     const sender = from === undefined || second !== undefined ? null : addressOf(from.value);
-    const results = fields.find(({ name }) => name === "authentication-results");
+    const results = cloudflareResults(fields);
     return {
         sender,
-        verified: sender !== null && results !== undefined && dmarcPasses(results.value, domainOf(sender)),
+        verified: sender !== null && results !== undefined && dmarcPasses(results, domainOf(sender)),
     };
 }

@@ -1,5 +1,6 @@
 import { isPickableCurrency } from "@outlayr/money/currency";
 
+import { fitsCurrency } from "../emailFiling";
 import { FIGURE, printedAmount } from "../notificationRead";
 import type { EmailRead } from "./emailRead";
 
@@ -19,6 +20,12 @@ const CURRENCY_AFTER = /^\s*(?:Bs(?!\p{L})|\p{Sc}|([A-Z]{3,4})(?!\p{L}))(?!\.?\s
 const NAMED_AFTER = /^\s*(?:bol[ií]vares|d[oó]lares|dollars|euros|pesos)(?!\p{L})/iu;
 const DECIMAL = /^(?:\d+|\d{1,3}(?:[., '\u2019\u00A0\u202F]\d{3})+)[.,]\d{2}$/u;
 
+const BOLIVARES = new Set(["BS", "BSD", "BSF", "BSS", "VED", "VEF"]);
+const SIGNS = new Map([
+    ["€", "EUR"],
+    ["£", "GBP"],
+]);
+
 const isCurrency = (match: RegExpExecArray | null) =>
     match !== null && (match[1] === undefined || isPickableCurrency(match[1]));
 
@@ -33,6 +40,21 @@ function isMarked(text: string, start: number, end: number): boolean {
     );
 }
 
+/** False when the mark beside the figure names another currency. A sign several share, such as $, proves nothing. */
+function fitsMark(text: string, start: number, end: number, currency: string): boolean {
+    const before = CURRENCY_BEFORE.exec(text.slice(Math.max(0, start - 60), start));
+    const mark = isCurrency(before) ? before : CURRENCY_AFTER.exec(text.slice(end, end + 30));
+    if (mark === null || !isCurrency(mark)) {
+        return true;
+    }
+    const printed = mark[1] ?? mark[0].trim();
+    if (/^Bs/iu.test(printed) || BOLIVARES.has(printed)) {
+        // Bolivia writes Bs too.
+        return currency === "VES" || currency === "BOB";
+    }
+    return fitsCurrency(SIGNS.get(printed) ?? mark[1] ?? currency, currency);
+}
+
 /** Leaves only the figures that can be money, so a reference, code, phone or year never passes for an amount. */
 function moneyText(text: string): string {
     return text
@@ -44,14 +66,14 @@ function moneyText(text: string): string {
 
 /** `marked` when some figure sits next to a currency or an amount label, `bare` when one only looks like money. */
 export function amountsIn(text: string): "bare" | "marked" | "none" {
-    const figures = [...text.matchAll(FIGURE)];
-    if (figures.some(({ 0: figure, index }) => isMarked(text, index, index + figure.length))) {
+    // A balance is not a movement, and a login alert can print one.
+    const moved = text.replaceAll(BALANCE, "#");
+    const figures = [...moved.matchAll(FIGURE)];
+    if (figures.some(({ 0: figure, index }) => isMarked(moved, index, index + figure.length))) {
         return "marked";
     }
     return figures.some(([figure]) => DECIMAL.test(figure)) ? "bare" : "none";
 }
-
-const BOLIVARES = new Set(["BS", "BSD", "BSF", "BSS", "VED", "VEF"]);
 
 function checkedMoney(money: EmailRead["money"], text: string): EmailRead["money"] {
     if (money === null) {
@@ -59,7 +81,10 @@ function checkedMoney(money: EmailRead["money"], text: string): EmailRead["money
     }
     const code = money.currency.replaceAll(/[\s.]/gu, "").toUpperCase();
     const currency = BOLIVARES.has(code) ? "VES" : code;
-    const amount = isPickableCurrency(currency) ? printedAmount(text, money.amount, currency) : null;
+    const figures = text.replaceAll(FIGURE, (figure, offset: number, whole: string) =>
+        fitsMark(whole, offset, offset + figure.length, currency) ? figure : "#"
+    );
+    const amount = isPickableCurrency(currency) ? printedAmount(figures, money.amount, currency) : null;
     return amount === null ? null : { amount, currency };
 }
 
@@ -75,7 +100,8 @@ export function checkedAmounts(
     // One currency on both sides is the arriving amount repeated, not what left.
     const money = received !== null && printed?.currency === received.currency ? null : printed;
     return {
-        fee: money === null ? null : printedAmount(figures, output.fee, money.currency),
+        // The amount again is not a fee.
+        fee: money === null || output.fee === money.amount ? null : printedAmount(figures, output.fee, money.currency),
         money,
         received,
     };

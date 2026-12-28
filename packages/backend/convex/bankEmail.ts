@@ -1,6 +1,7 @@
 import registeredFunctions from "../confect/_generated/registeredFunctions/bankEmail";
 
 export const accept = registeredFunctions.accept;
+export const advance = registeredFunctions.advance;
 export const decideSender = registeredFunctions.decideSender;
 export const expire = registeredFunctions.expire;
 export const expireForwarding = registeredFunctions.expireForwarding;
@@ -24,4 +25,5 @@ export const stillWanted = registeredFunctions.stillWanted;
 export const turnOff = registeredFunctions.turnOff;
 export const turnOn = registeredFunctions.turnOn;
 export const wantsAddress = registeredFunctions.wantsAddress;
+export const withdrawConsent = registeredFunctions.withdrawConsent;
 export const work = registeredFunctions.work;

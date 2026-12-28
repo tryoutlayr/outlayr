@@ -92,6 +92,14 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        /** Emails stay unread on every device until `turnOn` brings the current consent. */
+        FunctionSpec.publicMutation({
+            args: () => ({}),
+            name: "withdrawConsent",
+            returns: () => Schema.Struct({ kind: Schema.Literals(["saved", "off"]) }),
+        })
+    )
+    .addFunction(
         FunctionSpec.publicMutation({
             args: () => ({ forget: Schema.Boolean }),
             name: "turnOff",
@@ -158,6 +166,13 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => ({ messageId: Id("bankEmailMessages") }),
             name: "expire",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ userId: Schema.String }),
+            name: "advance",
             returns: () => Schema.Null,
         })
     )
