@@ -760,7 +760,8 @@ describe("Ori's saved chats", () => {
 
         const everything = JSON.stringify(await stored(t));
         expect(everything).not.toContain("QUJDQUJD");
-        expect(everything).not.toContain("65,");
+        // The bytes as numbers. A time can end in the same digits.
+        expect(everything).not.toMatch(/\b65,/u);
         expect(everything).not.toContain("R0lGODlh");
         expect(everything).not.toContain("row-1");
         const [first, second] = await request().messages.loadThread(THREAD);
