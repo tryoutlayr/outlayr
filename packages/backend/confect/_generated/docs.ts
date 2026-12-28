@@ -149,6 +149,13 @@ export type CategoriesDoc = Document.Document<typeof schemaDefinition, "categori
  */
 export type ConvertedPaymentsDoc = Document.Document<typeof schemaDefinition, "convertedPayments">;
 /**
+ * Decoded document from `emailEntries`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type EmailEntriesDoc = Document.Document<typeof schemaDefinition, "emailEntries">;
+/**
  * Decoded document from `enrichmentJobs`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -513,6 +520,7 @@ export interface Docs {
   captureReservations: CaptureReservationsDoc;
   categories: CategoriesDoc;
   convertedPayments: ConvertedPaymentsDoc;
+  emailEntries: EmailEntriesDoc;
   enrichmentJobs: EnrichmentJobsDoc;
   exchangeRates: ExchangeRatesDoc;
   featureRequests: FeatureRequestsDoc;

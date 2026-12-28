@@ -13,8 +13,6 @@ import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import { outboundHttp } from "./lib/http";
 
-export const BANK_DEVICE_ID = "bank";
-
 // The registry may not carry a provider the contract names yet, so a missing one reads as unconfigured.
 const providers: Partial<Record<BankingProviderName, BankingProvider>> = bankingProviders;
 

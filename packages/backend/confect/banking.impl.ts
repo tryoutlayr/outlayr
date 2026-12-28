@@ -31,7 +31,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 
 import { components } from "../convex/_generated/api";
 import type { QueryCtx as ConvexQueryCtx } from "../convex/_generated/server";
@@ -58,17 +57,11 @@ import bankInstitutionsTable from "./_generated/tables/bankInstitutions";
 import bankInstitutionSyncsTable from "./_generated/tables/bankInstitutionSyncs";
 import categoriesTable from "./_generated/tables/categories";
 import convertedPaymentsTable from "./_generated/tables/convertedPayments";
-import installmentPlansTable from "./_generated/tables/installmentPlans";
-import reviewPushTargetsTable from "./_generated/tables/reviewPushTargets";
 import syncStateTable from "./_generated/tables/syncState";
-import transactionAttachmentsTable from "./_generated/tables/transactionAttachments";
-import transactionPhotosTable from "./_generated/tables/transactionPhotos";
 import transactionsTable from "./_generated/tables/transactions";
-import transactionSplitsTable from "./_generated/tables/transactionSplits";
-import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
 import bankGrantsSpec from "./bankGrants.spec";
-import { BANK_DEVICE_ID, configuredClients, isAlreadyDisconnected, toBankEntry } from "./banking";
+import { configuredClients, isAlreadyDisconnected, toBankEntry } from "./banking";
 import type { BankEntry } from "./banking";
 import spec from "./banking.spec";
 import { PURGE_BATCH } from "./lib/account";
@@ -77,11 +70,16 @@ import { authUserById, sessionUser } from "./lib/authUser";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { convexSiteUrl, revenueCatSecretKey } from "./lib/config";
 import { dieAsConvexError, providerFailure } from "./lib/convexError";
+import { editedLocally, restoreStamp, surveyRead } from "./lib/entryEdits";
+import type { SurveyReads } from "./lib/entryEdits";
+import { categoryMemory, createCategory } from "./lib/filingCategory";
+import type { FilingCategory, Remembered } from "./lib/filingCategory";
+import { BANK_DEVICE_ID } from "./lib/filingDevices";
 import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
-import { stateOf } from "./lib/mailState";
 import { refsTo } from "./lib/refsTo";
-import { needsReview, needsReviewAlert } from "./lib/reviewPush";
+import { alertReviewQueue } from "./lib/reviewAlert";
+import { needsReview } from "./lib/reviewPush";
 import { sameMerchant } from "./lib/sameMerchant";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { emitEntriesFiled } from "./lib/webhookEvents";
@@ -90,13 +88,11 @@ import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
 import { hasBanking, storeSubscriber } from "./revenuecat";
 import revenuecatSpec from "./revenuecat.spec";
-import reviewPushSpec from "./reviewPush.spec";
 
 const refs = refsTo({
     bankGrants: bankGrantsSpec,
     banking: spec,
     revenuecat: revenuecatSpec,
-    reviewPush: reviewPushSpec,
 });
 
 type Entitled = Parameters<typeof hasBanking>[0];
@@ -107,7 +103,6 @@ const LAPSED_SCAN = 25;
 const BALANCE_REFRESH_MS = DAY_MS;
 // Matches the action time limit, so a crashed pull blocks its account for one run at most.
 const PULL_LEASE_MS = 10 * 60 * 1000;
-const REVIEW_TARGET_PAGE = 20;
 const LINK_SPAN_MS = 4 * DAY_MS;
 const EXACT_SPAN_MS = 3 * DAY_MS;
 const LINK_AMOUNT_EPSILON = 0.005;
@@ -119,10 +114,6 @@ const CARD_PAYMENT_WINDOW_MS = 45 * DAY_MS;
 const CARD_PAYMENT_ROWS = 200;
 const CARD_PAYMENT_BANKS = 20;
 const CARD_PAYMENT_LIMIT = 20;
-// A survey that cannot read every row it needs refuses every suggestion, so this bounds the damage one page can do.
-const CARD_PAYMENT_READS = 300;
-// A dependent row proves the entry was shaped after filing, and more than this many is not worth reading to know.
-const DEPENDENT_ROWS = 4;
 // Every paired leg, however old: a transfer the user moved may carry a leg posted well before the snapshot.
 const TRANSFER_LEG_ROWS = 500;
 // A page files 100 entries, so each may read only a few rows' link status before the index-read budget runs out.
@@ -1377,48 +1368,12 @@ const claimPull = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-interface Remembered {
-    categoryId: string;
-    date: number;
-}
-
-const categoryMemory = (
-    rows: readonly {
-        date: number;
-        deletedAt: number | null;
-        categoryId: string | null;
-        income: boolean;
-        note: string;
-    }[]
-) => {
-    const remembered = new Map<string, Remembered>();
-    for (const row of rows) {
-        if (row.deletedAt !== null || row.categoryId === null) {
-            continue;
-        }
-        const key = `${row.income ? "in" : "out"}:${fold(row.note)}`;
-        const best = remembered.get(key);
-        if (best === undefined || row.date > best.date) {
-            remembered.set(key, { categoryId: row.categoryId, date: row.date });
-        }
-    }
-    return remembered;
-};
-
 interface FilingCount {
     entries: FiledEntry[];
     flagged: number;
     instants: number[];
     // Rows the server wrote, not just new ones: a patch or a tombstone needs a fresh seq to reach the other devices.
     written: number;
-}
-
-interface FilingCategory {
-    income: boolean;
-    localId: string;
-    name: string | null;
-    parentId: string | null;
-    sortOrder: number;
 }
 
 interface Filing {
@@ -1711,61 +1666,6 @@ const linkEntry = Effect.fn("Banking.linkEntry")(function* linkEntry(
     yield* writeBankRecord(filing, entry, row.localId, null, baseline, "linked");
 });
 
-const createCategory = Effect.fn("Banking.createCategory")(function* createCategory(filing: Filing, income: boolean) {
-    const localId = yield* keyedLocalId(filing.userId, `bank-category:${income ? "income" : "expense"}`);
-    const name = income ? "Income" : "Expenses";
-    const known = yield* getByIndex(
-        (yield* DatabaseReader).table(categoriesTable).get("by_user_and_localId", filing.userId, localId)
-    );
-    // The id is the row's sync key, so a second row with it would collide; a live one is reused as the user left it.
-    if (known !== null && known.deletedAt === null) {
-        const category = {
-            income: known.income,
-            localId,
-            name: known.name,
-            parentId: known.parentId,
-            sortOrder: known.sortOrder,
-        };
-        filing.categories.push(category);
-        return category;
-    }
-    const sortOrder = filing.categories.reduce((highest, candidate) => Math.max(highest, candidate.sortOrder), -1) + 1;
-    const row = {
-        color: null,
-        dateCreated: null,
-        deletedAt: null,
-        deviceId: BANK_DEVICE_ID,
-        emoji: null,
-        icon: null,
-        income,
-        localId,
-        name,
-        parentId: null,
-        seq: filing.seq + filing.filed.written,
-        sortOrder,
-        updatedAt: filing.now,
-        userId: filing.userId,
-    };
-    const writer = yield* DatabaseWriter;
-    yield* known === null
-        ? writer.table(categoriesTable).insert(row)
-        : writer.table(categoriesTable).patch(known._id, {
-              deletedAt: null,
-              deviceId: BANK_DEVICE_ID,
-              income,
-              name,
-              parentId: null,
-              restoredAt: filing.now,
-              seq: row.seq,
-              sortOrder,
-              updatedAt: filing.now,
-          });
-    filing.filed.written += 1;
-    const category = { income, localId, name, parentId: null, sortOrder };
-    filing.categories.push(category);
-    return category;
-});
-
 const fileNewEntry = Effect.fn("Banking.fileNewEntry")(function* fileNewEntry(
     filing: Filing,
     entry: BankEntry,
@@ -1998,46 +1898,6 @@ const undoCardPayment = Effect.fn("Banking.undoCardPayment")(function* undoCardP
     return { bankAccountIds: [...new Set(records.map((entry) => entry.bankAccountId))] };
 });
 
-// The alertedAt stamp is the throttle and the race guard: a concurrent chunk sees it and schedules nothing.
-const alertReviewQueue = Effect.fn("Banking.alertReviewQueue")(function* alertReviewQueue(
-    userId: string,
-    count: number,
-    now: number
-) {
-    const reader = yield* DatabaseReader;
-    // A Convex query reads once, so each pass opens its own.
-    const targets = () =>
-        reader
-            .table(reviewPushTargetsTable)
-            .index("by_user_and_device", (q) => q.eq("userId", userId))
-            .stream();
-    const writer = yield* DatabaseWriter;
-    // A switched-off row only holds the throttle, so once its day is up it goes.
-    yield* targets().pipe(
-        Stream.filter((target) => target.token === undefined && needsReviewAlert(target.alertedAt, now)),
-        Stream.take(REVIEW_TARGET_PAGE),
-        Stream.runForEach((target) => writer.table(reviewPushTargetsTable).delete(target._id))
-    );
-    // Filtered while reading so switched-off rows still inside their day can't crowd a live phone off the page.
-    const due = yield* targets().pipe(
-        Stream.filter((target) => target.token !== undefined && needsReviewAlert(target.alertedAt, now)),
-        Stream.take(REVIEW_TARGET_PAGE),
-        Stream.runCollect
-    );
-    if (due.length === 0) {
-        return;
-    }
-    for (const target of due) {
-        yield* writer.table(reviewPushTargetsTable).patch(target._id, { alertedAt: now });
-    }
-    const language = (yield* stateOf(userId))?.language ?? "en";
-    yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.reviewPush.deliver, {
-        count,
-        ids: due.map((target) => target._id),
-        language,
-    });
-});
-
 interface CardPaymentSide {
     account: AccountsDoc;
     accountId: string;
@@ -2050,98 +1910,6 @@ interface CardPaymentSide {
     income: boolean;
     row: TransactionsDoc;
 }
-
-interface SurveyReads {
-    exhausted: boolean;
-    reads: number;
-}
-
-const surveyRead = (reads: SurveyReads) => {
-    reads.reads += 1;
-    if (reads.reads > CARD_PAYMENT_READS) {
-        reads.exhausted = true;
-    }
-    return !reads.exhausted;
-};
-
-// Splits, tags, attachments, photos and installment plans never bump the parent's updatedAt, so a row can carry
-// one while its stamp still matches. A child fee transaction is the same story from the other side.
-const editedLocally = Effect.fn("Banking.editedLocally")(function* editedLocally(
-    userId: string,
-    row: TransactionsDoc,
-    reads: SurveyReads
-) {
-    if (row.imageKey !== null) {
-        return true;
-    }
-    const reader = yield* DatabaseReader;
-    const found = (rows: readonly { deletedAt: number | null }[]) =>
-        rows.length >= DEPENDENT_ROWS || rows.some((candidate) => candidate.deletedAt === null);
-    if (
-        !surveyRead(reads) ||
-        found(
-            yield* reader
-                .table(transactionSplitsTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
-                .take(DEPENDENT_ROWS)
-        )
-    ) {
-        return true;
-    }
-    if (
-        !surveyRead(reads) ||
-        found(
-            yield* reader
-                .table(transactionTagsTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
-                .take(DEPENDENT_ROWS)
-        )
-    ) {
-        return true;
-    }
-    if (
-        !surveyRead(reads) ||
-        found(
-            yield* reader
-                .table(transactionAttachmentsTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
-                .take(DEPENDENT_ROWS)
-        )
-    ) {
-        return true;
-    }
-    if (
-        !surveyRead(reads) ||
-        found(
-            yield* reader
-                .table(transactionPhotosTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
-                .take(DEPENDENT_ROWS)
-        )
-    ) {
-        return true;
-    }
-    if (
-        !surveyRead(reads) ||
-        found(
-            yield* reader
-                .table(installmentPlansTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
-                .take(DEPENDENT_ROWS)
-        )
-    ) {
-        return true;
-    }
-    return (
-        !surveyRead(reads) ||
-        found(
-            yield* reader
-                .table(transactionsTable)
-                .index("by_user_and_feeForId", (q) => q.eq("userId", userId).eq("feeForId", row.localId))
-                .take(DEPENDENT_ROWS)
-        )
-    );
-});
 
 // The row still says what the bank wrote. A record stamped with the row's updatedAt compares exactly; one without
 // the stamp predates it and is ineligible, because its fields cannot prove the user left everything else alone.
@@ -2220,10 +1988,6 @@ interface CardPaymentPair {
     inflow: CardPaymentSide;
     outflow: CardPaymentSide;
 }
-
-// The era a restore opens: past the tombstone it lifts, even when this clock is behind the one that deleted it.
-const restoreStamp = (row: { deletedAt: number | null; restoredAt?: number | null }, now: number) =>
-    Math.max(now, Math.max(row.deletedAt ?? 0, row.restoredAt ?? 0) + 1);
 
 // Reads the entries a payment could pair, then a row only for entries with an equal amount on the other side.
 // Any page that fills, or a survey too big to read whole, may hide a twin, so nothing is suggested at all.

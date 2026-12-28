@@ -14,6 +14,8 @@ export default Table.make(() =>
         localId: Schema.String,
         locale: Schema.optional(Schema.String),
         name: Schema.String,
+        /** The name is probably a person's, so the answer stays with this user and never reaches shared knowledge. */
+        person: Schema.optional(Schema.Literal(true)),
         regionCode: Schema.optional(Schema.String),
         result: Schema.optional(EnrichmentResult),
         shareAnalytics: Schema.optional(Schema.Boolean),
