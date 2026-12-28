@@ -2,6 +2,7 @@ import { AnswerAdapter } from "@outlayr/ai/answer";
 import type { AnswerEvent } from "@outlayr/ai/answer";
 import { closedJsonSchema, generateObjectStream } from "@outlayr/ai/generate";
 import type { TextModel } from "@outlayr/ai/model";
+import { quietErrors } from "@outlayr/ai/quiet-logger";
 import { route } from "@outlayr/model-router/route";
 import {
     chat,
@@ -394,6 +395,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const stream = chat({
             abortController,
             adapter: new AnswerAdapter(watched),
+            debug: quietErrors,
             messages: [
                 {
                     createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(startedAt)),
