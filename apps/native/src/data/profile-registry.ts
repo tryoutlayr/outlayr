@@ -13,6 +13,8 @@ import { isJoinedProfile, joinedProfiles } from "@/lib/joined-profiles";
 import { hasPendingQueueWork, retireLedger } from "@/lib/widget-bridge";
 
 import migrationsBundle from "../../drizzle/migrations";
+import { canGo } from "./erased-profiles";
+import { emptiedAt } from "./erased-traces";
 import { deleteProfileLedger, profileLedgerDeletionPending } from "./profile-ledger-files";
 
 let registry: { db: Database; own: boolean } | null = null;
@@ -42,7 +44,7 @@ export const retireProfiles = Effect.fn("ProfileRegistry.retire")(function* reti
     const active = activeProfileId();
     for (const id of ids) {
         // Never delete the ledger this runtime has open: a later launch retires it once it is not active.
-        if (id === active) {
+        if (id === active || !(yield* canGo(profileRegistry(), id))) {
             continue;
         }
         yield* Effect.sync(() => retireLedger(id));
@@ -79,6 +81,11 @@ export function profileRegistry(): Database {
     }
     return registry.db;
 }
+
+/** Whether the person ever had everything erased. The ledger of a profile given back is not told, only emptied. */
+export const knowsErase = Effect.fn("ProfileRegistry.knowsErase")(function* knowsErase(db: Database) {
+    return (yield* emptiedAt(db)) > 0 || (registry !== null && (yield* emptiedAt(registry.db)) > 0);
+});
 
 export const closeProfileRegistry = Effect.fn("ProfileRegistry.close")(function* closeProfileRegistry() {
     const held = registry;

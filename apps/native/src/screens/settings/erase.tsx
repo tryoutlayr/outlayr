@@ -7,23 +7,19 @@ import { MonoLabel } from "@/components/mono-label";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
-import type { EraseResidue, EraseScope } from "@/data/erase";
+import type { EraseScope } from "@/data/erase";
 import { ownsActiveLedger } from "@/data/profile-registry";
 import { useTransactionCount } from "@/data/transactions";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
-import { RESIDUE_STORES } from "@/lib/erase-residue";
+import { residueStores } from "@/lib/erase-residue";
 import { notifyFailure } from "@/lib/notify";
-import { clearStoredPhotos } from "@/lib/photo-storage";
-import { clearSpotlight } from "@/lib/spotlight";
 import { useInDetailPane } from "@/navigation/list-detail";
 import { SILENT } from "@/state/atom-command";
 import { eraseDataCommand, eraseEverythingCommand } from "@/state/lifecycle-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-
-const RESIDUE: EraseResidue = { clearSpotlight, clearStoredPhotos };
 
 function footerOf(owned: boolean, inPersonal: boolean): TranslationKey {
     if (!owned) {
@@ -65,7 +61,7 @@ export function EraseData() {
             { onPress: erase, style: "destructive", text: t("settings.erase.action") },
         ]);
     };
-    const eraseScope = (scope: EraseScope) => () => eraseData({ db, residue: RESIDUE, scope });
+    const eraseScope = (scope: EraseScope) => () => eraseData({ db, scope, stores: residueStores(db) });
 
     return (
         <SettingsScreen>
@@ -101,7 +97,7 @@ export function EraseData() {
                         noChevron
                         onPress={() =>
                             confirm(
-                                () => eraseEverything({ accountId, billingId, db, stores: RESIDUE_STORES }),
+                                () => eraseEverything({ accountId, billingId, db, stores: residueStores(db) }),
                                 "settings.erase.confirmEverythingTitle",
                                 "settings.erase.confirmEverythingBody"
                             )

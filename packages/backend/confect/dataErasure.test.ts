@@ -26,6 +26,9 @@ type TestClient = TestConvex<typeof schema>;
 type PushRows = FunctionArgs<typeof api.sync.push>["rows"];
 
 const HOME = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
+const NEW = "7c1f0a52-4d6e-4b83-9a27-3e5d8f1b6c09";
+const NEWEST = "8d2e1b63-5f7a-4c94-8b38-4f6e9a2c7d1b";
+const UNLISTED = "9e3f2c74-6a8b-4da5-9c49-5a7f0b3d8e2c";
 const WORK = "5d2e7a14-93b8-4f61-8c0d-1e6b3f9a2c47";
 const LOOK = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null, name: "Secret profile" };
 
@@ -167,6 +170,9 @@ const erase = (
     starters: { id: string; name: string }[] = []
 ) => asIdentity(t, who).mutation(api.dataErasure.erase, { before, starters, userId: who.userId });
 
+const emptied = (t: TestClient, who: SeededIdentity, before: number) =>
+    asIdentity(t, who).query(api.dataErasure.emptied, { before, userId: who.userId });
+
 /** Voice notes are kept under what the session token says, not under the account's id. */
 const voiceKeyOf = (t: TestClient, who: SeededIdentity) =>
     asIdentity(t, who).run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? "");
@@ -245,10 +251,11 @@ describe("erasing everything", () => {
         );
         pass(MINUTE);
 
-        await expect(erase(t, owner)).resolves.toBeNull();
+        await erase(t, owner);
+        await expect(emptied(t, owner, START + MINUTE)).resolves.toBeNull();
         await settle(t);
 
-        await expect(erase(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
+        await expect(emptied(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
         const rows = await pull(t, owner);
         expect(JSON.stringify(rows).toLowerCase()).not.toContain("secret");
         await expect(live(t, owner)).resolves.toStrictEqual([]);
@@ -326,12 +333,10 @@ describe("erasing everything", () => {
     it("has nobody wait for an erase that never started", async () => {
         const t = harness();
         const owner = await seedAuthUser(t);
-        const emptied = (before: number) =>
-            asIdentity(t, owner).query(api.dataErasure.emptied, { before, userId: owner.userId });
         await erase(t, owner, START);
         await settle(t);
-        await expect(emptied(START)).resolves.toStrictEqual([]);
-        await expect(emptied(START + 1)).rejects.toThrow("No erase to wait for");
+        await expect(emptied(t, owner, START)).resolves.toStrictEqual([]);
+        await expect(emptied(t, owner, START + 1)).rejects.toThrow("No erase to wait for");
     });
 
     it("erases only up to the moment the person asked, when the call arrives a day late", async () => {
@@ -351,7 +356,8 @@ describe("erasing everything", () => {
         await expect(live(t, owner)).resolves.toStrictEqual(["since"]);
         // The same request again, as after an answer that got lost.
         await push(t, slow, [entry("newer", Date.now() - 2 * HOUR)]);
-        await expect(erase(t, owner, asked)).resolves.toStrictEqual([]);
+        await erase(t, owner, asked);
+        await expect(emptied(t, owner, asked)).resolves.toStrictEqual([]);
         await settle(t);
         await expect(live(t, owner)).resolves.toStrictEqual(["newer", "since"]);
     });
@@ -477,6 +483,41 @@ describe("erasing everything", () => {
         await push(t, tablet, [entry("unsent", START + MINUTE), entry("erased", START + MINUTE)]);
 
         await expect(live(t, owner)).resolves.toStrictEqual(["mine-1", "mine-2", "mine-3"]);
+    });
+
+    it("takes few enough long notes at a time for a transaction to read", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const note = "x".repeat(100_000);
+        const rows = Array.from({ length: 120 }, (_, n) => entry(`long-${n}`, START));
+        for (let from = 0; from < rows.length; from += 20) {
+            const page = rows.slice(from, from + 20).map((row) => ({ ...row, fields: { ...row.fields, note } }));
+            await push(t, { id: "phone", who: owner }, page);
+        }
+        pass(MINUTE);
+        await erase(t, owner);
+        let left = rows.length;
+        let most = 0;
+        while (left > 0) {
+            vi.advanceTimersToNextTimer();
+            await t.finishInProgressScheduledFunctions();
+            const now = (await live(t, owner)).length;
+            most = Math.max(most, left - now);
+            left = now;
+        }
+
+        expect(most * note.length).toBeLessThan(8 * 1024 * 1024);
+    });
+
+    it("has a phone whose clock is ahead wait for the erase the server took in", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const accepted = await erase(t, owner, Date.now() + HOUR);
+        pass(MINUTE);
+        await settle(t);
+
+        expect(accepted).toBe(START);
+        await expect(emptied(t, owner, START)).resolves.toStrictEqual([]);
     });
 
     it("goes on from the page it was cut off after", async () => {
@@ -671,6 +712,57 @@ describe("what comes from a device that has not heard of the erase", () => {
         await expect(live(t, owner)).resolves.toStrictEqual(["during", "fixed", "since"]);
     });
 
+    // The skew the erase goes by was recorded before it, so a phone that sets its clock right is the harder case.
+    it.each([2 * HOUR, 0])("keeps what it takes in while it erases, from a clock %i ms ahead by then", async (runs) => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const fast: Device = { id: "fast", runs: 2 * HOUR, who: owner };
+        const old = Date.now() + 2 * HOUR;
+        await push(t, fast, [entry("lunch", old), entry("dinner", old), plan(100, old), category("Therapy", old)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await lose(t);
+        pass(MINUTE);
+        const since = Date.now() + runs;
+        await push(t, { ...fast, runs }, [
+            entry("lunch", since, { restoredAt: since }),
+            plan(250, since),
+            { ...category("Rent", since, since), deletedAt: since } as PushRows[number],
+        ]);
+        pass(HOUR);
+        await t.mutation(internal.dataErasure.resume, {});
+        await settle(t);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["lunch", "rent:2027-01"]);
+        const rent = (await pull(t, owner)).find((row) => row.localId === STARTER);
+        expect(rent?.deletedAt).not.toBeNull();
+    });
+
+    it("lets a second erase take a setting that an old value from a fast clock was refused over", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        const fast: Device = { id: "fast", runs: 2 * HOUR, who: owner };
+        await push(t, phone, [setting("moneyGoal", "old", START)]);
+        const unsent = Date.now() + 2 * HOUR;
+        pass(MINUTE);
+        const asked = Date.now();
+        pass(MINUTE);
+        // One set before the erase gets to the server, and one after it.
+        await push(t, phone, [setting("recurring", "since", Date.now())]);
+        await erase(t, owner, asked);
+        await settle(t);
+        pass(MINUTE);
+        await push(t, phone, [setting("moneyGoal", "new", Date.now())]);
+        await push(t, fast, [setting("moneyGoal", "older", unsent), setting("recurring", "older", unsent)]);
+        await expect(values(t, owner)).resolves.toStrictEqual({ moneyGoal: "new", recurring: "since" });
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(values(t, owner)).resolves.toStrictEqual({});
+    });
+
     it("scrubs a photo path of the first versions when it reaches a row before the erase does", async () => {
         const t = harness();
         const owner = await seedAuthUser(t);
@@ -835,6 +927,33 @@ describe("a profile being erased", () => {
         return { friend, owner };
     }
 
+    it("is known to a phone that has only that profile open, and not to anyone in a shared one", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const member = await seedAuthUser(t);
+        await push(t, { id: "phone", who: owner }, [registryRow(HOME, START), registryRow(WORK, START)]);
+        await push(t, { id: "phone", profileId: HOME, who: owner }, [entry("rent", START)]);
+        // Made on a phone that has not been in Personal since, which is what sends its row.
+        await push(t, { id: "phone", profileId: UNLISTED, who: owner }, [entry("lunch", START)]);
+        await share(t, owner, member);
+        const heard = async (who: SeededIdentity, profileId: string) =>
+            (await asIdentity(t, who).query(api.sync.pullSinceV2, { compact: 2, cursor: 0, profileId }))?.erasedAt;
+        pass(MINUTE);
+        const at = Date.now();
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(heard(owner, WORK)).resolves.toBe(at);
+        await expect(heard(owner, UNLISTED)).resolves.toBe(at);
+        await expect(heard(owner, HOME)).resolves.toBeUndefined();
+        await expect(heard(member, HOME)).resolves.toBeUndefined();
+        // From a phone whose clock is behind: it looks older than the erase.
+        await push(t, { id: "new", runs: -HOUR, who: owner }, [registryRow(NEW, Date.now() - HOUR)]);
+        await expect(heard(owner, NEW)).resolves.toBeUndefined();
+        await push(t, { id: "new", profileId: NEWEST, who: owner }, [entry("coffee", Date.now())]);
+        await expect(heard(owner, NEWEST)).resolves.toBeUndefined();
+    });
+
     it("lets nobody in until it is empty", async () => {
         const t = harness();
         const { friend, owner } = await halfway(t);
@@ -915,6 +1034,14 @@ describe("photos", () => {
     const sizes = (t: TestClient) =>
         t.run(async (ctx) => (await ctx.db.query("photoSizes").collect()).map((row) => row.key));
 
+    /** A minute, which is enough for the erase and not for a bucket that is down. */
+    const drainSoon = async (t: TestClient) => {
+        for (let turn = 0; turn < 60; turn += 1) {
+            vi.advanceTimersByTime(MINUTE / 60);
+            await t.finishInProgressScheduledFunctions();
+        }
+    };
+
     const cron = async (t: TestClient) => {
         pass(HOUR);
         await t.mutation(internal.dataErasure.resume, {});
@@ -950,12 +1077,7 @@ describe("photos", () => {
         const { key } = await asIdentity(t, owner).mutation(api.photos.requestUpload, { name: "secret.jpg" });
         pass(MINUTE);
         await erase(t, owner);
-        const drained = Date.now() + MINUTE;
-        for (let turn = 0; turn < 60; turn += 1) {
-            vi.advanceTimersByTime(MINUTE / 60);
-            await t.finishInProgressScheduledFunctions();
-        }
-        expect(Date.now()).toBeGreaterThanOrEqual(drained);
+        await drainSoon(t);
         bucket.held.add(key);
         await settle(t);
         await cron(t);
@@ -985,6 +1107,52 @@ describe("photos", () => {
 
         expect([...bucket.held]).toStrictEqual([key]);
         await expect(sizes(t)).resolves.toStrictEqual([key]);
+    });
+
+    it("stay when an entry takes one while the bucket is still being asked to delete it", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const bucket = fakeBucket();
+        const key = photoKeyFor(owner.userId, "receipt.jpg");
+        bucket.held.add(key);
+        await t.run((ctx) => ctx.db.insert("photoSizes", { bytes: 5, key, userId: owner.userId }));
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [entry("lunch", START, { imageKey: key })]);
+        pass(MINUTE);
+        bucket.down = true;
+        await erase(t, owner);
+        await drainSoon(t);
+        await push(t, { ...phone, broughtAt: Date.now() }, [entry("lunch", START, { imageKey: key })]);
+        bucket.down = false;
+        await settle(t);
+        await cron(t);
+
+        expect([...bucket.held]).toStrictEqual([key]);
+    });
+
+    it("can't be opened from the moment of the erase, but for one an entry since then has", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const bucket = fakeBucket();
+        const [gone, kept] = ["gone.jpg", "kept.jpg"].map((name) => photoKeyFor(owner.userId, name));
+        const phone: Device = { id: "phone", who: owner };
+        for (const imageKey of [gone, kept]) {
+            bucket.held.add(imageKey);
+            await t.run((ctx) => ctx.db.insert("photoSizes", { bytes: 5, key: imageKey, userId: owner.userId }));
+            await push(t, phone, [entry(imageKey, START, { imageKey })]);
+        }
+        const readable = async () =>
+            (await asIdentity(t, owner).mutation(api.photos.readUrls, { keys: [gone, kept] })).map(({ key }) => key);
+        await expect(readable()).resolves.toStrictEqual([gone, kept]);
+        pass(MINUTE);
+        bucket.down = true;
+        await erase(t, owner);
+        await expect(readable()).resolves.toStrictEqual([]);
+        await push(t, { ...phone, broughtAt: Date.now() }, [entry("since", START, { imageKey: kept })]);
+        await expect(readable()).resolves.toStrictEqual([kept]);
+        await settle(t);
+
+        await expect(readable()).resolves.toStrictEqual([kept]);
     });
 });
 
@@ -1055,7 +1223,7 @@ describe("what is connected", () => {
         await settle(t);
 
         await expect(live(t, owner)).resolves.toStrictEqual([]);
-        await expect(erase(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
+        await expect(emptied(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
         await expect(t.run((ctx) => ctx.db.query("bankAccounts").collect())).resolves.toStrictEqual([]);
         await expect(jobs(t)).resolves.toMatchObject([{ banks: [{ accountId: "acct_old" }], stage: "services" }]);
 
@@ -1198,5 +1366,31 @@ describe("what is connected", () => {
         await settle(t);
         expect(notion).toHaveBeenCalledOnce();
         await expect(jobs(t)).resolves.toStrictEqual([]);
+    });
+
+    it("drops a token that still doesn't open after a week, and says so", async () => {
+        vi.stubEnv("NOTION_CLIENT_ID", "notion-client");
+        vi.stubEnv("NOTION_CLIENT_SECRET", "notion-secret");
+        vi.stubEnv("BETTER_AUTH_SECRET", "the-right-secret-of-this-server-0123456789");
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await linkNotionAccount(t, owner.userId);
+        const logged = vi.spyOn(console, "error").mockReturnValue();
+        pass(MINUTE);
+        await erase(t, owner);
+        vi.stubEnv("BETTER_AUTH_SECRET", "a-wrong-secret-someone-deployed-0123456789");
+        await settle(t);
+        const began = Date.now();
+        while ((await jobs(t)).length > 0 && Date.now() - began < 30 * 24 * HOUR) {
+            pass(HOUR);
+            await t.mutation(internal.dataErasure.resume, {});
+            await settle(t);
+        }
+
+        const days = (Date.now() - began) / (24 * HOUR);
+        expect(days).toBeGreaterThanOrEqual(7);
+        expect(days).toBeLessThan(10);
+        expect(logged.mock.lastCall?.join(" ")).toContain("gave up");
+        logged.mockRestore();
     });
 });

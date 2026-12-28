@@ -97,6 +97,8 @@ export const PendingWrite = Schema.Struct({
     id: Schema.String,
     income: Schema.Boolean,
     note: Schema.String,
+    /** Epoch ms on this phone: when one from the server got here. Its `date` is the purchase's. */
+    queuedAt: Schema.optional(Schema.Finite),
     /** A bank push that cancels an earlier charge rather than filing a new one. */
     reversal: Schema.optional(Schema.Boolean),
     /** The native append counter, absent on Watch and older captures. */

@@ -45,6 +45,7 @@ import {
     everShared,
     isBlank,
     isOwed,
+    letIn,
     madeFrom,
     noteClock,
     noteErasedDevices,
@@ -78,6 +79,7 @@ import {
     PULL_PAGE_MAX,
     PUSH_BATCH_LIMIT,
     PushTooLarge,
+    syncOwner,
     toWire,
     transactionPolicyTieDecision,
     versioned,
@@ -169,7 +171,13 @@ const cellInstants = (row: PushRow, existing: SyncedDoc | null) =>
 const upsert = Effect.fn("Sync.upsert")(function* upsert(
     row: PushRow,
     existing: SyncedDoc | null,
-    stamp: { accountId: string; userId: string; deviceId: string; seq: number }
+    stamp: {
+        accountId: string;
+        userId: string;
+        deviceId: string;
+        seq: number;
+        since?: ReturnType<typeof letIn>;
+    }
 ) {
     if (row.table === "appMeta") {
         const writer = yield* DatabaseWriter;
@@ -177,9 +185,11 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
             deviceId: stamp.deviceId,
             key: row.localId,
             seq: stamp.seq,
+            sinceErase: stamp.since?.sinceErase,
             updatedAt: row.updatedAt,
             userId: stamp.userId,
             value: row.fields.value,
+            writtenAt: stamp.since?.writtenAt,
         };
         // SAFETY: `existing` was looked up by `row.table`, which this case matched against "appMeta".
         yield* existing
@@ -194,8 +204,10 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
         localId: row.localId,
         restoredAt: row.restoredAt ?? null,
         seq: stamp.seq,
+        sinceErase: stamp.since?.sinceErase,
         updatedAt: row.updatedAt,
         userId: stamp.userId,
+        writtenAt: stamp.since?.writtenAt,
     };
 
     const { fields, table } = row;
@@ -424,7 +436,7 @@ const erasureFor = Effect.fn("Sync.erasureFor")(function* erasureFor(
     const personal = yield* syncStateOf(accountId);
     return personal === null || personal.erasedAt === undefined || (yield* everShared(profileId))
         ? null
-        : { at: personal.erasedAt, clocks: undefined, through: 0 };
+        : { at: personal.erasedAt, clocks: undefined };
 });
 
 // A refused row's photo may have arrived with it, after the erase went through the others.
@@ -500,11 +512,16 @@ const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
                 refusedByErasure(at, row, existing, { brought, skew }) ||
                 (existing === null && !brought && (yield* isMadeFromErased(erasure, row)));
             if (!isRefused) {
-                return { moved, row: overErased(row, existing, { at, now }), seq: next };
+                const since = letIn(erasure, row, {
+                    broughtAt: brought ? args.broughtAt : undefined,
+                    now,
+                    skew,
+                });
+                return { moved, row: overErased(row, existing, { at, now }), seq: next, since };
             }
             yield* existing === null
                 ? upsert(blankPush(row, at), null, { accountId, deviceId: ERASED_BY, seq: next, userId: ledger.key })
-                : outrank(existing, row, next);
+                : outrank(existing, row, { erasure, now, seq: next });
             yield* dropPhotoOf(accountId, row);
             return { moved: [...moved, ...cellInstants(row, existing)], row: null, seq: next + 1 };
         }),
@@ -609,6 +626,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
             accountId,
             deviceId: args.deviceId,
             seq: nextSeq,
+            since: admitted.since,
             userId,
         });
         movedCells.push(...cellInstants(row, existing));
@@ -860,6 +878,22 @@ const pullSince = FunctionImpl.make(
     )
 );
 
+/** Goes by what the erase itself marked: no clock can tell a profile made since from one it took. */
+const isErasedProfile = Effect.fn("Sync.isErasedProfile")(function* isErasedProfile(
+    accountId: string,
+    profileId: string
+) {
+    const row = yield* (yield* DatabaseReader)
+        .table(profilesTable)
+        .get("by_user_and_localId", accountId, profileId)
+        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    if (row !== null) {
+        return row.deletedAt !== null && row.name === "";
+    }
+    // Its row only leaves a phone that is in Personal, so the erase can have met the ledger alone.
+    return (yield* syncStateOf(syncOwner(accountId, profileId)))?.erasedAt !== undefined;
+});
+
 // A dead session answers null, never an empty page a device would read as having nothing left to pull.
 const pullSinceV2 = FunctionImpl.make(
     spec,
@@ -872,7 +906,10 @@ const pullSinceV2 = FunctionImpl.make(
                 return null;
             }
             const page = yield* pullSinceFor(ctx, accountId, { ...args, useStateHead: true });
-            const erasedAt = args.profileId === undefined ? (yield* syncStateOf(accountId))?.erasedAt : undefined;
+            const erasedAt =
+                args.profileId === undefined || (yield* isErasedProfile(accountId, args.profileId))
+                    ? (yield* syncStateOf(accountId))?.erasedAt
+                    : undefined;
             return {
                 cursor: page.cursor,
                 hasMore: page.hasMore,

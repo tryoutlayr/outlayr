@@ -1,8 +1,12 @@
+import { migrate } from "drizzle-orm/expo-sqlite/migrator";
 import * as Effect from "effect/Effect";
 import { Directory, File, Paths } from "expo-file-system";
 import { deleteDatabaseAsync } from "expo-sqlite";
 
+import { closeDatabase, openDatabase } from "@/db/client";
 import { databaseNameFor } from "@/domain/profiles";
+
+import migrationsBundle from "../../drizzle/migrations";
 
 const sqliteDirectory = () => new Directory(Paths.document, "SQLite");
 
@@ -30,6 +34,16 @@ export function clearProfileLedgerReady(id: string): void {
 export function markProfileLedgerReady(id: string): void {
     readyMarker(id).create({ intermediates: true, overwrite: true });
 }
+
+/** For reading a ledger that is not the open one, in the schema of this build. */
+export const openProfileLedger = Effect.fn("ProfileLedger.open")(function* openProfileLedger(id: string) {
+    const ledger = yield* Effect.acquireRelease(
+        Effect.try(() => openDatabase(databaseNameFor(id))),
+        (db) => closeDatabase(db).pipe(Effect.ignore)
+    );
+    yield* Effect.tryPromise(() => migrate(ledger, migrationsBundle));
+    return ledger;
+});
 
 export const deleteProfileLedger = Effect.fn("ProfileLedger.delete")(function* deleteProfileLedger(id: string) {
     yield* Effect.promise(() => deleteDatabaseAsync(databaseNameFor(id)).catch(() => undefined));

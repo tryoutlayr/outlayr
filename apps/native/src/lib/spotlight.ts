@@ -215,5 +215,3 @@ export const emptySpotlight = Effect.fn("Spotlight.empty")(function* emptySpotli
         yield* attempt("clear", () => Spotlight.removeAllItems());
     }
 });
-
-export const clearSpotlight = () => emptySpotlight().pipe(warnAndContinue("[outlayr] spotlight clear failed"));

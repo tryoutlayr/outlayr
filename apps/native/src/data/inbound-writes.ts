@@ -32,6 +32,7 @@ export function inboundPendingWrite(row: InboxRow): PendingWrite {
         id: `inbound:${row.id}`,
         income: write.income,
         note: write.note,
+        queuedAt: Date.now(),
         text: write.text ?? null,
     };
 }

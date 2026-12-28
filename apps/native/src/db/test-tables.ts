@@ -24,29 +24,11 @@ const tables = {
         income integer NOT NULL DEFAULT 0, sortOrder integer NOT NULL DEFAULT 0, dateCreated integer,
         parentId text, preset text, customName integer NOT NULL DEFAULT 0, updatedAt integer NOT NULL,
         deletedAt integer);`,
-    checkedAccounts: `CREATE TABLE accounts (
-        id text PRIMARY KEY NOT NULL, checkedAt integer, updatedAt integer NOT NULL);`,
     datedMeta: `CREATE TABLE appMeta (
         key text PRIMARY KEY NOT NULL, value text, updatedAt integer);`,
-    eraseSplits: `CREATE TABLE transactionSplits (
-        id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, categoryId text,
-        amount real NOT NULL, sortOrder integer DEFAULT 0 NOT NULL, updatedAt integer NOT NULL,
-        deletedAt integer);`,
     exchangeRates: `CREATE TABLE exchangeRates (
         quote text NOT NULL, rateType text NOT NULL, date text NOT NULL, rate real NOT NULL,
         source text NOT NULL, fetchedAt integer NOT NULL, PRIMARY KEY (quote, rateType, date));`,
-    installmentAllocations: `CREATE TABLE installmentAllocations (
-        id text PRIMARY KEY NOT NULL, planId text NOT NULL, transferId text NOT NULL,
-        amount real NOT NULL, dateCreated integer NOT NULL, updatedAt integer NOT NULL,
-        deletedAt integer, restoredAt integer);`,
-    installmentPlans: `CREATE TABLE installmentPlans (
-        id text PRIMARY KEY NOT NULL, accountId text NOT NULL, transactionId text NOT NULL,
-        dateCreated integer NOT NULL, updatedAt integer NOT NULL, deletedAt integer,
-        restoredAt integer);`,
-    installments: `CREATE TABLE installments (
-        id text PRIMARY KEY NOT NULL, planId text NOT NULL, sequence integer NOT NULL,
-        dueDate integer NOT NULL, amount real NOT NULL, updatedAt integer NOT NULL, deletedAt integer,
-        restoredAt integer);`,
     mainBudget: `CREATE TABLE mainBudget (
         id text PRIMARY KEY NOT NULL, name text, amount real NOT NULL, type integer NOT NULL,
         startDate integer, dateCreated integer, green integer NOT NULL DEFAULT 0,
@@ -55,14 +37,6 @@ const tables = {
     outbox: `CREATE TABLE outbox (
         enqueuedAt integer NOT NULL, localId text NOT NULL, seq integer PRIMARY KEY AUTOINCREMENT,
         tableName text NOT NULL);`,
-    outsideMoves: `CREATE TABLE outsideMoves (
-        id text PRIMARY KEY NOT NULL, accountId text NOT NULL, date integer NOT NULL,
-        amount real NOT NULL, amountUsd real, note text DEFAULT '' NOT NULL, updatedAt integer NOT NULL,
-        deletedAt integer, restoredAt integer);`,
-    outsidePayments: `CREATE TABLE outsidePayments (
-        id text PRIMARY KEY NOT NULL, planId text NOT NULL, date integer NOT NULL,
-        amount real NOT NULL, amountUsd real, updatedAt integer NOT NULL, deletedAt integer,
-        restoredAt integer);`,
     profiles: `CREATE TABLE profiles (
         id text PRIMARY KEY NOT NULL, imageKey text, imageUri text, updatedAt integer NOT NULL,
         deletedAt integer);`,
@@ -71,10 +45,6 @@ const tables = {
     transactionAttachments: `CREATE TABLE transactionAttachments (
         id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, imageKey text, imageUri text,
         name text, sortOrder integer NOT NULL DEFAULT 0, updatedAt integer NOT NULL,
-        deletedAt integer);`,
-    transactionPhotos: `CREATE TABLE transactionPhotos (
-        id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, imageKey text, imageUri text,
-        imageColor text, sortOrder integer NOT NULL DEFAULT 0, updatedAt integer NOT NULL,
         deletedAt integer);`,
     transactionSplits: `CREATE TABLE transactionSplits (
         amount real NOT NULL, categoryId text, deletedAt integer, id text PRIMARY KEY NOT NULL,

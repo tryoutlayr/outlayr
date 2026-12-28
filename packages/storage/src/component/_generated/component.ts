@@ -61,6 +61,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           key: string;
+          once?: boolean;
           provider:
             | { kind: "convex" }
             | {

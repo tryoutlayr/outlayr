@@ -95,12 +95,12 @@ async function sync(phone: Phone) {
     await Effect.runPromise(runSync(phone.ledger, syncTransport()));
 }
 
-const residue = { clearSpotlight: () => Effect.void, clearStoredPhotos: () => undefined };
+const stores = { clearSpotlight: Effect.void, openKept: Effect.succeed([]), removePhoto: () => undefined };
 
 async function erase(phone: Phone, scope: "everything" | "transactions") {
     await pickUp(phone);
     const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
-    const result = await eraseDataCommand.run(registry, { db: phone.ledger, residue, scope });
+    const result = await eraseDataCommand.run(registry, { db: phone.ledger, scope, stores });
     registry.dispose();
     return result;
 }

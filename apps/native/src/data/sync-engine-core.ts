@@ -53,11 +53,10 @@ import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
 import { restoreEntry, tombstone } from "./deletion-plan";
-import { forgetTraces, noteResidue, unlessWiped } from "./erased-traces";
+import { forgetTraces, noteErasedPhotos, unlessWiped } from "./erased-traces";
 import type { WipeCheck } from "./erased-traces";
 import { ledgerZoneOf } from "./ledger-zone";
 import { legacyOccurrenceOwner, oneOff } from "./occurrence-guard";
-import { photoFileName } from "./photo-store-core";
 import { needsUpload } from "./photo-sync-core";
 import { getOrCreateDeviceId, getSyncCursor, isSyncEnabled, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
@@ -144,11 +143,17 @@ export type PushFn = (args: {
     rows: WireRow[];
 }) => Effect.Effect<{ accepted: number; skipped: number; nextSeq: number } | null, CloudError>;
 
+/** The last erase of the account: when by the server's clock, and by this phone's, which takes another call. */
+interface HeardErase {
+    readonly at: number;
+    readonly here: Effect.Effect<number, CloudError>;
+}
+
 export type PullFn = (args: {
     cursor: number;
     limit: number;
     tables?: readonly SyncedTable[];
-}) => Effect.Effect<{ rows: PulledRow[]; cursor: number; erasedAt?: number; hasMore: boolean } | null, CloudError>;
+}) => Effect.Effect<{ rows: PulledRow[]; cursor: number; erased?: HeardErase; hasMore: boolean } | null, CloudError>;
 
 export type LocalValue = Date | WireValue;
 
@@ -282,20 +287,33 @@ interface PushAttempt {
  * like a transient failure that a retry loop can spin on.
  */
 /** This device kept more than the rows about what was erased. One new to the account has nothing of it. */
-const heardOfErase = (db: Database, erasedAt: number, hadLedger: boolean) =>
-    transaction(
+const heardOfErase = Effect.fn("SyncCore.heardOfErase")(function* heardOfErase(
+    db: Database,
+    { at, here }: HeardErase,
+    hadLedger: boolean
+) {
+    const isNews = Meta.get(db, "erasedSeen").pipe(
+        Effect.map((seen) => at > seen),
+        Effect.mapError(failedAt("read"))
+    );
+    if (!(yield* isNews)) {
+        return;
+    }
+    const until = yield* here.pipe(Effect.mapError(failedAt("pull")));
+    yield* transaction(
         db,
         Effect.gen(function* heard() {
-            if (erasedAt <= (yield* Meta.get(db, "erasedSeen"))) {
-                return;
+            if (yield* isNews) {
+                if (hadLedger) {
+                    yield* forgetTraces(db, until);
+                }
+                yield* Meta.set(db, "erasedSeen", at);
+                yield* Meta.set(db, "erasedHere", until);
             }
-            if (hadLedger) {
-                yield* forgetTraces(db, erasedAt);
-            }
-            yield* Meta.set(db, "erasedSeen", erasedAt);
         }),
         failedAt("transaction")
     ).pipe(Effect.mapError(failedAt("write")));
+});
 
 const pushAttempt = (push: PushFn, args: Parameters<PushFn>[0]) =>
     push(args).pipe(
@@ -509,18 +527,16 @@ function reminderLeads(winners: readonly PulledRow[], localEntries: ReadonlyMap<
 }
 
 /** No row will name these files any more, so they are written down before the tombstones land. */
-const noteErasedPhotos = Effect.fn("SyncCore.noteErasedPhotos")(function* noteErasedPhotos(
+const notePhotosOf = Effect.fn("SyncCore.notePhotosOf")(function* notePhotosOf(
     db: Database,
     winners: readonly PulledRow[],
     existing: ReadonlyMap<SyncedTable, ReadonlyMap<string, Row>>
 ) {
-    const names = winners.flatMap((row) => {
-        const uri = row.deviceId === ERASED_BY ? existing.get(row.table)?.get(row.localId)?.imageUri : null;
-        return isWireString(uri) ? [photoFileName(uri)] : [];
-    });
-    if (names.length > 0) {
-        yield* noteResidue(db, names).pipe(Effect.mapError(failedAt("write")));
-    }
+    const erased = winners.filter((row) => row.deviceId === ERASED_BY);
+    yield* noteErasedPhotos(
+        db,
+        erased.map((row) => existing.get(row.table)?.get(row.localId)?.imageUri)
+    ).pipe(Effect.mapError(failedAt("write")));
 });
 
 export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* writePulledRows(
@@ -582,7 +598,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
         }
     }
 
-    yield* noteErasedPhotos(db, winners, existing);
+    yield* notePhotosOf(db, winners, existing);
     const carriedLeads = reminderLeads(winners, existing.get("transactions"));
     let calendar: LedgerCalendar | null | undefined;
     const replicatedVerbatim: PulledRow[] = [];
@@ -1532,8 +1548,8 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
             return yield* new SyncSignedOut();
         }
         caughtUp = !page.hasMore;
-        if (page.erasedAt !== undefined) {
-            yield* heardOfErase(db, page.erasedAt, from > 0);
+        if (page.erased !== undefined) {
+            yield* heardOfErase(db, page.erased, from > 0);
         }
         if (page.rows.length === 0) {
             break;

@@ -15,6 +15,6 @@ export function adoptionEngine(db: Database | null): AdoptionEngine | null {
     return {
         accountLedger: () => accountLedgerState(transport.pull),
         discardAccountLedger: () => discardAccountLedger(db, transport),
-        replaceFromAccount: () => replaceLocalFromAccount(db, transport.pull),
+        replaceFromAccount: (accountId) => replaceLocalFromAccount(db, transport.pull, accountId),
     };
 }

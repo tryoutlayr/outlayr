@@ -1,5 +1,5 @@
 import { isErasedSetting } from "@outlayr/money/erase";
-import { eq, isNotNull, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -12,11 +12,10 @@ import type { Language } from "@/i18n/languages";
 import { Meta } from "./app-meta-core";
 import { SYNCED_META_NAMES } from "./app-meta-registry";
 import { seedCategories } from "./categories-core";
-import { forgetTraces, noteResidue } from "./erased-traces";
-import { photoFileName } from "./photo-store-core";
+import { forgetTraces, noteErasedPhotos, notePhotosIn } from "./erased-traces";
 import { tombstoneProfile } from "./profiles-core";
 import { withForeignKeysOff } from "./sync-engine-core";
-import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
+import { LEDGER_TABLES, SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 import { invalidateAll } from "./table-invalidation";
 
 class WholeEraseError extends Schema.TaggedError<WholeEraseError>()("WholeEraseError", { cause: Schema.Defect() }) {
@@ -27,10 +26,6 @@ class WholeEraseError extends Schema.TaggedError<WholeEraseError>()("WholeEraseE
 
 const failed = (cause: unknown) => new WholeEraseError({ cause });
 const query = <A>(run: () => PromiseLike<A>) => Effect.tryPromise({ catch: failed, try: run });
-
-const isUri = Schema.is(Schema.String);
-
-const ERASED_TABLES = SYNCED_TABLES.filter((table) => table !== "appMeta" && table !== "profiles");
 
 /**
  * Leaves Personal as the first launch does. Rows are dropped, not tombstoned: the server leaves the tombstones for the
@@ -47,18 +42,10 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
             db,
             Effect.gen(function* wipe() {
                 yield* along;
-                for (const table of ERASED_TABLES) {
-                    const { photos, table: rows } = SYNCED_SPECS[table];
-                    if (photos !== null) {
-                        const held = yield* query(() =>
-                            db.select({ uri: photos.imageUri }).from(photos.table).where(isNotNull(photos.imageUri))
-                        );
-                        yield* noteResidue(
-                            db,
-                            held.flatMap(({ uri }) => (isUri(uri) ? [photoFileName(uri)] : []))
-                        );
-                    }
-                    yield* query(() => db.delete(rows));
+                // Also the ones of profiles that stay: a file a row still names is not removed.
+                yield* notePhotosIn(db, db);
+                for (const table of LEDGER_TABLES) {
+                    yield* query(() => db.delete(SYNCED_SPECS[table].table));
                 }
                 const now = yield* Clock.currentTimeMillis;
                 yield* forgetTraces(db, now);
@@ -79,7 +66,7 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
     yield* Effect.sync(() => invalidateAll(SYNCED_TABLES));
 });
 
-const NO_LOOK = {
+export const NO_LOOK = {
     customColor: null,
     emoji: null,
     icon: null,
@@ -89,21 +76,22 @@ const NO_LOOK = {
     name: "",
 };
 
-/** Their ledgers go when the registry next opens or syncs. `kept` are the ones the server left, for being shared. */
+/**
+ * Their ledgers go when the registry next opens or syncs. `kept` are the ones the server left, for being shared. One
+ * deleted earlier still has its name and its photo, which go too.
+ */
 export const tombstoneProfiles = Effect.fn("WholeErase.tombstoneProfiles")(function* tombstoneProfiles(
     registry: Database,
     askedAt: number,
     kept: readonly string[]
 ) {
-    const live = yield* query(() =>
-        registry
-            .select({ dateCreated: profiles.dateCreated, id: profiles.id })
-            .from(profiles)
-            .where(isNull(profiles.deletedAt))
-    );
-    for (const { dateCreated, id } of live) {
-        if (!kept.includes(id) && (dateCreated?.getTime() ?? 0) <= askedAt) {
-            yield* tombstoneProfile(registry, id);
+    const all = yield* query(() => registry.select().from(profiles));
+    for (const { dateCreated, deletedAt, id, imageUri } of all) {
+        if (!kept.includes(id) && dateCreated.getTime() <= askedAt) {
+            if (deletedAt === null) {
+                yield* tombstoneProfile(registry, id);
+            }
+            yield* noteErasedPhotos(registry, [imageUri]);
             yield* query(() => registry.update(profiles).set(NO_LOOK).where(eq(profiles.id, id)));
         }
     }

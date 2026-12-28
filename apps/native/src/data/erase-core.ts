@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import { TOMBSTONED_BUDGET, TOMBSTONED_MAIN_BUDGET } from "@/data/budgets-core";
+import { noteErasedPhotos } from "@/data/erased-traces";
 import { ledgerZoneOf } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import {
@@ -69,6 +70,16 @@ export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(
                 .select({ id: transactions.id })
                 .from(transactions)
                 .where(and(isNotNull(transactions.deletedAt), ne(transactions.date, ERASED_DATE)));
+            // One in Recently Deleted keeps its photo too, and a file a row still names is not removed.
+            for (const table of [transactions, transactionAttachments, transactionPhotos]) {
+                const held = yield* query(scope, () =>
+                    db.select({ imageUri: table.imageUri }).from(table).where(isNull(table.deletedAt))
+                );
+                yield* noteErasedPhotos(
+                    db,
+                    held.map(({ imageUri }) => imageUri)
+                );
+            }
             yield* query(scope, () =>
                 db.update(transactions).set(erased.transaction).where(isNull(transactions.deletedAt))
             );

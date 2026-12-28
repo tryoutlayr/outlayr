@@ -384,7 +384,12 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
 });
 
 /** Only for a photo nothing live names, or an account being erased. */
-export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(ctx: MutationCtx, key: string) {
+export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(
+    ctx: MutationCtx,
+    key: string,
+    /** Without the storage's own retries, for a caller that has to look again before each. */
+    { once }: { readonly once?: true } = {}
+) {
     const mapping = yield* Effect.promise(() =>
         ctx.db
             .query("photoObjects")
@@ -398,6 +403,6 @@ export const releaseObject = Effect.fn("Account.releaseObject")(function* releas
     }
     const setup = yield* storageSetup;
     yield* Effect.promise(() =>
-        ctx.runMutation(components.storage.objects.remove, { key, provider: componentProvider(setup) })
+        ctx.runMutation(components.storage.objects.remove, { key, once, provider: componentProvider(setup) })
     );
 });

@@ -12,7 +12,7 @@ import { unlessWiped } from "./erased-traces";
 import { refreshLogoCandidate } from "./logo-backfill-state";
 import { PULL_PAGE_LIMIT, PUSH_BATCH_LIMIT, withForeignKeysOff, writePulledRows } from "./sync-engine-core";
 import type { LocalValue, PulledRow, PullFn, PushFn, WireRow } from "./sync-engine-core";
-import { getOrCreateDeviceId, setSyncCursor } from "./sync-outbox-core";
+import { enableSyncForAccount, getOrCreateDeviceId, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 import type { SyncedTable } from "./sync-tables";
 
@@ -94,11 +94,11 @@ const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: 
     return byId;
 });
 
-// Only account-scoped `appMeta` keys are cleared: `syncDeviceId`, `syncCursor` and `onboardingComplete` never come
-// back from a pull. The log is read whole before the wipe, and the wipe commits with the write, so a failed pull or
-// write leaves the phone as it was.
+// Only account-scoped `appMeta` keys are cleared: the others never come back from a pull. Read whole before the wipe,
+// which commits with the write, so a failure leaves the phone as it was. Whose rows they are commits with them too: in
+// between, an erase the last account still owes would take the profiles of this one.
 export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFromAccount")(
-    function* replaceLocalFromAccount(db: Database, pull: PullFn, now: Date = new Date()) {
+    function* replaceLocalFromAccount(db: Database, pull: PullFn, accountId?: string, now: Date = new Date()) {
         const check = yield* unlessWiped(db);
         const rows = [...(yield* readAccountLog(pull)).values()];
         const cursor = rows.reduce((last, row) => Math.max(last, row.seq), 0);
@@ -122,6 +122,11 @@ export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFro
                     yield* Meta.remove(db, ["syncRestoresReread", "autologWaiting", "notificationDebts"]);
                     if (rows.length > 0) {
                         yield* writePulledRows(db, { cursor, rows }, now, false);
+                    }
+                    // Last, so the triggers queue none of it.
+                    if (accountId !== undefined) {
+                        yield* enableSyncForAccount(db, accountId);
+                        yield* Meta.set(db, "ledgerAdoption", accountId);
                     }
                 }),
                 (cause) => new AdoptionEngineError({ cause, operation: "replace" })

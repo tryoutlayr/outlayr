@@ -35,7 +35,9 @@ const STORED_TODAY = {
     autologNudge: [JSON.stringify({ dismissed: 1, month: "2026-11", shown: 2 })],
     autologUsage: [JSON.stringify({ "2026-11": { held: true, used: 30 } }), "{}"],
     broughtAt: ["1762650000000"],
-    eraseResidue: [JSON.stringify(["photo.jpg"]), "[]"],
+    eraseResidue: ["1784558723456", "0"],
+    erasedHere: ["1784558723456", "0"],
+    erasedPhotos: [JSON.stringify(["photo.jpg"]), "[]"],
     erasedSeen: ["0", "1762650000000"],
     wipedAt: ["0", "1762650000000"],
     autologWaiting: [

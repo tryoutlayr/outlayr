@@ -47,7 +47,7 @@ const SEEDED_CATEGORY_COUNT = SEEDED_CATEGORY_NAMES.expense.length + SEEDED_CATE
 export interface AdoptionEngine {
     accountLedger: () => ReturnType<typeof accountLedgerState>;
     discardAccountLedger: () => ReturnType<typeof discardAccountLedger>;
-    replaceFromAccount: () => ReturnType<typeof replaceLocalFromAccount>;
+    replaceFromAccount: (accountId?: string) => ReturnType<typeof replaceLocalFromAccount>;
 }
 
 // Tombstones count as content: a row deleted offline is a decision this device made. `seedCategories` stamps every
@@ -133,7 +133,7 @@ export const runAdoption = Effect.fn("LedgerAdoption.runAdoption")(function* run
             yield* engine.discardAccountLedger();
         }
         if (actions.wipeLocal) {
-            yield* engine.replaceFromAccount();
+            yield* engine.replaceFromAccount(accountId);
         }
     }
 

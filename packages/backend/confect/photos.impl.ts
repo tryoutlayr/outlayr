@@ -25,6 +25,7 @@ import profilesTable from "./_generated/tables/profiles";
 import { releaseObject } from "./lib/account";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
+import { withoutErased } from "./lib/erasedPhotos";
 import { isPhotoName, merchantLogoUrl, ownsPhotoKey, photoKeyFor, photoOwnerFromKey } from "./lib/photoKeys";
 import { currentLook, dieNotProfileMember, isReferenced, resolveLedger, sharedLedgers } from "./lib/profileLedger";
 import { refsTo } from "./lib/refsTo";
@@ -353,7 +354,10 @@ const readUrls = FunctionImpl.make(
                 return yield* new PhotoReadTooLarge({ keys: args.keys.length, limit: PHOTO_URL_BATCH_LIMIT });
             }
 
-            const own = args.keys.filter((key) => ownsPhotoKey(userId, key));
+            const own = yield* withoutErased(
+                userId,
+                args.keys.filter((key) => ownsPhotoKey(userId, key))
+            );
             const shared = yield* sharedPhotoKeys(
                 userId,
                 args.keys.filter((key) => !ownsPhotoKey(userId, key) && photoOwnerFromKey(key) !== null)

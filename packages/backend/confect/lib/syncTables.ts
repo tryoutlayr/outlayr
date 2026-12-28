@@ -10,6 +10,15 @@ export type WireFields = Record<string, WireValue>;
 
 // Replicated tables follow docs/internals/convex-sync.md: foreign keys hold `localId`s, never Convex Ids.
 // Shared by tables/ and sync.ts so they cannot drift: a column in only one would replicate as silently missing data.
+/**
+ * Only on what the server took in after an erase, and never sent: which erase that was, and when the row was written,
+ * by the server's clock. `updatedAt` can't say, since it also rises to win a conflict.
+ */
+export const erasureStamps = {
+    sinceErase: Schema.optional(Schema.Number),
+    writtenAt: Schema.optional(Schema.Number),
+};
+
 export const replicated = {
     /** Soft-delete tombstone; rows are never removed. */
     deletedAt: Schema.NullOr(Schema.Number),
@@ -20,6 +29,7 @@ export const replicated = {
     /** Client wall clock at the edit. */
     updatedAt: Schema.Number,
     userId: Schema.String,
+    ...erasureStamps,
 };
 
 export const categoryFields = {

@@ -55,6 +55,8 @@ export interface PhotoTable {
 
 export interface SyncedTableSpec<T extends SQLiteTable = SQLiteTable, Id extends SQLiteColumn = SQLiteColumn> {
     readonly dates: readonly string[];
+    /** Null where a row is dropped, not tombstoned. */
+    readonly deletedAt: SQLiteColumn | null;
     readonly defaults: Readonly<Partial<Record<string, WireDefault>>>;
     /**
      * Must name exactly the columns of the Convex table in `packages/backend/confect/lib/syncTables.ts`. A missing
@@ -67,6 +69,7 @@ export interface SyncedTableSpec<T extends SQLiteTable = SQLiteTable, Id extends
     readonly scope: SQL | undefined;
     readonly syncedIds: readonly string[] | undefined;
     readonly table: T;
+    readonly updatedAt: SQLiteColumn;
 }
 
 const ENVELOPE = new Set(["deletedAt", "restoredAt", "updatedAt"]);
@@ -86,6 +89,7 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
             .filter(([, column]) => column.dataType === "object date")
             .map(([name]) => name),
         defaults: options.defaults ?? {},
+        deletedAt: columns.deletedAt ?? null,
         fields,
         id,
         photos:
@@ -94,6 +98,7 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
         scope: options.syncedIds && inArray(id, [...options.syncedIds]),
         syncedIds: options.syncedIds,
         table,
+        updatedAt: table.updatedAt,
     };
 }
 
@@ -143,3 +148,6 @@ export const SYNCED_SPECS = {
 export type SyncedTable = keyof typeof SYNCED_SPECS;
 
 export const SYNCED_TABLES = EffectRecord.keys(SYNCED_SPECS);
+
+/** What a ledger holds of the person's money. Settings and the list of profiles are about the app, too. */
+export const LEDGER_TABLES = SYNCED_TABLES.filter((table) => table !== "appMeta" && table !== "profiles");

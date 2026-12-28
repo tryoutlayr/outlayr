@@ -39,9 +39,8 @@ export default Table.make(() =>
         erasedDevices: Schema.optional(Schema.Array(Schema.String)),
         /** On the server's clock. Rows written before it are gone for good, and one that still arrives is refused. */
         erasedAt: Schema.optional(Schema.Number),
-        /** `clocks` and `nextSeq` as they were when the erase got here, to tell and age what there was by then. */
+        /** `clocks` as they were when the erase got here, to age what there was by then. */
         erasedClocks: Schema.optional(Schema.Array(Schema.Struct({ deviceId: Schema.String, skew: Schema.Number }))),
-        erasedThrough: Schema.optional(Schema.Number),
         nextSeq: Schema.Number,
         userId: Schema.String,
     })

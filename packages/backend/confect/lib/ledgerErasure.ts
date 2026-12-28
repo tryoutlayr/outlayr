@@ -264,21 +264,33 @@ interface Stamps {
     readonly updatedAt: number;
 }
 
-/** What a ledger held when it was erased: every row under `through`, aged by the clocks its devices had by then. */
+/** When a ledger was erased, and the clocks its devices had by then, to age what they had written. */
 export interface Erasure {
     readonly at: number;
     readonly clocks: Clocks | undefined;
-    readonly through: number;
 }
 
 export const erasureOf = (state: Docs["syncState"]): Erasure | null =>
-    state.erasedAt === undefined
-        ? null
-        : { at: state.erasedAt, clocks: state.erasedClocks, through: state.erasedThrough ?? 0 };
+    state.erasedAt === undefined ? null : { at: state.erasedAt, clocks: state.erasedClocks };
 
 // `skew` turns a device's clock into the server's: a phone an hour behind must not lose what it wrote after the erase.
-const writtenBefore = (at: number, row: Stamps, skew: number) =>
-    Math.max(row.updatedAt, row.restoredAt ?? 0) + skew < at;
+const lastWritten = (row: Stamps, skew: number) => Math.max(row.updatedAt, row.restoredAt ?? 0) + skew;
+
+/**
+ * What marks a row the server lets in after an erase. Never earlier than the erase, which would have refused it, nor
+ * later than now, or the next erase would leave it for a clock that runs ahead.
+ */
+export const letIn = (
+    { at }: Erasure,
+    row: Stamps,
+    {
+        broughtAt = 0,
+        now,
+        skew,
+    }: { readonly broughtAt?: number | undefined; readonly now: number; readonly skew: number }
+) => ({ sinceErase: at, writtenAt: Math.max(at, Math.min(now, Math.max(lastWritten(row, skew), broughtAt + skew))) });
+
+const NOT_LET_IN = { sinceErase: undefined, writtenAt: undefined };
 
 const restoredSince = (at: number, row: Pick<Stamps, "restoredAt">, skew: number) => (row.restoredAt ?? 0) + skew >= at;
 
@@ -320,12 +332,12 @@ export const isBlank = (row: SyncedDoc) =>
  * Whether a stored row is one the erase still has to take: also one it covered and someone edited later, unless they
  * brought it back on purpose. A row stored since then was let in by the push, whatever its age.
  */
-export function isOwed({ at, clocks, through }: Erasure, row: SyncedDoc): boolean {
-    if (isErased(row)) {
+export function isOwed({ at, clocks }: Erasure, row: SyncedDoc): boolean {
+    if (isErased(row) || (row.sinceErase ?? 0) >= at) {
         return false;
     }
     const skew = skewOf(clocks, row.deviceId);
-    const isOld = row.seq < through && writtenBefore(at, row, skew);
+    const isOld = (row.writtenAt ?? lastWritten(row, skew)) < at;
     if ("key" in row) {
         return isOld && row.value !== null && isErasedSetting(row.key);
     }
@@ -359,7 +371,7 @@ export function refusedByErasure(
     if (brought || isNewStarter(at, row, existing, skew)) {
         return false;
     }
-    if (writtenBefore(at, row, skew)) {
+    if (lastWritten(row, skew) < at) {
         return row.table !== "appMeta" || isErasedSetting(row.localId);
     }
     // A setting and a month's plan are written whole, so one written since holds nothing of the old one.
@@ -477,7 +489,7 @@ export const blankRow = Effect.fn("LedgerErasure.blankRow")(function* blankRow(
 ) {
     const rows = yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table]);
     // One tick later, not now: a phone with a slow clock must still be able to write over a setting.
-    const written = { deviceId: ERASED_BY, seq, updatedAt: existing.updatedAt + 1 };
+    const written = { ...NOT_LET_IN, deviceId: ERASED_BY, seq, updatedAt: existing.updatedAt + 1 };
     if (table === "appMeta") {
         yield* rows.patch(existing._id, { ...written, value: null });
         return;
@@ -512,9 +524,16 @@ export function blankPush(row: PushRow, at: number): PushRow {
 export const outrank = Effect.fn("LedgerErasure.outrank")(function* outrank(
     existing: SyncedDoc,
     row: PushRow,
-    seq: number
+    { erasure, now, seq }: { readonly erasure: Erasure; readonly now: number; readonly seq: number }
 ) {
-    const stamps = { seq, updatedAt: Math.max(existing.updatedAt, row.updatedAt + 1) };
+    const stamps = {
+        seq,
+        // Its own time is kept first, for the next erase to go by.
+        ...(!isErased(existing) &&
+            existing.sinceErase === undefined &&
+            letIn(erasure, existing, { now, skew: skewOf(erasure.clocks, existing.deviceId) })),
+        updatedAt: Math.max(existing.updatedAt, row.updatedAt + 1),
+    };
     const rows = yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[row.table]);
     if (row.table === "appMeta" || !("deletedAt" in existing) || era(row) < era(existing) || era(row) === 0) {
         yield* rows.patch(existing._id, stamps);
@@ -554,6 +573,7 @@ export const putBackStarters = Effect.fn("LedgerErasure.putBackStarters")(functi
             deviceId: ERASED_BY,
             name: names.get(id) ?? fields.preset,
             seq: nextSeq,
+            ...NOT_LET_IN,
         };
         yield* existing === null
             ? table.insert({ ...starter, localId: id, restoredAt: null, updatedAt: 0, userId })

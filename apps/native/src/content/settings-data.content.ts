@@ -125,13 +125,13 @@ const settingsData = {
             pt: "Apagar tudo?",
         }),
         "settings.erase.confirmTransactionsBody": t({
-            en: "Every transaction and recurring template will be deleted. What is already in Recently deleted stays there. Budgets and categories are kept. This can't be undone.",
-            de: "Jeder Eintrag und jede wiederkehrende Vorlage wird gelöscht. Was schon in „Zuletzt gelöscht“ ist, bleibt dort. Budgets und Kategorien bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-            es: "Se eliminarán todas las transacciones y plantillas recurrentes. Lo que ya está en Eliminados recientemente se queda ahí. Los presupuestos y las categorías se conservan. Esto no se puede deshacer.",
-            fr: "Toutes les opérations et tous les modèles récurrents seront supprimés. Ce qui est déjà dans Supprimés récemment y reste. Les budgets et les catégories sont conservés. Cette action est irréversible.",
-            pt: "Todos os lançamentos e modelos recorrentes serão apagados. O que já está em Apagados recentemente continua lá. Orçamentos e categorias são mantidos. Isso não pode ser desfeito.",
+            en: "Every transaction, transfer and recurring template will be deleted, with the payments tied to them. What is already in Recently deleted stays there. Budgets and categories are kept. This can't be undone.",
+            de: "Jeder Eintrag, jede Umbuchung und jede wiederkehrende Vorlage wird gelöscht, samt den zugehörigen Zahlungen. Was schon in „Zuletzt gelöscht“ ist, bleibt dort. Budgets und Kategorien bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+            es: "Se eliminarán todas las transacciones, transferencias y plantillas recurrentes, con los pagos asociados. Lo que ya está en Eliminados recientemente se queda ahí. Los presupuestos y las categorías se conservan. Esto no se puede deshacer.",
+            fr: "Toutes les opérations, tous les virements et tous les modèles récurrents seront supprimés, avec les paiements associés. Ce qui est déjà dans Supprimés récemment y reste. Les budgets et les catégories sont conservés. Cette action est irréversible.",
+            pt: "Todos os lançamentos, transferências e modelos recorrentes serão apagados, com os pagamentos associados. O que já está em Apagados recentemente continua lá. Orçamentos e categorias são mantidos. Isso não pode ser desfeito.",
             "pt-PT":
-                "Todos os registos e modelos recorrentes serão apagados. O que já está em Apagados recentemente continua lá. Os orçamentos e as categorias são mantidos. Isto não pode ser desfeito.",
+                "Todos os registos, transferências e modelos recorrentes serão apagados, com os pagamentos associados. O que já está em Apagados recentemente continua lá. Os orçamentos e as categorias são mantidos. Isto não pode ser desfeito.",
         }),
         "settings.erase.confirmTransactionsTitle": t({
             en: "Erase transactions?",

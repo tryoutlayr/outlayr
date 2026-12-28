@@ -181,7 +181,8 @@ export const urls = mutation({
 
 // A bucket delete is a network call, which a mutation cannot make, so it runs in a scheduled action.
 export const remove = mutation({
-    args: { key: v.string(), provider },
+    // `once` is for a caller that has to check again before every try.
+    args: { key: v.string(), once: v.optional(v.boolean()), provider },
     returns: v.null(),
     handler: async (ctx, args) => {
         const row = await objectFor(ctx, args.key);
@@ -192,7 +193,7 @@ export const remove = mutation({
         }
         if (args.provider.kind !== "convex") {
             await ctx.scheduler.runAfter(0, internal.objects.removeFromBucket, {
-                attempt: 1,
+                attempt: args.once ? MAX_REMOVE_ATTEMPTS : 1,
                 key: args.key,
                 provider: args.provider,
             });

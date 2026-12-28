@@ -23,14 +23,30 @@ interface Phone {
     readonly db: Database;
     guestId?: string;
     online: boolean;
+    /** How far its clock is ahead of the server's. The time the tests set is the phone's. */
+    runs?: number;
 }
 
 let mockPhone: Phone;
 let mockServer: ReturnType<typeof syncHarness>;
 let mockProfile: string | undefined;
 let mockCalls: string[] = [];
+/** The one call the server fails. */
+let mockDown: string | null = null;
+let mockEmptied: (() => null) | null = null;
 /** Runs once, between the answer of the server to this call and the phone getting it. */
 let mockBeforeAnswer: { readonly call: string; readonly run: () => Promise<void> } | null = null;
+
+/** Runs with the server's time, which is not the phone's when its clock is off. */
+const mockOnServer = async <A>(answer: () => Promise<A>): Promise<A> => {
+    const runs = mockPhone.runs ?? 0;
+    vi.setSystemTime(Date.now() - runs);
+    try {
+        return await answer();
+    } finally {
+        vi.setSystemTime(Date.now() + runs);
+    }
+};
 
 const mockUserId = () => mockPhone.account?.userId ?? mockPhone.guestId ?? null;
 const mockCall = (reference: FunctionReference<"mutation" | "query"> | string, args: Record<string, unknown>) =>
@@ -41,14 +57,22 @@ const mockCall = (reference: FunctionReference<"mutation" | "query"> | string, a
             throw new Error("offline");
         }
         mockCalls.push(name);
-        // The server treats a guest as nobody everywhere but in Ori.
-        if (account === null) {
-            return name === "oriChats:serverTime" ? Date.now() : true;
+        if (name === mockDown) {
+            throw new Error("server down");
         }
-        const as = authenticatedAs(mockServer, account);
-        const answer: unknown = await (name.startsWith("sync:pullSince") || name === "dataErasure:emptied"
-            ? as.query(makeFunctionReference<"query">(name), args)
-            : as.mutation(makeFunctionReference<"mutation">(name), args));
+        if (name === "dataErasure:emptied" && mockEmptied !== null) {
+            return mockEmptied();
+        }
+        const answer: unknown = await mockOnServer(async () => {
+            // The server treats a guest as nobody everywhere but in Ori.
+            if (account === null) {
+                return name === "oriChats:serverTime" ? Date.now() : true;
+            }
+            const as = authenticatedAs(mockServer, account);
+            return name.startsWith("sync:pullSince") || name === "dataErasure:emptied"
+                ? await as.query(makeFunctionReference<"query">(name), args)
+                : await as.mutation(makeFunctionReference<"mutation">(name), args);
+        });
         if (mockBeforeAnswer?.call === name && answer !== null) {
             const { run: between } = mockBeforeAnswer;
             mockBeforeAnswer = null;
@@ -82,7 +106,9 @@ import { buildArchive, restoreArchive } from "@/data/archive-core";
 import { seedCategories } from "@/data/categories-core";
 import { clearResidue, EraseResidueError } from "@/data/erased-traces";
 import type { ResidueStores } from "@/data/erased-traces";
-import { completeAdoption } from "@/data/ledger-adoption";
+import { inboundPendingWrite } from "@/data/inbound-writes";
+import type { InboxRow } from "@/data/inbound-writes";
+import { completeAdoption, prepareAccountAdoption } from "@/data/ledger-adoption";
 import { applyPendingWrites } from "@/data/pending-writes-core";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { runSync } from "@/data/sync-engine-core";
@@ -151,6 +177,7 @@ async function settle(phone: Phone) {
 const STORES: ResidueStores = {
     clearCalculator: Effect.void,
     clearExports: Effect.void,
+    clearOutcomes: () => Effect.void,
     clearSpotlight: Effect.void,
     openKept: Effect.succeed([]),
     removePhoto: () => undefined,
@@ -179,6 +206,8 @@ beforeEach(() => {
     mockProfile = undefined;
     mockCalls = [];
     mockBeforeAnswer = null;
+    mockDown = null;
+    mockEmptied = null;
 });
 
 afterEach(() => {
@@ -399,7 +428,7 @@ describe("erasing everything", () => {
         };
         await withPhoto("old", "file:///photos/old.jpg");
         await withPhoto("copied", "file:///photos/both.jpg");
-        const closed = { ...STORES, clearCalculator: Effect.fail(new EraseResidueError({ cause: "closed" })) };
+        const closed = { ...STORES, openKept: Effect.fail(new EraseResidueError({ cause: "closed" })) };
         await expect(eraseEverything(phone, closed)).resolves.toBeFalsy();
         await expect(notesOn(phone)).resolves.toStrictEqual([]);
         await withPhoto("new", "file:///photos/both.jpg");
@@ -436,6 +465,60 @@ describe("erasing everything", () => {
         await expect(profilesOn(phone)).resolves.toStrictEqual([WORK]);
     });
 
+    it("leaves the next person's profiles alone when their ledger got here and nothing else did", async () => {
+        const ana = await seedProUser(mockServer);
+        const luis = await seedProUser(mockServer);
+        const luisPhone = await phoneOf(luis);
+        const made = new Date(START - MINUTE);
+        await luisPhone.db.insert(profiles).values({ dateCreated: made, id: WORK, name: "Luis's", updatedAt: made });
+        await sync(luisPhone);
+        const phone = await phoneOf(ana);
+        await sync(phone);
+        phone.online = false;
+        pass(MINUTE);
+        await eraseEverything(phone);
+
+        Object.assign(phone, { account: luis, online: true });
+        await run(prepareAccountAdoption(phone.db, luis.userId));
+        // The app closes before the last step of the adoption, and Ana signs in again.
+        await run(
+            completeAdoption(
+                phone.db,
+                adoptionEngine(phone.db),
+                choiceActions("keep-account"),
+                luis.userId,
+                () => Effect.void
+            )
+        );
+        phone.account = ana;
+        await settle(phone);
+        expect(mockCalls).toContain("dataErasure:emptied");
+        await expect(profilesOn(phone)).resolves.toStrictEqual([WORK]);
+    });
+
+    it("applies nothing once someone else is signed in, and goes on when the person is back", async () => {
+        const ana = await seedProUser(mockServer);
+        const phone = await phoneOf(ana);
+        const made = new Date();
+        await phone.db.insert(profiles).values({ dateCreated: made, id: WORK, name: "Work", updatedAt: made });
+        await sync(phone);
+        pass(MINUTE);
+        await eraseEverything(phone);
+        const luis = await seedProUser(mockServer);
+        mockBeforeAnswer = {
+            call: "dataErasure:emptied",
+            run: async () => {
+                phone.account = luis;
+            },
+        };
+        await settle(phone);
+        await expect(profilesOn(phone)).resolves.toStrictEqual([WORK]);
+        phone.account = ana;
+        await settle(phone);
+        await expect(profilesOn(phone)).resolves.toStrictEqual([]);
+        await expect(run(Meta.get(phone.db, "oriChatErasures"))).resolves.toStrictEqual([]);
+    });
+
     it("drops a page that was on its way when the ledger was emptied", async () => {
         const phone = await phoneOf(await seedAuthUser(mockServer));
         await log(phone, "old");
@@ -469,7 +552,7 @@ describe("erasing everything", () => {
             transaction(
                 phone.db,
                 Effect.gen(function* fails() {
-                    yield* Meta.set(phone.db, "eraseResidue", ["kept.jpg"]);
+                    yield* Meta.set(phone.db, "erasedPhotos", ["kept.jpg"]);
                     yield* Meta.set(phone.db, "oriChatErasures", [
                         { askedAt, before: null, everything: true, userId: ana.userId },
                     ]);
@@ -525,6 +608,99 @@ describe("erasing everything", () => {
         }
     });
 
+    it("takes what a capture was filing while it ran", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        const old: PendingWrite = {
+            amount: 5,
+            category: null,
+            date: Date.now(),
+            id: "old",
+            income: false,
+            note: "old",
+        };
+        pass(MINUTE);
+        const { promise: busy, resolve: free } = Promise.withResolvers<null>();
+        // Both wait for the same write, the capture first.
+        const writing = run(
+            transaction(
+                phone.db,
+                Effect.promise(() => busy),
+                String
+            )
+        );
+        const filing = run(applyPendingWrites(phone.db, [old], new Date()));
+        await new Promise((resolve) => {
+            setTimeout(resolve, 20);
+        });
+        const erasing = eraseEverything(phone);
+        await new Promise((resolve) => {
+            setTimeout(resolve, 20);
+        });
+        free(null);
+        await Promise.all([writing, filing, erasing]);
+        await expect(notesOn(phone)).resolves.toStrictEqual([]);
+    });
+
+    it.each([-120 * MINUTE, 120 * MINUTE])("tells a capture from before from a new one, %i ms ahead", async (runs) => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const tablet: Phone = { ...(await phoneOf(ana)), runs };
+        await sync(phone);
+        const onTablet = async (act: () => Promise<unknown>) => {
+            pass(runs);
+            await act();
+            pass(-runs);
+        };
+        const captured = (id: string): PendingWrite => ({
+            amount: 5,
+            category: null,
+            date: Date.now(),
+            id,
+            income: false,
+            note: id,
+        });
+        let before: PendingWrite | null = null;
+        await onTablet(async () => {
+            await sync(tablet);
+            before = captured("before");
+        });
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        pass(MINUTE);
+        await onTablet(async () => {
+            await sync(tablet);
+            await run(applyPendingWrites(tablet.db, [before ?? captured("none"), captured("since")], new Date()));
+        });
+        await expect(notesOn(tablet)).resolves.toStrictEqual(["since"]);
+    });
+
+    it("drops the automations that were waiting before it, whatever day the purchase was", async () => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const tablet = await phoneOf(ana);
+        await sync(phone);
+        await sync(tablet);
+        const waiting = (note: string, date: number): PendingWrite => ({
+            ...inboundPendingWrite({
+                // SAFETY: only its text is read here.
+                id: note as InboxRow["id"],
+                receivedAt: Date.now(),
+                write: { amount: 5, date, income: false, note },
+            }),
+        });
+        await run(Meta.set(tablet.db, "autologWaiting", [waiting("old", Date.now() + 60 * MINUTE)]));
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        pass(MINUTE);
+        const old = await run(Meta.get(tablet.db, "autologWaiting"));
+        await run(Meta.set(tablet.db, "autologWaiting", [...old, waiting("new", START - 24 * 60 * MINUTE)]));
+        await sync(tablet);
+        const left = await run(Meta.get(tablet.db, "autologWaiting"));
+        expect(left.map(({ note }) => note)).toStrictEqual(["new"]);
+    });
+
     it("keeps a photo that a profile which stays still shows", async () => {
         const phone = await phoneOf(await seedAuthUser(mockServer));
         const home = await phoneOf(null);
@@ -561,6 +737,80 @@ describe("erasing everything", () => {
         expect((await phone.db.select().from(profiles)).map(({ name }) => name)).toStrictEqual([""]);
     });
 
+    it("takes the name and the photo of a profile deleted before it", async () => {
+        const phone: Phone = { ...(await phoneOf(null)), guestId: "guest-1" };
+        const made = new Date();
+        await phone.db.insert(profiles).values({
+            dateCreated: made,
+            deletedAt: made,
+            id: WORK,
+            imageUri: "file:///photos/work.jpg",
+            name: "Work",
+            updatedAt: made,
+        });
+        const removed: string[] = [];
+        await eraseEverything(phone, { ...STORES, removePhoto: (name) => removed.push(name) });
+        expect((await phone.db.select().from(profiles)).map(({ name }) => name)).toStrictEqual([""]);
+        expect(removed).toStrictEqual(["work.jpg"]);
+    });
+
+    it("still owes the photos of an erase that came while the last one was clearing", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        const withPhoto = async (imageUri: string) => {
+            await log(phone, imageUri);
+            await phone.db.update(transactions).set({ imageUri }).where(eq(transactions.note, imageUri));
+        };
+        await withPhoto("file:///photos/first.jpg");
+        const removed: string[] = [];
+        const down = { ...STORES, openKept: Effect.fail(new EraseResidueError({ cause: "closed" })) };
+        const stores = { ...STORES, removePhoto: (name: string) => removed.push(name) };
+        await eraseEverything(phone, {
+            ...stores,
+            openKept: Effect.promise(async () => {
+                await withPhoto("file:///photos/second.jpg");
+                await eraseEverything(phone, down);
+                return [];
+            }),
+        });
+        await run(clearResidue(phone.db, stores));
+        expect([...new Set(removed)].sort()).toStrictEqual(["first.jpg", "second.jpg"]);
+    });
+
+    it("lets the ledger sync once it is empty, also while the chats can't be erased", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        await sync(phone);
+        pass(MINUTE);
+        await eraseEverything(phone);
+        mockDown = "oriChats:removeAll";
+        await settle(phone);
+        await sync(phone);
+        await expect(run(Meta.get(phone.db, "oriChatErasures"))).resolves.toHaveLength(1);
+        mockDown = null;
+        await settle(phone);
+        await expect(run(Meta.get(phone.db, "oriChatErasures"))).resolves.toStrictEqual([]);
+        expect(mockCalls.filter((call) => call === "dataErasure:erase")).toHaveLength(1);
+    });
+
+    it("stops waiting for an erase once the person asked for another", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        await sync(phone);
+        pass(MINUTE);
+        await eraseEverything(phone);
+        let polls = 0;
+        mockEmptied = () => {
+            polls += 1;
+            return null;
+        };
+        const first = settle(phone);
+        await vi.waitUntil(() => polls > 0, 4000);
+        pass(MINUTE);
+        await eraseEverything(phone);
+        mockEmptied = null;
+        await Promise.all([first, settle(phone)]);
+        await expect(run(Meta.get(phone.db, "oriChatErasures"))).resolves.toStrictEqual([]);
+        expect(mockCalls.filter((call) => call === "dataErasure:erase")).toHaveLength(2);
+    });
+
     it("goes on clearing the rest when the search index can't be emptied, and owes that", async () => {
         const phone = await phoneOf(await seedAuthUser(mockServer));
         const cleared: string[] = [];
@@ -573,9 +823,9 @@ describe("erasing everything", () => {
         };
         await expect(eraseEverything(phone, refused)).resolves.toBeFalsy();
         expect(cleared).toStrictEqual(["exports"]);
-        await expect(run(Meta.has(phone.db, "eraseResidue"))).resolves.toBeTruthy();
+        await expect(run(Meta.get(phone.db, "eraseResidue"))).resolves.not.toBe(0);
         await run(clearResidue(phone.db, STORES));
-        await expect(run(Meta.has(phone.db, "eraseResidue"))).resolves.toBeFalsy();
+        await expect(run(Meta.get(phone.db, "eraseResidue"))).resolves.toBe(0);
     });
 
     it("gives the starting categories to an untouched phone when the account never uploaded any", async () => {

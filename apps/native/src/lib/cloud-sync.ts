@@ -2,12 +2,13 @@ import { expandPage } from "@outlayr/backend/confect/lib/compactSync";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { owedErasers } from "@/data/owed-erase";
-import type { PullFn, PulledRow, PushFn } from "@/data/sync-engine-core";
+import type { PullFn, PushFn } from "@/data/sync-engine-core";
 import { profileArgs } from "@/domain/profiles";
 
 import { activeProfileId } from "./active-profile";
@@ -54,7 +55,16 @@ const PULL_PATH = "sync:pullSinceV2";
 
 type PulledPage = NonNullable<FunctionReturnType<typeof api.sync.pullSinceV2>>;
 
-type PullAnswer = { cursor: number; erasedAt?: number; hasMore: boolean; rows: PulledRow[] } | null;
+type PullAnswer = Effect.Success<ReturnType<PullFn>>;
+
+/**
+ * A moment of the server's on this phone's clock, which can be hours off. Taken before the question, so a slow answer
+ * makes it earlier: a capture from just before an erase is kept, and never a new one lost.
+ */
+const onThisPhone = Effect.fn("CloudSync.onThisPhone")(function* onThisPhone(at: number) {
+    const asked = yield* Clock.currentTimeMillis;
+    return at - (yield* cloudMutation(api.oriChats.serverTime)) + asked;
+});
 
 // A page that cannot be unpacked must fail the pull: an empty answer would look caught up and adopt nothing.
 const expandPulledPage = (answer: PulledPage | null): Effect.Effect<PullAnswer, CloudError> =>
@@ -64,8 +74,12 @@ const expandPulledPage = (answer: PulledPage | null): Effect.Effect<PullAnswer, 
               catch: (cause) => new CloudError({ cause, kind: "query", path: PULL_PATH }),
               // The generated page's rows are readonly; the engine's PullFn takes a mutable one.
               try: () => {
-                  const page = expandPage(answer);
-                  return { ...page, rows: [...page.rows] };
+                  const { erasedAt, ...page } = expandPage(answer);
+                  return {
+                      ...page,
+                      ...(erasedAt !== undefined && { erased: { at: erasedAt, here: onThisPhone(erasedAt) } }),
+                      rows: [...page.rows],
+                  };
               },
           });
 

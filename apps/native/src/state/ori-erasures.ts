@@ -10,14 +10,17 @@ import { useMeta } from "@/data/app-meta";
 import { Meta } from "@/data/app-meta-core";
 import type { MetaValue } from "@/data/app-meta-registry";
 import { seededRows } from "@/data/categories-core";
+import { openKept } from "@/data/kept-ledgers";
 import { dropOutcomesUntil, failed } from "@/data/ori-outcomes-core";
 import { profileRegistry } from "@/data/profile-registry";
+import { getSyncAccountSubject } from "@/data/sync-outbox-core";
 import { tombstoneProfiles } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
 import { runtimeLanguage } from "@/i18n/runtime";
 import { authClient, storedCookie } from "@/lib/auth-client";
 import { cloudMutation, cloudQuery, reachableUserId } from "@/lib/convex";
+import { requestEraseCleanup } from "@/lib/erase-cleanup";
 import { requestSyncNudge } from "@/lib/sync-nudge";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 
@@ -52,6 +55,11 @@ const changeErasures = Effect.fn("OriErasures.change")(function* changeErasures(
         failed
     );
 });
+
+const changeErasure = (registry: Database, erasure: Erasure, change: Partial<Erasure>) =>
+    changeErasures(registry, (erasures) =>
+        erasures.map((other) => (isSame(other, erasure) ? { ...other, ...change } : other))
+    );
 
 export interface Eraser {
     /** Only an account has a ledger on the server. A guest there has chats and nothing else. */
@@ -122,24 +130,31 @@ const momentOf = Effect.fn("OriErasures.moment")(function* momentOf(registry: Da
     }
     const serverTime = yield* cloudMutation(api.oriChats.serverTime).pipe(Effect.timeout(CLOCK_TIMEOUT));
     const before = serverTime - Math.max(0, (yield* Clock.currentTimeMillis) - erasure.askedAt);
-    yield* changeErasures(registry, (erasures) =>
-        erasures.map((other) => (isSame(other, erasure) ? { ...other, before } : other))
-    );
+    yield* changeErasure(registry, erasure, { before });
     return before;
 });
 
-/** Asks `again` while the answer is `null` or `false`. Null when someone else is signed in by then. */
+const isOwed = (registry: Database, erasure: Erasure) =>
+    // In its turn among the writes: they share one connection, which shows an erase that can still fail.
+    transaction(registry, Meta.get(registry, "oriChatErasures"), failed).pipe(
+        Effect.map((erasures) => erasures.some((other) => isSame(other, erasure)))
+    );
+
+/**
+ * Asks until the answer is neither `null` nor `false`. Null when someone else is signed in by then, or when the person
+ * asked for another erase, which covers this one.
+ */
 const untilErased = Effect.fn("OriErasures.untilErased")(function* untilErased<A, E>(
-    userId: string,
-    ask: Effect.Effect<A, E>,
-    again = ask
+    registry: Database,
+    erasure: Erasure,
+    ask: Effect.Effect<A, E>
 ) {
-    for (let next = ask; ; next = again) {
+    for (;;) {
         // The server refuses anyone else, so this only spares a call.
-        if (reachableUserId() !== userId) {
+        if (reachableUserId() !== erasure.userId || !(yield* isOwed(registry, erasure))) {
             return null;
         }
-        const answer = yield* next.pipe(Effect.timeout(ERASE_TIMEOUT));
+        const answer = yield* ask.pipe(Effect.timeout(ERASE_TIMEOUT));
         if (answer !== null && answer !== false) {
             return answer;
         }
@@ -147,46 +162,88 @@ const untilErased = Effect.fn("OriErasures.untilErased")(function* untilErased<A
     }
 });
 
-const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasure: Erasure) {
-    const registry = profileRegistry();
-    const { askedAt, everything, guestId, userId } = erasure;
-    const before = yield* momentOf(registry, erasure);
-    if (everything === true) {
-        const starters = seededRows(runtimeLanguage(), DateTime.toDate(DateTime.makeUnsafe(askedAt))).map(
-            ({ id, name }) => ({ id, name })
-        );
-        const shared = yield* untilErased(
-            userId,
-            cloudMutation(api.dataErasure.erase, { before, starters, userId }),
-            cloudQuery(api.dataErasure.emptied, { before, userId })
-        );
-        if (shared === null) {
-            return;
-        }
-        yield* transaction(
-            registry,
-            Effect.gen(function* takeProfiles() {
-                // While the answer came someone else can have signed in, and these profiles be theirs.
-                const owner = yield* Meta.get(registry, "ledgerAdoption");
-                if (owner === null || owner === userId) {
-                    yield* tombstoneProfiles(registry, askedAt, shared);
-                }
-            }),
-            failed
-        );
+/** What the server took, taken here. False when it is not this person's phone to change any more. */
+const takeProfiles = Effect.fn("OriErasures.takeProfiles")(function* takeProfiles(
+    registry: Database,
+    erasure: Erasure,
+    shared: readonly string[]
+) {
+    const { askedAt, userId } = erasure;
+    return yield* transaction(
+        registry,
+        Effect.gen(function* take() {
+            // While the answer came someone else can have signed in, or the person asked again.
+            if (reachableUserId() !== userId || !(yield* isOwed(registry, erasure))) {
+                return false;
+            }
+            const owners = [yield* Meta.get(registry, "ledgerAdoption"), yield* getSyncAccountSubject(registry)];
+            // Back on a phone that holds another person's ledger, and so their profiles.
+            if (owners.every((owner) => owner === null || owner === userId)) {
+                yield* tombstoneProfiles(registry, askedAt, shared);
+            }
+            yield* changeErasure(registry, erasure, { everything: false });
+            return true;
+        }),
+        failed
+    );
+});
+
+/** The ledger's half of an erase of everything. Answers up to when, once it is done and this phone can sync again. */
+const eraseLedgers = Effect.fn("OriErasures.eraseLedgers")(function* eraseLedgers(
+    registry: Database,
+    erasure: Erasure,
+    before: number
+) {
+    const { askedAt, userId } = erasure;
+    const starters = seededRows(runtimeLanguage(), DateTime.toDate(DateTime.makeUnsafe(askedAt))).map(
+        ({ id, name }) => ({ id, name })
+    );
+    const at = yield* untilErased(
+        registry,
+        erasure,
+        cloudMutation(api.dataErasure.erase, { before, starters, userId })
+    );
+    if (at === null) {
+        return null;
     }
-    if ((yield* untilErased(userId, cloudMutation(api.oriChats.removeAll, { before, guestId, userId }))) === null) {
-        return;
+    // The server never takes a moment that is still to come, and asking again must be for the one it took.
+    yield* changeErasure(registry, erasure, { before: at });
+    const shared = yield* untilErased(registry, erasure, cloudQuery(api.dataErasure.emptied, { before: at, userId }));
+    if (shared === null || !(yield* takeProfiles(registry, erasure, shared))) {
+        return null;
     }
-    // Not before: until its chat is gone, only this says that a change was already saved.
-    for (const ledger of new Set([registry, db])) {
+    yield* Effect.sync(() => {
+        requestEraseCleanup();
+        // No pull could run until now, and nothing else wakes the sync for what the other devices wrote since.
+        requestSyncNudge();
+    });
+    return at;
+});
+
+/** Not before the chat is gone: until then only this says that a change was already saved. */
+const dropOutcomes = Effect.fn("OriErasures.dropOutcomes")(function* dropOutcomes(
+    db: Database,
+    { askedAt, userId }: Erasure
+) {
+    for (const ledger of new Set([db, ...(yield* openKept)])) {
         yield* dropOutcomesUntil(ledger, userId, askedAt);
     }
-    yield* changeErasures(registry, (erasures) => erasures.filter((other) => !isSame(other, erasure)));
-    if (everything === true) {
-        // No pull could run until now, and nothing else wakes the sync for what the other devices wrote since.
-        yield* Effect.sync(requestSyncNudge);
+}, Effect.scoped);
+
+const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasure: Erasure) {
+    const registry = profileRegistry();
+    const { everything, guestId, userId } = erasure;
+    const asked = yield* momentOf(registry, erasure);
+    const before = everything === true ? yield* eraseLedgers(registry, erasure, asked) : asked;
+    if (before === null) {
+        return;
     }
+    const removeAll = cloudMutation(api.oriChats.removeAll, { before, guestId, userId });
+    if ((yield* untilErased(registry, erasure, removeAll)) === null) {
+        return;
+    }
+    yield* dropOutcomes(db, erasure);
+    yield* changeErasures(registry, (erasures) => erasures.filter((other) => !isSame(other, erasure)));
 });
 
 const oneAtATime = Semaphore.makeUnsafe(1).withPermits(1);
@@ -195,7 +252,6 @@ const oneAtATime = Semaphore.makeUnsafe(1).withPermits(1);
 const eraseOwed = Effect.fn("OriErasures.eraseOwed")(function* eraseOwed(db: Database) {
     const registry = profileRegistry();
     let isLeft = false;
-    // In its turn among the writes: they share one connection, which shows an erase that can still fail.
     for (const erasure of yield* transaction(registry, Meta.get(registry, "oriChatErasures"), failed)) {
         if (reachableUserId() === erasure.userId) {
             const done = yield* Effect.exit(erase(db, erasure));

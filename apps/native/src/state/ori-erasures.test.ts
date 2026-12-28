@@ -28,9 +28,10 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
     cloudMutation: (mutation: FunctionReference<"mutation">, args: Removal) =>
         ({
-            "dataErasure:erase": Effect.succeed([]),
+            "dataErasure:erase": Effect.suspend(() => Effect.succeed(args.before)),
             "oriChats:serverTime": Clock.currentTimeMillis.pipe(Effect.map((now) => now + SKEW)),
         })[getFunctionName(mutation)] ?? Effect.try(() => mockRemoveAll(args)),
+    cloudQuery: () => Effect.succeed([]),
     connectedUserId: () => mockSession.userId,
     isCloudAccount: () => !mockSession.guest,
     reachableUserId: () => (mockSession.online ? mockSession.userId : null),

@@ -62,11 +62,11 @@ export const requireOwnLedger = Effect.fn("Lifecycle.requireOwnLedger")(function
 export const eraseDataCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Lifecycle.eraseData")(function* erase(input: {
         db: Database;
-        residue: Parameters<typeof eraseData>[2];
         scope: Parameters<typeof eraseData>[1];
+        stores: Parameters<typeof eraseData>[2];
     }) {
         yield* requireOwnLedger();
-        yield* eraseData(input.db, input.scope, input.residue, deviceHasProfiles());
+        yield* eraseData(input.db, input.scope, input.stores);
     }),
     label: "lifecycle:erase-data",
 });

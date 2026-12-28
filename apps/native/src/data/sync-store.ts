@@ -10,12 +10,13 @@ import type { SyncLimit } from "@/domain/sync-limit";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
+import { requestEraseCleanup } from "@/lib/erase-cleanup";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
 import { pullInboundWrites } from "./inbound-writes";
 import { acquireDrains, closeDrains, reopenDrains } from "./pending-writes";
-import { deletedProfilesOwed, retireProfiles } from "./profile-registry";
+import { deletedProfilesOwed, knowsErase, retireProfiles } from "./profile-registry";
 import { seedHomeTimeZone } from "./settings-core";
 import { runSync } from "./sync-engine-core";
 import type { SyncCoreError } from "./sync-engine-core";
@@ -107,6 +108,11 @@ export const make = Effect.gen(function* make() {
                 Effect.catchCause((cause) => Effect.logWarning("[outlayr] deleted profiles not retired", cause))
             );
         }
+        // Another device's erase can be in what just came, and the app may stay open long after.
+        yield* knowsErase(db).pipe(
+            Effect.tap((isErased) => (isErased ? Effect.sync(requestEraseCleanup) : Effect.void)),
+            Effect.mapError(failedAt("pass"))
+        );
         // Never blocks the pass: the rows stay on the server until a later pass parks them.
         yield* pullInboundWrites(db, inbox).pipe(
             Effect.catchCause((cause) => Effect.logWarning("[outlayr] inbound writes failed", cause))

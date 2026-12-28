@@ -11,6 +11,7 @@ vi.mock("@/lib/active-profile", async (importOriginal) => ({
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
+import { subscribeEraseCleanup } from "@/lib/erase-cleanup";
 import { asCloudCall } from "@/lib/fake-cloud";
 import * as JoinedProfiles from "@/lib/joined-profiles";
 
@@ -129,6 +130,24 @@ test.each([
         }
     }
 );
+
+test("asks for the clean up of an erase it pulled, which the app may stay open through", async () => {
+    const db = migratedDatabase();
+    await Effect.runPromise(setSyncEnabled(db, true));
+    let asked = 0;
+    const stop = subscribeEraseCleanup(() => {
+        asked += 1;
+    });
+    await syncWith(db, emptyPull);
+    expect(asked).toBe(0);
+    const erased = { at: 5, here: Effect.succeed(5) };
+    await syncWith(
+        db,
+        asCloudCall(async () => ({ cursor: 0, erased, hasMore: false, rows: [] }))
+    );
+    stop();
+    expect(asked).toBe(1);
+});
 
 test("fails a pass that throws as a SyncError, so the engine logs it and keeps listening", async () => {
     const db = migratedDatabase({ foreignKeys: false });
