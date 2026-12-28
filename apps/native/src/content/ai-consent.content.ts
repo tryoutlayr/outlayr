@@ -254,9 +254,9 @@ const aiConsent = {
             de: "Was du sagst, schreibst oder als Foto schickst, geht an eine externe KI, die erkennt, was du tun möchtest. Audio und Fotos behalten wir nicht. Chats mit Ori werden gespeichert, bis du sie löschst. Ohne Konto wird jeder Chat 90 Tage nach seiner letzten Nachricht gelöscht.",
             es: "Lo que digas, escribas o mandes en una foto pasa por una IA externa que entiende qué quieres hacer. No guardamos tu audio ni tus fotos. Los chats con Ori se guardan hasta que los elimines. Sin cuenta, cada chat se elimina 90 días después de su último mensaje.",
             fr: "Ce que vous dites, écrivez ou envoyez en photo passe par une IA externe qui comprend ce que vous voulez faire. Nous ne conservons ni votre audio ni vos photos. Les conversations avec Ori sont conservées jusqu'à ce que vous les supprimiez. Sans compte, chaque conversation est supprimée 90 jours après son dernier message.",
-            pt: "O que você disser, escrever ou enviar em foto passa por uma IA externa que entende o que você quer fazer. Não guardamos seu áudio nem suas fotos. As conversas com o Ori ficam salvas até você apagá-las. Sem conta, cada conversa é apagada 90 dias depois da última mensagem.",
+            pt: "O que você disser, escrever ou enviar em foto passa por uma IA externa que entende o que você quer fazer. Não guardamos seu áudio nem suas fotos. As conversas com a Ori ficam salvas até você apagá-las. Sem conta, cada conversa é apagada 90 dias depois da última mensagem.",
             "pt-PT":
-                "O que disser, escrever ou enviar em foto passa por uma IA externa que percebe o que quer fazer. Não guardamos o seu áudio nem as suas fotos. As conversas com o Ori ficam guardadas até as apagar. Sem conta, cada conversa é apagada 90 dias depois da última mensagem.",
+                "O que disser, escrever ou enviar em foto passa por uma IA externa que percebe o que quer fazer. Não guardamos o seu áudio nem as suas fotos. As conversas com a Ori ficam guardadas até as apagar. Sem conta, cada conversa é apagada 90 dias depois da última mensagem.",
         }),
         "aiConsent.voice.title": t({
             en: "Talk to Ori?",
