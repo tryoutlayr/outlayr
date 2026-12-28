@@ -286,23 +286,23 @@ export interface OriEntryCardProps {
     zone: LedgerZone;
 }
 
-export function OriEntryCard({
+export type OriEntryFieldsProps = Omit<OriEntryCardProps, "mark" | "onAmount" | "onMerchant">;
+
+/** Everything about an expense or income but its name and amount. */
+export function OriEntryFields({
     accountName,
     asksAccount,
     categoryName,
     draft,
-    mark,
     onAccount,
-    onAmount,
     onCategory,
     onDate,
     onDetails,
-    onMerchant,
     onSchedule,
     showCategorySuggested,
     showDateSuggested,
     zone,
-}: OriEntryCardProps) {
+}: OriEntryFieldsProps) {
     const t = useTranslation();
     const now = new Date(useNow());
     const category = draft.pendingCategory?.name ?? (draft.categoryId === null ? null : categoryName(draft.categoryId));
@@ -313,14 +313,6 @@ export function OriEntryCard({
 
     return (
         <View>
-            <OriMerchantRow key="merchant" mark={mark} name={draft.merchant} onPress={onMerchant} />
-            <OriAmountRow
-                key="amount"
-                amount={draft.amount}
-                code={draft.currency}
-                income={draft.income}
-                onPress={onAmount}
-            />
             <Hairline />
             <OriFieldRow
                 field="category"
@@ -369,6 +361,17 @@ export function OriEntryCard({
     );
 }
 
+export function OriEntryCard({ mark, onAmount, onMerchant, ...fields }: OriEntryCardProps) {
+    const { draft } = fields;
+    return (
+        <View>
+            <OriMerchantRow mark={mark} name={draft.merchant} onPress={onMerchant} />
+            <OriAmountRow amount={draft.amount} code={draft.currency} income={draft.income} onPress={onAmount} />
+            <OriEntryFields {...fields} />
+        </View>
+    );
+}
+
 export interface OriTransferCardProps {
     accountName: (id: string) => string | null;
     fromName: string | null;
@@ -385,11 +388,13 @@ export interface OriTransferCardProps {
     zone: LedgerZone;
 }
 
-export function OriTransferCard({
+export type OriTransferFieldsProps = Omit<OriTransferCardProps, "onAmount">;
+
+/** Everything about a transfer but its amount. */
+export function OriTransferFields({
     accountName,
     draft,
     fromName,
-    onAmount,
     onDate,
     onDetails,
     onFrom,
@@ -399,7 +404,7 @@ export function OriTransferCard({
     showToSuggested,
     toName,
     zone,
-}: OriTransferCardProps) {
+}: OriTransferFieldsProps) {
     const t = useTranslation();
     const now = new Date(useNow());
     const from = draft.fromAccount === null ? fromName : accountName(draft.fromAccount.id);
@@ -408,7 +413,6 @@ export function OriTransferCard({
 
     return (
         <View>
-            <OriAmountRow key="amount" amount={draft.amount} code={draft.currency} income={null} onPress={onAmount} />
             <Hairline />
             <OriTransferFromRow
                 key="from"
@@ -443,6 +447,16 @@ export function OriTransferCard({
                     />
                 </>
             )}
+        </View>
+    );
+}
+
+export function OriTransferCard({ onAmount, ...fields }: OriTransferCardProps) {
+    const { amount, currency } = fields.draft;
+    return (
+        <View>
+            <OriAmountRow amount={amount} code={currency} income={null} onPress={onAmount} />
+            <OriTransferFields {...fields} />
         </View>
     );
 }

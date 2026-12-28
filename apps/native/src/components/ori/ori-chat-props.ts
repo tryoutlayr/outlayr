@@ -3,6 +3,7 @@ import type { Href } from "expo-router";
 import type { ReactNode, RefObject } from "react";
 import type { SharedValue } from "react-native-reanimated";
 
+import type { Brand } from "@/domain/ori-brand";
 import type { PhotoSource, VoiceFailure } from "@/hooks/use-voice-entry";
 
 import type { OriInputHandle } from "./ori-dock";
@@ -61,8 +62,15 @@ export interface OriMoney {
     currency: string;
 }
 
-/** `known` is a real company whose picture is not here. `none` is not a company, or none was found. */
-export type OriCompany = { kind: "found"; uri: string } | { kind: "known" | "lookingUp" | "none" };
+/**
+ * `AccountBrandState` of `@/domain/ori-plan`, by the same names. The row itself adds the website of one without a
+ * picture, so it never looks like a plain account.
+ */
+export type OriCompany =
+    | { brand: Brand; kind: "found"; uri: string }
+    | { brand: Brand; kind: "noPicture"; trying: boolean }
+    | { company: string; kind: "lookingUp" }
+    | { kind: "none" };
 
 export interface OriChange {
     /** Set only when the reply moved it from one amount to another. */
@@ -71,13 +79,17 @@ export interface OriChange {
     checked: boolean | null;
     /** Null for a change that never has a logo, like a category. */
     company: OriCompany | null;
-    /** Worded by the caller with `plan-wording`. Grows as fields arrive. */
+    /** Worded with `plan-wording`, and grows as fields arrive. Only the kind once `fields` says the rest. */
     detail: string;
+    /** What a tap on the name and on the amount opens, on a single change that is final. */
+    edit: { money: () => void; name: (() => void) | null } | null;
     // The rows to edit a single change; null while it arrives and in a list of several. Built where the hook meets the
     // screen: `OriEntryFields` or `OriTransferFields` from a resolved voice draft and its `SuggestedVoiceFields`.
     fields: ReactNode;
     /** The company it may be, when Ori is not sure enough to use it. */
     guess: string | null;
+    /** Money that comes in or is held, which is drawn in the income color. */
+    gain: boolean;
     /** The same from the first field to the save, corrections included, so its row never remounts. */
     key: string;
     money: OriMoney | null;
@@ -135,6 +147,7 @@ export interface OriChatViewProps {
         cancelVoice: () => void;
         changeText: (text: string) => void;
         chooseCompany: (key: string) => void;
+        /** The close button on iOS. A swipe down and Android's own X leave without it, so clean up on unmount. */
         close: () => void;
         finishVoice: () => void;
         focusInput: () => void;
