@@ -177,7 +177,8 @@ export default GroupSpec.make()
             name: "accept",
             /**
              * "busy": another reply is being written, so this message waits. "settled": this request, or another for
-             * the same message, already ended, and the saved chat says how. "gone": the chat was deleted.
+             * the same message, already ended, or the chat went on after it. The saved chat says how. "gone": the chat
+             * was deleted.
              */
             returns: () =>
                 Schema.Union([

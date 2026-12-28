@@ -436,6 +436,17 @@ describe("Ori's saved chats", () => {
         expect(thread.map(({ id }) => id)).toStrictEqual(["u1", "u2", "a2"]);
     });
 
+    it("sending an old message again never takes away what was said after it", async () => {
+        const t = convexTest(schema, modules);
+        const { accept, ask, request } = await person(t);
+        await (await ask("run-1", ASKED)).runs.update("run-1", { status: "failed" });
+        const thread = [ASKED, said("u2", "Taxi 5"), answered("a2", "change-3")];
+        await ask("run-2", ...thread);
+        // From a phone that has not heard of the second one.
+        await expect(accept("run-3", "u1")).resolves.toStrictEqual({ status: "settled" });
+        await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual(thread);
+    });
+
     it("a chat deleted before its message is admitted reserves nothing", async () => {
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);

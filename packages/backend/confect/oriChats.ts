@@ -285,7 +285,8 @@ export const accept = Effect.fn("OriChats.accept")(function* accept(
     if ((yield* runningIn(db, chat._id)) !== null) {
         return { status: "busy" as const };
     }
-    if (repeated !== null) {
+    // The library cuts a chat at the message it answers, so one that has others after it is past answering.
+    if (repeated !== null || (before.length > 0 && chat.asked !== messageId)) {
         return { status: "settled" as const };
     }
     for (const { _id, stopped } of before) {
