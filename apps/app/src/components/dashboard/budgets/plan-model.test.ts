@@ -1,3 +1,4 @@
+import type { Seed } from "@outlayr/backend/confect/lib/recurringBook";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { monthKey, projectYear } from "@outlayr/money/year-plan";
@@ -5,7 +6,7 @@ import type { YearPlanInput } from "@outlayr/money/year-plan";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
-import type { Schedule, Seed } from "@/lib/recurring";
+import type { Schedule } from "@/lib/recurring";
 import {
     budgetRow,
     categoryRow,

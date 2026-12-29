@@ -1,6 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { decimalsFor } from "@outlayr/money/currency";
+import type { Charge } from "@outlayr/money/schedule";
 import { useLatest, useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
 import { useLoaderData, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -25,7 +26,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEntryOwnership } from "@/lib/entry-ownership";
 import { carriedId, monthEvents } from "@/lib/recurring";
-import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
+import type { Candidate, RecurringModel, Schedule } from "@/lib/recurring";
 import {
     carrierAfter,
     confirmedCandidate,

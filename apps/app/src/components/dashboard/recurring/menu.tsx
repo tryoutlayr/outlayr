@@ -1,4 +1,5 @@
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
+import type { Charge } from "@outlayr/money/schedule";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -12,7 +13,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useEntryOwnership } from "@/lib/entry-ownership";
-import type { Candidate, Charge, Schedule } from "@/lib/recurring";
+import type { Candidate, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 
 export interface ScheduleActions {

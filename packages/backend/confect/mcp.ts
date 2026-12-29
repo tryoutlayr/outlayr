@@ -87,6 +87,7 @@ import {
     UpdatedMerchantArtwork,
 } from "./mcpManagement";
 import { photoTools } from "./mcpPhotos";
+import { scheduleTools } from "./mcpScheduleTools";
 
 const TIMESTAMP_HELP =
     "For an exact time, pass `timestamp` in ISO 8601 with Z or an offset, for example 2026-10-08T12:35:00-04:00 (up to milliseconds). Results use UTC. If supplied, `date` must match the timestamp's ledger day.";
@@ -128,14 +129,14 @@ class AccountMcpServer extends McpServer {
 export const mcp: McpServer = new AccountMcpServer(components.mcp, {
     consentUrl: runEdgeSync(mcpConsentUrl),
     instructions:
-        "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",
+        "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries, change repeating schedules, or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",
     name: SERVER.name,
     scopes: {
         [READ]: "See your email address and read your accounts, balances, categories, budgets, installments, transfers and entries",
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add or edit transfers, add purchases in installments, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings and balance checks",
+        [EDIT]: "Change or delete your entries, change, pause or stop repeating ones, add or edit transfers, add purchases in installments, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings and balance checks",
     },
     title: "Outlayr ledger",
     warnings: false,
@@ -482,7 +483,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
                             TIMESTAMP_HELP,
                             "When `amount`, `currency`, `date` or `timestamp` changes, the USD value and exchange rate are frozen again like a new entry.",
-                            "Use update_transfer for transfers and their fees. Card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
+                            "Use update_transfer for transfers and their fees. Card fees, installments, and purchases with a card fee or an installment plan must be edited in the Outlayr app. An entry that still carries a schedule is refused: use update_schedule.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpEntries.updateEntry, { user, ...args }),
@@ -497,7 +498,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         "Deletes one entry from the signed-in user's Outlayr ledger, as if they had deleted it in the app. Confirm with the user before deleting; this cannot be undone from here.",
                         "`entryId` and `expectedVersion` come from recent_transactions or search_transactions. A stale version fails with a message to read the entry again.",
                         "Deletion also removes the rows that go with the entry, as the app's delete does: a linked transfer with its entries and card fees, or an installment purchase's plan, installments, outside payments and allocations. Already-deleted rows are skipped.",
-                        "A repeating entry is refused; the user stops or changes its schedule in the Outlayr app.",
+                        "An entry that still carries a repeating schedule is refused: use update_schedule or stop_schedule.",
                         "Returns `deleted: true` and the number of rows removed in each table.",
                     ].join(" "),
                     handler: (ctx, args, user) => ctx.runMutation(internal.mcpEntries.deleteEntry, { user, ...args }),
@@ -680,11 +681,12 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         scope: READ,
                     })
                 ),
+                ...scheduleTools({ edit: EDIT, read: READ }, requireScopes),
                 upcoming_charges: statesLedgerDay(
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "The user's recurring and future-dated entries, soonest first, as on Outlayr's Upcoming list: the date each next lands, its amount and currency, category, note (empty when there is no merchant), cadence and end date. `monthlyCost` is what the recurring expenses cost per month, per currency, converted into the main currency where a rate allows.",
+                            "The user's recurring and future-dated entries, soonest first, as on Outlayr's Upcoming list: the date each next lands, its amount and currency, category, note (empty when there is no merchant), cadence, end date and, for a repeating one, the `scheduleId` that the schedule tools take. `monthlyCost` is what the recurring expenses cost per month, per currency, converted into the main currency where a rate allows.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.upcomingCharges, { user }),
                         returns: SchemaToValidator.compileSchema(UpcomingCharges),
                         scope: READ,

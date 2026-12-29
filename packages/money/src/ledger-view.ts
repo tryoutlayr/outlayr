@@ -891,6 +891,7 @@ export function upcomingCharges(
                     row.recurringType === RECURRING_TYPE.none
                         ? null
                         : { cadence: cadenceOf(row.recurringType), every: row.recurringCoefficient },
+                scheduleId: row.recurringType === RECURRING_TYPE.none ? null : row.localId,
             };
         }),
         currency,

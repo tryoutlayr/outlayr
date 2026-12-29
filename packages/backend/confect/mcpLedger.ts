@@ -226,6 +226,7 @@ export const UpcomingCharges = Schema.Struct({
                 nextCharge: Schema.String,
                 note: Schema.String,
                 repeats: Schema.NullOr(Schema.Struct({ cadence: Schema.NullOr(Schema.String), every: Schema.Number })),
+                scheduleId: Schema.NullOr(Schema.String),
             })
         )
     ),

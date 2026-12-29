@@ -569,6 +569,9 @@ interface FrozenEdit {
     exchangeRateType: string | null;
 }
 
+const REPEATS =
+    "This entry repeats. Change its schedule with list_schedules and update_schedule, or end it with stop_schedule.";
+
 function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
     if (row.deletedAt !== null) {
         return "Entry not found.";
@@ -584,7 +587,7 @@ function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
     }
     // The app splits a schedule before changing one charge, so editing the carrier here would rewrite every charge.
     if ((row.recurringType ?? 0) > 0) {
-        return "This entry repeats. Change or stop the schedule in the Outlayr app.";
+        return REPEATS;
     }
     if (row.seq !== expectedVersion) {
         return "Entry changed. Read its current version and try again.";
@@ -593,9 +596,9 @@ function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
 }
 
 // The app rewrites a purchase's fee and locks a plan purchase's account and currency, which this tool can't follow.
-const linkedRowRefusal = Effect.fn("McpEntries.linkedRowRefusal")(function* linkedRowRefusal(
+export const linkedRowRefusal = Effect.fn("McpEntries.linkedRowRefusal")(function* linkedRowRefusal(
     userId: string,
-    row: TransactionsDoc
+    row: Pick<TransactionsDoc, "localId">
 ) {
     const reader = yield* DatabaseReader;
     const [fees, plans] = yield* Effect.all(
@@ -957,7 +960,7 @@ const deleteEntry = FunctionImpl.make(
                 return yield* managementError("Entry not found.");
             }
             if ((row.recurringType ?? 0) > 0) {
-                return yield* managementError("This entry repeats. Change or stop the schedule in the Outlayr app.");
+                return yield* managementError(REPEATS);
             }
             if (row.seq !== args.expectedVersion) {
                 return yield* managementError("Entry changed. Read its current version and try again.");

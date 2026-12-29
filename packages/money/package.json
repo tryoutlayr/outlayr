@@ -74,6 +74,7 @@
         "./recurrence": "./src/recurrence.ts",
         "./round": "./src/round.ts",
         "./savings-goal": "./src/savings-goal.ts",
+        "./schedule": "./src/schedule.ts",
         "./scaled-int": "./src/scaled-int.ts",
         "./split": "./src/split.ts",
         "./stripe-units": "./src/stripe-units.ts",
