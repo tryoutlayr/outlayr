@@ -70,7 +70,7 @@ describe("mark_account_checked", () => {
         const { account, log, mark, moves } = await setup();
         const checked = await mark(100, "october");
         const { checkedAt, version } = checked;
-        expect(checked).toMatchObject({ balanceAtCheck: 100, checked: true, difference: 0 });
+        expect(checked).toMatchObject({ checked: true, difference: 0, ledgerBalance: 100 });
         await expect(account()).resolves.toMatchObject({
             checkedAt: expect.stringContaining("2026-10-05T15:00"),
             version,
@@ -89,7 +89,6 @@ describe("mark_account_checked", () => {
         const { account, log, mark, moves } = await setup();
         const before = await account();
         await expect(mark(87.5, "october")).resolves.toMatchObject({
-            balanceAtCheck: null,
             checked: false,
             checkedAt: null,
             difference: -12.5,
@@ -99,7 +98,7 @@ describe("mark_account_checked", () => {
         await expect(moves()).resolves.toHaveLength(0);
 
         await log(12.5);
-        await expect(mark(87.5, "october")).resolves.toMatchObject({ balanceAtCheck: 87.5, checked: true });
+        await expect(mark(87.5, "october")).resolves.toMatchObject({ checked: true, ledgerBalance: 87.5 });
     });
 
     it("moves the balance at the check when an entry is logged later with an earlier date", async () => {

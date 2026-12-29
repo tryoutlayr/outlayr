@@ -39,7 +39,6 @@ export const markAccountChecked = FunctionImpl.make(spec, "markAccountChecked", 
         const balance = roundMoney(args.balance, decimalsFor(currency));
         const view = {
             accountId,
-            balanceAtCheck: account.balanceAtCheck,
             checked: true,
             checkedAt: account.checkedAt,
             currency,
@@ -79,7 +78,6 @@ export const markAccountChecked = FunctionImpl.make(spec, "markAccountChecked", 
         yield* counter.advanceTo(counter.nextSeq + 1);
         return {
             ...view,
-            balanceAtCheck: account.balance,
             checkedAt: isoTimestamp(now),
             version: counter.nextSeq,
         };

@@ -124,7 +124,6 @@ export const MarkAccountCheckedInput = {
 };
 export const AccountCheck = Schema.Struct({
     accountId: Id,
-    balanceAtCheck: Schema.NullOr(Schema.Number),
     checked: Schema.Boolean,
     checkedAt: Schema.NullOr(Schema.String),
     currency: Schema.String,

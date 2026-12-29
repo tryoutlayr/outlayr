@@ -582,9 +582,9 @@ export function balancesAtCheck(
     const ledger = checked.length === 0 ? null : accountLegs(books, checked, now);
     return new Map(
         checked.map((account) => {
-            const legs = (ledger?.get(account.localId) ?? []).filter(
-                (entry) => entry.date.getTime() <= account.checkedAt
-            );
+            const legs = (ledger?.get(account.localId) ?? [])
+                .filter((entry) => entry.date.getTime() <= account.checkedAt)
+                .sort((a, b) => a.date.getTime() - b.date.getTime());
             return [
                 account.localId,
                 roundMoney(legsBalance(account, legs, rates).total, decimalsFor(account.currency)),
