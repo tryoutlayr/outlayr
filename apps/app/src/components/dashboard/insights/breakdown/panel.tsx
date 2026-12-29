@@ -30,14 +30,10 @@ import type { RankQuery, RankSeries } from "./ranks";
 const SHOWN_MERCHANTS = 4;
 const SHOWN_ENTRIES = 5;
 
-const transactionTypeOf = (metric: Metric) => {
-    if (metric === "spent") {
-        return "expenses";
-    }
-    if (metric === "income") {
-        return "income";
-    }
-    return "all";
+const TRANSACTION_TYPE: Record<Metric, "all" | "expenses" | "income"> = {
+    income: "income",
+    net: "all",
+    spent: "expenses",
 };
 
 function BreakdownKeys({ onClose, onStep }: { onClose: () => void; onStep: (by: 1 | -1) => void }) {
@@ -59,7 +55,7 @@ export function breakdownTransactionsOf(
     flows: readonly Flow[],
     categories: Ledger["books"]["categories"]
 ): TransactionsLinkSearch | null {
-    const base: TransactionsLinkScope = { ...scope, category, type: transactionTypeOf(metric) };
+    const base: TransactionsLinkScope = { ...scope, category, type: TRANSACTION_TYPE[metric] };
     if (dimension === "subcategory") {
         // Transactions filters top-level categories only, so link just a top-level category with no children.
         const live = categories.filter((each) => each.deletedAt === null);
