@@ -21,6 +21,7 @@ import type { BudgetStep, DebtStep, GoalStep, PaydayStep, PaymentStep, PlanStep 
 
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
 
+vi.mock("@/lib/joined-profiles", () => ({ activeLedgerIsJoined: () => false }));
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
 vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 

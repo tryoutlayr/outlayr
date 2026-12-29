@@ -10,6 +10,7 @@ import type { TransactionFormCtaProps } from "./cta";
  * scroller so that header lands on top. Save stays on the stage's own button, a tap away once the keyboard closes.
  */
 export function TransactionFormCta({
+    deleteBlocked = false,
     deleteLabel,
     lookupBusy,
     lookupLabel,
@@ -31,6 +32,7 @@ export function TransactionFormCta({
                 <SheetHeaderIconButton
                     accessibilityLabel={deleteLabel ?? ""}
                     destructive
+                    disabled={deleteBlocked}
                     icon={Delete02Icon}
                     onPress={onDelete}
                 />

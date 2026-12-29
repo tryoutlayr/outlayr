@@ -22,6 +22,7 @@ import { ExchangeField } from "@/components/ui/exchange-field";
 import { FeeInput } from "@/components/ui/fee-input";
 import { parseAmount } from "@/lib/account-writes";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { readFee } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { quoteRate } from "@/lib/exchange-quote";
@@ -76,6 +77,11 @@ function p2pQuoteOf(from: string, to: string): P2pQuote | null {
     };
 }
 
+function DeleteNote({ blocked }: { blocked: boolean }) {
+    const { othersOnly } = useIntlayer("dashboard-ledger").bulk;
+    return blocked ? <p className="text-muted-foreground text-app-label">{othersOnly}</p> : null;
+}
+
 /** The drawer's transfer editor. No Save: a choice saves at once, typing on blur, whatever is left on close. */
 export function TransferEditor({
     children,
@@ -88,6 +94,7 @@ export function TransferEditor({
 }) {
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter();
+    const deleteBlocked = useEntryOwnership().deletesOthers(doc.localId);
     const { bulk, detail, form } = useIntlayer("dashboard-transactions");
     const locale = useNumberLocale();
     const [base] = useState(() => transferBaseOf(ledger, doc, locale));
@@ -401,11 +408,18 @@ export function TransferEditor({
                     {detail.swap}
                 </Button>
                 <span className="flex-1" />
-                <Button className="text-app-spend" onClick={onDelete} size="sm" variant="ghost">
+                <Button
+                    className="text-app-spend"
+                    disabled={deleteBlocked}
+                    onClick={onDelete}
+                    size="sm"
+                    variant="ghost"
+                >
                     <HugeiconsIcon icon={Delete02Icon} size={14} />
                     {bulk.delete}
                 </Button>
             </div>
+            <DeleteNote blocked={deleteBlocked} />
         </div>
     );
 }

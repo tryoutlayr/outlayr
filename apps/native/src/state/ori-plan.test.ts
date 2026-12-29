@@ -25,6 +25,7 @@ import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "@/lib/cloud-a
 import { undoLedgerChange } from "./ledger-change";
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
 
+vi.mock("@/lib/joined-profiles", () => ({ activeLedgerIsJoined: () => false }));
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
 vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 

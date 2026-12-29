@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { RowMark } from "../row-mark";
 import { ScheduleAmount } from "./detail";
 import type { ScheduleActions } from "./menu";
-import { ScheduleMenu } from "./menu";
+import { ScheduleMenu, useHeldByOthers } from "./menu";
 import { heldSince } from "./model";
 import { useAccountName, useChargeMoney, useDay, useRepeatText } from "./parts";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
@@ -154,6 +154,7 @@ function HeldRow({
     const date = useDateFormat();
     const { ledger } = useDashboard();
     const days = useDay();
+    const held = useHeldByOthers()(schedule);
     const sinceDay = heldSince(model, schedule);
     const day = (each: string) => days.day(each, ledger.today);
     let subline: ReactNode;
@@ -173,6 +174,7 @@ function HeldRow({
             <ScheduleAmount className="text-app-body shrink-0 font-medium whitespace-nowrap" schedule={schedule} />
             <Button
                 className="relative z-10 ms-auto shrink-0"
+                disabled={schedule.state === "paused" && held}
                 onClick={(event) => {
                     event.stopPropagation();
                     if (schedule.state === "paused") {
@@ -207,6 +209,7 @@ function ChargingRow({
     const repeat = useRepeatText();
     const accountName = useAccountName();
     const cash = useChargeMoney();
+    const held = useHeldByOthers()(schedule);
     const subline = [repeat.short(schedule.chain.type, schedule.chain.every), accountName(schedule.seed.accountId)]
         .filter(Boolean)
         .join(" · ");
@@ -217,6 +220,7 @@ function ChargingRow({
             </span>
             <Button
                 className="relative z-10 ms-auto shrink-0"
+                disabled={held}
                 onClick={(event) => {
                     event.stopPropagation();
                     actions.pause(schedule);

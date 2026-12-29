@@ -85,6 +85,8 @@ export type PlanWrite = EntryWrite | MoneyWrite | SetupWrite;
 export type PlanProblem =
     | MoneyProblem
     | { kind: "tooMany" }
+    /** Someone else added it, so only they or the owner delete it. */
+    | { kind: "addedByOthers" }
     /** The one a tap can settle, so it keeps what it would add. */
     | { draft: ResolvedVoiceEntry; kind: "needsCategory" };
 
@@ -106,6 +108,8 @@ export type PlanRow = StepRow & {
 };
 
 export interface OriPlanLedger extends OriMoneyLedger {
+    /** Whether deleting that entry or transfer is only for its owner or whoever added it. */
+    deletesOthers: (id: string) => boolean;
     /** Newest first. */
     items: readonly SavedOriItem[];
     parts: PartsByEntry;
@@ -359,7 +363,9 @@ function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number
         // One of several that may be meant never merges with a change that is sure of its entry.
         const base = { choice, key: `${choice ?? step.do}:${item.id}`, name: nameOf(item, ledger) };
         if (step.do === "delete") {
-            return { ...base, problem: null, write: { do: "delete", item } };
+            return ledger.deletesOthers(item.id)
+                ? { ...base, problem: { kind: "addedByOthers" }, write: null }
+                : { ...base, problem: null, write: { do: "delete", item } };
         }
         const patch = patchFor(step.set, item, input);
         return "kind" in patch

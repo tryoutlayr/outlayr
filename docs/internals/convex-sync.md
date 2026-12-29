@@ -230,6 +230,29 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   that member's edits, for the last 50 erases. Stored, it would beat the owner's unsent edits, and every
   later phone edit of a budget, split, photo, attachment or account, which have no local
   `restoredAt`.
+- **A member deletes only the entries they added; the owner deletes any.** `pushFor` skips the rest and
+  hands the stored rows back to that member alone (`memberDeletes` in `confect/lib/memberDelete.ts`): the
+  row keeps the eras it has to beat in `handedBack`, and `servedToMember` puts one on that member's pulls.
+  It is never an error, since a batch that fails stays queued and stops that phone's sync.
+  - An entry goes with its parts. A fee, a loan share and an installment follow the entry they came from,
+    whoever wrote the row, and taking one off an entry that stays is an edit, open to everyone. A payment
+    on a purchase is its own entry, so one that someone else made on a deleted purchase stays as a plain transfer.
+  - A series belongs to whoever logged its first charge (`authorOf`). Later charges are written by the
+    first phone to open that day, so their own stamp says nothing.
+  - An account or a category that would take someone else's entry stays whole, and so does everything
+    deleted at that instant. It reads the ledger after the moves sent before it, so moving the entries
+    first works.
+  - The apps check the same rule before they offer a delete (`@outlayr/money/added-by`; `takesOthers` on the
+    phone, `ownershipIn` on the web). Change it there and in `memberDelete.ts` together. On the web,
+    pausing or resuming a subscription also takes its next charge, so it follows the same rule there.
+  - Known gaps: a charge whose `occurrencePeriod` is null (a daily one, or one an edit cleared) starts a
+    new series, and the web falls back to a charge's own stamp when the first is outside the window it
+    loaded. A member who edits an entry and deletes it before syncing loses the edit too. A
+    member's unsent edit of an entry from before sharing, which has no stamp, makes it look like their own until it
+    is sent, so the app offers the delete and the server hands the entry back. A change of over 500 rows, or one
+    behind that many, is cut across pushes, and the server judges each push alone: of a category or account delete
+    refused in a later push, the member's own entries and the budgets sent earlier stay deleted, and an unlinked
+    loan payment or a schedule moved on can end up with both its rows. `bringBack` looks at 1,000 parts per table.
 - **A profile opens before its account is confirmed only where it was made.** It is born naming the
   account that made it (`syncAccountSubject`, with sync off), so on that phone it opens without a
   connection for that account. Opening confirms nothing: rows go up once the server has answered

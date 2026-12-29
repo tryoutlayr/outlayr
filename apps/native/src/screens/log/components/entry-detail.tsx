@@ -18,6 +18,7 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { PendingDeleteRow } from "@/data/card-fees-core";
 import { useEntryFacts } from "@/data/entry-facts";
+import { useTakesOthers } from "@/data/entry-ownership";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useMerchantHistory } from "@/data/merchant-history";
 import type { TransactionWithCategory } from "@/data/transactions";
@@ -292,6 +293,7 @@ export function EntryDetail({
     showCents,
 }: EntryDetailProps) {
     const db = useDatabase();
+    const takesOthers = useTakesOthers(db);
     const zone = useLedgerZone(db);
     const t = useTranslation();
     const { language } = useLanguage();
@@ -402,7 +404,7 @@ export function EntryDetail({
 
                 <EntryActions
                     actions={actions}
-                    canDelete={entryCanDelete(actions, isTransfer)}
+                    canDelete={entryCanDelete(actions, isTransfer) && !takesOthers("row", row.id)}
                     onDelete={onDelete}
                     onEdit={onEdit}
                     rowId={row.id}

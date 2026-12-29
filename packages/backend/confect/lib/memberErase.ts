@@ -41,9 +41,9 @@ export function eraseInstant(row: PushRow): number | null {
 /**
  * How a member's refused erase hands each table back. "keeps": phones store `restoredAt`, so every later version has to
  * match the one that brought the row back. "forgets": phones have no `restoredAt`, and serving it past the first read
- * would overwrite an edit still waiting to be sent. Null: never handed back.
+ * would overwrite an edit still waiting to be sent. Null: an erase never takes it, so it is never handed back from one.
  */
-const ERA_ON_PHONES: Record<SyncedTable, "forgets" | "keeps" | null> = {
+export const ERA_ON_PHONES: Record<SyncedTable, "forgets" | "keeps" | null> = {
     accounts: "forgets",
     appMeta: null,
     budgetPlans: "keeps",
@@ -97,8 +97,12 @@ export function storedFromMember<Row extends PushRow>(
     existing: SyncedDoc | null,
     member: ProfileMembersDoc | null
 ): Row {
-    const eras = member?.refusedErase?.eras;
-    if (existing === null || eras === undefined || !("restoredAt" in row) || row.restoredAt == null) {
+    const handed = existing !== null && "handedBack" in existing ? existing.handedBack : undefined;
+    const eras = [
+        ...(member?.refusedErase?.eras ?? []),
+        ...(handed?.find((one) => one.memberId === member?.memberId)?.eras ?? []),
+    ];
+    if (existing === null || member === null || eras.length === 0 || !("restoredAt" in row) || row.restoredAt == null) {
         return row;
     }
     if (eras.includes(row.restoredAt)) {

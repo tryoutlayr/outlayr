@@ -36,6 +36,7 @@ import { parseAmount } from "@/lib/account-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import {
     baseOf,
     blankValues,
@@ -1141,6 +1142,8 @@ export function EntryEditor({
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
+    const deleteBlocked = useEntryOwnership().deletesOthers(doc.localId);
+    const { othersOnly } = useIntlayer("dashboard-ledger").bulk;
     const { bulk, form } = useIntlayer("dashboard-transactions");
     const numberLocale = useNumberLocale();
     const [base] = useState<EntryBase>(() => baseOf(ledger, doc, numberLocale));
@@ -1280,7 +1283,7 @@ export function EntryEditor({
                     <HugeiconsIcon icon={Copy01Icon} size={14} />
                     {form.logAgain}
                 </Button>
-                <Button onClick={onDelete} size="sm" variant="outline">
+                <Button disabled={deleteBlocked} onClick={onDelete} size="sm" variant="outline">
                     <HugeiconsIcon icon={Delete02Icon} size={14} />
                     {bulk.delete}
                 </Button>
@@ -1288,6 +1291,7 @@ export function EntryEditor({
                     {form.total} <span className="text-foreground font-mono tabular-nums">{total}</span>
                 </span>
             </div>
+            {deleteBlocked ? <p className="text-muted-foreground text-app-label pb-4">{othersOnly}</p> : null}
         </>
     );
 }

@@ -7,6 +7,8 @@ import { DialogFrame } from "./dialog";
 
 interface ConfirmDialogProps {
     action: ReactNode;
+    /** The body says why the action is off. */
+    blocked?: boolean;
     actionClassName?: string;
     body: ReactNode;
     bodyClassName?: string;
@@ -44,6 +46,7 @@ export function useConfirmAction(
 
 export function ConfirmDialog({
     action,
+    blocked = false,
     actionClassName,
     body,
     bodyClassName,
@@ -75,7 +78,7 @@ export function ConfirmDialog({
                     <Button
                         aria-busy={busy || undefined}
                         className={actionClassName}
-                        disabled={busy}
+                        disabled={busy || blocked}
                         onClick={act}
                         type="button"
                         variant={tone === "destructive" ? "destructive" : "default"}

@@ -1,7 +1,6 @@
-import { makeFunctionReference } from "convex/server";
-import { asc, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import {
@@ -21,104 +20,14 @@ import {
     transactions,
     transfers,
 } from "@/db/schema";
-import { migratedDatabase } from "@/db/test-database";
-import { asCloudCall } from "@/lib/fake-cloud";
 
-import { expandPage } from "../../../../packages/backend/confect/lib/compactSync";
-import {
-    authenticatedAs,
-    seedAuthUser,
-    seedProUser,
-    syncHarness,
-} from "../../../../packages/backend/confect/test.helpers";
-import type { SeededIdentity } from "../../../../packages/backend/confect/test.helpers";
-import { api } from "../../../../packages/backend/convex/_generated/api";
 import { eraseLedger } from "./erase-core";
-import { restoreStamp, runSync } from "./sync-engine-core";
-import type { PullFn, PushFn } from "./sync-engine-core";
-import { enqueueAllForSync, setSyncEnabled } from "./sync-outbox-core";
+import { ledgerOn, settle, sharedPhones } from "./shared-ledger-phones";
+import type { Phone } from "./shared-ledger-phones";
+import { restoreStamp } from "./sync-engine-core";
+import { enqueueAllForSync } from "./sync-outbox-core";
 
-const HOME = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
-const LOOK = { customColor: null, emoji: "🏠", icon: null, imageColor: null, imageKey: null, name: "Home" };
 const AT = new Date("2026-03-04T10:00:00.000Z");
-
-const TABLES = {
-    accounts,
-    budgetPlans,
-    budgets,
-    categories,
-    installmentAllocations,
-    installmentPlans,
-    installments,
-    mainBudget,
-    outsideMoves,
-    outsidePayments,
-    transactionAttachments,
-    transactionPhotos,
-    transactionSplits,
-    transactions,
-    transfers,
-};
-
-interface Phone {
-    db: Database;
-    /** The next push reaches the server and its answer is lost, so the phone sends the batch again. */
-    loseAnswer: () => void;
-    sync: () => Promise<number>;
-}
-
-let server: ReturnType<typeof syncHarness>;
-
-async function phoneOf(account: SeededIdentity): Promise<Phone> {
-    const db = migratedDatabase();
-    await Effect.runPromise(setSyncEnabled(db, true));
-    const session = authenticatedAs(server, account);
-    let losing = false;
-    const push: PushFn = (args) =>
-        asCloudCall(async () => {
-            const answer = await session.mutation(makeFunctionReference<"mutation">("sync:pushV2"), {
-                ...args,
-                profileId: HOME,
-            });
-            if (losing) {
-                losing = false;
-                throw new Error("offline");
-            }
-            return answer;
-        })();
-    const pull: PullFn = ({ tables, ...args }) =>
-        asCloudCall(async () => {
-            const page = await session.query(api.sync.pullSinceV2, {
-                ...args,
-                ...(tables && { tables: [...tables] }),
-                compact: 2,
-                profileId: HOME,
-            });
-            if (page === null) {
-                return null;
-            }
-            const { cursor, hasMore, rows } = expandPage(page);
-            return { cursor, hasMore, rows: [...rows] };
-        })();
-    return {
-        db,
-        loseAnswer: () => {
-            losing = true;
-        },
-        sync: async () => (await Effect.runPromise(runSync(db, { pull, push }))).pushed,
-    };
-}
-
-/** Whole rows, tombstones included. `restoredAt` orders versions and is not something either person sees. */
-async function ledgerOn({ db }: Phone) {
-    const tables = await Promise.all(
-        Object.entries(TABLES).map(async ([name, table]) => {
-            const rows = await db.select().from(table).orderBy(asc(table.id));
-            return [name, rows.map((row) => ({ ...row, restoredAt: undefined }))] as const;
-        })
-    );
-    return Object.fromEntries(tables);
-}
 
 async function fill(db: Database) {
     const stamp = { updatedAt: AT };
@@ -184,34 +93,10 @@ describe("a member's erase of a shared ledger", () => {
     const erase = (phone: Phone, scope: "everything" | "transactions" = "everything") =>
         Effect.runPromise(eraseLedger(phone.db, scope));
 
-    /** Both phones hold the same rows and stop sending. A deleted expense takes its loan a round later. */
-    async function settled() {
-        let sent = 1;
-        for (let round = 0; sent > 0; round += 1) {
-            expect(round).toBeLessThan(4);
-            sent = (await member.sync()) + (await owner.sync());
-        }
-        await member.sync();
-        const ledger = await ledgerOn(owner);
-        await expect(ledgerOn(member)).resolves.toStrictEqual(ledger);
-        return ledger;
-    }
+    const settled = () => settle(owner, member);
 
     beforeEach(async () => {
-        vi.stubEnv("PROFILE_SHARING", "true");
-        server = syncHarness();
-        const host = await seedProUser(server);
-        owner = await phoneOf(host);
-        await fill(owner.db);
-        await owner.sync();
-        const guest = await seedAuthUser(server);
-        const { code } = await authenticatedAs(server, host).mutation(api.profileSharing.createInvite, {
-            look: LOOK,
-            profileId: HOME,
-        });
-        await authenticatedAs(server, guest).mutation(api.profileSharing.claim, { code });
-        member = await phoneOf(guest);
-        await member.sync();
+        ({ member, owner } = await sharedPhones((phone) => fill(phone.db)));
     });
 
     it.each([[["transactions"]], [["everything"]], [["transactions", "everything"]]] as const)(
@@ -423,17 +308,21 @@ describe("a member's erase of a shared ledger", () => {
     });
 
     it("does not touch a member's own deletes, however many share one instant", async () => {
+        const entry = { amount: 3, date: AT, day: AT, income: false, month: AT, updatedAt: AT };
+        const ids = ["coffee", "tea"];
+        await member.db.insert(transactions).values(ids.map((id) => ({ ...entry, id })));
+        await settled();
         const at = later(0);
         const gone = { deletedAt: at, updatedAt: at };
-        await member.db
-            .update(transactions)
-            .set(gone)
-            .where(inArray(transactions.id, ["food", "rent"]));
+        await member.db.update(transactions).set(gone).where(inArray(transactions.id, ids));
         await member.db.update(transactionSplits).set(gone);
         await member.db.update(budgets).set(gone);
 
         const ledger = await settled();
-        expect(ledger.transactions?.every((row) => row.deletedAt !== null)).toBe(true);
+        expect(ledger.transactions?.filter((row) => row.deletedAt === null)).toMatchObject([
+            { id: "food" },
+            { id: "rent" },
+        ]);
         expect(ledger.transactionSplits).toMatchObject([gone]);
         expect(ledger.budgets).toMatchObject([gone, gone]);
     });

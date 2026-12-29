@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
 
 import type { ActionMenuItem } from "@/components/action-menu";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useTakesOthers } from "@/data/entry-ownership";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { transactionRowActions } from "@/domain/transaction-actions";
@@ -17,6 +19,7 @@ export function useTransactionRowActions(
     onDelete: (id: string) => void
 ): (transaction: TransactionWithCategory, future: boolean) => ActionMenuItem[] {
     const router = useRouter();
+    const takesOthers = useTakesOthers(useDatabase());
     const t = useTranslation();
     const { requestDelete: requestStopRecurring } = useDeferredDelete("recurring");
 
@@ -28,6 +31,7 @@ export function useTransactionRowActions(
                 date,
                 future,
                 now,
+                others: takesOthers("row", transaction.id),
                 recurringType: transaction.recurringType,
             }),
             onDelete: () => onDelete(transaction.id),
