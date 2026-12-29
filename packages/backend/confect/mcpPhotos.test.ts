@@ -273,6 +273,22 @@ describe("an upload link", () => {
     });
 });
 
+test("does not take an erased photo's key for a stored one while its new upload is on the way", async () => {
+    const t = setup();
+    const owner = await seedProUser(t);
+    const { call } = await connect(t, owner.userId);
+    const imageKey = photoKeyFor(owner.userId, "tile.jpg");
+    await t.run((ctx) =>
+        ctx.db.insert("photoSizes", { bytes: 1024, goneBy: Date.now(), key: imageKey, userId: owner.userId })
+    );
+    await authenticatedAs(t, owner).mutation(api.photos.requestUpload, { name: "tile.jpg" });
+
+    const early = await call("update_merchant_artwork", { descriptor: "Cafe", imageKey });
+
+    expect(early.result?.isError).toBeTruthy();
+    await expect(sizes(t)).resolves.toMatchObject([{ bytes: 0, key: imageKey }]);
+});
+
 describe("a photo nothing uses", () => {
     it("is let go of after two days, while one an account shows stays", async () => {
         vi.useFakeTimers();

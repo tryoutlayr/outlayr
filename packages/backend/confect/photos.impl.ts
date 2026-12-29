@@ -121,9 +121,7 @@ export const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* r
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
     const existing = yield* photoSizeOf(key);
-    if (existing) {
-        // An erase let go of the photo that had this name, and this one is new.
-        yield* writer.table(photoSizesTable).patch(existing._id, { goneBy: undefined });
+    if (existing && existing.goneBy === undefined) {
         return;
     }
     const unweighed = yield* reader
@@ -132,6 +130,10 @@ export const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* r
         .take(UNCONFIRMED_UPLOAD_LIMIT);
     if (unweighed.length >= UNCONFIRMED_UPLOAD_LIMIT) {
         return yield* new PhotoUploadsUnconfirmed({ limit: UNCONFIRMED_UPLOAD_LIMIT });
+    }
+    if (existing) {
+        // An erase let go of the photo that had this name. This one is new, and unconfirmed until its bytes arrive.
+        yield* writer.table(photoSizesTable).delete(existing._id);
     }
     yield* writer.table(photoSizesTable).insert({ bytes: 0, key, userId });
 });
