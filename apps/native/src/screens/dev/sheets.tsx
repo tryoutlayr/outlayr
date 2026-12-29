@@ -27,6 +27,7 @@ import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { FirstWeekCard } from "@/screens/log/components/log-first-week";
 import { NewYearCard } from "@/screens/log/components/log-new-year";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
+import { SyncOffAsk, SyncOffProgress } from "@/screens/log/components/log-sync-off";
 import { ProductNewsSignupView } from "@/screens/product-news/signup";
 import { UsageView } from "@/screens/settings/usage";
 
@@ -53,6 +54,7 @@ const SHEETS = [
     "voice-account",
     "first-week",
     "new-year",
+    "sync-off",
     "research-shortcut",
     "research-entry",
     "research-entry-sheet",
@@ -136,6 +138,7 @@ export function DevSheets() {
                     />
                 </ScrollView>
             ) : null}
+            <SyncOffFixture onDone={close} open={sheet === "sync-off"} state={state} />
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
@@ -144,6 +147,18 @@ export function DevSheets() {
             {sheet === "research-automatic-sheet" ? <ResearchFixture kind="automatic" startOpen /> : null}
         </View>
     );
+}
+
+function SyncOffFixture({ onDone, open, state }: { onDone: () => void; open: boolean; state: string | undefined }) {
+    return open ? (
+        <ScrollView contentContainerClassName="pt-safe pb-safe-offset-6 px-5">
+            {state === "syncing" || state === "offline" ? (
+                <SyncOffProgress stage={state} />
+            ) : (
+                <SyncOffAsk busy={false} onKeepOff={onDone} onTurnOn={onDone} />
+            )}
+        </ScrollView>
+    ) : null;
 }
 
 // A server-refused session cannot be staged on a simulator, so this writes the two flags a refused pass leaves.

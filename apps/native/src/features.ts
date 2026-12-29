@@ -514,6 +514,12 @@ export const features = {
         says: ["leave the ledger question", "sign out of the ledger choice"],
         steps: [{ see: "Keep both" }, { scroll: "down" }, { see: "Changes nothing on this phone." }],
     },
+    "log-sync-off": {
+        link: "/dev/sheets?sheet=sync-off",
+        proves: "The Log says that sync is off in Personal, with turning it on and keeping it off as equal choices.",
+        says: ["the sync is off row", "sync off notice in the Log", "turn on sync from the Log"],
+        steps: [{ see: "Sync is off" }, { see: "Turn on sync" }, { press: 'label="Keep it off"' }],
+    },
     "voice-consent": {
         link: "/dev/sheets?sheet=voice-consent",
         proves: "Dictation asks first over a still backdrop, and Not now leaves without recording.",

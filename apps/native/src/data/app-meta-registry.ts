@@ -265,6 +265,13 @@ const BOOKKEEPING = defineMeta({
     syncEnabled: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a batch over the free plan; cleared by the next push that lands.
     syncHeldByLimit: { default: null, schema: SyncLimit, scope: "device" },
+    // By account: the Log's "Sync is off" row was offered, or answered there or with the switch in Settings. Changing
+    // accounts must not clear it, since an answer holds for as long as the app stays on this phone.
+    syncOffNotice: {
+        default: {},
+        schema: Schema.fromJsonString(Schema.Record(Schema.String, Schema.Literals(["offered", "answered"]))),
+        scope: "device",
+    },
     // Set when signing out turned sync off, so the same account turns it back on. The switch in Settings never sets it.
     syncPausedBySignOut: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a pass for a dead session; cleared by the next clean pass.

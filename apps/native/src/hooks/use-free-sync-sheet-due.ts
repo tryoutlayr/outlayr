@@ -1,7 +1,7 @@
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { freeSyncSheetDue, freeSyncWaiting, saidYesToFreeSync } from "@/domain/free-sync";
-import { useProLocked } from "@/hooks/use-pro-locked";
+import { useProConfirmed, useProLocked } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useAuthSession } from "@/lib/auth-session";
 
@@ -25,4 +25,9 @@ export function useFreeSyncWaiting(): boolean {
 export function useFreeSyncSheetDue(): boolean {
     const acknowledged = useMeta(useDatabase(), "freeSyncSheetSeen");
     return freeSyncSheetDue({ ...useFreeSyncProbe(), acknowledged });
+}
+
+/** Sync may be off only because this account never said yes. Until the store answers Pro, it could be a free one. */
+export function useMayAwaitFreeSync(): boolean {
+    return freeSyncWaiting({ ...useFreeSyncProbe(), confirmedFree: !useProConfirmed() });
 }

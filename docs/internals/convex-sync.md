@@ -34,6 +34,11 @@ The account a ledger already adopted is not asked again. Signing out only pauses
 including what was written meanwhile. A switch turned off by hand stays off, and so does a
 ledger another account opened in between, since what they wrote is not the first one's.
 
+A phone can have sync off without anyone having chosen it, and nothing there tells that apart from a
+switch turned off by hand. So the Log asks once per account and phone (`syncOffNotice`), and
+turning sync off records the answer in the same transaction, which is why nobody who chose is asked.
+An account still waiting for the EEA or UK opt-in never had sync on: its own sheet asks instead.
+
 A ledger whose account was deleted is nobody's, like a guest's. `deletedAccounts` in Personal
 notes the ID once the deletion completes, for every profile on the phone, and stays on it.
 Clearing the marker instead would have to happen before the deletion, which can still fail, and

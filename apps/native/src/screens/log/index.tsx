@@ -105,6 +105,7 @@ import { LogReview } from "./components/log-review";
 import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
 import { LogSuggestPrompt } from "./components/log-suggest-prompt";
+import { LogSyncOff } from "./components/log-sync-off";
 import { LogTip } from "./components/log-tip";
 import { LogToolbar } from "./components/log-toolbar";
 import { LogTravelZone } from "./components/log-travel-zone";
@@ -113,6 +114,7 @@ import { ProfileChip } from "./components/profile-chip";
 import { ProfileTitle } from "./components/profile-title";
 import { logEntriesEqual } from "./entries-equal";
 import { filterScopeLabel } from "./labels";
+import { LOG_SCROLL_PROPS } from "./log-scroll";
 import { useEntryAuthors } from "./use-entry-authors";
 
 /** An iPad with room for the read-only detail beside the list. */
@@ -650,6 +652,7 @@ export function Log() {
                     displayCurrency={currency}
                 />
             )}
+            <LogSyncOff db={db} />
             <LogTravelZone db={db} />
             {listFilter === "all" ? (
                 <LogReview
@@ -726,6 +729,7 @@ export function Log() {
     const list = (listHeader: ReactElement, bottomPadding: number) => (
         <SectionList
             {...tabScroll}
+            {...LOG_SCROLL_PROPS}
             ref={listRef}
             className="bg-background"
             style={{ marginBottom: clearance.marginBottom }}
