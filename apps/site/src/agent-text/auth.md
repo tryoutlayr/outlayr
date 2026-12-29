@@ -38,7 +38,7 @@ Request the scopes the assistant needs. The consent screen shows each requested 
 - `ledger:read` reads the account email and the synced ledger, including categories and budget status.
 - `ledger:write` adds expenses and income.
 - `ledger:manage` creates and updates categories, budgets, goals, and merchant rules.
-- `ledger:edit` changes or deletes entries, adds and edits transfers, links payments to installments, uploads photos for merchants and accounts, and creates, edits or archives accounts, including card settings.
+- `ledger:edit` changes or deletes entries, adds and edits transfers, links payments to installments, uploads photos for merchants and accounts, and creates, edits or archives accounts, including card settings and balance checks.
 - `ledger:goals:read` reads savings goals and debt payoff plans.
 
 With no `scope`, the request asks for all five. Budget writes also require `ledger:read`. Goal writes require both read scopes. A connection keeps the scopes it was approved with, including across refreshes. To add a scope, sign in again and approve the new request.
@@ -66,9 +66,10 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `spending_summary`: what they spent and earned in one budgeting month, in their main currency, by category.
 - `spending_trend`: spending and income for each of the last months, oldest first, in their main currency.
 - `net_worth_history`: net worth at the end of each of the last months, and today for the current one, with what they owned and owed.
-- `account_balances`: each account's balance in its own currency and in their main currency, with artwork, credit limit, billing cycle and the version `update_account` takes.
+- `account_balances`: each account's balance in its own currency and in their main currency, with artwork, credit limit, billing cycle and the version `update_account` takes. `checkedAt` is when the person last confirmed the balance, in UTC, and `balanceAtCheck` is what the ledger holds today for that moment. Both are null for an account never checked.
 - `card_statement`: a card's last closed statement by account ID: its period, due date, amount and what is left to pay. Outlayr works it out from the ledger, so it is not bank-confirmed, and purchases made since the close wait for the next one.
 - `create_account` and `update_account`: create asset or liability accounts with an opening balance, rename them, or archive and restore them. Replace `artwork` with a color and/or one icon, emoji, website logo or `imageKey` from an uploaded photo. Cards also accept `creditLimit`, `statementDay` and `paymentDay` (days 1–31). Omit settings to keep them or pass null to clear artwork, the limit or both days.
+- `mark_account_checked`: marks an account as checked when the `balance` the bank shows equals the ledger. Otherwise it saves nothing and returns the `difference`. It never adds an entry or moves money. Needs `ledger:read` and `ledger:edit`.
 - `log_transfer`: move money between two accounts, in one currency or across currencies with an explicit arriving amount.
 - `search_transfers`: lists each movement once with both accounts, amounts, currencies, ledger date, UTC timestamp, fees and installment links. Filter by source, destination, note text, sent amount or date range. Follow `nextCursor` until null, even after an empty page. Only the fees count as expenses, and they already appear in entries.
 - `update_transfer`: edits a movement in place with `transferId`, `expectedVersion` and a `patch`. Pass null to clear `note`, `sourceFee` or `destinationFee`. A `timestamp` needs Z or a UTC offset and must agree with any supplied ledger date. Requires both `ledger:read` and `ledger:edit`.
@@ -97,7 +98,7 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 
 For an exact time on `log_entry`, `update_entry`, `log_transfer` or a `preview_import` row, send `timestamp` with an offset or `Z`, such as `2026-10-10T12:35:00-04:00`. Reads return the UTC instant alongside the ledger `date`. For a new time, any supplied date must match the timestamp in the ledger's time zone. On an edit, repeating the filed date alone preserves the original time. After a successful `log_entry` or `log_transfer`, retry with the same idempotency key, date and timestamp even if the ledger's time zone has changed. For `update_entry`, always use the latest `expectedVersion`.
 
-Reuse an idempotency key when retrying a create. Reuse the same `idempotencyKey` and rows when retrying `import_transactions`. Send the version from the latest read as `expectedVersion` when updating.
+Reuse an idempotency key when retrying a create or `mark_account_checked`. Reuse the same `idempotencyKey` and rows when retrying `import_transactions`. Send the version from the latest read as `expectedVersion` when updating.
 
 Reading is free on every plan. Tools that add, change, or delete need Outlayr Pro, except `remove_merchant_rule`, so people keep control of their rules after Pro ends. On the free plan those tools return an error saying so, with where to upgrade. The read tools see what the person's devices last synced.
 

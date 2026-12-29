@@ -10,6 +10,7 @@ export const listGoals = registeredFunctions.listGoals;
 export const listInstallments = registeredFunctions.listInstallments;
 export const listMerchantRules = registeredFunctions.listMerchantRules;
 export const logTransfer = registeredFunctions.logTransfer;
+export const markAccountChecked = registeredFunctions.markAccountChecked;
 export const removeMerchantRule = registeredFunctions.removeMerchantRule;
 export const searchMerchants = registeredFunctions.searchMerchants;
 export const searchTransfers = registeredFunctions.searchTransfers;

@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { McpUser } from "./mcpLedger";
 import {
     Account,
+    AccountCheck,
     Categories,
     Category,
     CreateAccountInput,
@@ -20,6 +21,7 @@ import {
     ListGoalsInput,
     LoggedTransfer,
     LogTransferInput,
+    MarkAccountCheckedInput,
     MerchantArtworkPage,
     MerchantRule,
     MerchantRules,
@@ -74,6 +76,13 @@ export default GroupSpec.make()
             name: "updateAccount",
             args: () => ({ ...UpdateAccountInput, user: McpUser }),
             returns: () => Account,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "markAccountChecked",
+            args: () => ({ ...MarkAccountCheckedInput, user: McpUser }),
+            returns: () => AccountCheck,
         })
     )
     .addFunction(

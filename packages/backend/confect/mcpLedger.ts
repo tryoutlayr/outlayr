@@ -142,7 +142,9 @@ export const AccountSettings = {
 export const AccountBalance = Schema.Struct({
     ...AccountSettings,
     balance: Schema.Number,
+    balanceAtCheck: Schema.NullOr(Schema.Number),
     balanceInMainCurrency: Schema.Number,
+    checkedAt: Schema.NullOr(Schema.String),
     currency: Schema.String,
     exact: Schema.Boolean,
     id: Schema.String,

@@ -549,6 +549,50 @@ export function accountBalances(
     };
 }
 
+// The card view and the web's balance check add up the same cells in the same order, so a half cent rounds the same
+// way here.
+const legsBalance = (
+    account: Pick<Account, "currency" | "initialBalance">,
+    legs: readonly LegEntry[],
+    rates: RateTable
+) =>
+    accountBalance(
+        account,
+        groupCells(
+            legs,
+            (entry) => `${entry.leg}|${entry.currency}|${utcDateString(entry.date.getTime())}|${entry.income}`
+        ),
+        rates
+    );
+
+/**
+ * What the ledger holds today for the moment each account was last checked, by account ID. It is derived, not stored,
+ * so a row logged after the check with an earlier date moves it.
+ */
+export function balancesAtCheck(
+    books: AccountMoves & {
+        accounts: readonly (Pick<Account, "currency" | "initialBalance" | "localId"> & { checkedAt?: number | null })[];
+    },
+    rates: RateTable,
+    now: number
+) {
+    const checked = books.accounts.flatMap(({ checkedAt, ...account }) =>
+        checkedAt == null ? [] : [{ ...account, checkedAt }]
+    );
+    const ledger = checked.length === 0 ? null : accountLegs(books, checked, now);
+    return new Map(
+        checked.map((account) => {
+            const legs = (ledger?.get(account.localId) ?? [])
+                .filter((entry) => entry.date.getTime() <= account.checkedAt)
+                .sort((a, b) => a.date.getTime() - b.date.getTime());
+            return [
+                account.localId,
+                roundMoney(legsBalance(account, legs, rates).total, decimalsFor(account.currency)),
+            ] as const;
+        })
+    );
+}
+
 type PlanRowOf<Key extends keyof PlanBooks> = PlanBooks[Key][number];
 
 interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "installments"> {
@@ -580,15 +624,7 @@ export function statementSummary(
     );
     const billed = legs.filter((entry) => dayOf(entry.date.getTime()) <= cycle.closedOn);
     const after = legs.filter((entry) => dayOf(entry.date.getTime()) > cycle.closedOn);
-    // The card view adds up the same cells in the same order, so a half cent rounds the same way here.
-    const atClose = accountBalance(
-        account,
-        groupCells(
-            billed,
-            (entry) => `${entry.leg}|${entry.currency}|${utcDateString(entry.date.getTime())}|${entry.income}`
-        ),
-        rates
-    );
+    const atClose = legsBalance(account, billed, rates);
     const flows = after.flatMap((entry) =>
         toCells([entry]).map((cell) => ({
             day: dayOf(entry.date.getTime()),

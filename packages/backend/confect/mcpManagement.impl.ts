@@ -26,6 +26,7 @@ import {
 } from "./lib/mcpManagement";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
+import { markAccountChecked } from "./mcpAccountCheckFunctions";
 import { createAccount, logTransfer, updateAccount } from "./mcpAccountFunctions";
 import { fold, MCP_DEVICE_ID } from "./mcpEntries";
 import { createGoal, listGoals, updateGoal } from "./mcpGoalFunctions";
@@ -468,8 +469,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(createCategory),
     Layer.provide(updateCategory),
     Layer.provide(listCategories),
-    Layer.provide(createAccount),
-    Layer.provide(updateAccount),
+    Layer.provide(Layer.mergeAll(createAccount, updateAccount, markAccountChecked)),
     Layer.provide(Layer.mergeAll(logTransfer, searchTransfers, updateTransfer)),
     Layer.provide(createBudget),
     Layer.provide(updateBudget),
