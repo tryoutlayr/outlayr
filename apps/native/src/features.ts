@@ -320,7 +320,7 @@ export const features = {
     },
     "installment-purchase": {
         link: "/installments/new",
-        proves: "A purchase can be split into payments: pick where, enter the total, review the plan, save it to the log.",
+        proves: "A purchase can be split into payments: pick where, enter the total, review the plan and its purchase date, save it to the log.",
         says: ["buy in installments", "add a Cashea purchase", "pay in cuotas"],
         steps: [
             { see: "Where?" },
@@ -331,6 +331,7 @@ export const features = {
             { press: 'label="0"' },
             { press: 'label="Next"' },
             { see: "Your plan" },
+            { see: "Purchase date" },
             { press: 'label="Category"' },
             { see: "Search categories" },
             { press: 'label="Groceries"' },

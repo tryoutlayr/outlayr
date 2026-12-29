@@ -44,6 +44,7 @@
         "./installment-books": "./src/installment-books.ts",
         "./installment-draft": "./src/installment-draft.ts",
         "./installment-edit": "./src/installment-edit.ts",
+        "./installment-purchase": "./src/installment-purchase.ts",
         "./installment-start": "./src/installment-start.ts",
         "./installment-terms": "./src/installment-terms.ts",
         "./installments": "./src/installments.ts",

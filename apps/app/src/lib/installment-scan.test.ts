@@ -1,8 +1,8 @@
+import { planPurchase } from "@outlayr/money/installment-purchase";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scannedSeed } from "./installment-scan";
 import type { ScannedPlan } from "./installment-scan";
-import { planPurchase } from "./plan-writes";
 
 const row = (sequence: number, dueDate: string, amount: number, paid = false, fee = 0) => ({
     amount,
@@ -25,7 +25,7 @@ function replayed(plan: ScannedPlan) {
     if (seed === null) {
         throw new Error("no seed");
     }
-    const purchase = planPurchase({ ...seed, currency: "USD", each: null, now: new Date(2026, 10, 10) });
+    const purchase = planPurchase({ ...seed, currency: "USD", each: null });
     return { purchase, seed };
 }
 

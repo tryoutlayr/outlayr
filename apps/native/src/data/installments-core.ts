@@ -493,9 +493,7 @@ export const installmentsRepo = {
             const now = yield* DateTime.nowAsDate;
             const upfrontRow = schedule.find((row) => row.sequence === 0);
             const paidOutside =
-                "draft" in input
-                    ? paidBeforeCount(input.draft, schedule, now, zone)
-                    : (input.installmentsPaidOutside ?? 0);
+                "draft" in input ? paidBeforeCount(input.draft, schedule) : (input.installmentsPaidOutside ?? 0);
             const cuotas = schedule.filter((row) => row.sequence > 0).sort((a, b) => a.sequence - b.sequence);
             if (!(Number.isInteger(paidOutside) && paidOutside >= 0 && paidOutside <= cuotas.length)) {
                 return yield* new InstallmentsError({ operation: "create-order", reason: "bad-paid-outside" });

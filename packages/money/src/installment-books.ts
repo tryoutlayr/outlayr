@@ -78,6 +78,51 @@ export function effectiveAllocations(books: AllocationBooks) {
     );
 }
 
+export interface FreePayment {
+    date: number;
+    /** What no allocation has claimed, in the account's currency. */
+    free: number;
+    fromAccountId: string;
+    toAmount: number;
+    transferId: string;
+}
+
+/** Live, untagged transfers into a card between two instants that still have money no plan claimed, newest first. */
+export function freePayments(
+    books: AllocationBooks,
+    accountId: string,
+    { since, until }: { since: number; until: number }
+): FreePayment[] {
+    const account = live(books.accounts).find((row) => row.localId === accountId);
+    if (!account) {
+        return [];
+    }
+    const { freeByTransfer } = effectiveAllocations(books);
+    return live(books.transfers)
+        .flatMap((row): FreePayment[] => {
+            const free = freeByTransfer.get(row.localId) ?? 0;
+            const eligible =
+                (row.installmentPlanId ?? null) === null &&
+                row.toAccountId === account.localId &&
+                row.toCurrency === account.currency &&
+                row.date >= since &&
+                row.date <= until &&
+                free > 0;
+            return eligible
+                ? [
+                      {
+                          date: row.date,
+                          free,
+                          fromAccountId: row.fromAccountId,
+                          toAmount: row.toAmount,
+                          transferId: row.localId,
+                      },
+                  ]
+                : [];
+        })
+        .sort((a, b) => b.date - a.date || a.transferId.localeCompare(b.transferId, "en"));
+}
+
 export interface PlanBooks<Entry extends PlanEntry = PlanEntry> extends AllocationBooks {
     installments: readonly (Stored & { amount: number; dueDate: number; planId: string; sequence: number })[];
     outsidePayments: readonly (Stored & { amount: number; date: number; planId: string })[];
