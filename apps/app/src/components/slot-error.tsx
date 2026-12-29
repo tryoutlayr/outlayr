@@ -9,52 +9,17 @@ import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { sectionOf } from "@/components/dashboard/shell/section";
+import { useSectionTitle } from "@/components/dashboard/shell/section-title";
 import { errorRef } from "@/lib/error-ref";
 
 type Kind = "lost" | "crash";
 type DetailPath = "/budgets" | "/debts" | "/goals" | "/installments";
-type Section =
-    | "accounts"
-    | "budgets"
-    | "debts"
-    | "goals"
-    | "import"
-    | "insights"
-    | "installments"
-    | "recurring"
-    | "rules"
-    | "transactions";
 
 const ACTION_BUTTON = "max-sm:min-h-11 max-sm:w-full";
 const ACTION_GROUP = "flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch";
 
-const SECTION = new Map<string, Section>([
-    ["accounts", "accounts"],
-    ["budgets", "budgets"],
-    ["debts", "debts"],
-    ["goals", "goals"],
-    ["import", "import"],
-    ["insights", "insights"],
-    ["installments", "installments"],
-    ["recurring", "recurring"],
-    ["rules", "rules"],
-    ["transactions", "transactions"],
-]);
-
 const reload = () => window.location.reload();
-
-function useSectionTitle(path: string) {
-    const { account, nav } = useIntlayer("dashboard");
-    const segment = path.split("/")[1] ?? "";
-    if (segment === "settings") {
-        return account.settings;
-    }
-    const key = SECTION.get(segment);
-    if (key === undefined) {
-        return nav.dashboard;
-    }
-    return nav[key];
-}
 
 export function useCanGoBack(): boolean {
     const router = useRouter();
@@ -164,7 +129,7 @@ export function SlotError({
     path: string;
 }) {
     const copy = useIntlayer("dashboard-shell");
-    const title = useSectionTitle(path);
+    const title = useSectionTitle(sectionOf(path));
     const failure = error ?? new Error("Unknown error");
     const heading = kind === "crash" ? copy.crash.title : copy.lost.title;
     const body = kind === "crash" ? copy.crash.body : copy.lost.body;
