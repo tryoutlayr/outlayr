@@ -1,5 +1,5 @@
 import { effectiveAllocations } from "@outlayr/money/installment-books";
-import { DAY_MS, isoDay, wallMidnight, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { DAY_MS, filedOn, wallMidnight, zoneCalendar } from "@outlayr/money/ledger-zone";
 import {
     carriedUsd,
     chargedFees,
@@ -25,7 +25,7 @@ import transfersTable from "./_generated/tables/transfers";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
-import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
+import { filedDay, isoTimestamp, matchesFiledTime, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { seqCounter } from "./lib/syncGuards";
 import { accountRows, positiveAmount } from "./mcpAccountFunctions";
 import { dayInstant, fold, MCP_DEVICE_ID } from "./mcpEntries";
@@ -77,7 +77,7 @@ const transferView = Effect.fn("McpTransfers.transferView")(function* transferVi
         allocations: allocations.map(({ amount, planId }) => ({ amount, planId })),
         amount: row.fromAmount,
         currency: row.fromCurrency,
-        date: isoDay(row.date, offsetAt(row.date)),
+        date: filedDay(row, offsetAt),
         fees: fees.map((fee) => ({
             accountId: fee.accountId,
             amount: fee.amount,
@@ -140,7 +140,7 @@ export const searchTransfers = FunctionImpl.make(spec, "searchTransfers", (args)
             )
             .paginate({ cursor: cursor ?? null, numItems });
         const matches = page.filter((row) => {
-            const day = isoDay(row.date, offsetAt(row.date));
+            const day = filedDay(row, offsetAt);
             return (
                 (from === undefined || day >= from) &&
                 (to === undefined || day <= to) &&
@@ -318,6 +318,7 @@ const writeFees = Effect.fn("McpTransfers.writeFees")(function* writeFees(
     existing: readonly Fee[],
     route: { toAccountId: string },
     feesUsd: ReadonlyMap<string, number | null>,
+    filed: { day: number; month: number },
     { now, offsetAt }: Context,
     firstSeq: number
 ) {
@@ -336,10 +337,9 @@ const writeFees = Effect.fn("McpTransfers.writeFees")(function* writeFees(
         }
         const change = {
             ...columns,
+            ...filed,
             amountUsd,
             date: input.date.getTime(),
-            day: columns.day.getTime(),
-            month: columns.month.getTime(),
             deviceId: MCP_DEVICE_ID,
             seq,
             updatedAt: previous ? Math.max(now, previous.updatedAt + 1) : now,
@@ -407,9 +407,11 @@ export const updateTransfer = FunctionImpl.make(
             if (patch.date?.trim() === "") {
                 return yield* managementError("Use YYYY-MM-DD or omit date to keep the current day.");
             }
-            const date = yield* resolveEntryInstant(patch, now, offsetAt, row.date);
+            const dateChanged = !matchesFiledTime(row, patch, offsetAt);
+            const date = dateChanged ? yield* resolveEntryInstant(patch, now, offsetAt) : row.date;
+            const filed = dateChanged ? filedOn(date, offsetAt) : { day: row.day, month: row.month };
             // Native sync realigns a shared expense's loans to the parent's instant and rate.
-            if (row.splitForId != null && date !== row.date) {
+            if (row.splitForId != null && dateChanged) {
                 return yield* managementError("Change the date or time on the original shared expense.");
             }
             const note = patch.note === undefined ? row.note : (patch.note?.trim() ?? "");
@@ -426,7 +428,7 @@ export const updateTransfer = FunctionImpl.make(
             const feesChanged = patch.sourceFee !== undefined || patch.destinationFee !== undefined;
             const moneyChanged = legs.fromAmount !== row.fromAmount || legs.toAmount !== row.toAmount;
             // A note edit must never refreeze a historical rate or touch a fee's version.
-            if (date === row.date && !routeChanged && !feesChanged && !moneyChanged) {
+            if (!dateChanged && !routeChanged && !feesChanged && !moneyChanged) {
                 if (note === row.note) {
                     return yield* transferView(row, context);
                 }
@@ -439,7 +441,7 @@ export const updateTransfer = FunctionImpl.make(
             yield* requirePlansStayPaid(row, legs, allocations, context);
             const route = swapped ? legs : row;
             const input: TransferInput = { ...legs, date: asDate(date), note };
-            const rewriteFees = routeChanged || feesChanged || date !== row.date;
+            const rewriteFees = routeChanged || feesChanged || dateChanged;
             if (rewriteFees) {
                 input.fees = yield* editFees(fees, route, patch, input);
             }
@@ -450,9 +452,9 @@ export const updateTransfer = FunctionImpl.make(
                 return yield* managementError("No exchange rate is available for this transfer.");
             }
             const columns = legColumns(input, fromUsd, toUsd, { calendar: zoneCalendar(offsetAt), now: asDate(now) });
-            const update = { ...columns, ...change, date, day: columns.day.getTime(), month: columns.month.getTime() };
+            const update = { ...columns, ...change, ...filed, date };
             const nextSeq = rewriteFees
-                ? yield* writeFees(row, input, fees, route, frozen.feesUsd, context, counter.nextSeq + 1)
+                ? yield* writeFees(row, input, fees, route, frozen.feesUsd, filed, context, counter.nextSeq + 1)
                 : counter.nextSeq + 1;
             yield* writer.table(transfersTable).patch(row._id, update);
             yield* counter.advanceTo(nextSeq);

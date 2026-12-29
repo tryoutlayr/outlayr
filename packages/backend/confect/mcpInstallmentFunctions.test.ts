@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import mcpTest from "@convex-dev/mcp/test";
+import { filedOn, fixedOffset } from "@outlayr/money/ledger-zone";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
@@ -79,9 +80,9 @@ const transfer = (
     return {
         deletedAt: null,
         fields: {
+            ...filedOn(date, fixedOffset(-4 * 3_600_000)),
             date,
             dateCreated: 1,
-            day: date,
             exchangeRate: 1,
             exchangeRateType: null,
             fromAccountId: "bank",
@@ -89,7 +90,6 @@ const transfer = (
             fromAmountUsd: amount,
             fromCurrency: "USD",
             installmentPlanId: null,
-            month: date,
             note: "",
             toAccountId: "card",
             toAmount: amount,
@@ -354,6 +354,37 @@ describe("reconciling existing transfers", () => {
         await expect(move("payment", "cash")).resolves.toMatchObject({ error: expect.any(String) });
         await expect(move("astray", "card")).resolves.toMatchObject({ toAccountId: "card" });
         await expect(move("astray", "cash")).resolves.toMatchObject({ error: expect.any(String) });
+    });
+
+    it("keeps a transfer's time and filed day when its date is repeated after the ledger changes zones", async () => {
+        const zone: PushRow = {
+            deletedAt: null,
+            fields: { value: "Europe/Madrid" },
+            localId: "timeZone",
+            table: "appMeta",
+            updatedAt: 1,
+        };
+        const { call, stored } = await connected([
+            zone,
+            transfer("late", 100, { date: Date.parse("2026-11-11T03:00Z") }),
+        ]);
+        const { transfers } = (await call("search_transfers", {
+            from: "2026-11-10",
+            to: "2026-11-10",
+        })) as typeof Transfers.Type;
+        const [read] = transfers;
+        const [before] = (await stored()).transfers;
+        const edited = await call("update_transfer", {
+            expectedVersion: read?.version,
+            patch: { amount: 80, date: read?.date, sourceFee: 2 },
+            transferId: "late",
+        });
+        expect(edited).toMatchObject({ amount: 80, date: "2026-11-10", timestamp: read?.timestamp });
+        const { date, day, month } = before ?? {};
+        await expect(stored()).resolves.toMatchObject({
+            transactions: [{ date, day, month }],
+            transfers: [{ date, day, month }],
+        });
     });
 
     it("keeps a short arrival independent and leaves the split date to the parent expense", async () => {

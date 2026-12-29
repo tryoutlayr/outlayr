@@ -457,7 +457,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
                             TIMESTAMP_HELP,
                             "When `amount`, `currency`, `date` or `timestamp` changes, the USD value and exchange rate are frozen again like a new entry.",
-                            "Transfer legs, card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
+                            "Use update_transfer for transfers and their fees. Card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpEntries.updateEntry, { user, ...args }),

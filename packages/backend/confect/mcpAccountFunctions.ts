@@ -18,12 +18,21 @@ import accountsTable from "./_generated/tables/accounts";
 import transfersTable from "./_generated/tables/transfers";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
-import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
+import {
+    createId,
+    handleErrors,
+    managementError,
+    requirePro,
+    validateArtwork,
+    verifiedImageKey,
+    writeRates,
+} from "./lib/mcpManagement";
 import { filedDay, isoTimestamp, matchesFiledTime, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
 import { fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
-import { zoneOffset } from "./mcpLedger.impl";
+import { accountSettings, zoneOffset } from "./mcpLedger.impl";
+import type { AccountOptions } from "./mcpManagement";
 import spec from "./mcpManagement.spec";
 
 const MAX_NAME_LENGTH = 120;

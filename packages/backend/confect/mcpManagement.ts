@@ -188,7 +188,6 @@ export const Transfer = Schema.Struct({
     fromAccountId: Id,
     installmentPlanId: Schema.NullOr(Id),
     splitForId: Schema.NullOr(Id),
-    timestamp: Schema.String,
     to: Schema.NullOr(Name),
     toAccountId: Id,
 });
