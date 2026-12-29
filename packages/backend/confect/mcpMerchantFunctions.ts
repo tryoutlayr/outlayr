@@ -1,5 +1,6 @@
 import { Cursor } from "@confect/core";
 import { isPickableCurrency } from "@outlayr/money/currency";
+import { merchantNote } from "@outlayr/money/entry-row";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { knowledgeKey, merchantKey } from "@outlayr/money/merchant-key";
 import * as Clock from "effect/Clock";
@@ -184,11 +185,16 @@ export const searchMerchants = FunctionImpl.make(spec, "searchMerchants", ({ cur
             .table(transactionsTable)
             .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null), "desc")
             .paginate({ cursor: cursor === undefined ? null : Cursor.Cursor.make(cursor), numItems });
+        const categories = yield* reader
+            .table(categoriesTable)
+            .index("by_user_and_seq", (q) => q.eq("userId", userId))
+            .collect();
+        const categoryNames = new Map(categories.map((row) => [row.localId, row.name]));
         const words = merchantKey(query).split(" ");
         const merchants = new Map<string, (typeof Merchants.Type)["merchants"][number]>();
         const found = new Map<string, ReturnType<typeof merchantRuleView> | null>();
         for (const row of page) {
-            const note = row.note.trim();
+            const note = merchantNote(row, categoryNames.get(row.categoryId ?? "")).trim();
             if (note === "" || row.date > now) {
                 continue;
             }

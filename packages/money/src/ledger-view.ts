@@ -13,6 +13,7 @@ import { decimalsFor } from "./currency";
 import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
 import { utcDateString } from "./dates";
+import { merchantNote } from "./entry-row";
 import { parseFavourites } from "./favourite-currencies";
 import { planStandings, schedulesOf } from "./installment-books";
 import type { PlanBooks, ScheduleBooks } from "./installment-books";
@@ -299,7 +300,7 @@ export function recentTransactions(
                 id: row.localId,
                 imageKey: row.imageKey,
                 kind: entryKind(row.income),
-                note: row.note,
+                note: merchantNote(row, category?.name),
                 timestamp: new Date(row.date).toISOString(),
                 time: new Date(row.date + (zone?.(row.date) ?? offsetMs)).toISOString().slice(11, 16),
             };
@@ -861,19 +862,23 @@ export function upcomingCharges(
     const { categories, charges, monthlyCost } = scheduleOf(books, currency, rates, clock);
     const { offsetAt } = clock;
     return {
-        charges: charges.map(({ landsOn, row }) => ({
-            amount: row.amount,
-            category: row.categoryId ? (categories.get(row.categoryId)?.name ?? null) : null,
-            currency: row.currency,
-            endsOn: row.recurringEndDate === null ? null : isoDay(row.recurringEndDate, offsetAt(row.recurringEndDate)),
-            kind: entryKind(row.income),
-            nextCharge: wallDay(landsOn),
-            note: row.note,
-            repeats:
-                row.recurringType === RECURRING_TYPE.none
-                    ? null
-                    : { cadence: cadenceOf(row.recurringType), every: row.recurringCoefficient },
-        })),
+        charges: charges.map(({ landsOn, row }) => {
+            const category = row.categoryId ? (categories.get(row.categoryId)?.name ?? null) : null;
+            return {
+                amount: row.amount,
+                category,
+                currency: row.currency,
+                endsOn:
+                    row.recurringEndDate === null ? null : isoDay(row.recurringEndDate, offsetAt(row.recurringEndDate)),
+                kind: entryKind(row.income),
+                nextCharge: wallDay(landsOn),
+                note: merchantNote(row, category),
+                repeats:
+                    row.recurringType === RECURRING_TYPE.none
+                        ? null
+                        : { cadence: cadenceOf(row.recurringType), every: row.recurringCoefficient },
+            };
+        }),
         currency,
         monthlyCost,
     };

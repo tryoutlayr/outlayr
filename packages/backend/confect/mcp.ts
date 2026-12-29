@@ -408,7 +408,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`categoryId` accepts a stable ID from list_categories and takes precedence over the category name.",
                             "`category` is one of the user's category names for that kind, any case. Omitted, Outlayr uses a matching merchant rule or files it where the same note went last time. A wrong or missing category fails and lists the names.",
                             "`merchantId` is an `id` from search_merchants: the entry takes that merchant's name and artwork. To file under a merchant the user already has, pass it instead of `note`; passing both is refused.",
-                            "`note` is the merchant or a short description.",
+                            "`note` is the merchant or a short description. Pass null when there is no merchant: the entry reads back with an empty `note` and a null `merchant.name`, and the app titles it with its category.",
                             "`details` is an optional separate note about this purchase, shown as Note in the app.",
                             "`date` is YYYY-MM-DD in the ledger's time zone. Today or omitted defaults to now, other days to local noon.",
                             TIMESTAMP_HELP,
@@ -475,7 +475,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`categoryId` accepts a stable ID from list_categories; null clears it, and a category of the wrong kind for the entry is refused.",
                             "`accountId` accepts a stable ID from account_balances; null clears it.",
                             "`merchantId` is an `id` from search_merchants: the entry takes that merchant's name and artwork and keeps its category unless you pass `categoryId`. Passing it with `note` is refused.",
-                            "`note` renames the merchant or short description and keeps the artwork; an empty note falls back to the category name.",
+                            "`note` renames the merchant or short description and keeps the artwork. Null or an empty note clears the merchant with its artwork, and the app titles the entry with its category. Omit it to keep the merchant.",
                             "`details` is the separate note about this purchase, shown as Note in the app; null clears it.",
                             "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
                             TIMESTAMP_HELP,
@@ -591,7 +591,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(RecentTransactionsInput)).fields,
                         description:
-                            "The signed-in user's most recent Outlayr entries, newest first: ledger `date`, UTC `timestamp`, amount, currency, category, note, and whether each is an expense or income. `id` and `version` identify the entry for the update and delete tools. Reads what the user's devices last synced; scheduled entries that have not happened yet are in upcoming_charges instead. `limit` defaults to 20, at most 50.",
+                            "The signed-in user's most recent Outlayr entries, newest first: ledger `date`, UTC `timestamp`, amount, currency, category, note (empty when there is no merchant), and whether each is an expense or income. `id` and `version` identify the entry for the update and delete tools. Reads what the user's devices last synced; scheduled entries that have not happened yet are in upcoming_charges instead. `limit` defaults to 20, at most 50.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.recentTransactions, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(RecentTransactions),
@@ -614,7 +614,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(SearchTransactionsInput)).fields,
                         description:
-                            "Search the signed-in user's entries, newest first, with their ledger `date`, UTC `timestamp`, IDs, versions and tags. `query` matches the note, ignoring case. `categoryId` includes that category and its subcategories. `accountId` and `kind` narrow to one account or to expense or income. `tag` narrows to entries carrying that tag name, ignoring case. `from` and `to` are YYYY-MM-DD in the user's time zone and inclusive. `minAmount` and `maxAmount` compare the absolute amount in the entry's own currency. `limit` is 1 to 200, default 50, and counts the rows examined per page, so a page can return fewer entries than that or none. Pass `nextCursor` as `cursor` and follow it until it is null.",
+                            "Search the signed-in user's entries, newest first, with their ledger `date`, UTC `timestamp`, IDs, versions and tags. `query` matches the note, ignoring case; an entry with no merchant returns an empty note and matches its category name. `categoryId` includes that category and its subcategories. `accountId` and `kind` narrow to one account or to expense or income. `tag` narrows to entries carrying that tag name, ignoring case. `from` and `to` are YYYY-MM-DD in the user's time zone and inclusive. `minAmount` and `maxAmount` compare the absolute amount in the entry's own currency. `limit` is 1 to 200, default 50, and counts the rows examined per page, so a page can return fewer entries than that or none. Pass `nextCursor` as `cursor` and follow it until it is null.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.searchTransactions, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(SearchTransactions),
@@ -660,7 +660,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "The user's recurring and future-dated entries, soonest first, as on Outlayr's Upcoming list: the date each next lands, its amount and currency, category, note, cadence and end date. `monthlyCost` is what the recurring expenses cost per month, per currency, converted into the main currency where a rate allows.",
+                            "The user's recurring and future-dated entries, soonest first, as on Outlayr's Upcoming list: the date each next lands, its amount and currency, category, note (empty when there is no merchant), cadence and end date. `monthlyCost` is what the recurring expenses cost per month, per currency, converted into the main currency where a rate allows.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.upcomingCharges, { user }),
                         returns: SchemaToValidator.compileSchema(UpcomingCharges),
                         scope: READ,

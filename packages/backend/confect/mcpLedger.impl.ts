@@ -1,6 +1,7 @@
 import type { Cursor } from "@confect/core";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { isUsdValued } from "@outlayr/money/currency";
+import { merchantNote } from "@outlayr/money/entry-row";
 import { schedulesOf } from "@outlayr/money/installment-books";
 import { COUNTED_WHOLE, purchaseDaysBefore } from "@outlayr/money/installments-by-month";
 import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
@@ -309,6 +310,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
     );
     const linksByEntry = new Map(candidates.map(({ row }, index) => [row.localId, candidateLinks[index] ?? []]));
     const entries = candidates.flatMap(({ date, row }) => {
+        const category = row.categoryId ? (categoryNames.get(row.categoryId) ?? null) : null;
         const links = linksByEntry.get(row.localId) ?? [];
         if (tagId === null && tag !== undefined) {
             return [];
@@ -325,13 +327,13 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
                 account: row.accountId ? (accountNames.get(row.accountId) ?? null) : null,
                 accountId: row.accountId ?? null,
                 amount: row.amount,
-                category: row.categoryId ? (categoryNames.get(row.categoryId) ?? null) : null,
+                category,
                 categoryId: row.categoryId,
                 currency: row.currency,
                 date,
                 id: row.localId,
                 kind: row.income ? ("income" as const) : ("expense" as const),
-                note: row.note,
+                note: merchantNote(row, category),
                 tags: entryTags,
                 timestamp: isoTimestamp(row.date),
                 version: row.seq,
