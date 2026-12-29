@@ -1,4 +1,5 @@
 import { Cursor } from "@confect/core";
+import type { EveryOption } from "@outlayr/money/installment-draft";
 import { EntryKind } from "@outlayr/money/ledger-view";
 import * as Schema from "effect/Schema";
 
@@ -223,6 +224,7 @@ const InstallmentPlan = Schema.Struct({
             Schema.Struct({
                 amount: Schema.Number,
                 dueDate: Schema.String,
+                fee: Schema.Number,
                 id: Id,
                 overdue: Schema.Boolean,
                 paid: Schema.Number,
@@ -235,8 +237,10 @@ const InstallmentPlan = Schema.Struct({
     name: Name,
     paid: Schema.Number,
     purchaseDate: Schema.NullOr(Schema.String),
+    purchaseId: Schema.NullOr(Id),
     remaining: Schema.Number,
     total: Schema.Number,
+    version: Version,
 });
 const InstallmentPlans = Schema.mutable(Schema.Array(InstallmentPlan));
 export const Installments = Schema.Struct({
@@ -267,6 +271,53 @@ export const LinkedInstallmentPayment = Schema.Struct({
     linked: Schema.mutable(Schema.Array(Schema.Struct({ amount: Schema.Number, planId: Id }))),
     paymentId: Id,
     plans: InstallmentPlans,
+});
+
+// Restated so the schema does not load the money module; `satisfies` keeps the two in step.
+const EVERY = [
+    "weekly",
+    "days14",
+    "days15",
+    "firstAndSixteenth",
+    "fifteenthAndLast",
+    "monthly",
+] as const satisfies readonly EveryOption[];
+export const CreateInstallmentPurchaseInput = {
+    accountId: Id,
+    amount: Schema.Number,
+    categoryId: Schema.optional(Id),
+    count: Schema.optional(Schema.Number),
+    currency: Schema.String,
+    date: Schema.optional(Schema.String),
+    every: Schema.optional(Schema.Literals(EVERY)),
+    feeName: Schema.optional(Name),
+    firstDueDate: Schema.optional(Schema.String),
+    idempotencyKey: Schema.String,
+    installments: Schema.optional(
+        Schema.Array(
+            Schema.Struct({ amount: Schema.Number, dueDate: Schema.String, fee: Schema.optional(Schema.Number) })
+        )
+    ),
+    name: Name,
+    paidInstallments: Schema.Number,
+    paymentIds: Schema.optional(Schema.Array(Id)),
+    timestamp: Schema.optional(Schema.String),
+    upfront: Schema.optional(Schema.Number),
+};
+export const CreatedInstallmentPurchase = Schema.Struct({
+    linked: Schema.mutable(Schema.Array(Schema.Struct({ amount: Schema.Number, paymentId: Id }))),
+    paidOutside: Schema.Number,
+    plan: InstallmentPlan,
+    purchase: Schema.Struct({
+        amount: Schema.Number,
+        categoryId: Schema.NullOr(Id),
+        currency: Schema.String,
+        date: Schema.String,
+        id: Id,
+        name: Name,
+        timestamp: Schema.String,
+        version: Version,
+    }),
 });
 
 const GoalKind = Schema.Literals(["savings", "payoff"]);

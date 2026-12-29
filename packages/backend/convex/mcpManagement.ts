@@ -4,6 +4,7 @@ export const createAccount = registeredFunctions.createAccount;
 export const createBudget = registeredFunctions.createBudget;
 export const createCategory = registeredFunctions.createCategory;
 export const createGoal = registeredFunctions.createGoal;
+export const createInstallmentPurchase = registeredFunctions.createInstallmentPurchase;
 export const linkInstallmentPayment = registeredFunctions.linkInstallmentPayment;
 export const listCategories = registeredFunctions.listCategories;
 export const listGoals = registeredFunctions.listGoals;

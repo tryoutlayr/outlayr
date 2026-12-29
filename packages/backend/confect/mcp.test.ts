@@ -1524,6 +1524,7 @@ describe("the MCP server", () => {
         );
         for (const name of [
             "create_account",
+            "create_installment_purchase",
             "delete_entry",
             "link_installment_payment",
             "log_transfer",

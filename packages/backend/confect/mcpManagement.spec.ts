@@ -11,7 +11,9 @@ import {
     CreateBudgetInput,
     CreateCategoryInput,
     CreateGoalInput,
+    CreateInstallmentPurchaseInput,
     CreatedAccount,
+    CreatedInstallmentPurchase,
     Goals,
     Goal,
     Installments,
@@ -125,6 +127,13 @@ export default GroupSpec.make()
             name: "listInstallments",
             args: () => ({ user: McpUser }),
             returns: () => Installments,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "createInstallmentPurchase",
+            args: () => ({ ...CreateInstallmentPurchaseInput, user: McpUser }),
+            returns: () => CreatedInstallmentPurchase,
         })
     )
     .addFunction(
