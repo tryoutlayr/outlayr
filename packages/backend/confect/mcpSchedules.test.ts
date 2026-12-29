@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import mcpTest from "@convex-dev/mcp/test";
+import { ERASED_DATE } from "@outlayr/money/erase";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { chainOf, chargeAt, chargeRow, RETIRED, walk } from "@outlayr/money/schedule";
@@ -369,6 +370,9 @@ describe("correct_posted_charge", () => {
             ["2027-01-28", 800],
         ]);
         await expect(list()).resolves.toHaveLength(1);
+        // Recently Deleted skips rows on this date, so nobody can restore a February charge that never happened.
+        const february = await rowOf(occurrenceId("check", new Date("2027-02-28T16:00:00Z")));
+        expect(february.date).toBe(ERASED_DATE.getTime());
     });
 
     it("answers a retry on an entry from before currencies were stored", async () => {

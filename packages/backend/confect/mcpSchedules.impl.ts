@@ -1,5 +1,6 @@
 import { canonicalUsd } from "@outlayr/money/canonical-usd";
 import { merchantNote } from "@outlayr/money/entry-row";
+import { ERASED_DATE, ERASED_TRANSACTION } from "@outlayr/money/erase";
 import { DAY_MS, filedOn, isoDay, wallDay, wallMidnight, wallNoon } from "@outlayr/money/ledger-zone";
 import { canonicalOccurrence, occurrenceId, readOccurrencePeriod, recurrenceRateType } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
@@ -329,24 +330,18 @@ const ledgerWrites = Effect.fn("McpSchedules.ledgerWrites")(function* ledgerWrit
         yield* patchRow(carrier, { ...RETIRED, ...(carrier.date > now && { deletedAt: now }), ...correction });
         const seed = seedOf(carrier);
         for (const charge of lateCharges(chainOf(seed, offsetAt), clock)) {
-            const {
-                id: localId,
-                imageUri: _file,
-                reminderLeadDays: _lead,
-                ...row
-            } = chargeRow(seed, charge, false, now, offsetAt);
+            const localId = occurrenceId(seed.localId, DateTime.toDate(DateTime.makeUnsafe(charge.at)));
             if (localId !== keep && (yield* rowById(userId, localId)) === null) {
+                // Blank like an erased row, or Recently Deleted would offer back a charge that never happened.
+                const { imageUri: _file, reminderLeadDays: _lead, ...blank } = ERASED_TRANSACTION;
+                const erased = ERASED_DATE.getTime();
                 yield* rows.insert({
-                    ...row,
-                    amountUsd: null,
-                    createdBy: userId,
-                    date: charge.at,
-                    day: row.day.getTime(),
+                    ...blank,
+                    date: erased,
+                    day: erased,
                     deletedAt: now,
-                    exchangeRate: null,
                     localId,
-                    month: row.month.getTime(),
-                    recurringEndDate: null,
+                    month: erased,
                     userId,
                     ...stamp(),
                 });
@@ -424,7 +419,7 @@ const requireUnlinked = Effect.fn("McpSchedules.requireUnlinked")(function* requ
 
 const isSplit = Effect.fn("McpSchedules.isSplit")(function* isSplit(
     userId: string,
-    { date, localId }: Pick<TransactionsDoc, "date" | "localId">
+    { localId }: Pick<TransactionsDoc, "localId">
 ) {
     const reader = yield* DatabaseReader;
     const [splits, transfers] = yield* Effect.all(
@@ -435,9 +430,7 @@ const isSplit = Effect.fn("McpSchedules.isSplit")(function* isSplit(
                 .collect(),
             reader
                 .table(transfersTable)
-                .index("by_user_and_deletedAt_and_date", (q) =>
-                    q.eq("userId", userId).eq("deletedAt", null).eq("date", date)
-                )
+                .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
                 .collect(),
         ],
         { concurrency: "unbounded" }
@@ -683,6 +676,7 @@ const correctPostedCharge = FunctionImpl.make(
             const writes = yield* ledgerWrites(userId, loaded);
             const correction = {
                 amount: edit.amount,
+                onceRecurring: true,
                 ...(edit.dateChanged && { date: edit.date, ...filedOn(edit.date, offsetAt) }),
                 ...(yield* refrozen(row, edit, now, offsetAt)),
                 // A late phone retires its old copy of this row with a later stamp. The new era still beats it.

@@ -34,7 +34,7 @@ already changed. Once a schedule's last entry is logged, an MCP edit or pause al
 - **Writes the next charge under the id the phone would derive for that day, in a new era** (`restoredAt`), so
   the phone's own copy loses however late it arrives.
 - **Deletes the old chain's next three charges, and any others within 35 days, before they exist.** A phone that posts
-  one loses to that tombstone.
+  one loses to that tombstone. They are blank like erased rows, so Recently Deleted does not list them.
 - **Gives the paused seed an id of its own.** Charges from a resume, here or on the web, then never land on one
   of those tombstones.
 
