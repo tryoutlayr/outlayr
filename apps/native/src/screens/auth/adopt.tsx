@@ -42,6 +42,10 @@ const CONFIRM = {
     "start-empty": "auth.adopt.confirm.startEmpty",
 } satisfies Record<DestructiveChoice, TranslationKey>;
 
+// What another account synced is still on it, so only the rest is lost.
+const confirmBody = (choice: DestructiveChoice, question: AdoptionQuestion) =>
+    CONFIRM[question === "both-anothers" && choice === "keep-account" ? "start-empty" : choice];
+
 export function LedgerAdoption() {
     const { choose, failed, question, status } = useLedgerAdoption();
     const db = useDatabase();
@@ -99,7 +103,12 @@ export function LedgerQuestion({
 
     if (confirming) {
         return (
-            <FirstRun body={t(CONFIRM[confirming])} layout="plain" scrolls title={t("auth.adopt.confirm.title")}>
+            <FirstRun
+                body={t(confirmBody(confirming, question))}
+                layout="plain"
+                scrolls
+                title={t("auth.adopt.confirm.title")}
+            >
                 <View className="gap-3 pt-6">
                     <Pressable
                         accessibilityRole="button"
