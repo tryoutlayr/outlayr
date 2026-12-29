@@ -72,7 +72,7 @@ function cuota(
 ): RunwayCuotaDueInput {
     return {
         accountId: overrides.accountId ?? "visa",
-        billed: false,
+        billedIn: null,
         count: 3,
         currency: "USD",
         kind: "cuota",
@@ -423,6 +423,7 @@ describe("runway projection", () => {
                         amount: 100,
                         currency: "USD",
                         dueOn: day(NEW_YORK, 2026, 9, 12),
+                        id: "september",
                         kind: "card",
                         name: "Visa",
                     },
@@ -448,14 +449,15 @@ describe("runway projection", () => {
         ]);
     });
 
-    const visaBill: RunwayDueInput = {
+    const visaBill = {
         accountId: "visa",
         amount: 100,
         currency: "USD",
         dueOn: day(NEW_YORK, 2026, 9, 12),
+        id: "held",
         kind: "card",
         name: "Visa",
-    };
+    } satisfies RunwayDueInput;
     const payment = (overrides: Partial<RunwayTransferInput> = {}): RunwayTransferInput => ({
         date: new Date("2026-09-10T16:00:00Z"),
         fromAccountId: "checking",
@@ -469,20 +471,34 @@ describe("runway projection", () => {
         toCurrency: "USD",
         ...overrides,
     });
-    it("projects both statements a card asks for, and a payment settles the one it is for", () => {
-        const newer = { ...visaBill, amount: 40, dueOn: day(NEW_YORK, 2026, 9, 25) };
-        const rowsOf = (transfers: RunwayTransferInput[]) =>
-            projectRunway(input({ accounts: [CHECKING, VISA], dues: [visaBill, newer], transfers })).months[0]?.rows ??
-            [];
+    describe("with two statements to pay", () => {
+        const newer = { ...visaBill, amount: 40, dueOn: day(NEW_YORK, 2026, 9, 25), id: "newer" };
+        const billsAfter = (transfers: RunwayTransferInput[], dues: RunwayDueInput[] = []) =>
+            projectRunway(input({ accounts: [CHECKING, VISA], dues: [visaBill, newer, ...dues], transfers }))
+                .months[0]?.rows.filter((row) => row.source.kind === "card")
+                .map((row) => [row.id, row.amount]);
 
-        const bills = rowsOf([]).filter((row) => row.source.kind === "card");
-        expect(bills.map((row) => row.amount)).toStrictEqual([-100, -40]);
-        expect(new Set(bills.map((row) => row.id)).size).toBe(2);
-        expect(
-            rowsOf([payment()])
-                .filter((row) => row.source.kind === "card")
-                .map((row) => row.amount)
-        ).toStrictEqual([-40]);
+        it("projects both, and takes a payment off the nearest first, then off the other", () => {
+            expect(billsAfter([])).toStrictEqual([
+                ["card:held", -100],
+                ["card:newer", -40],
+            ]);
+            expect(billsAfter([payment()])).toStrictEqual([["card:newer", -40]]);
+            expect(billsAfter([payment({ toAmount: 140 })])).toStrictEqual([]);
+        });
+
+        it("takes an installment's payment off the statement that bills it", () => {
+            const phone = cuota({
+                amount: 40,
+                billedIn: newer.id,
+                dueOn: day(NEW_YORK, 2026, 9, 11),
+                index: 1,
+                name: "Phone",
+                planId: "phone",
+            });
+            const paid = payment({ plans: [{ amount: 40, planId: "phone" }], toAmount: 40 });
+            expect(billsAfter([paid], [phone])).toStrictEqual([["card:held", -100]]);
+        });
     });
 
     const septemberOf = (overrides: Partial<RunwayInput>) =>
@@ -539,7 +555,7 @@ describe("runway projection", () => {
                 accounts: [CHECKING, VISA],
                 dues: [
                     visaBill,
-                    cuota({ ...plan, billed: true, dueOn: day(NEW_YORK, 2026, 9, 12), index: 1 }),
+                    cuota({ ...plan, billedIn: visaBill.id, dueOn: day(NEW_YORK, 2026, 9, 12), index: 1 }),
                     cuota({ ...plan, dueOn: day(NEW_YORK, 2026, 10, 12), index: 2 }),
                 ],
                 transfers: [payment({ plans: [{ amount: 100, planId: "phone" }] })],

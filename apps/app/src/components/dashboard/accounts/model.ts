@@ -4,6 +4,7 @@ import { toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
 import { restate } from "@outlayr/money/account-overview";
 import { cardStatement, statementCycle, yearMonth } from "@outlayr/money/card-statement";
+import type { CardStatement } from "@outlayr/money/card-statement";
 import { decimalsFor } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
 import { planStandings } from "@outlayr/money/installment-books";
@@ -445,12 +446,12 @@ export function openCycle(statementDay: number, paymentDay: number, today: strin
 export function statementOf(
     ledger: Ledger,
     row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDue">
-) {
+): CardStatement | null {
     if (row.statementDay === null || row.paymentDay === null) {
         return null;
     }
     const { closedOn } = statementCycle(row.statementDay, row.paymentDay, ledger.today, row.statementDue);
-    return cardStatement(
+    const statement = cardStatement(
         row,
         {
             flows: flowsOf(ledger, row.id).filter((flow) => flow.day > closedOn),
@@ -459,6 +460,10 @@ export function statementOf(
         ledger.today,
         plansOn(ledger, row.id)
     );
+    // A held statement gave way to the next one, which adds up from its own close.
+    return statement !== null && statement.cycle.closedOn !== closedOn
+        ? statementOf(ledger, { ...row, statementDue: null })
+        : statement;
 }
 
 export interface CardPayAmounts {

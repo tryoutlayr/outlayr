@@ -30,8 +30,8 @@ export interface CuotaDuePayment extends DuePaymentBase {
     index: number;
     installmentId: string;
     kind: "cuota";
-    /** Already inside a listed card's statement; only a forecast keeps such a row. */
-    billed: boolean;
+    /** The listed card due that already asks for it; only a forecast keeps such a row. */
+    billedIn: string | null;
     overdue: boolean;
     planId: string;
     purchase: PurchaseRow | null;
@@ -98,7 +98,7 @@ export function duePayments(
             dues.push({
                 accountId: plan.accountId,
                 amount: row.remaining,
-                billed: false,
+                billedIn: null,
                 count,
                 currency: plan.currency,
                 date: dueOn,
@@ -116,7 +116,6 @@ export function duePayments(
         }
     }
 
-    const listed = new Set<string>();
     for (const { account, statement } of cards) {
         if (
             toAccountKind(account.kind) !== "liability" ||
@@ -132,11 +131,6 @@ export function duePayments(
         if (dueOn.getTime() < today.getTime() && !keepOverdueCards) {
             continue;
         }
-        // The first keeps the plain id, and a newer statement behind a held one adds its close to stay apart.
-        const id = listed.has(account.id)
-            ? `card:${account.id}:${statement.cycle.closedOn.getTime()}`
-            : `card:${account.id}`;
-        listed.add(account.id);
         dues.push({
             accountId: account.id,
             amount: statement.due,
@@ -144,7 +138,7 @@ export function duePayments(
             currency: account.currency,
             date: dueOn,
             dueOn,
-            id,
+            id: `card:${account.id}:${statement.cycle.closedOn.getTime()}`,
             income: false,
             kind: "card",
             name: account.name,
@@ -178,7 +172,7 @@ export function duePayments(
 /** Drops a cuota a listed card already bills, so one payment is not shown as two. */
 export function withoutBilledCuotas(dues: readonly DuePayment[], zone = DEVICE_ZONE): DuePayment[] {
     const cards = dues.filter((due): due is CardDuePayment => due.kind === "card");
-    return dues.filter((due) => due.kind !== "cuota" || !billedByListedCard(due, cards, zone));
+    return dues.filter((due) => due.kind !== "cuota" || cardBilling(due, cards, zone) === undefined);
 }
 
 /** What the Upcoming list shows: every card and debt, the cuotas it can see, less what a card already bills. */
@@ -215,7 +209,7 @@ export function listedPayments(
     }
     const cards = visible.filter((due): due is CardDuePayment => due.kind === "card");
     return visible.map((due) =>
-        due.kind === "cuota" ? { ...due, billed: billedByListedCard(due, cards, zone) } : due
+        due.kind === "cuota" ? { ...due, billedIn: cardBilling(due, cards, zone)?.id ?? null } : due
     );
 }
 
@@ -243,8 +237,8 @@ export function dueBetween(dues: readonly DuePayment[], from: Date, to: Date): D
         .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
 }
 
-function billedByListedCard(cuota: CuotaDuePayment, cards: readonly CardDuePayment[], zone: LedgerZone): boolean {
-    return cards.some(
+function cardBilling(cuota: CuotaDuePayment, cards: readonly CardDuePayment[], zone: LedgerZone) {
+    return cards.find(
         (card) =>
             card.accountId === cuota.accountId &&
             card.currency === cuota.currency &&

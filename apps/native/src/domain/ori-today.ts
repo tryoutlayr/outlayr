@@ -121,12 +121,12 @@ function shortMath(rows: RunwayRow[], decimals: number) {
     };
 }
 
-function sameDue({ date, source }: RunwayRow, due: DuePayment) {
+function sameDue({ source }: RunwayRow, due: DuePayment) {
     if (due.kind === "cuota") {
         return source.kind === "cuota" && source.planId === due.planId && source.index === due.index;
     }
     if (due.kind === "card") {
-        return source.kind === "card" && source.accountId === due.accountId && date.getTime() === due.dueOn.getTime();
+        return source.kind === "card" && source.dueId === due.id;
     }
     return (source.kind === "loan" || source.kind === "debt") && source.accountId === due.accountId;
 }

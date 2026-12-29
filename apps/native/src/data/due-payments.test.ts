@@ -39,6 +39,8 @@ function planWith(
     };
 }
 
+const VISA_DUE = `card:visa:${day(2026, 12, 5).getTime()}`;
+
 function cardWith(
     overrides: { accountId?: string; closedOn?: Date; due?: number; dueOn?: Date; name?: string } = {}
 ): CardDueInput {
@@ -93,7 +95,7 @@ describe("duePayments", () => {
         const dues = duePayments({ cards: [cardWith()], now: NOW, payoffs: [], plans });
         const listed = listedPayments(dues, NOW);
 
-        expect(listed.map((due) => due.id)).toStrictEqual(["card:visa", "cuota:later"]);
+        expect(listed.map((due) => due.id)).toStrictEqual([VISA_DUE, "cuota:later"]);
     });
 
     it("keeps a billed cuota inside the card when the bank asks for the statement earlier", () => {
@@ -103,7 +105,7 @@ describe("duePayments", () => {
 
         const listed = listedPayments(duePayments({ cards, now, payoffs: [], plans }), now);
 
-        expect(listed.map((due) => [due.id, due.dueOn])).toStrictEqual([["card:visa", day(2026, 12, 12)]]);
+        expect(listed.map((due) => [due.id, due.dueOn])).toStrictEqual([[VISA_DUE, day(2026, 12, 12)]]);
     });
 
     it("keeps an unbilled cuota even when another card is listed", () => {
@@ -128,7 +130,7 @@ describe("duePayments", () => {
         const input = { cards: [cardWith({ dueOn: day(2026, 12, 1) })], now: NOW, payoffs: [], plans: [] };
 
         expect(duePayments(input)).toStrictEqual([]);
-        expect(duePayments(input, undefined, true).map((due) => due.id)).toStrictEqual(["card:visa"]);
+        expect(duePayments(input, undefined, true).map((due) => due.id)).toStrictEqual([VISA_DUE]);
     });
 
     it("marks an unpaid row before today as overdue", () => {
@@ -206,7 +208,7 @@ describe("dueBetween", () => {
         });
 
         expect(dueBetween(dues, day(2026, 12, 15), day(2027, 1, 1)).map((due) => due.id)).toStrictEqual([
-            "card:visa",
+            VISA_DUE,
             "debt:goal-loan",
         ]);
     });
