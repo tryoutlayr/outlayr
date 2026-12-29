@@ -55,7 +55,7 @@ export const markAccountChecked = FunctionImpl.make(spec, "markAccountChecked", 
             .get("by_userId_and_localId", userId, requestId)
             .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
         // Before the comparison: money may have moved since the check this retry repeats.
-        if (request !== null && account.checkedAt !== null) {
+        if (request !== null) {
             yield* claim;
             return view;
         }
