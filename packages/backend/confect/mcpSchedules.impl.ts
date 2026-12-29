@@ -27,6 +27,7 @@ import { DatabaseReader, DatabaseWriter } from "./_generated/services";
 import accountsTable from "./_generated/tables/accounts";
 import appMetaTable from "./_generated/tables/appMeta";
 import categoriesTable from "./_generated/tables/categories";
+import tagsTable from "./_generated/tables/tags";
 import transactionsTable from "./_generated/tables/transactions";
 import transactionSplitsTable from "./_generated/tables/transactionSplits";
 import transfersTable from "./_generated/tables/transfers";
@@ -50,7 +51,14 @@ import { seqCounter } from "./lib/syncGuards";
 import { era } from "./lib/syncOrder";
 import { emitEntriesFiled } from "./lib/webhookEvents";
 import { dayInstant, MCP_DEVICE_ID, REPEAT_TYPE, repeatEvery } from "./mcpEntries";
-import { linkedRowRefusal } from "./mcpEntries.impl";
+import {
+    entryTagNames,
+    entryView,
+    linkedRowRefusal,
+    ownedElsewhere,
+    refrozen,
+    resolveEntryEdit,
+} from "./mcpEntries.impl";
 import { setting, zoneOffset } from "./mcpLedger.impl";
 import type { UpdateScheduleInput } from "./mcpSchedules";
 import spec from "./mcpSchedules.spec";
@@ -156,11 +164,16 @@ function descendsFrom(id: string, { carrier, pause }: Schedule) {
     );
 }
 
-const findSchedule = Effect.fn("McpSchedules.find")(function* findSchedule({ schedules }: Loaded, id: string) {
+function tracedSchedule({ schedules }: Loaded, id: string) {
     const named = schedules.find((schedule) => schedule.id === id || schedule.carrier?.localId === id);
     const heirs = named ? [named] : schedules.filter((schedule) => descendsFrom(id, schedule));
     const [found, rival] = heirs;
-    if (!found || rival) {
+    return found && !rival ? found : null;
+}
+
+const findSchedule = Effect.fn("McpSchedules.find")(function* findSchedule(loaded: Loaded, id: string) {
+    const found = tracedSchedule(loaded, id);
+    if (!found) {
         return yield* managementError("Schedule not found. Read the current ones with list_schedules.");
     }
     return found;
@@ -239,6 +252,8 @@ const rowById = Effect.fn("McpSchedules.rowById")(function* rowById(userId: stri
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
 });
 
+type RowChange = Partial<Omit<TransactionsDoc, "_creationTime" | "_id">>;
+
 /** Everything one action writes, on consecutive sequence numbers. */
 const ledgerWrites = Effect.fn("McpSchedules.ledgerWrites")(function* ledgerWrites(
     userId: string,
@@ -258,10 +273,7 @@ const ledgerWrites = Effect.fn("McpSchedules.ledgerWrites")(function* ledgerWrit
         return stamped;
     };
 
-    const patchRow = Effect.fn("McpSchedules.patchRow")(function* patchRow(
-        row: TransactionsDoc,
-        change: Partial<Omit<TransactionsDoc, "_creationTime" | "_id">>
-    ) {
+    const patchRow = Effect.fn("McpSchedules.patchRow")(function* patchRow(row: TransactionsDoc, change: RowChange) {
         touched.push(row.date, change.date ?? row.date);
         yield* rows.patch(row._id, { ...change, ...stamp(row.updatedAt) });
     });
@@ -311,9 +323,10 @@ const ledgerWrites = Effect.fn("McpSchedules.ledgerWrites")(function* ledgerWrit
      */
     const withdraw = Effect.fn("McpSchedules.withdraw")(function* withdraw(
         carrier: TransactionsDoc,
-        keep: string | null
+        keep: string | null,
+        correction: RowChange = {}
     ) {
-        yield* patchRow(carrier, { ...RETIRED, ...(carrier.date > now && { deletedAt: now }) });
+        yield* patchRow(carrier, { ...RETIRED, ...(carrier.date > now && { deletedAt: now }), ...correction });
         const seed = seedOf(carrier);
         for (const charge of lateCharges(chainOf(seed, offsetAt), clock)) {
             const {
@@ -362,14 +375,17 @@ const ledgerWrites = Effect.fn("McpSchedules.ledgerWrites")(function* ledgerWrit
 });
 
 const LATE_SYNC_DAYS = 35;
+/** A phone catching up posts every charge due from the old row at once, so a monthly one needs more than the next. */
+const LATE_SYNC_CHARGES = 3;
 
-/** The charges a phone that last synced up to a month ago could still post from the old chain. */
+/** The charges a phone that has not synced for a while could still post from the old chain. */
 function lateCharges(chain: Chain, { offsetAt, today }: ScheduleClock) {
     const through = wallDay(new Date(wallNoon(today) + LATE_SYNC_DAYS * DAY_MS));
     const charges: Charge[] = [];
     for (const wallMs of walk(chain)) {
         const charge = chargeAt(wallMs, offsetAt);
-        if (charge.day > through && (charges.at(-1)?.day ?? "") > today) {
+        const reached = charges.at(-LATE_SYNC_CHARGES);
+        if (charge.day > through && reached !== undefined && reached.day > today) {
             break;
         }
         charges.push(charge);
@@ -401,31 +417,35 @@ const requireUnlinked = Effect.fn("McpSchedules.requireUnlinked")(function* requ
             return yield* managementError(refusal);
         }
     }
-    if (!carrier || carrier.date <= now) {
-        return;
+    if (carrier && carrier.date > now && (yield* isSplit(userId, carrier))) {
+        return yield* managementError("The next charge is split. Change this schedule in the Outlayr app.");
     }
+});
+
+const isSplit = Effect.fn("McpSchedules.isSplit")(function* isSplit(
+    userId: string,
+    { date, localId }: Pick<TransactionsDoc, "date" | "localId">
+) {
     const reader = yield* DatabaseReader;
     const [splits, transfers] = yield* Effect.all(
         [
             reader
                 .table(transactionSplitsTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", carrier.localId))
+                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", localId))
                 .collect(),
             reader
                 .table(transfersTable)
                 .index("by_user_and_deletedAt_and_date", (q) =>
-                    q.eq("userId", userId).eq("deletedAt", null).eq("date", carrier.date)
+                    q.eq("userId", userId).eq("deletedAt", null).eq("date", date)
                 )
                 .collect(),
         ],
         { concurrency: "unbounded" }
     );
-    if (
+    return (
         splits.some((split) => split.deletedAt === null) ||
-        transfers.some((transfer) => transfer.splitForId === carrier.localId)
-    ) {
-        return yield* managementError("The next charge is split. Change this schedule in the Outlayr app.");
-    }
+        transfers.some((transfer) => transfer.splitForId === localId)
+    );
 });
 
 const monthDay = (day: string) => Number(day.slice(8));
@@ -596,6 +616,106 @@ const updateSchedule = FunctionImpl.make(
     )
 );
 
+const chargeView = Effect.fn("McpSchedules.chargeView")(function* chargeView(
+    userId: string,
+    row: TransactionsDoc,
+    edit: Effect.Success<ReturnType<typeof resolveEntryEdit>>
+) {
+    const loaded = yield* loadSchedules(userId);
+    const tags = yield* (yield* DatabaseReader)
+        .table(tagsTable)
+        .index("by_user_and_seq", (q) => q.eq("userId", userId))
+        .collect();
+    const schedule = tracedSchedule(loaded, row.localId);
+    return {
+        entry: entryView(row, edit, loaded.clock.offsetAt, row.seq, yield* entryTagNames(userId, row.localId, tags)),
+        schedule: schedule && (yield* viewer(userId))(schedule, loaded.currency),
+    };
+});
+
+const correctPostedCharge = FunctionImpl.make(
+    spec,
+    "correctPostedCharge",
+    Effect.fn("McpSchedules.correctPostedCharge")(
+        function* correctPostedCharge({ amount, date, entryId, expectedVersion, timestamp, user }) {
+            const { userId } = user;
+            yield* requirePro(userId);
+            const row = yield* rowById(userId, entryId);
+            if (row === null) {
+                return yield* managementError("Entry not found.");
+            }
+            const refusal = ownedElsewhere(row) ?? (yield* linkedRowRefusal(userId, row));
+            if (refusal !== null) {
+                return yield* managementError(refusal);
+            }
+            if (!row.onceRecurring && row.recurringType === RECURRING_TYPE.none) {
+                return yield* managementError("This entry doesn't repeat. Use update_entry to change it.");
+            }
+            if (yield* isSplit(userId, row)) {
+                return yield* managementError("This charge is split. Correct it in the Outlayr app.");
+            }
+            const loaded = yield* loadSchedules(userId);
+            const { now, offsetAt, today } = loaded.clock;
+            if (row.date > now) {
+                return yield* managementError(
+                    "This charge has not posted yet. Use update_schedule to change the charges to come."
+                );
+            }
+            const edit = yield* resolveEntryEdit(row, { amount, date, timestamp }, user, now, offsetAt);
+            // A retry asks for what the first call already wrote.
+            if (edit.amount === row.amount && edit.date === row.date && !edit.dateChanged) {
+                return yield* chargeView(userId, row, edit);
+            }
+            if (row.seq !== expectedVersion) {
+                return yield* managementError("Entry changed. Read its current version and try again.");
+            }
+            if (edit.date > now) {
+                return yield* managementError("A posted charge can't be dated in the future. Pass when it cleared.");
+            }
+            const held = loaded.schedules.find(({ carrier }) => carrier?.localId === entryId);
+            if (held && held.standing.due.length > 0) {
+                const days = held.standing.due.map((charge) => charge.day).join(", ");
+                return yield* managementError(
+                    `Not posted yet: ${days}. Opening Outlayr on the phone posts them. Then read this entry again and correct it.`
+                );
+            }
+
+            const writes = yield* ledgerWrites(userId, loaded);
+            const correction = {
+                amount: edit.amount,
+                ...(edit.dateChanged && { date: edit.date, ...filedOn(edit.date, offsetAt) }),
+                ...(yield* refrozen(row, edit, now, offsetAt)),
+                // A late phone retires its old copy of this row with a later stamp. The new era still beats it.
+                restoredAt: Math.max(now, era(row) + 1),
+            };
+            if (held) {
+                const { seed, standing } = held;
+                // The schedule repeats on its carrier's day and amount, so the next charge has to carry it from here.
+                const heir = standing.next && (yield* writes.putCharge(seed, standing.next));
+                if (heir === null) {
+                    const ended = { ...seed, localId: pausedSeedId(entryId) };
+                    yield* writes.putPause(
+                        entryId,
+                        stoppedPause({ fromId: entryId, resumes: null, seed: ended, since: today, toId: null })
+                    );
+                }
+                yield* writes.withdraw(row, heir, correction);
+            } else {
+                yield* writes.patchRow(row, correction);
+            }
+            yield* writes.commit();
+            return yield* chargeView(userId, (yield* rowById(userId, entryId)) ?? row, edit);
+        },
+        handleErrors,
+        Effect.catchTags({
+            InvalidAmount: dieAsConvexError,
+            UnknownCurrency: dieAsConvexError,
+            UnknownName: dieAsConvexError,
+        }),
+        Effect.orDie
+    )
+);
+
 const pauseSchedule = FunctionImpl.make(
     spec,
     "pauseSchedule",
@@ -737,6 +857,7 @@ const stopSchedule = FunctionImpl.make(
 export default GroupImpl.make(spec).pipe(
     Layer.provide(listSchedules),
     Layer.provide(updateSchedule),
+    Layer.provide(correctPostedCharge),
     Layer.provide(pauseSchedule),
     Layer.provide(resumeSchedule),
     Layer.provide(stopSchedule),

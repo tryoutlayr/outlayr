@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 import { internal } from "../convex/_generated/api";
 import { statesLedgerDay } from "./lib/mcpLedgerDay";
 import {
+    CorrectedCharge,
+    CorrectPostedChargeInput,
     ListSchedulesInput,
     PauseScheduleInput,
     ResumeScheduleInput,
@@ -57,6 +59,27 @@ export const scheduleTools = (
                 return ctx.runMutation(internal.mcpSchedules.updateSchedule, { ...args, user });
             },
             returns: SchemaToValidator.compileSchema(ScheduleView),
+            scope: scopes.edit,
+        })
+    ),
+    correct_posted_charge: statesLedgerDay(
+        tool({
+            annotations: { openWorldHint: false },
+            args: SchemaToValidator.compileSchema(Schema.Struct(CorrectPostedChargeInput)).fields,
+            description: [
+                "Corrects one charge a repeating entry already posted: the amount it really was, or when it really cleared. The schedule keeps its planned day and amount, so a check planned for the 28th that cleared on the 1st leaves every later one on the 28th. Requires ledger:read.",
+                "`entryId` and `expectedVersion` come from recent_transactions or search_transactions. If the entry already matches the request, nothing is written, so a retry is safe; otherwise a stale version fails with a message to read it again.",
+                "`amount` is positive, in the entry's currency. `date` is YYYY-MM-DD in the ledger's time zone, today or earlier; repeating the same day keeps the original time.",
+                "For an exact time, pass `timestamp` in ISO 8601 with Z or an offset. If supplied, `date` must match the timestamp's ledger day.",
+                "Only the fields you pass change, and the USD value and exchange rate are frozen again at the corrected date. To change the charges to come, use update_schedule.",
+                "Refused while a later charge is due but not posted: opening Outlayr on the phone posts it. An entry that never repeated belongs to update_entry, and one that is split, has a card fee or an installment plan is corrected in the Outlayr app.",
+                "Returns the `entry` as saved and the `schedule` it belongs to, with the schedule's current `id` and `version`; null when Outlayr can't trace one. The entry no longer carries the schedule after a correction, so update_entry and delete_entry work on it.",
+            ].join(" "),
+            handler: (ctx, args, user) => {
+                requireScopes(user, scopes.read);
+                return ctx.runMutation(internal.mcpSchedules.correctPostedCharge, { ...args, user });
+            },
+            returns: SchemaToValidator.compileSchema(CorrectedCharge),
             scope: scopes.edit,
         })
     ),

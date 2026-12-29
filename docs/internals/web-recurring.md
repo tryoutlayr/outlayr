@@ -33,10 +33,15 @@ already changed. Once a schedule's last entry is logged, an MCP edit or pause al
 
 - **Writes the next charge under the id the phone would derive for that day, in a new era** (`restoredAt`), so
   the phone's own copy loses however late it arrives.
-- **Deletes the old chain's next charge, and any others within 35 days, before they exist.** A phone that posts
+- **Deletes the old chain's next three charges, and any others within 35 days, before they exist.** A phone that posts
   one loses to that tombstone.
 - **Gives the paused seed an id of its own.** Charges from a resume, here or on the web, then never land on one
   of those tombstones.
+
+Correcting a charge already posted (`correct_posted_charge`) moves the schedule to the next charge first, because
+its day and amount are the ones the row holds. The corrected row also gets a new era: a late phone retires its own
+copy of it with a later `updatedAt`, which would bring the old amount and day back. A finished schedule has no next
+charge, so the `recurring` row keeps it, as with a stopped pause, and only MCP lists it from then on.
 
 Two gaps stay open, as they do for web edits. Stopping writes no tombstones, because undoing the stop on a phone
 reuses the same ids. A charge that is still ahead is edited in place, so a phone that stays closed past the
