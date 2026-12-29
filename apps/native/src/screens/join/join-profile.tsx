@@ -5,6 +5,7 @@ import UserMultipleIcon from "@hugeicons-pro/core-stroke-rounded/UserMultipleIco
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { normalizeReferralCode } from "@outlayr/money/contract";
 import { claimStatusKind } from "@outlayr/shared/profile-claim";
+import type { ClaimStatusKind } from "@outlayr/shared/profile-claim";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
@@ -28,8 +29,6 @@ import { joinProfileCommand } from "@/state/joined-profiles-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
-
-type JoinErrorKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own";
 
 type IconGlyph = ComponentProps<typeof HugeiconsIcon>["icon"];
 
@@ -98,7 +97,7 @@ function useLeaveSheet() {
     return () => (router.canGoBack() ? router.back() : router.replace("/"));
 }
 
-function useJoin(onRefusal: (kind: JoinErrorKind) => void) {
+function useJoin(onRefusal: (kind: ClaimStatusKind) => void) {
     return useAtomAction(
         joinProfileCommand,
         {
@@ -151,7 +150,7 @@ function JoinSheet({ code, look, ownerName }: { code: string; look: InviteLook |
     const { accountId } = useAuthSession();
     const leave = useLeaveSheet();
     const [joining, setJoining] = useState(false);
-    const [refusal, setRefusal] = useState<JoinErrorKind | null>(null);
+    const [refusal, setRefusal] = useState<ClaimStatusKind | null>(null);
     const slow = useLongWait(joining);
     const join = useJoin((kind) => {
         setJoining(false);
@@ -238,7 +237,7 @@ function AutoMemberJoin({ code }: { code: string }) {
     const t = useTranslation();
     const db = useDatabase();
     const { accountId } = useAuthSession();
-    const [refusal, setRefusal] = useState<JoinErrorKind | null>(null);
+    const [refusal, setRefusal] = useState<ClaimStatusKind | null>(null);
     const join = useJoin((kind) => setRefusal(kind));
     useWhen(accountId !== null, () => {
         if (accountId !== null) {
@@ -260,7 +259,7 @@ function AutoMemberJoin({ code }: { code: string }) {
 
 function errorCopy(
     t: ReturnType<typeof useTranslation>,
-    kind: JoinErrorKind,
+    kind: ClaimStatusKind,
     name: string | null,
     ownerName: string | null
 ) {
@@ -310,7 +309,7 @@ function JoinErrorScreen({
     look,
     ownerName,
 }: {
-    kind: JoinErrorKind;
+    kind: ClaimStatusKind;
     look: InviteLook | null;
     ownerName: string | null;
 }) {

@@ -14,6 +14,7 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSetting } from "@/contexts/display-settings-context";
+import type { DuePayment } from "@/data/due-payments";
 import { daysLeftInWindow } from "@/domain/budget-math";
 import { formatSentenceDate, monthAbbrevTitle, paymentDay } from "@/domain/dates";
 import type { Dismissal, OriToday, TodayChange, TodayMatter } from "@/domain/ori-today";
@@ -61,6 +62,12 @@ interface Words {
     detail?: string;
 }
 
+export function dueHref(due: DuePayment): Href {
+    return due.kind === "cuota"
+        ? { params: { planId: due.planId }, pathname: "/installments/[planId]" }
+        : { params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" };
+}
+
 /** Where what the matter is about lives in the app. */
 export function matterHref(matter: TodayMatter): Href {
     switch (matter.kind) {
@@ -68,10 +75,7 @@ export function matterHref(matter: TodayMatter): Href {
             return "/runway";
         }
         case "due": {
-            const { due } = matter;
-            return due.kind === "cuota"
-                ? { params: { planId: due.planId }, pathname: "/installments/[planId]" }
-                : { params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" };
+            return dueHref(matter.due);
         }
         case "charge": {
             return { params: { id: matter.charge.bill.id }, pathname: "/transactions/[id]" };

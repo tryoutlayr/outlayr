@@ -20,17 +20,6 @@ export const LOG_FILTER_ORDER: readonly LogMenuFilter[] = [
     "upcoming",
 ];
 
-const LOG_FILTER_LABEL = {
-    all: "all entries",
-    category: "by category",
-    day: "by day",
-    month: "by month",
-    recurring: "recurring",
-    transfers: "transfers",
-    upcoming: "upcoming",
-    week: "by week",
-} satisfies Record<LogMenuFilter, string>;
-
 export function filterPeriodUnit(filter: LogFilter): CursorUnit | null {
     switch (filter) {
         case "day": {
@@ -53,7 +42,6 @@ export function filterHasMenu(filter: LogFilter): boolean {
 }
 
 export interface FilterScopeLabels {
-    categoryName?: string | null;
     cursor: Date;
     zone?: LedgerZone;
     firstWeekday?: number;
@@ -61,21 +49,8 @@ export interface FilterScopeLabels {
 
 export function filterDetail(filter: LogFilter, scope: FilterScopeLabels): string | null {
     const unit = filterPeriodUnit(filter);
-    if (unit) {
-        return cursorLabel(unit, scope.cursor, scope.firstWeekday ?? 1, undefined, scope.zone);
+    if (unit === null) {
+        return null;
     }
-    switch (filter) {
-        case "category": {
-            return scope.categoryName || LOG_FILTER_LABEL.category;
-        }
-        case "recurring": {
-            return LOG_FILTER_LABEL.recurring;
-        }
-        case "upcoming": {
-            return LOG_FILTER_LABEL.upcoming;
-        }
-        default: {
-            return null;
-        }
-    }
+    return cursorLabel(unit, scope.cursor, scope.firstWeekday ?? 1, undefined, scope.zone);
 }
