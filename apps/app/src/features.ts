@@ -93,7 +93,7 @@ export const features = {
         link: "/accounts",
         proves: "Editing a card shows when its last statement is due, and the bank's own date can be set there.",
         says: ["this statement's due date", "the bank moved my due date", "card payment date for one month"],
-        steps: [{ press: 'text="Visa Platinum"' }, { press: 'label="Edit"' }, { see: "This statement due" }],
+        steps: [{ press: 'text="Visa Platinum"' }, { press: 'text="Edit account"' }, { see: "This statement due" }],
     },
     currency: {
         link: "/settings/currency",

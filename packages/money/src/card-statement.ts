@@ -6,6 +6,8 @@ import { roundMoney } from "./round";
 export interface StatementCycle {
     closedOn: string;
     dueOn: string;
+    /** The last day the bank can move `dueOn` to: past it the next statement is due. */
+    latestDueOn: string;
     nextCloseOn: string;
     /** Where the monthly payment day falls. What a statement bills goes by it, wherever the bank moved `dueOn`. */
     scheduledDueOn: string;
@@ -20,28 +22,49 @@ function onDay(year: number, month: number, day: number) {
     return `${first.getUTCFullYear()}-${pad(first.getUTCMonth() + 1)}-${pad(Math.min(day, last))}`;
 }
 
+const dayBefore = (day: string) => wallDay(new Date(wallNoon(day) - DAY_MS));
+
 /** The year and the 0-based month of a "YYYY-MM-DD" day. */
 export const yearMonth = (day: string) => [Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1] as const;
 
+function cycleClosing(statementDay: number, paymentDay: number, year: number, month: number): StatementCycle {
+    const closedOn = onDay(year, month, statementDay);
+    const dueMonth = onDay(year, month, paymentDay) > closedOn ? month : month + 1;
+    const scheduledDueOn = onDay(year, dueMonth, paymentDay);
+    return {
+        closedOn,
+        dueOn: scheduledDueOn,
+        latestDueOn: dayBefore(onDay(year, dueMonth + 1, paymentDay)),
+        nextCloseOn: onDay(year, month + 1, statementDay),
+        scheduledDueOn,
+    };
+}
+
+const MOVED_DUE = /^(?<closedOn>\d{4}-\d{2}-\d{2})\/(?<dueOn>\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/u;
+
+/** The stored form of the day the bank set for one statement: its close, then that day. */
+export const movedDue = (closedOn: string, dueOn: string) => `${closedOn}/${dueOn}`;
+
 /**
- * `exactDueOn` is the day the bank set for one statement. It counts only from that statement's close to the next one,
- * so it needs no reference to the statement and later ones go back to the payment day by themselves.
+ * The last closed statement. `moved` is a `movedDue`: it counts for the statement it names and no other, so later ones
+ * go back to the payment day by themselves. A day past the next close keeps its statement here until then.
  */
 export function statementCycle(
     statementDay: number,
     paymentDay: number,
     today: string,
-    exactDueOn: string | null = null
+    moved: string | null = null
 ): StatementCycle {
     const [year, month] = yearMonth(today);
-    const thisMonth = onDay(year, month, statementDay);
-    const closedOn = thisMonth < today ? thisMonth : onDay(year, month - 1, statementDay);
-    const [closeYear, closeMonth] = yearMonth(closedOn);
-    const nextCloseOn = onDay(closeYear, closeMonth + 1, statementDay);
-    const sameMonth = onDay(closeYear, closeMonth, paymentDay);
-    const scheduledDueOn = sameMonth > closedOn ? sameMonth : onDay(closeYear, closeMonth + 1, paymentDay);
-    const applies = exactDueOn !== null && exactDueOn > closedOn && exactDueOn <= nextCloseOn;
-    return { closedOn, dueOn: applies ? exactDueOn : scheduledDueOn, nextCloseOn, scheduledDueOn };
+    const latestMonth = onDay(year, month, statementDay) < today ? month : month - 1;
+    const latest = cycleClosing(statementDay, paymentDay, year, latestMonth);
+    const { closedOn, dueOn } = moved?.match(MOVED_DUE)?.groups ?? {};
+    if (closedOn === undefined || dueOn === undefined || onDay(...yearMonth(dueOn), Number(dueOn.slice(8))) !== dueOn) {
+        return latest;
+    }
+    const held = closedOn < latest.closedOn && today <= dueOn;
+    const cycle = held ? cycleClosing(statementDay, paymentDay, year, latestMonth - 1) : latest;
+    return cycle.closedOn === closedOn && dueOn > closedOn && dueOn <= cycle.latestDueOn ? { ...cycle, dueOn } : latest;
 }
 
 /** The first day the statement that closed on `closedOn` covers: the day after the close before it. */
@@ -82,7 +105,7 @@ export function cardStatement(
         openedDay: string;
         paymentDay: number | null;
         statementDay: number | null;
-        statementDueOn: string | null;
+        statementDue: string | null;
     },
     { flows, start }: { flows: readonly { day: string; value: number }[]; start: number },
     today: string,
@@ -91,7 +114,7 @@ export function cardStatement(
     if (row.statementDay === null || row.paymentDay === null) {
         return null;
     }
-    const cycle = statementCycle(row.statementDay, row.paymentDay, today, row.statementDueOn);
+    const cycle = statementCycle(row.statementDay, row.paymentDay, today, row.statementDue);
     const decimals = decimalsFor(row.currency);
     let atClose = start;
     let inSince = 0;

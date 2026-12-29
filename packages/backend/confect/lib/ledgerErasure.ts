@@ -92,7 +92,7 @@ const BLANK = {
         paymentDay: null,
         sortOrder: 0,
         statementDay: null,
-        statementDueOn: null,
+        statementDue: null,
     },
     budgetPlans: { amount: null, currency: null },
     budgets: { ...NO_BUDGET, categoryId: null },

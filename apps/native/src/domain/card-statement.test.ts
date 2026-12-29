@@ -35,18 +35,19 @@ describe("a card's statement cycle", () => {
         expect(statementCycle(card, march, home)).toStrictEqual({
             closedOn: new Date("2027-02-28T04:00:00Z"),
             dueOn: new Date("2027-03-30T04:00:00Z"),
+            latestDueOn: new Date("2027-04-29T04:00:00Z"),
             nextCloseOn: new Date("2027-03-31T04:00:00Z"),
             scheduledDueOn: new Date("2027-03-30T04:00:00Z"),
         });
-        const moved = (statementDueOn: string) => statementCycle({ ...card, statementDueOn }, march, home).dueOn;
-        expect(moved("2027-03-31")).toStrictEqual(new Date("2027-03-31T04:00:00Z"));
-        expect(moved("2027-04-01")).toStrictEqual(new Date("2027-03-30T04:00:00Z"));
+        const moved = { ...card, statementDue: "2027-02-28/2027-04-01" };
+        expect(statementCycle(moved, march, home).dueOn).toStrictEqual(new Date("2027-04-01T04:00:00Z"));
     });
 
     it("is due the month after it closes when the payment day comes first", () => {
         expect(statementCycle({ paymentDay: 10, statementDay: 25 }, at(2026, 11, 2))).toStrictEqual({
             closedOn: day(2026, 10, 25),
             dueOn: day(2026, 11, 10),
+            latestDueOn: day(2026, 12, 9),
             nextCloseOn: day(2026, 11, 25),
             scheduledDueOn: day(2026, 11, 10),
         });

@@ -54,7 +54,13 @@ function cardWith(
             statementDay: 5,
         },
         statement: {
-            cycle: { closedOn, dueOn, nextCloseOn: day(2027, 1, 5), scheduledDueOn: day(2026, 12, 15) },
+            cycle: {
+                closedOn,
+                dueOn,
+                latestDueOn: day(2027, 1, 14),
+                nextCloseOn: day(2027, 1, 5),
+                scheduledDueOn: day(2026, 12, 15),
+            },
             due: overrides.due ?? 100,
         },
     };

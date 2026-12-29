@@ -2416,7 +2416,7 @@ describe("two devices against one account", () => {
             paymentDay: 10,
             sortOrder: 2,
             statementDay: 25,
-            statementDueOn: "2026-12-28",
+            statementDue: "2026-12-05/2026-12-28",
             updatedAt: AT(3000),
         });
         await Effect.runPromise(runSync(alpha, server.transport));
@@ -2435,7 +2435,7 @@ describe("two devices against one account", () => {
         expect(row.sortOrder).toBe(2);
         expect(row.checkedAt?.getTime()).toBe(5000);
         expect([row.creditLimit, row.statementDay, row.paymentDay]).toStrictEqual([5000, 25, 10]);
-        expect(row.statementDueOn).toBe("2026-12-28");
+        expect(row.statementDue).toBe("2026-12-05/2026-12-28");
         expect(row.interestRate).toBe(0.185);
         expect(row.maturityDate?.getTime()).toBe(9000);
         expect(row.imageUri).toBeNull();
@@ -2718,12 +2718,12 @@ describe("two devices against one account", () => {
         await Effect.runPromise(Meta.set(db, "syncReread", "accounts"));
 
         await Effect.runPromise(drainOutbox(db, server.pushFn));
-        expect(server.rows.get("accounts visa")?.fields).not.toHaveProperty("statementDueOn");
+        expect(server.rows.get("accounts visa")?.fields).not.toHaveProperty("statementDue");
 
         await Effect.runPromise(Meta.remove(db, ["syncReread"]));
         await db.update(accounts).set({ updatedAt: AT(7000) });
         await Effect.runPromise(drainOutbox(db, server.pushFn));
-        expect(server.rows.get("accounts visa")?.fields).toHaveProperty("statementDueOn", null);
+        expect(server.rows.get("accounts visa")?.fields).toHaveProperty("statementDue", null);
     });
 
     it("does not pull while the gate is shut", async () => {

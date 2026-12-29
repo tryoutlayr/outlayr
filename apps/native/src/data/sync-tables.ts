@@ -113,7 +113,7 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
 export const SYNCED_SPECS = {
     categories: synced(categories, categories.id, { defaults: { customName: false } }),
     accounts: synced(accounts, accounts.id, {
-        addedLater: ["statementDueOn"],
+        addedLater: ["statementDue"],
         defaults: { kind: "asset", loanAutopay: false },
         deviceLocal: ["imageUri"],
     }),

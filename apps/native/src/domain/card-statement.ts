@@ -1,4 +1,5 @@
-import { yearMonth } from "@outlayr/money/card-statement";
+import { statementCycle as dayCycle, yearMonth } from "@outlayr/money/card-statement";
+import type { StatementCycle as DayCycle } from "@outlayr/money/card-statement";
 import { valueCell } from "@outlayr/money/currency-totals";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -11,17 +12,12 @@ import { roundToMinorUnits } from "./money";
 export interface StatementDays {
     paymentDay: number;
     statementDay: number;
-    /** `statementCycle` in `@outlayr/money/card-statement` says when it counts. */
-    statementDueOn?: string | null;
+    /** A `movedDue` from `@outlayr/money/card-statement`. */
+    statementDue?: string | null;
 }
 
-export interface StatementCycle {
-    closedOn: Date;
-    dueOn: Date;
-    nextCloseOn: Date;
-    /** Where the monthly payment day falls. What a statement bills goes by it, wherever the bank moved `dueOn`. */
-    scheduledDueOn: Date;
-}
+/** The shared cycle, each day at its start in the ledger's zone. */
+export type StatementCycle = Record<keyof DayCycle, Date>;
 
 export interface BilledLater {
     accountId: string;
@@ -56,25 +52,19 @@ export function nextStatementCloseOn(statementDay: number, nowMs: number, zone =
 }
 
 export function statementCycle(
-    { paymentDay, statementDay, statementDueOn = null }: StatementDays,
+    { paymentDay, statementDay, statementDue = null }: StatementDays,
     nowMs: number,
     zone = DEVICE_ZONE
 ): StatementCycle {
-    const closedOn = closeOn(statementDay, nowMs, zone);
-    const { year, month } = zonedCalendar(zone).parts(closedOn.getTime());
-    const nextCloseOn = statementCloseAfter(closedOn, statementDay, zone);
-    const sameMonth = onDay(year, month, paymentDay, zone);
-    const scheduledDueOn =
-        sameMonth.getTime() > closedOn.getTime() ? sameMonth : onDay(year, month + 1, paymentDay, zone);
-    const applies =
-        statementDueOn !== null &&
-        statementDueOn > localDayKey(closedOn.getTime(), zone) &&
-        statementDueOn <= localDayKey(nextCloseOn.getTime(), zone);
+    const cycle = dayCycle(statementDay, paymentDay, localDayKey(nowMs, zone), statementDue);
+    const { at } = zonedCalendar(zone);
+    const dateOf = (day: string) => at(...yearMonth(day), Number(day.slice(8)));
     return {
-        closedOn,
-        dueOn: applies ? onDay(...yearMonth(statementDueOn), Number(statementDueOn.slice(8)), zone) : scheduledDueOn,
-        nextCloseOn,
-        scheduledDueOn,
+        closedOn: dateOf(cycle.closedOn),
+        dueOn: dateOf(cycle.dueOn),
+        latestDueOn: dateOf(cycle.latestDueOn),
+        nextCloseOn: dateOf(cycle.nextCloseOn),
+        scheduledDueOn: dateOf(cycle.scheduledDueOn),
     };
 }
 

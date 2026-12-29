@@ -1,7 +1,7 @@
 import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { statementCycle } from "@outlayr/money/card-statement";
+import { movedDue, statementCycle } from "@outlayr/money/card-statement";
 import type { StatementCycle } from "@outlayr/money/card-statement";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { decimalsFor } from "@outlayr/money/currency";
@@ -201,7 +201,7 @@ function StatementDueField({ cycle, onChange }: { cycle: StatementCycle; onChang
     const id = useId();
     const shared = {
         labelledBy: id,
-        max: cycle.nextCloseOn,
+        max: cycle.latestDueOn,
         min: addDays(cycle.closedOn, 1),
         rail: false,
         value: cycle.dueOn,
@@ -232,7 +232,7 @@ function startValues(account: Account | null, type: AccountType, balance: number
         negative: balance < 0 || (balance === 0 && liability),
         paymentDay: account?.paymentDay ?? DEFAULT_PAYMENT,
         statementDay: account?.statementDay ?? DEFAULT_STATEMENT,
-        statementDueOn: account?.statementDueOn ?? null,
+        statementDue: account?.statementDue ?? null,
         type,
     };
 }
@@ -247,12 +247,12 @@ function accountDraft(
         name: string;
         paymentDay: number;
         statementDay: number;
-        statementDueOn: string | null;
+        statementDue: string | null;
     },
     limit: number,
     today: string
 ) {
-    const cycle = statementCycle(value.statementDay, value.paymentDay, today, value.statementDueOn);
+    const cycle = statementCycle(value.statementDay, value.paymentDay, today, value.statementDue);
     return {
         creditLimit: value.liability && limit > 0 ? limit : null,
         currency: value.currency,
@@ -265,7 +265,7 @@ function accountDraft(
         name: value.name.trim(),
         paymentDay: value.liability ? value.paymentDay : null,
         statementDay: value.liability ? value.statementDay : null,
-        statementDueOn: value.liability && cycle.dueOn !== cycle.scheduledDueOn ? cycle.dueOn : null,
+        statementDue: value.liability && cycle.dueOn !== cycle.scheduledDueOn ? value.statementDue : null,
     };
 }
 
@@ -672,14 +672,19 @@ export function AccountForm({
                                         values.statementDay,
                                         values.paymentDay,
                                         ledger.today,
-                                        values.statementDueOn
+                                        values.statementDue
                                     )
                                 }
                             >
                                 {(cycle) => (
                                     <StatementDueField
                                         cycle={cycle}
-                                        onChange={(day) => form.setFieldValue("statementDueOn", day)}
+                                        onChange={(day) =>
+                                            form.setFieldValue(
+                                                "statementDue",
+                                                day === null ? null : movedDue(cycle.closedOn, day)
+                                            )
+                                        }
                                     />
                                 )}
                             </form.Subscribe>

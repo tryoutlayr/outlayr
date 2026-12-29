@@ -107,7 +107,7 @@ const statementOf = (ledger: Ledger) =>
             openedDay: "2026-01-01",
             paymentDay: 20,
             statementDay: 25,
-            statementDueOn: null,
+            statementDue: null,
         },
         { flows: flowsOf(ledger, "amex"), start: -1200 },
         ledger.today,

@@ -1,4 +1,4 @@
-ALTER TABLE `accounts` ADD `statementDueOn` text;--> statement-breakpoint
+ALTER TABLE `accounts` ADD `statementDue` text;--> statement-breakpoint
 INSERT INTO `appMeta` (`key`, `value`)
 SELECT 'syncReread', 'accounts'
 WHERE EXISTS (SELECT 1 FROM `appMeta` WHERE `key` = 'syncCursor')

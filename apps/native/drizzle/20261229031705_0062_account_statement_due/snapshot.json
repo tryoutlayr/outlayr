@@ -400,7 +400,7 @@
     },
     {
       "table": "accounts",
-      "name": "statementDueOn",
+      "name": "statementDue",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

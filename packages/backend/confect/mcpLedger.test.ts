@@ -1033,7 +1033,7 @@ describe("card_statement", () => {
 
     it("gives the due date the bank set for this statement", async () => {
         const t = await seeded({
-            accounts: [card({ statementDueOn: "2026-10-20" })],
+            accounts: [card({ statementDue: "2026-09-25/2026-10-20" })],
             currency: "USD",
             timeZone: "UTC",
         });

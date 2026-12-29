@@ -51,7 +51,7 @@ export interface AccountRow {
     openedDay: string;
     paymentDay: number | null;
     statementDay: number | null;
-    statementDueOn: string | null;
+    statementDue: string | null;
     /** The balance in the main currency. */
     value: number;
 }
@@ -88,7 +88,7 @@ export function accountRows(ledger: Ledger, overview: Overview): AccountRow[] {
                 openedDay: openedOn(ledger, row),
                 paymentDay: row.paymentDay ?? null,
                 statementDay: row.statementDay ?? null,
-                statementDueOn: row.statementDueOn ?? null,
+                statementDue: row.statementDue ?? null,
                 value: shown.balanceInMainCurrency,
             },
         ];
@@ -444,12 +444,12 @@ export function openCycle(statementDay: number, paymentDay: number, today: strin
 
 export function statementOf(
     ledger: Ledger,
-    row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDueOn">
+    row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDue">
 ) {
     if (row.statementDay === null || row.paymentDay === null) {
         return null;
     }
-    const { closedOn } = statementCycle(row.statementDay, row.paymentDay, ledger.today);
+    const { closedOn } = statementCycle(row.statementDay, row.paymentDay, ledger.today, row.statementDue);
     return cardStatement(
         row,
         {
@@ -469,10 +469,7 @@ export interface CardPayAmounts {
 
 export function cardPayAmounts(
     ledger: Ledger,
-    row: Pick<
-        AccountRow,
-        "balance" | "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDueOn"
-    >
+    row: Pick<AccountRow, "balance" | "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDue">
 ): CardPayAmounts {
     return {
         full: roundMoney(Math.max(0, -row.balance), decimalsFor(row.currency)),
@@ -619,7 +616,7 @@ export function accountsCovered(ledger: Ledger) {
             (row) =>
                 row.statementDay == null ||
                 row.paymentDay == null ||
-                reaches(statementCycle(row.statementDay, row.paymentDay, ledger.today).closedOn)
+                reaches(statementCycle(row.statementDay, row.paymentDay, ledger.today, row.statementDue).closedOn)
         ) &&
         ledger.books.installmentPlans.every((plan) => {
             const purchase = bought.get(plan.transactionId);

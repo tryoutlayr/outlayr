@@ -42,7 +42,7 @@ export interface AccountInput {
     name: string;
     paymentDay?: number | null;
     statementDay?: number | null;
-    statementDueOn?: string | null;
+    statementDue?: string | null;
 }
 
 export function getAccountById(db: Database, id: string): Account | null {
@@ -170,7 +170,7 @@ export const accountsRepo = {
                 paymentDay: input.paymentDay ?? null,
                 sortOrder,
                 statementDay: input.statementDay ?? null,
-                statementDueOn: input.statementDueOn ?? null,
+                statementDue: input.statementDue ?? null,
                 updatedAt: now,
             })
         );

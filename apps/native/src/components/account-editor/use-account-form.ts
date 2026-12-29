@@ -2,6 +2,7 @@ import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { isPerson, toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
+import { movedDue } from "@outlayr/money/card-statement";
 import { paymentToFinish } from "@outlayr/money/debt-interest";
 import { isInstallmentAppAccount } from "@outlayr/money/institution-map";
 import { loanDueDate, scheduledLoanBalance } from "@outlayr/money/loan";
@@ -221,12 +222,12 @@ export function useAccountForm(props: AccountEditorProps) {
                 ? lastUsedAccount.id
                 : (startingAssets[0]?.id ?? null);
     }
-    const statementOf = (days: Pick<Account, "paymentDay" | "statementDay" | "statementDueOn">) => {
+    const statementOf = (days: Pick<Account, "paymentDay" | "statementDay" | "statementDue">) => {
         if (days.paymentDay === null || days.statementDay === null) {
             return null;
         }
         const cycle = statementCycle(
-            { paymentDay: days.paymentDay, statementDay: days.statementDay, statementDueOn: days.statementDueOn },
+            { paymentDay: days.paymentDay, statementDay: days.statementDay, statementDue: days.statementDue },
             balanceAt,
             zone
         );
@@ -258,7 +259,7 @@ export function useAccountForm(props: AccountEditorProps) {
             negative: startingBalance < 0 || newLiability,
             paymentDay: loaded?.paymentDay ?? null,
             statementDay: loaded?.statementDay ?? null,
-            statementDueOn: loaded?.statementDueOn ?? null,
+            statementDue: loaded?.statementDue ?? null,
         };
     });
     const form = useForm({
@@ -319,7 +320,7 @@ export function useAccountForm(props: AccountEditorProps) {
                       name: value.name.trim(),
                       paymentDay: value.paymentDay,
                       statementDay: null,
-                      statementDueOn: null,
+                      statementDue: null,
                   }
                 : {
                       creditLimit: card && limit > 0 ? limit : null,
@@ -335,7 +336,7 @@ export function useAccountForm(props: AccountEditorProps) {
                       name: value.name.trim(),
                       paymentDay: card ? value.paymentDay : null,
                       statementDay: card ? value.statementDay : null,
-                      statementDueOn: card && statementOf(value)?.moved ? value.statementDueOn : null,
+                      statementDue: card && statementOf(value)?.moved ? value.statementDue : null,
                   };
             if (mode === "edit" && loaded == null) {
                 return;
@@ -406,7 +407,7 @@ export function useAccountForm(props: AccountEditorProps) {
         limitText,
         paymentDay,
         statementDay,
-        statementDueOn,
+        statementDue,
         interestText,
         maturityDate,
         loanAutopay,
@@ -432,7 +433,7 @@ export function useAccountForm(props: AccountEditorProps) {
         principal: loanPrincipal,
         termMonths: loanTerm ?? 0,
     };
-    const statement = statementOf({ paymentDay, statementDay, statementDueOn });
+    const statement = statementOf({ paymentDay, statementDay, statementDue });
     const loanCanContinue = name.trim() !== "" && paymentDay !== null;
     const loanCanSave =
         name.trim() !== "" &&
@@ -754,10 +755,16 @@ export function useAccountForm(props: AccountEditorProps) {
                                     label: t("accounts.field.thisStatementDue"),
                                     moved: statement.moved,
                                     onChange: (date) =>
-                                        form.setFieldValue("statementDueOn", localDayKey(date.getTime(), zone)),
-                                    onClear: () => form.setFieldValue("statementDueOn", null),
+                                        form.setFieldValue(
+                                            "statementDue",
+                                            movedDue(
+                                                localDayKey(statement.closedOn.getTime(), zone),
+                                                localDayKey(date.getTime(), zone)
+                                            )
+                                        ),
+                                    onClear: () => form.setFieldValue("statementDue", null),
                                     range: {
-                                        end: statement.nextCloseOn,
+                                        end: statement.latestDueOn,
                                         start: tomorrowLocal(statement.closedOn.getTime(), zone),
                                     },
                                 },

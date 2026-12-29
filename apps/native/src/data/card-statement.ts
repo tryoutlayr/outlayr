@@ -17,7 +17,7 @@ export interface CardStatement {
 export function cardStatement(
     account: Pick<
         Account,
-        "currency" | "id" | "initialBalance" | "initialBalanceDate" | "paymentDay" | "statementDay" | "statementDueOn"
+        "currency" | "id" | "initialBalance" | "initialBalanceDate" | "paymentDay" | "statementDay" | "statementDue"
     >,
     cells: readonly PlottedCell[],
     rates: RateTable,
@@ -25,11 +25,11 @@ export function cardStatement(
     nowMs: number,
     zone = DEVICE_ZONE
 ): CardStatement | null {
-    const { paymentDay, statementDay, statementDueOn } = account;
+    const { paymentDay, statementDay, statementDue } = account;
     if (paymentDay === null || statementDay === null) {
         return null;
     }
-    const cycle = statementCycle({ paymentDay, statementDay, statementDueOn }, nowMs, zone);
+    const cycle = statementCycle({ paymentDay, statementDay, statementDue }, nowMs, zone);
     if (localDayKey(account.initialBalanceDate.getTime(), zone) > localDayKey(cycle.closedOn.getTime(), zone)) {
         return { cycle, due: null };
     }
