@@ -26,14 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen(val back: Screen?) { Today(null), Amount(Today), Category(Amount) }
+enum class Screen { Today, Amount, Category }
 data class Fixture(val snapshot: Snapshot, val screen: Screen, val entry: AmountEntry)
 
 class MainActivity : ComponentActivity() {
@@ -75,35 +74,31 @@ private fun WatchApp(link: PhoneLink, snapshot: Snapshot, pending: List<Write>, 
   var saving by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   val view = LocalView.current
-  val back = screen.back
-  BackHandler(back != null) { back?.let { screen = it } }
-  // Before Wear OS 6 the system's own swipe finishes the activity, so the keypad would lose its amount.
-  SwipeToDismissBox({ back?.let { screen = it } }, backgroundKey = back ?: "none", contentKey = screen,
-    userSwipeEnabled = back != null) { isBackground ->
-    when (if (isBackground) back else screen) {
-      null -> Unit
-      Screen.Today -> TodayScreen(snapshot, pending) {
-        money = snapshot.money
-        entry = AmountEntry()
-        draft = UUID.randomUUID().toString()
-        screen = Screen.Amount
-      }
-      Screen.Amount -> AmountScreen(entry, money, { entry = it }) { screen = Screen.Category }
-      Screen.Category -> {
-        val amount = entry.units(money).toDouble() / money.scale
-        CategoryScreen(snapshot, pending, money.format(amount)) { category ->
-          if (!saving) {
-            saving = true
-            scope.launch {
-              val saved = withContext(Dispatchers.IO) { link.log(Write(draft, category, amount)) }
-              if (saved) {
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                screen = Screen.Today
-              } else {
-                Toast.makeText(view.context, R.string.save_failed, Toast.LENGTH_SHORT).show()
-              }
-              saving = false
+  BackHandler(screen != Screen.Today) {
+    screen = if (screen == Screen.Category) Screen.Amount else Screen.Today
+  }
+  when (screen) {
+    Screen.Today -> TodayScreen(snapshot, pending) {
+      money = snapshot.money
+      entry = AmountEntry()
+      draft = UUID.randomUUID().toString()
+      screen = Screen.Amount
+    }
+    Screen.Amount -> AmountScreen(entry, money, { entry = it }) { screen = Screen.Category }
+    Screen.Category -> {
+      val amount = entry.units(money).toDouble() / money.scale
+      CategoryScreen(snapshot, pending, money.format(amount)) { category ->
+        if (!saving) {
+          saving = true
+          scope.launch {
+            val saved = withContext(Dispatchers.IO) { link.log(Write(draft, category, amount)) }
+            if (saved) {
+              view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+              screen = Screen.Today
+            } else {
+              Toast.makeText(view.context, R.string.save_failed, Toast.LENGTH_SHORT).show()
             }
+            saving = false
           }
         }
       }

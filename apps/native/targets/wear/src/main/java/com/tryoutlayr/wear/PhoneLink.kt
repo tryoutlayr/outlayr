@@ -85,10 +85,11 @@ class PhoneLink private constructor(private val context: Context, sample: Snapsh
 
   @Synchronized
   fun log(write: Write): Boolean {
-    if (ledger.value.pending.any { it.id == write.id }) return true
-    val pending = listOf(write) + ledger.value.pending
+    val current = ledger.value
+    if (current.pending.any { it.id == write.id } || current.snapshot?.applied?.contains(write.id) == true) return true
+    val pending = listOf(write) + current.pending
     if (prefs != null && !prefs.edit().putString(PENDING, encode(pending)).commit()) return false
-    ledger.value = ledger.value.copy(pending = pending)
+    ledger.value = current.copy(pending = pending)
     if (prefs != null) send(write)
     return true
   }
