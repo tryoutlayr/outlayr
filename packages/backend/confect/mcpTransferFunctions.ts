@@ -269,6 +269,7 @@ const requirePlansStayPaid = Effect.fn("McpTransfers.requirePlansStayPaid")(func
         }).paidByPlan;
     const paidAfter = paidByPlan({ ...row, ...legs });
     const underpaid = [...paidByPlan(row)].some(([planId, paid]) => (paidAfter.get(planId) ?? 0) < paid);
+    // A payment recorded for one plan stores no share, so correcting its amount corrects what the plan was paid.
     const unlinked =
         legs.toAccountId !== row.toAccountId &&
         installmentPlans.some(
