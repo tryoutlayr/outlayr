@@ -713,6 +713,14 @@ const pro = {
             pt: "Gerenciado lá",
             "pt-PT": "Gerido aí",
         }),
+        "pro.status.formerlyPro": t({
+            en: "Used to be called Pro",
+            de: "Hieß früher Pro",
+            es: "Antes se llamaba Pro",
+            fr: "S’appelait Pro avant",
+            pt: "Antes se chamava Pro",
+            "pt-PT": "Antes chamava-se Pro",
+        }),
         "pro.status.offer.see": t({
             en: "See",
             de: "Ansehen",

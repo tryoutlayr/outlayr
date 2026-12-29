@@ -6,6 +6,7 @@ import type { Store } from "react-native-purchases";
 import { Text } from "@/components/text";
 import { useNow } from "@/data/use-now";
 import { formatTargetDate } from "@/domain/dates";
+import { boughtAsPro } from "@/domain/pro-status";
 import type { ProStatus } from "@/domain/pro-status";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -130,6 +131,17 @@ function ValueText({ color, text }: { color?: string; text: string }) {
     );
 }
 
+function ValueNote({ text }: { text: string }) {
+    return (
+        <Text
+            className="text-[11.5px] leading-[16px]"
+            style={{ color: PAYWALL.faint, marginTop: 2, textAlign: "right" }}
+        >
+            {text}
+        </Text>
+    );
+}
+
 function LedgerRow({ below, children, label }: { below?: ReactNode; children: ReactNode; label: string }) {
     return (
         <View
@@ -209,9 +221,18 @@ function OfferRow({ flow }: { flow: PaywallFlow }) {
     );
 }
 
+/** Whoever bought this as Pro may have no US or Canadian bank, so bank sync goes last. */
+function includedRowsOf(flow: PaywallFlow) {
+    if (!flow.banking) {
+        return PRO_ROWS;
+    }
+    const [bank, ...others] = BANKING_ROWS;
+    return boughtAsPro(flow.held, flow.since) ? [...others, bank] : BANKING_ROWS;
+}
+
 function Included({ flow, language }: { flow: PaywallFlow; language: Language }) {
     const t = useTranslation();
-    const rows = flow.banking ? BANKING_ROWS : PRO_ROWS;
+    const rows = includedRowsOf(flow);
     const paused = !flow.isMirrored;
     const { status } = flow;
     const heading =
@@ -294,6 +315,7 @@ export function ProStatusBody({ flow }: { flow: PaywallFlow }) {
                     {plan === null ? null : (
                         <LedgerRow key="plan" label={t("pro.status.row.plan")}>
                             <ValueText text={planLabelOf(plan, flow.banking, t)} />
+                            {boughtAsPro(plan, since) ? <ValueNote text={t("pro.status.formerlyPro")} /> : null}
                         </LedgerRow>
                     )}
                     {since === null ? null : (
@@ -304,17 +326,8 @@ export function ProStatusBody({ flow }: { flow: PaywallFlow }) {
                     {nextCharge}
                     {storeLabel === null ? null : (
                         <LedgerRow key="store" label={t("pro.status.row.store")}>
-                            <View style={{ alignItems: "flex-end" }}>
-                                <ValueText text={storeLabel} />
-                                {flow.store === DEVICE_STORE ? null : (
-                                    <Text
-                                        className="text-[11.5px] leading-[16px]"
-                                        style={{ color: PAYWALL.faint, marginTop: 2, textAlign: "right" }}
-                                    >
-                                        {t("pro.status.managedThere")}
-                                    </Text>
-                                )}
-                            </View>
+                            <ValueText text={storeLabel} />
+                            {flow.store === DEVICE_STORE ? null : <ValueNote text={t("pro.status.managedThere")} />}
                         </LedgerRow>
                     )}
                 </View>

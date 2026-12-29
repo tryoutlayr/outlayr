@@ -1283,6 +1283,12 @@ export const features = {
             { see: "Manage subscription" },
         ],
     },
+    "pro-status-renamed": {
+        link: "/dev/sheets?sheet=pro&state=renamed",
+        proves: "Someone who bought Pro before it became Pro + Banking reads the plan's old name, with bank sync listed last.",
+        says: ["why does my plan say Pro + Banking", "I never bought banking", "my plan changed name"],
+        steps: [{ see: "Pro + Banking monthly" }, { see: "Used to be called Pro" }, { see: "Keep Pro" }],
+    },
     "pro-status-unconfirmed": {
         link: "/dev/sheets?sheet=pro&state=unconfirmed",
         proves: "A purchase the account hasn't confirmed shows paused features and a retry.",
