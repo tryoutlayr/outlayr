@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
 
@@ -15,6 +16,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { archivedAccount, deletedAccount } from "@/lib/account-writes";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
@@ -104,11 +106,19 @@ export function DeleteDialog({
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter();
     const { flows } = useIntlayer("dashboard-accounts");
+    const { bulk } = useIntlayer("dashboard-ledger");
+    const { takesOthers } = useEntryOwnership();
     const { money } = useDisplayFormat();
     const navigate = useNavigate();
     const known = accountFacts(ledger, account.localId);
     const facts = known ?? sampleFacts(heldBalance(ledger, account.localId));
+    // Read only while the question is up: it builds the whole delete.
+    const blocked = open && takesOthers(deletedAccount(ledger.books, account, 0));
     const nothing = facts.transactions + facts.adjustments + facts.transfers + facts.plans === 0;
+    let body: ReactNode = nothing ? flows.deleteEmptyBody : flows.deleteBody;
+    if (blocked) {
+        body = bulk.holdsOthers;
+    }
     const remove = () => {
         const rows = deletedAccount(committer.current().books, account, Date.now());
         onClose();
@@ -128,9 +138,7 @@ export function DeleteDialog({
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{flows.deleteTitle({ name: account.name })}</AlertDialogTitle>
-                    <AlertDialogDescription className="text-wrap">
-                        {nothing ? flows.deleteEmptyBody : flows.deleteBody}
-                    </AlertDialogDescription>
+                    <AlertDialogDescription className="text-wrap">{body}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <Skeleton loading={known === null}>
                     <div>
@@ -151,7 +159,7 @@ export function DeleteDialog({
                 </Skeleton>
                 <AlertDialogFooter className="grid grid-cols-2 gap-2">
                     <AlertDialogCancel variant="secondary">{flows.cancel}</AlertDialogCancel>
-                    <AlertDialogAction disabled={known === null} onClick={remove} variant="destructive">
+                    <AlertDialogAction disabled={known === null || blocked} onClick={remove} variant="destructive">
                         {flows.deleteAccount}
                     </AlertDialogAction>
                 </AlertDialogFooter>

@@ -22,6 +22,7 @@ const charge = (name: string, amount: number, date: Date): TodayCharge => ({
     first: true,
     name,
     bill: {
+        canEnd: true,
         date,
         feeUpdatedAt: null,
         id: name,

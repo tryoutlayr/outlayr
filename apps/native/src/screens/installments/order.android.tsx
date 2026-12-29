@@ -56,8 +56,17 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
     const account = useAccounts(db).find((row) => row.id === plan.accountId);
     const money = (value: number) => formatAmount(value, plan.currency, showCents, language);
     const planLine = orderPlanPhrase(t, standing.rows, zone);
-    const { cuotaSheetRef, deleteEverything, deletePending, edit, editing, editPurchase, pay, setEditing } =
-        useOrderActions(entry, leave);
+    const {
+        canDeleteEverything,
+        cuotaSheetRef,
+        deleteEverything,
+        deletePending,
+        edit,
+        editing,
+        editPurchase,
+        pay,
+        setEditing,
+    } = useOrderActions(entry, leave);
     const feeSuggestion = lateFeeSuggestion(standing);
 
     return (
@@ -77,9 +86,11 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
                             {t("installments.deletePending")}
                         </Stack.Toolbar.MenuAction>
                     )}
-                    <Stack.Toolbar.MenuAction destructive onPress={deleteEverything}>
-                        {t("installments.deleteEverything")}
-                    </Stack.Toolbar.MenuAction>
+                    {canDeleteEverything ? (
+                        <Stack.Toolbar.MenuAction destructive onPress={deleteEverything}>
+                            {t("installments.deleteEverything")}
+                        </Stack.Toolbar.MenuAction>
+                    ) : null}
                 </Stack.Toolbar.Menu>
             </Stack.Toolbar>
             <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24, paddingHorizontal: 16 }}>

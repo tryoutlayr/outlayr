@@ -80,6 +80,8 @@ export interface TransferEditorDraft {
 }
 
 type TransferEditorProps = {
+    /** Someone else added it, so Delete stays off and the form says who can. */
+    deleteBlocked?: boolean;
     draftRef?: RefObject<(() => TransferEditorDraft) | null>;
     onDelete?: () => void;
     onDirtyChange?: (dirty: boolean) => void;
@@ -124,6 +126,11 @@ interface TransferGapProps {
     gap: ReturnType<typeof blockPrompt> | ReturnType<typeof gapPrompt>;
     onResolve: (resolve: () => void, hidesArrival: boolean) => () => void;
     resting: boolean;
+}
+
+function DeleteNote({ blocked = false }: { blocked?: boolean }) {
+    const t = useTranslation();
+    return blocked ? <Text className="text-muted text-subtitle">{t("log.delete.others")}</Text> : null;
 }
 
 function TransferGap({ blocked, gap, onResolve, resting }: TransferGapProps) {
@@ -232,6 +239,7 @@ function feeSides(draft: ReturnType<typeof useTransferDraft>, language: Language
 }
 
 export default function TransferEditor({
+    deleteBlocked,
     draftRef,
     onDelete,
     onDirtyChange,
@@ -791,6 +799,7 @@ export default function TransferEditor({
         >
             {/* First, so an Android edit sheet's own header (`cta.android.tsx`) lands above the scroller. */}
             <TransactionFormCta
+                deleteBlocked={deleteBlocked}
                 deleteLabel={t("transfers.delete.row")}
                 deleteTint={colors.danger}
                 onDelete={onDelete}
@@ -866,6 +875,8 @@ export default function TransferEditor({
                             }),
                         }}
                     />
+
+                    <DeleteNote blocked={deleteBlocked} />
 
                     <TransferGap blocked={draft.block !== null} gap={gap} onResolve={resolveGap} resting={resting} />
 

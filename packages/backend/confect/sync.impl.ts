@@ -59,6 +59,8 @@ import {
 import type { Erasure } from "./lib/ledgerErasure";
 import { exchangeRatesFor } from "./lib/ledgerRates";
 import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
+import { authorOfNew, handedTo, memberDeletes } from "./lib/memberDelete";
+import type { HandedBackChange } from "./lib/memberDelete";
 import {
     eraseInstant,
     isErasedAt,
@@ -126,13 +128,13 @@ const moneyTables = new Set<string>(MONEY_TABLES);
 function createdByFor(
     written: { deletedAt: number | null; date: number },
     existing: SyncedDoc | null,
-    accountId: string
+    author: string
 ): string | null {
     if (written.deletedAt !== null && written.date === ERASED_DATE.getTime()) {
         return null;
     }
     if (existing === null) {
-        return accountId;
+        return author;
     }
     return "createdBy" in existing ? (existing.createdBy ?? null) : null;
 }
@@ -180,7 +182,8 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
     row: PushRow,
     existing: SyncedDoc | null,
     stamp: {
-        accountId: string;
+        /** Who added a row this creates. */
+        author: string;
         userId: string;
         deviceId: string;
         seq: number;
@@ -228,7 +231,7 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
             return yield* writeRow("transactions", existing, {
                 ...envelope,
                 ...fields,
-                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.accountId),
+                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.author),
             });
         }
         case "budgets": {
@@ -262,7 +265,7 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
             return yield* writeRow("transfers", existing, {
                 ...envelope,
                 ...fields,
-                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.accountId),
+                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.author),
             });
         }
         case "installmentPlans": {
@@ -398,7 +401,7 @@ const guardFreeLimits = Effect.fn("Sync.guardFreeLimits")(function* guardFreeLim
 // A loser that read the winner before writing (a clock behind it) never reads it again, so a winner that outranks
 // it outright takes a fresh seq. A tie is left alone: in-place repairs tie, and a device re-reads its own kept tie
 // (writePulledRows), so handing a tie back would only trade the repair back and forth.
-type Verdict = "accept" | "skip" | { winner: SyncedDoc; newer: boolean };
+type Verdict = "accept" | "skip" | { winner: SyncedDoc; newer: boolean; change?: HandedBackChange };
 
 function pushVerdict(row: PushRow, existing: SyncedDoc | null, candidate: Parameters<typeof incomingWins>[0]): Verdict {
     if (existing === null) {
@@ -473,10 +476,10 @@ const saveRefusedErase = Effect.fn("Sync.saveRefusedErase")(function* saveRefuse
 
 const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
     table: SyncedTable,
-    winner: SyncedDoc,
+    { change, winner }: Exclude<Verdict, string>,
     seq: number
 ) {
-    yield* (yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table])).patch(winner._id, { seq });
+    yield* (yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table])).patch(winner._id, { ...change, seq });
     return "date" in winner && moneyTables.has(table) ? [winner.date] : [];
 });
 
@@ -581,7 +584,12 @@ const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
                 return { moved, row: overErased(row, existing, { at, now }), seq: next, since };
             }
             yield* existing === null
-                ? upsert(blankPush(row, at), null, { accountId, deviceId: ERASED_BY, seq: next, userId: ledger.key })
+                ? upsert(blankPush(row, at), null, {
+                      author: accountId,
+                      deviceId: ERASED_BY,
+                      seq: next,
+                      userId: ledger.key,
+                  })
                 : outrank(existing, row, { erasure, now, seq: next });
             yield* dropPhotoOf(accountId, row);
             return { moved: [...moved, ...cellInstants(row, existing)], row: null, seq: next + 1 };
@@ -622,6 +630,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     const reEmittedWinners = new Set<string>();
     const reEmittedConverted = new Map<string, number>();
     const erase = watchErase(ledger.member);
+    const deletes = yield* memberDeletes(ledger, args.rows, (row) => findExisting(userId, row));
 
     // Rows are applied in order: `seq` is handed out one per accepted row, and two rows for the same localId
     // in one batch require the second lookup to observe the first row's upsert.
@@ -666,12 +675,14 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
             updatedAt: row.updatedAt,
             valuation: "amountUsd" in row.fields ? valuationOf(row.fields) : undefined,
         };
-        const verdict = shareVerdict(pushVerdict(row, existing, candidate), erase, {
+        const shared = shareVerdict(pushVerdict(row, existing, candidate), erase, {
             existing,
             pushed,
             row,
             seq: nextSeq,
         });
+        const verdict =
+            shared === "accept" ? yield* deletes.weigh(row, existing, { sent: pushed, seq: nextSeq }) : shared;
         if (verdict !== "accept") {
             if (verdict !== "skip") {
                 if (verdict.newer) {
@@ -681,7 +692,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
                 }
                 const key = `${row.table}:${row.localId}`;
                 if (!reEmittedWinners.has(key)) {
-                    movedCells.push(...(yield* reEmitWinner(row.table, verdict.winner, nextSeq)));
+                    movedCells.push(...(yield* reEmitWinner(row.table, verdict, nextSeq)));
                     nextSeq += 1;
                     reEmittedWinners.add(key);
                 }
@@ -691,7 +702,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         }
 
         yield* upsert(row, existing, {
-            accountId,
+            author: yield* authorOfNew(ledger, accountId, { existing, row }, args.rows),
             deviceId: args.deviceId,
             seq: nextSeq,
             since: admitted.since,
@@ -722,6 +733,10 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
 
     yield* guardFreeLimits(userId, before);
     yield* saveRefusedErase(erase);
+    const back = yield* deletes.bringBack(nextSeq);
+    movedCells.push(...back.moved);
+    nextSeq = back.seq;
+    yield* deletes.save();
 
     const changesMapping = args.rows.some((row) => row.table === "accounts" || row.table === "installmentPlans");
     yield* counter.advanceTo(nextSeq, changesMapping ? undefined : movedCells);
@@ -815,7 +830,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
                         ...(isNumber(date) && { date }),
                         ...(isNumber(recurringType) && { recurringType }),
                     });
-                return { created: 0, held, row };
+                return { created: 0, handedBack: undefined, held, row };
             });
     }
     // Replicated columns already use their stored representation. toWire still selects the public fields.
@@ -838,6 +853,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
     // The predicate needs the stored doc's date, so it is decided here rather than on the wire row.
     return docs.map((doc) => ({
         created: doc._creationTime,
+        handedBack: "handedBack" in doc ? doc.handedBack : undefined,
         held: seeded !== undefined && heldBySeed(seeded, table, doc),
         row: toWire(table, doc),
     }));
@@ -893,7 +909,7 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
             ? snapshotPage(snapshot.packed, args.seeded)
             : null;
     const projected = snapshot && !direct ? expandRows(snapshot.packed) : null;
-    const rows: { created: number; held: boolean; row: ReturnType<typeof toWire> }[] = [];
+    const rows: Effect.Success<ReturnType<typeof readSeqRange>> = [];
     let after = args.cursor;
     let span = limit;
     // The verified head bounds every table, even when returning ordinary rows.
@@ -925,7 +941,14 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
                     if (entry.held) {
                         return [];
                     }
-                    return [refused ? servedToMember(entry, refused, args.cursor) : entry.row];
+                    const row = refused ? servedToMember(entry, refused, args.cursor) : entry.row;
+                    return [
+                        handedTo(
+                            row,
+                            entry.handedBack?.find((one) => one.memberId === accountId),
+                            args.cursor
+                        ),
+                    ];
                 }),
             };
         }

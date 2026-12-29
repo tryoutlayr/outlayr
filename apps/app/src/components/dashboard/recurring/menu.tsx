@@ -2,6 +2,7 @@ import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -10,6 +11,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import type { Candidate, Charge, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +33,13 @@ export interface ScheduleActions {
 export const DANGER_ITEM =
     "text-app-danger-text! data-highlighted:bg-app-highlight-spend data-highlighted:text-app-danger-text!";
 
+/** Pausing, resuming or deleting takes the charge ahead with it, which may be someone else's to delete. */
+export function useHeldByOthers() {
+    const { ledger } = useDashboard();
+    const { holdsOthers } = useEntryOwnership();
+    return (schedule: Schedule) => holdsOthers(schedule, ledger.now);
+}
+
 export function ScheduleMenu({
     actions,
     className,
@@ -47,6 +56,7 @@ export function ScheduleMenu({
     const words = useIntlayer("dashboard-recurring");
     const copy = words.actions;
     const { state } = schedule;
+    const held = useHeldByOthers()(schedule);
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -70,10 +80,10 @@ export function ScheduleMenu({
                 {state === "stopped" ? null : (
                     <DropdownMenuItem onClick={() => actions.edit(schedule)}>{copy.edit}</DropdownMenuItem>
                 )}
-                {state === "active" ? (
+                {state === "active" && !held ? (
                     <DropdownMenuItem onClick={() => actions.pause(schedule)}>{copy.pause}</DropdownMenuItem>
                 ) : null}
-                {state === "paused" ? (
+                {state === "paused" && !held ? (
                     <DropdownMenuItem onClick={() => actions.resume(schedule)}>{copy.resume}</DropdownMenuItem>
                 ) : null}
                 {state === "stopped" ? (
@@ -90,14 +100,18 @@ export function ScheduleMenu({
                         {copy.stop}
                     </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    className={DANGER_ITEM}
-                    onClick={() => actions.remove(schedule)}
-                    variant="destructive"
-                >
-                    {copy.delete}
-                </DropdownMenuItem>
+                {held ? null : (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className={DANGER_ITEM}
+                            onClick={() => actions.remove(schedule)}
+                            variant="destructive"
+                        >
+                            {copy.delete}
+                        </DropdownMenuItem>
+                    </>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );

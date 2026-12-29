@@ -1,6 +1,5 @@
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import type { Href } from "expo-router";
@@ -263,7 +262,7 @@ function MatterActions({
         primary = { label: t(`today.${due.kind}`), press: () => onOpen(matterHref(matter)) };
     } else if (matter.kind === "charge") {
         const { bill, name } = matter.charge;
-        if (bill.recurringType !== RECURRING_TYPE.none) {
+        if (bill.canEnd) {
             links.push({
                 label: t("today.cancel"),
                 press: () => onChange({ kind: "cancel", bill }, t("today.ended", { name: nameOf(name) })),

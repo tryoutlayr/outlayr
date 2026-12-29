@@ -19,10 +19,21 @@ export const erasureStamps = {
     writtenAt: Schema.optional(Schema.Number),
 };
 
+/**
+ * Never sent: the members a delete of this row was refused for. `eras` beat the tombstones their phones may still hold,
+ * the newest last, and `seq` is where the row was handed back.
+ */
+const handedBack = Schema.Array(
+    Schema.Struct({ eras: Schema.Array(Schema.Number), memberId: Schema.String, seq: Schema.Number })
+);
+
+export type HandedBack = typeof handedBack.Type;
+
 export const replicated = {
     /** Soft-delete tombstone; rows are never removed. */
     deletedAt: Schema.NullOr(Schema.Number),
     deviceId: Schema.String,
+    handedBack: Schema.optional(handedBack),
     localId: Schema.String,
     restoredAt: Schema.optional(Schema.NullOr(Schema.Number)),
     seq: Schema.Number,

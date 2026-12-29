@@ -13,6 +13,8 @@ import type { Runway, RunwayRow, RunwaySource } from "./runway";
 import type { WeekRecap } from "./week-recap";
 
 export interface TodayBill {
+    /** Ending it deletes the charge ahead, which for someone else's is up to them or the owner. */
+    canEnd: boolean;
     date: Date;
     id: string;
     updatedAt: Date;

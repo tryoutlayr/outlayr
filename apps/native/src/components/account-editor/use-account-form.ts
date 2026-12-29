@@ -768,12 +768,14 @@ export function useAccountForm(props: AccountEditorProps) {
         loaded == null
             ? null
             : () => {
-                  requestDelete(
+                  const held = requestDelete(
                       loaded.id,
                       person ? personDeleteNotice(t, loaded.name) : { body: t("accounts.undo.body") }
                   );
-                  haptics("warning");
-                  router.back();
+                  if (held) {
+                      haptics("warning");
+                      router.back();
+                  }
               };
 
     const setArchived = useAtomAction(

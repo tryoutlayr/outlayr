@@ -1,14 +1,17 @@
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { deletedAccount } from "@/lib/account-writes";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
@@ -113,12 +116,21 @@ export function DeleteDialog({
     const committer = useLedgerCommitter();
     const { cancel, delete: copy } = useIntlayer("dashboard-debts");
     const confirm = useIntlayer("dashboard-debts-dialogs").deleteConfirm;
+    const { bulk } = useIntlayer("dashboard-ledger");
+    const { ledger } = useDashboard();
+    const { takesOthers } = useEntryOwnership();
     const { money } = useDisplayFormat();
     const navigate = useNavigate();
     const cancelRef = useRef<HTMLButtonElement>(null);
     const onDetail = useLocation({ select: (location) => location.pathname !== "/debts" });
     const count = row.facts.movements.length;
     const amount = money(row.amount, row.account.currency);
+    const person = open ? ledger.books.accounts.find((each) => each.localId === row.account.id) : undefined;
+    const blocked = person !== undefined && takesOthers(deletedAccount(ledger.books, person, 0));
+    let body: ReactNode = count === 1 ? confirm.bodyOne({ amount }) : confirm.body({ amount, count });
+    if (blocked) {
+        body = bulk.holdsOthers;
+    }
     const remove = () => {
         const books = ledgerBooks(db);
         const account = books.accounts.find((each) => each.localId === row.account.id);
@@ -136,13 +148,13 @@ export function DeleteDialog({
     };
     return (
         <DebtConfirm
-            description={count === 1 ? confirm.bodyOne({ amount }) : confirm.body({ amount, count })}
+            description={body}
             footer={
                 <>
                     <Button onClick={onClose} ref={cancelRef} type="button" variant="outline">
                         {cancel}
                     </Button>
-                    <Button onClick={remove} type="button" variant="destructive">
+                    <Button disabled={blocked} onClick={remove} type="button" variant="destructive">
                         {copy.confirm}
                     </Button>
                 </>

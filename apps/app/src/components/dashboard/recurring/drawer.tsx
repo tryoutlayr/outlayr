@@ -17,7 +17,7 @@ import { useViewport } from "@/lib/viewport";
 import { DetailFacts, HistoryRows, NextCharges, ScheduleAmount, useScheduleSubtitle } from "./detail";
 import { DockedKeys } from "./dock";
 import type { ScheduleActions } from "./menu";
-import { ScheduleMenu } from "./menu";
+import { ScheduleMenu, useHeldByOthers } from "./menu";
 
 function PanelHeader({
     actions,
@@ -113,6 +113,7 @@ function PanelHeader({
 function PanelActions({ actions, schedule }: { actions: ScheduleActions; schedule: Schedule }) {
     const copy = useIntlayer("dashboard-recurring");
     const { state } = schedule;
+    const held = useHeldByOthers()(schedule);
     if (state === "stopped") {
         return (
             <div className="mt-3.5 flex items-center gap-1.5">
@@ -131,9 +132,11 @@ function PanelActions({ actions, schedule }: { actions: ScheduleActions; schedul
             <Button onClick={() => actions.edit(schedule)} size="sm" type="button" variant="outline">
                 {copy.actions.edit}
             </Button>
-            <Button onClick={() => actions.pause(schedule)} size="sm" type="button" variant="ghost">
-                {copy.actions.pause}
-            </Button>
+            {held ? null : (
+                <Button onClick={() => actions.pause(schedule)} size="sm" type="button" variant="ghost">
+                    {copy.actions.pause}
+                </Button>
+            )}
             <Button
                 className="text-app-danger-text! h-8"
                 onClick={() => actions.stop(schedule)}
@@ -158,6 +161,7 @@ function PanelFooter({
 }) {
     const copy = useIntlayer("dashboard-recurring");
     const { state } = schedule;
+    const held = useHeldByOthers()(schedule);
     const dueCharge = state === "active" ? (schedule.due.at(-1) ?? null) : null;
     const tall = "max-sm:min-h-11";
     let footer: ReactNode;
@@ -182,6 +186,7 @@ function PanelFooter({
             <div className="flex items-center gap-2">
                 <Button
                     className={cn("flex-1", tall)}
+                    disabled={held}
                     onClick={() => actions.pause(schedule)}
                     type="button"
                     variant="outline"
@@ -212,6 +217,7 @@ function PanelFooter({
                 </Button>
                 <Button
                     className={cn("flex-1", tall)}
+                    disabled={held}
                     onClick={() => actions.resume(schedule)}
                     type="button"
                     variant="default"
@@ -235,6 +241,9 @@ function PanelFooter({
     return (
         <div className="border-app-rule shrink-0 border-t px-5 py-4 max-sm:px-4 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             {footer}
+            {held && state !== "stopped" ? (
+                <p className="text-muted-foreground text-app-label mt-2.5">{copy.actions.othersOnly}</p>
+            ) : null}
         </div>
     );
 }

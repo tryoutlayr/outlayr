@@ -356,11 +356,11 @@ describe("a joined profile when someone signs in", () => {
         await openLedger()
             .update(transactions)
             .set({ amount: 778, updatedAt: new Date() })
-            .where(eq(transactions.id, "Offline"));
+            .where(eq(transactions.id, "Later"));
         await openLedger()
             .update(transactions)
             .set({ deletedAt: new Date(), updatedAt: new Date() })
-            .where(eq(transactions.id, "Rent"));
+            .where(eq(transactions.id, "Offline"));
 
         await expect(signOut()).resolves.toBe(true);
         expect(mockOpenProfile).toBeUndefined();
@@ -369,11 +369,11 @@ describe("a joined profile when someone signs in", () => {
         await expect(openLedger().select().from(outbox)).resolves.toHaveLength(3);
         await sync();
 
-        await expect(serverNotes(owner)).resolves.toStrictEqual(["Dinner", "Later", "Offline"]);
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Dinner", "Later", "Rent"]);
         const seen = mockMigratedDatabase();
         await syncElsewhere(owner, seen);
         await expect(
-            seen.select({ amount: transactions.amount }).from(transactions).where(eq(transactions.id, "Offline"))
+            seen.select({ amount: transactions.amount }).from(transactions).where(eq(transactions.id, "Later"))
         ).resolves.toStrictEqual([{ amount: 778 }]);
     });
 
@@ -452,8 +452,8 @@ describe("a joined profile when someone signs in", () => {
         await sync();
         const home = openLedger();
         await run(Meta.remove(home, ["droppedChangesQueued"]));
-        await set(home, "Offline", { amount: 778, updatedAt: new Date() });
-        await set(home, "Rent", { deletedAt: new Date(), updatedAt: new Date() });
+        await set(home, "Later", { amount: 778, updatedAt: new Date() });
+        await set(home, "Offline", { deletedAt: new Date(), updatedAt: new Date() });
         await set(home, "Edited by both", { amount: 1, updatedAt: new Date() });
         await set(home, "Deleted by the owner", { amount: 2, updatedAt: new Date() });
         await home.insert(transactions).values(entry("Dinner"));
@@ -467,7 +467,7 @@ describe("a joined profile when someone signs in", () => {
         await run(queueDroppedChanges(home, syncTransport().pull));
 
         const queued = await home.select({ id: outbox.localId }).from(outbox);
-        expect(queued.map(({ id }) => id).toSorted()).toStrictEqual(["Dinner", "Offline", "Rent"]);
+        expect(queued.map(({ id }) => id).toSorted()).toStrictEqual(["Dinner", "Later", "Offline"]);
         await sync();
         const seen = mockMigratedDatabase();
         await syncElsewhere(owner, seen);
@@ -475,8 +475,8 @@ describe("a joined profile when someone signs in", () => {
             Ahead: 900,
             Dinner: 900,
             "Edited by both": 3,
-            Later: 900,
-            Offline: 778,
+            Later: 778,
+            Rent: 900,
         });
         await set(home, "Dinner", { amount: 5 });
         await home.delete(outbox);

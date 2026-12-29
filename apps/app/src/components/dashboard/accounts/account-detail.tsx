@@ -54,6 +54,7 @@ import { checkedAccount } from "@/lib/account-writes";
 import { editableDoc } from "@/lib/bulk-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { isPlanPurchase } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
@@ -414,6 +415,7 @@ function EntryActions({
     onOpen: (start?: EntryStart) => void;
 }) {
     const { ledger } = useDashboard();
+    const { deletesOthers } = useEntryOwnership();
     const { actions } = useIntlayer("dashboard-accounts");
     const row = rowOf(ledger, entry.rowId);
     const isEntry = row !== null && !("fromId" in row);
@@ -442,11 +444,15 @@ function EntryActions({
                     {actions.moveToAccount}
                 </DropdownMenuItem>
             ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={entry.outside} onClick={onDelete} variant="destructive">
-                <Glyph icon={Delete02Icon} size={16} />
-                {actions.delete}
-            </DropdownMenuItem>
+            {deletesOthers(entry.rowId) ? null : (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled={entry.outside} onClick={onDelete} variant="destructive">
+                        <Glyph icon={Delete02Icon} size={16} />
+                        {actions.delete}
+                    </DropdownMenuItem>
+                </>
+            )}
         </>
     );
 }

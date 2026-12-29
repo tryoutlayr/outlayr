@@ -166,6 +166,8 @@ export interface TransactionFormDraft extends LookupSources {
 
 interface TransactionFormShared {
     db: Database;
+    /** Someone else added it, so Delete stays off and the form says who can. */
+    deleteBlocked?: boolean;
     onDelete?: () => void;
     onDirtyChange?: (dirty: boolean) => void;
     onDone: () => void;
@@ -209,7 +211,18 @@ function offeredWebsiteMerchant(showCoach: boolean, identity: IdentitySelection,
 // oxlint-disable-next-line complexity -- the form coordinates every field, stage and save path, and the move branch adds one more
 export function TransactionForm(props: TransactionFormProps) {
     const nowMs = useNow();
-    const { db, draftRef, mode, onDelete, onDirtyChange, onDone, onHandOff, rest, restore } = props;
+    const {
+        db,
+        deleteBlocked = false,
+        draftRef,
+        mode,
+        onDelete,
+        onDirtyChange,
+        onDone,
+        onHandOff,
+        rest,
+        restore,
+    } = props;
     const { copyOf, initial: opened, seed } = entrySources(props);
     const change = useSeededChange(seed?.ori);
     const keypad = props.mode === "create" ? props.keypad : undefined;
@@ -743,6 +756,7 @@ export function TransactionForm(props: TransactionFormProps) {
     };
 
     const move = useEntryMove({
+        addedByOthers: deleteBlocked,
         allocations: split.allocations,
         categories: categoriesForNamespace.flatMap((parent) => [parent, ...parent.children]),
         category,
@@ -1283,7 +1297,7 @@ export function TransactionForm(props: TransactionFormProps) {
         );
 
     const sentenceProps = {
-        moveNote: move.note,
+        notice: deleteBlocked ? t("log.delete.others") : move.note,
         notePrompt: note.prompt,
         coach:
             duplicateHint ??
@@ -1416,6 +1430,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 >
                     {({ amount, busy, merchant }) => (
                         <TransactionFormCta
+                            deleteBlocked={deleteBlocked}
                             deleteLabel={t("common.delete")}
                             deleteTint={colors.danger}
                             lookupBusy={lookup.pending}

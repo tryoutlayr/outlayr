@@ -34,6 +34,7 @@ import { SheetContent } from "@/components/ui/sheet-content";
 import { SheetRow } from "@/components/ui/sheet-row";
 import { editableDoc } from "@/lib/bulk-writes";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 
@@ -57,6 +58,7 @@ import { TransferEditor } from "./transfer-editor-lazy";
 import { TransferImpact } from "./transfer-impact";
 import { TxEmpty } from "./tx-empty";
 import { useWeekday } from "./use-day-title";
+import { useDeleteRefusal } from "./use-delete";
 
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
 function Line({ children, label, onPress }: { children: ReactNode; label: ReactNode; onPress?: () => void }) {
@@ -220,6 +222,7 @@ function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onL
     const { ledger } = useDashboard();
     const { review } = useIntlayer("dashboard-ledger");
     const { reviewed } = useRowWrites();
+    const { deletesOthers } = useEntryOwnership();
     const [ruling, setRuling] = useState(false);
     const needsReview =
         "income" in row && row.feeFor === null && row.at <= ledger.now && catalogOf(ledger).transaction(id)?.unreviewed;
@@ -271,11 +274,15 @@ function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onL
                             {detail.allFields}
                         </Menu.Item>
                     ) : null}
-                    <Menu.Separator />
-                    <Menu.Item onClick={onDelete} variant="destructive">
-                        <HugeiconsIcon icon={Delete02Icon} size={15} />
-                        {bulk.delete}
-                    </Menu.Item>
+                    {deletesOthers(id) ? null : (
+                        <>
+                            <Menu.Separator />
+                            <Menu.Item onClick={onDelete} variant="destructive">
+                                <HugeiconsIcon icon={Delete02Icon} size={15} />
+                                {bulk.delete}
+                            </Menu.Item>
+                        </>
+                    )}
                 </MenuContent>
             </Menu>
             {ruling ? <RuleDialog onCreated={onClose} onOpenChange={setRuling} open picked={[row]} /> : null}
@@ -422,6 +429,12 @@ export function EntryDetail({
     const { ledger } = useDashboard();
     const { detail } = useIntlayer("dashboard-transactions");
     const [doomed, setDoomed] = useState<FoldedRow | null>(null);
+    const refusesDelete = useDeleteRefusal();
+    const askDelete = (target: FoldedRow) => {
+        if (!refusesDelete(target.id)) {
+            setDoomed(target);
+        }
+    };
     const [allFieldsFor, setAllFieldsFor] = useState<string | null>(null);
     useOnChange([row?.id], () => {
         setAllFieldsFor(null);
@@ -445,7 +458,7 @@ export function EntryDetail({
                 key={row.id}
                 keys="inline"
                 onClose={onClose}
-                onDelete={() => setDoomed(row)}
+                onDelete={() => askDelete(row)}
                 onEditAllDone={() => setAllFieldsFor(null)}
                 onEditAllFields={() => setAllFieldsFor(row.id)}
                 onEditMerchant={onEditMerchant}
@@ -463,7 +476,7 @@ export function EntryDetail({
                 key={row.id}
                 keys="inline"
                 onClose={onClose}
-                onDelete={setDoomed}
+                onDelete={askDelete}
                 onEditMerchant={onEditMerchant}
                 onStep={onStep}
                 revision={revision}
@@ -484,7 +497,7 @@ export function EntryDetail({
                     row ? (
                         <EntryMore
                             onClose={onClose}
-                            onDelete={() => setDoomed(row)}
+                            onDelete={() => askDelete(row)}
                             onEditAllFields={canEditAll ? () => setAllFieldsFor(row.id) : undefined}
                             onEditMerchant={onEditMerchant}
                             row={row}
@@ -557,6 +570,12 @@ export function EntrySheet({
     // The sheet slides out after row clears, and it should carry the entry with it.
     const [shown, setShown] = useState(row);
     const [doomed, setDoomed] = useState<FoldedRow | null>(null);
+    const refusesDelete = useDeleteRefusal();
+    const askDelete = (target: FoldedRow) => {
+        if (!refusesDelete(target.id)) {
+            setDoomed(target);
+        }
+    };
     if (row && row !== shown) {
         setShown(row);
     }
@@ -571,7 +590,7 @@ export function EntrySheet({
     const more = moreRow ? (
         <EntryMore
             onClose={onClose}
-            onDelete={() => setDoomed(moreRow)}
+            onDelete={() => askDelete(moreRow)}
             onEditAllFields={deskPane ? () => setAllFieldsFor(moreRow.id) : undefined}
             onEditMerchant={onEditMerchant}
             row={moreRow}
@@ -602,7 +621,7 @@ export function EntrySheet({
                     key={row.id}
                     keys="sheet"
                     onClose={onClose}
-                    onDelete={() => setDoomed(row)}
+                    onDelete={() => askDelete(row)}
                     onEditAllDone={() => setAllFieldsFor(null)}
                     onEditAllFields={() => setAllFieldsFor(row.id)}
                     onEditMerchant={onEditMerchant}
@@ -619,7 +638,7 @@ export function EntrySheet({
                     key={row.id}
                     onClose={onClose}
                     author={author}
-                    onDelete={setDoomed}
+                    onDelete={askDelete}
                     onEditMerchant={onEditMerchant}
                     onStep={onStep}
                     revision={revision}
@@ -637,7 +656,7 @@ export function EntrySheet({
                 key={shown.id}
                 keys="sheet"
                 onClose={onClose}
-                onDelete={() => setDoomed(shown)}
+                onDelete={() => askDelete(shown)}
                 onEditAllDone={() => setAllFieldsFor(null)}
                 onEditAllFields={() => setAllFieldsFor(shown.id)}
                 onEditMerchant={onEditMerchant}
@@ -653,7 +672,7 @@ export function EntrySheet({
                 key={shown.id}
                 onClose={onClose}
                 author={author}
-                onDelete={setDoomed}
+                onDelete={askDelete}
                 onEditMerchant={onEditMerchant}
                 onStep={onStep}
                 revision={revision}
