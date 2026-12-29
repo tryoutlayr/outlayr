@@ -20,35 +20,26 @@ const TABS: readonly { key: TranslationKey; step: StageStep; tab: StageTab }[] =
 
 // The sub-steps are entered from a slot or a chip, so the strip keeps their parent lit while they are open. Splitting
 // with people belongs to no tab.
-function tabOfStep(step: StageStep): StageTab | null {
-    switch (step) {
-        case "merchant": {
-            return "merchant";
-        }
-        case "category":
-        case "feeCategory": {
-            return "category";
-        }
-        case "account":
-        case "paidVia": {
-            return "account";
-        }
-        case "date":
-        case "endDate":
-        case "repeat":
-        case "when": {
-            return "when";
-        }
-        case "people":
-        case "personName":
-        case "share": {
-            return null;
-        }
-        default: {
-            return "amount";
-        }
-    }
-}
+const TAB_OF_STEP = {
+    account: "account",
+    amount: "amount",
+    category: "category",
+    currency: "amount",
+    date: "when",
+    endDate: "when",
+    fee: "amount",
+    feeCategory: "category",
+    merchant: "merchant",
+    paidVia: "account",
+    people: null,
+    personName: null,
+    rate: "amount",
+    rateCustom: "amount",
+    rateUsd: "amount",
+    repeat: "when",
+    share: null,
+    when: "when",
+} as const satisfies Record<StageStep, StageTab | null>;
 
 export function StageTabs({
     active,
@@ -65,7 +56,7 @@ export function StageTabs({
 }) {
     const { tint } = useColors();
     const t = useTranslation();
-    const current = tabOfStep(active);
+    const current = TAB_OF_STEP[active];
     const tabs = TABS.filter(({ tab }) => !(hideAmount && tab === "amount")).map(({ key, step, tab }) => {
         const selected = tab === current;
         return (
