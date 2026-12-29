@@ -54,7 +54,9 @@ import {
     CreateBudgetInput,
     CreateCategoryInput,
     CreateGoalInput,
+    CreateInstallmentPurchaseInput,
     CreatedAccount,
+    CreatedInstallmentPurchase,
     Goals,
     Goal,
     Installments,
@@ -133,7 +135,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add or edit transfers, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings and balance checks",
+        [EDIT]: "Change or delete your entries, add or edit transfers, add purchases in installments, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings and balance checks",
     },
     title: "Outlayr ledger",
     warnings: false,
@@ -559,10 +561,32 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `paid`, `remaining` and `status`; `upfront` marks a down payment. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
+                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `fee`, `paid`, `remaining` and `status`; `upfront` marks a down payment. `purchaseId` is the plan's expense entry, and `version` changes whenever the purchase or an installment's date or price does; a fee is its own entry and does not change it. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpManagement.listInstallments, { user }),
                         returns: SchemaToValidator.compileSchema(Installments),
                         scope: READ,
+                    })
+                ),
+                create_installment_purchase: statesLedgerDay(
+                    tool({
+                        annotations: { destructiveHint: false, idempotentHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(CreateInstallmentPurchaseInput)).fields,
+                        description: [
+                            "Records a new purchase paid in installments: one expense for the whole price on the day it was bought, and one plan with its due dates. Never log the installments as separate expenses, and never use this for a purchase already in the ledger. Requires ledger:read.",
+                            "`accountId` is the `liability` account it is owed on, from account_balances. `amount` is the full price without fees, and `currency` must be that account's. `name` is the merchant or item. `categoryId` comes from list_categories; without it the purchase has no category. `date` is the day it was bought as YYYY-MM-DD, default today; for the exact time pass `timestamp` in ISO 8601 with Z or an offset.",
+                            "For equal installments pass `count` (1 to 48) and `every`: `weekly`, `days14`, `days15`, `firstAndSixteenth`, `fifteenthAndLast` or `monthly`. `firstDueDate` defaults to one interval after the purchase, and the last installment takes the rounding. When the provider's dates or amounts differ, pass `installments` instead, each with its `dueDate`, `amount` and any `fee` charged on top.",
+                            "`upfront` is a down payment made with the purchase, and counts as paid. The upfront payment and the installments must add up to `amount`. Each fee is saved as its own expense, named `feeName` or else `name`.",
+                            "`paidInstallments` is how many installments, from the first due, the user says are already paid: 0 when none. Never infer it from the dates; one past due stays owed.",
+                            "What was paid is saved as paid outside the ledger, unless `paymentIds` names transfers to the account that are already recorded. Those are linked, not counted again. If something was paid, the account has unclaimed payments since the purchase and you leave `paymentIds` out, nothing is saved and the error lists them: ask the user, then pass the ones to link or an empty list.",
+                            "Reuse idempotencyKey on retry so it is not saved twice; a key stays matched to its request for 30 days.",
+                            "Returns the purchase and the plan with their IDs and versions, what was linked, and what counts as paid outside.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.createInstallmentPurchase, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(CreatedInstallmentPurchase),
+                        scope: EDIT,
                     })
                 ),
                 link_installment_payment: statesLedgerDay(

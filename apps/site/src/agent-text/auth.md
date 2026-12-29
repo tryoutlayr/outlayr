@@ -38,7 +38,7 @@ Request the scopes the assistant needs. The consent screen shows each requested 
 - `ledger:read` reads the account email and the synced ledger, including categories and budget status.
 - `ledger:write` adds expenses and income.
 - `ledger:manage` creates and updates categories, budgets, goals, and merchant rules.
-- `ledger:edit` changes or deletes entries, adds and edits transfers, links payments to installments, uploads photos for merchants and accounts, and creates, edits or archives accounts, including card settings and balance checks.
+- `ledger:edit` changes or deletes entries, adds and edits transfers, adds purchases in installments, links payments to installments, uploads photos for merchants and accounts, and creates, edits or archives accounts, including card settings and balance checks.
 - `ledger:goals:read` reads savings goals and debt payoff plans.
 
 With no `scope`, the request asks for all five. Budget writes also require `ledger:read`. Goal writes require both read scopes. A connection keeps the scopes it was approved with, including across refreshes. To add a scope, sign in again and approve the new request.
@@ -73,7 +73,8 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `log_transfer`: move money between two accounts, in one currency or across currencies with an explicit arriving amount.
 - `search_transfers`: lists each movement once with both accounts, amounts, currencies, ledger date, UTC timestamp, fees and installment links. Filter by source, destination, note text, sent amount or date range. Follow `nextCursor` until null, even after an empty page. Only the fees count as expenses, and they already appear in entries.
 - `update_transfer`: edits a movement in place with `transferId`, `expectedVersion` and a `patch`. Pass null to clear `note`, `sourceFee` or `destinationFee`. A `timestamp` needs Z or a UTC offset and must agree with any supplied ledger date. Requires both `ledger:read` and `ledger:edit`.
-- `list_installments`: purchases with installments left to pay, what each installment still owes, and the payments that can be linked to them.
+- `list_installments`: purchases with installments left to pay, what each installment still owes, and the payments that can be linked to them. Each plan has its `purchaseId` and a `version` that changes with the purchase or its schedule, but not with a fee.
+- `create_installment_purchase`: records a purchase as one expense plus one plan, never one expense per installment. Pass the full `amount` in the account's `currency`, the day it was bought, and either `count` and `every` or `installments` with each due date, amount and fee. `paidInstallments` says how many are already paid; one past due and left out stays owed. `paymentIds` links payments already in the ledger. When something was paid, the account has unclaimed payments since the purchase and it is left out, nothing is saved and the error lists them. Retrying with the same `idempotencyKey` never saves it twice. Needs `ledger:read` and `ledger:edit`.
 - `link_installment_payment`: counts a payment already in the ledger toward one or more installments, without a new payment or a balance change. Needs `ledger:read` and `ledger:edit`.
 - `budget_status`: the overall and category budgets for the current period, with IDs, versions, spending and amounts remaining.
 - `list_categories`: categories with stable IDs, kind, parents and versions.

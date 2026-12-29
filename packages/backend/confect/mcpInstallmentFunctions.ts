@@ -26,15 +26,19 @@ import spec from "./mcpManagement.spec";
 
 type AllocationRow = Omit<InstallmentAllocationsDoc, "_id" | "_creationTime">;
 type Books = Effect.Success<ReturnType<typeof installmentBooks>>;
+/** Books that can also hold rows written in this call. */
+export type StandingBooks = {
+    readonly [Table in keyof Books]: readonly Omit<Books[Table][number], "_id" | "_creationTime">[];
+};
 type Requested = (typeof LinkInstallmentPaymentInput.installments.Type)[number];
 
-const sumMoney = (amounts: readonly number[], currency: string) =>
+export const sumMoney = (amounts: readonly number[], currency: string) =>
     roundMoney(
         amounts.reduce((sum, amount) => sum + amount, 0),
         decimalsFor(currency)
     );
 
-const installmentBooks = Effect.fn("McpInstallments.books")(function* installmentBooks(userId: string) {
+export const installmentBooks = Effect.fn("McpInstallments.books")(function* installmentBooks(userId: string) {
     const reader = yield* DatabaseReader;
     const [accounts, installmentPlans, installments, outsidePayments, installmentAllocations, transfers, transactions] =
         yield* Effect.all(
@@ -81,10 +85,12 @@ const installmentBooks = Effect.fn("McpInstallments.books")(function* installmen
     };
 });
 
-function installmentStandings(
-    books: Omit<Books, "installmentAllocations"> & { installmentAllocations: readonly AllocationRow[] },
-    { now, offsetAt }: { now: number; offsetAt: OffsetAt }
-) {
+export function installmentStandings(books: StandingBooks, { now, offsetAt }: { now: number; offsetAt: OffsetAt }) {
+    const versions = new Map(books.installmentPlans.map((row) => [row.localId, row.seq]));
+    // Deleted installments count too, or taking off the newest one would put the version back.
+    for (const row of books.installments) {
+        versions.set(row.planId, Math.max(row.seq, versions.get(row.planId) ?? 0));
+    }
     const accountNames = new Map(books.accounts.map((row) => [row.localId, row.name]));
     const dayOf = (at: number) => isoDay(at, offsetAt(at));
     const plans = planStandings(books, now).map(({ account, plan, purchase, standing }) => ({
@@ -99,6 +105,7 @@ function installmentStandings(
                 return {
                     amount: each.owed,
                     dueDate,
+                    fee: each.row.fee,
                     id: each.row.id,
                     overdue: each.status !== "paid" && dueDate < dayOf(now),
                     paid: each.covered,
@@ -110,8 +117,10 @@ function installmentStandings(
             name: purchase?.note.trim() ?? "",
             paid: standing.paid,
             purchaseDate: purchase ? dayOf(purchase.date) : null,
+            purchaseId: purchase?.localId ?? null,
             remaining: standing.remaining,
             total: standing.scheduled,
+            version: Math.max(versions.get(plan.localId) ?? 0, purchase?.seq ?? 0),
         },
     }));
     return { freeByTransfer: effectiveAllocations(books).freeByTransfer, plans };
