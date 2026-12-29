@@ -2,7 +2,7 @@ import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import { deletionPlan } from "@outlayr/money/entry-deletion";
 import { entryRow } from "@outlayr/money/entry-row";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
-import { isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { filedOn, isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import * as Clock from "effect/Clock";
@@ -555,10 +555,8 @@ interface EntryEditArgs {
 
 interface FrozenEdit {
     amountUsd: number | null;
-    day: Date;
     exchangeRate: number | null;
     exchangeRateType: string | null;
-    month: Date;
 }
 
 function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
@@ -731,10 +729,11 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
 });
 
 const canonicalMoved = (row: TransactionsDoc, edit: EntryEdit) =>
-    edit.amount !== row.amount || edit.currency !== row.currency || edit.dateChanged;
+    edit.amount !== row.amount || edit.currency !== row.currency || edit.date !== row.date;
 
 const entryChanged = (row: TransactionsDoc, edit: EntryEdit) =>
     canonicalMoved(row, edit) ||
+    edit.dateChanged ||
     edit.income !== row.income ||
     edit.categoryId !== row.categoryId ||
     edit.accountId !== (row.accountId ?? null) ||
@@ -765,21 +764,27 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     version,
 });
 
-const entryPatch = (row: TransactionsDoc, edit: EntryEdit, frozen: FrozenEdit | null, seq: number, now: number) => ({
+const entryPatch = (
+    row: TransactionsDoc,
+    edit: EntryEdit,
+    frozen: FrozenEdit | null,
+    offsetAt: OffsetAt,
+    seq: number,
+    now: number
+) => ({
     ...edit.look,
+    ...(edit.dateChanged && filedOn(edit.date, offsetAt)),
     accountId: edit.accountId,
     amount: edit.amount,
     amountUsd: frozen === null ? row.amountUsd : frozen.amountUsd,
     categoryId: edit.categoryId,
     currency: edit.currency,
     date: edit.date,
-    day: frozen === null || !edit.dateChanged ? row.day : frozen.day.getTime(),
     details: edit.details,
     deviceId: MCP_DEVICE_ID,
     exchangeRate: frozen === null ? row.exchangeRate : frozen.exchangeRate,
     exchangeRateType: frozen === null ? row.exchangeRateType : frozen.exchangeRateType,
     income: edit.income,
-    month: frozen === null || !edit.dateChanged ? row.month : frozen.month.getTime(),
     note: edit.note,
     seq,
     updatedAt: Math.max(now, row.updatedAt + 1),
@@ -841,14 +846,14 @@ const updateEntry = FunctionImpl.make(
                 );
                 frozen = {
                     amountUsd: entry.amountUsd,
-                    day: entry.day,
                     exchangeRate: entry.exchangeRate,
                     exchangeRateType: entry.exchangeRateType,
-                    month: entry.month,
                 };
             }
             const counter = yield* seqCounter(userId);
-            yield* writer.table(transactionsTable).patch(row._id, entryPatch(row, edit, frozen, counter.nextSeq, now));
+            yield* writer
+                .table(transactionsTable)
+                .patch(row._id, entryPatch(row, edit, frozen, offsetAt, counter.nextSeq, now));
             yield* counter.advanceTo(counter.nextSeq + 1);
             yield* scheduleCellRefresh(userId, counter.cells, [row.date, edit.date]);
             yield* scheduleBudgetAlertCheck(userId);
