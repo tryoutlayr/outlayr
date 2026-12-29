@@ -29,7 +29,6 @@ import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { seqCounter } from "./lib/syncGuards";
 import { accountRows, positiveAmount } from "./mcpAccountFunctions";
 import { dayInstant, fold, MCP_DEVICE_ID } from "./mcpEntries";
-import { sumMoney } from "./mcpInstallmentFunctions";
 import { zoneOffset } from "./mcpLedger.impl";
 import type { UpdateTransferInput } from "./mcpManagement";
 import spec from "./mcpManagement.spec";
@@ -261,23 +260,22 @@ const requirePlansStayPaid = Effect.fn("McpTransfers.requirePlansStayPaid")(func
         { concurrency: "unbounded" }
     );
     const installmentPlans = found.filter((plan) => plan !== null);
-    const allocated = (transfer: TransfersDoc) =>
-        sumMoney(
-            effectiveAllocations({
-                accounts: [...accounts.values()],
-                installmentAllocations: allocations,
-                installmentPlans,
-                transfers: [transfer],
-            }).applied.map((item) => item.amount),
-            transfer.toCurrency
-        );
+    const paidByPlan = (transfer: TransfersDoc) =>
+        effectiveAllocations({
+            accounts: [...accounts.values()],
+            installmentAllocations: allocations,
+            installmentPlans,
+            transfers: [transfer],
+        }).paidByPlan;
+    const paidAfter = paidByPlan({ ...row, ...legs });
+    const underpaid = [...paidByPlan(row)].some(([planId, paid]) => (paidAfter.get(planId) ?? 0) < paid);
     const unlinked =
         legs.toAccountId !== row.toAccountId &&
         installmentPlans.some(
             (plan) =>
                 plan.deletedAt === null && plan.localId === row.installmentPlanId && plan.accountId === row.toAccountId
         );
-    if (unlinked || allocated({ ...row, ...legs }) < allocated(row)) {
+    if (unlinked || underpaid) {
         return yield* managementError(
             "This transfer pays installments. Keep its destination account and an arriving amount that covers them."
         );
