@@ -230,6 +230,38 @@ describe("an upload link", () => {
         await expect(sizes(t)).resolves.toHaveLength(0);
     });
 
+    it("is refused when its connection goes while the photo is arriving", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        const connection = await connect(t, owner.userId);
+        await link(connection);
+        const linkId = await t.run(async (ctx) => (await ctx.db.query("mcpPhotoLinks").first())?._id);
+        await authenticatedAs(t, owner).mutation(api.mcp.revokeConnection, { id: connection.grantId });
+
+        const late = await t.mutation(internal.mcpPhotos.reserve, {
+            bytes: 1,
+            digest: "d",
+            extension: "png",
+            linkId,
+            userId: owner.userId,
+        });
+
+        expect(late).toMatchObject({ kind: "refused", status: 410 });
+    });
+
+    it("still answers a retry after midnight", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(Date.UTC(2026, 11, 29, 23, 55));
+        const t = setup();
+        const owner = await seedProUser(t);
+        const path = await link(await connect(t, owner.userId));
+        const first = await send(t, path, png());
+        vi.setSystemTime(Date.UTC(2026, 11, 30, 0, 5));
+
+        await expect(send(t, path, png())).resolves.toStrictEqual(first);
+        expect(first.status).toBe(200);
+    });
+
     it("refuses a body over the limit", async () => {
         const t = setup();
         const owner = await seedProUser(t);

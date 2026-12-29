@@ -7,6 +7,8 @@ import * as Option from "effect/Option";
 
 import { components } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import type { QueryCtx as QueryContext } from "../convex/_generated/server";
+import type { Docs } from "./_generated/docs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import mcpPhotoLinksTable from "./_generated/tables/mcpPhotoLinks";
@@ -16,7 +18,7 @@ import { handleErrors, managementError, requirePro } from "./lib/mcpManagement";
 import { photoKeyFor } from "./lib/photoKeys";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
-import { LINK_TTL_MS, MAX_OPEN_LINKS, PhotoRefused, photoUploads, UNUSED_PHOTO_TTL } from "./mcpPhotos";
+import { LINK_GONE, LINK_TTL_MS, MAX_OPEN_LINKS, PhotoRefused, photoUploads, UNUSED_PHOTO_TTL } from "./mcpPhotos";
 import spec from "./mcpPhotos.spec";
 import { PHOTO_QUOTA_BYTES, UPLOAD_WEIGH_DELAY_SECONDS } from "./photos";
 import { checkPhotoQuota, photoSizeOf, reserveUploadKey } from "./photos.impl";
@@ -48,49 +50,52 @@ const createLink = FunctionImpl.make(spec, "createLink", ({ hash, user }) =>
     }).pipe(handleErrors, Effect.orDie)
 );
 
+const isLive = Effect.fn("McpPhotos.isLive")(function* isLive(
+    ctx: Pick<QueryContext, "runQuery">,
+    link: Docs["mcpPhotoLinks"],
+    now: number
+) {
+    if (link.expiresAt <= now) {
+        return false;
+    }
+    const grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId: link.userId }));
+    return grants.some((grant) => grant._id === link.connectionId);
+});
+
 const openLink = FunctionImpl.make(
     spec,
     "openLink",
     Effect.fn("McpPhotos.openLink")(function* openLink({ hash, now }) {
-        const ctx = yield* QueryCtx;
         const link = yield* (yield* DatabaseReader)
             .table(mcpPhotoLinksTable)
             .index("by_hash", (q) => q.eq("hash", hash))
             .first();
-        if (Option.isNone(link) || link.value.expiresAt <= now) {
-            return null;
-        }
-        const { _id: linkId, connectionId, userId } = link.value;
-        const grants = yield* Effect.promise(() => ctx.runQuery(components.mcp.grants.list, { userId }));
-        return grants.some((grant) => grant._id === connectionId) ? { linkId, userId } : null;
+        return Option.isSome(link) && (yield* isLive(yield* QueryCtx, link.value, now))
+            ? { linkId: link.value._id, userId: link.value.userId }
+            : null;
     }, Effect.orDie)
 );
 
-/** A second photo is refused, the same one is not. */
-const requireUnspent = Effect.fn("McpPhotos.requireUnspent")(function* requireUnspent(
-    linkId: Id<"mcpPhotoLinks">,
-    imageKey: string
-) {
-    const { db } = yield* MutationCtx;
-    const link = yield* Effect.promise(() => db.get(linkId));
-    if (link === null || (link.imageKey !== undefined && link.imageKey !== imageKey)) {
-        return yield* new PhotoRefused({
-            message: "This upload link was already used. Ask for a new one.",
-            status: 410,
-        });
+// Asked again here because a slow body can outlast the link or the connection it was opened under.
+const linkFor = Effect.fn("McpPhotos.linkFor")(function* linkFor(linkId: Id<"mcpPhotoLinks">, now: number) {
+    const ctx = yield* MutationCtx;
+    const link = yield* Effect.promise(() => ctx.db.get(linkId));
+    if (link === null || !(yield* isLive(ctx, link, now))) {
+        return yield* new PhotoRefused({ message: LINK_GONE, status: 410 });
     }
+    return link;
 });
 
 // The key comes from the bytes, so a retry lands on the photo it already sent. The day and the last erase are part of
 // it, so a photo sent again after its key was let go of never shares a key with a delete still under way.
 const photoKeyOf = Effect.fn("McpPhotos.photoKeyOf")(function* photoKeyOf(photo: {
+    at: number;
     digest: string;
     extension: string;
     userId: string;
 }) {
-    const day = isoDay(yield* Clock.currentTimeMillis, 0);
     const erasedAt = (yield* syncStateOf(photo.userId))?.erasedAt ?? 0;
-    const name = yield* sha256Hex(`${photo.digest}:${day}:${erasedAt}`);
+    const name = yield* sha256Hex(`${photo.digest}:${isoDay(photo.at, 0)}:${erasedAt}`);
     return photoKeyFor(photo.userId, `mcp-${name}.${photo.extension}`);
 });
 
@@ -101,13 +106,18 @@ const reserve = FunctionImpl.make(
         function* reserve({ bytes, digest, extension, linkId, userId }) {
             const ctx = yield* MutationCtx;
             yield* requirePro(userId);
-            const key = yield* photoKeyOf({ digest, extension, userId });
-            if (linkId !== undefined) {
-                yield* requireUnspent(linkId, key);
+            const now = yield* Clock.currentTimeMillis;
+            const link = linkId === undefined ? null : yield* linkFor(linkId, now);
+            // A link keeps the day it was made, so a retry past midnight is still the same photo.
+            const key = yield* photoKeyOf({ at: link?._creationTime ?? now, digest, extension, userId });
+            if (link?.imageKey !== undefined && link.imageKey !== key) {
+                return yield* new PhotoRefused({
+                    message: "This upload link was already used. Ask for a new one.",
+                    status: 410,
+                });
             }
             // Only a photo that gets in spends the link, so a refused one can be fixed and sent again.
-            const spend =
-                linkId === undefined ? Effect.void : Effect.promise(() => ctx.db.patch(linkId, { imageKey: key }));
+            const spend = link === null ? Effect.void : Effect.promise(() => ctx.db.patch(link._id, { imageKey: key }));
             const existing = yield* photoSizeOf(key);
             if (existing !== null && existing.bytes > 0 && existing.goneBy === undefined) {
                 yield* spend;

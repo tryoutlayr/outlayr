@@ -29,6 +29,7 @@ export const MAX_OPEN_LINKS = 20;
 // Longer than a day, because a photo sent twice in one day keeps its first timer.
 export const UNUSED_PHOTO_TTL = Duration.hours(48);
 
+export const LINK_GONE = "This upload link does not work any more. Ask for a new one.";
 export const PHOTO_LINK_PREFIX = "/mcp/photos/";
 
 export const photoUploads = new RateLimiter(components.rateLimiter, {
@@ -122,10 +123,7 @@ export const receivePhoto = Effect.fn("McpPhotos.receive")(
         const now = yield* Clock.currentTimeMillis;
         const link = yield* Effect.promise(() => ctx.runQuery(internal.mcpPhotos.openLink, { hash, now }));
         if (link === null) {
-            return yield* new PhotoRefused({
-                message: "This upload link does not work any more. Ask for a new one.",
-                status: 410,
-            });
+            return yield* new PhotoRefused({ message: LINK_GONE, status: 410 });
         }
         const bytes = yield* Effect.promise(() => readCappedBytes(request, MAX_ARTWORK_BYTES));
         if (bytes === null) {
