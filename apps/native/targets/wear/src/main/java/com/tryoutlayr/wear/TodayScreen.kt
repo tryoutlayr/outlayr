@@ -194,8 +194,9 @@ private fun EntryRow(entry: Entry, unit: Dp) {
       Mark(entry.emoji, entry.color)
       Text(entry.title, color = Grid.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = unit.text(16f))
     }
-    Text((if (entry.income) "+" else "−") + entry.amount, Modifier.weight(1f),
-      color = if (entry.income) Grid.income else Grid.ink, fontFamily = Grid.mono, fontSize = unit.text(15f),
-      textAlign = TextAlign.End)
+    // FlowRow measures the longest unbroken run, so a space after the currency would keep a long amount beside the title.
+    val amount = (if (entry.income) "+" else "−") + entry.amount.replace(' ', '\u00A0')
+    Amount(AnnotatedString(amount), unit.text(15f), Modifier.weight(1f),
+      if (entry.income) Grid.income else Grid.ink, TextAlign.End)
   }
 }

@@ -48,9 +48,10 @@ object Grid {
 fun Dp.text(size: Float): TextUnit = (value * size).coerceAtLeast(12f).sp
 
 @Composable
-fun Amount(text: AnnotatedString, max: TextUnit, modifier: Modifier = Modifier) {
+fun Amount(text: AnnotatedString, max: TextUnit, modifier: Modifier = Modifier, color: Color = Grid.ink,
+  align: TextAlign = TextAlign.Center) {
   BasicText(text, modifier, maxLines = 1, softWrap = false,
-    style = TextStyle(color = Grid.ink, fontFamily = Grid.mono, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+    style = TextStyle(color = color, fontFamily = Grid.mono, fontWeight = FontWeight.Medium, textAlign = align),
     autoSize = TextAutoSize.StepBased(7.sp, max))
 }
 
