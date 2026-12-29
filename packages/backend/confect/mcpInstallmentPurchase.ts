@@ -2,7 +2,7 @@ import { frozenUsd } from "@outlayr/money/canonical-usd";
 import { freePayments } from "@outlayr/money/installment-books";
 import type { FreePayment } from "@outlayr/money/installment-books";
 import { MAX_INSTALLMENT_COUNT } from "@outlayr/money/installment-draft";
-import { matchingPayments, paidParts, planPurchase, settleParts } from "@outlayr/money/installment-purchase";
+import { paidParts, planPurchase, settleParts } from "@outlayr/money/installment-purchase";
 import type { PaidPart } from "@outlayr/money/installment-purchase";
 import { dayStart, isoDay, wallMidnight } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
@@ -34,6 +34,8 @@ import type { StandingBooks } from "./mcpInstallmentFunctions";
 import { zoneOffset } from "./mcpLedger.impl";
 import type { CreateInstallmentPurchaseInput } from "./mcpManagement";
 import spec from "./mcpManagement.spec";
+
+const MAX_LISTED_PAYMENTS = 20;
 
 type Terms = {
     [Field in "count" | "every" | "firstDueDate" | "installments" | "upfront"]?:
@@ -218,16 +220,15 @@ const paidWith = Effect.fn("McpInstallments.paidWith")(function* paidWith(
     currency: string,
     offsetAt: OffsetAt
 ) {
-    if (paymentIds === undefined) {
-        const likely = new Set(matchingPayments(parts, payments, currency));
-        if (likely.size > 0) {
-            const found = payments
-                .filter((row) => likely.has(row.transferId))
-                .map((row) => `${row.transferId} (${row.free} ${currency} on ${isoDay(row.date, offsetAt(row.date))})`);
-            return yield* managementError(
-                `The ledger already has payments that look like what was paid: ${found.join(", ")}. Ask the user. Then pass paymentIds with the ones to link, or an empty list if none belongs to this purchase.`
-            );
-        }
+    // Any of them may be what was paid, in one sum or late, and saving it again as paid outside would count it twice.
+    if (paymentIds === undefined && parts.length > 0 && payments.length > 0) {
+        const found = payments
+            .slice(0, MAX_LISTED_PAYMENTS)
+            .map((row) => `${row.transferId} (${row.free} ${currency} on ${isoDay(row.date, offsetAt(row.date))})`);
+        const more = payments.length > found.length ? ", and older ones in search_transfers" : "";
+        return yield* managementError(
+            `The account already has payments since the purchase that no plan has claimed: ${found.join(", ")}${more}. Ask the user whether what was paid is among them. Then pass paymentIds with the ones to link, or an empty list if none belongs to this purchase.`
+        );
     }
     const wanted = new Set(paymentIds);
     const picked = payments.filter((row) => wanted.has(row.transferId));

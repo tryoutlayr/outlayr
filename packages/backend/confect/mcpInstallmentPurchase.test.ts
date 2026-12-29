@@ -241,6 +241,11 @@ describe("recording a purchase in installments", () => {
         await expect(buy({ paidInstallments: 1 })).resolves.toMatchObject({
             error: expect.stringContaining("november"),
         });
+        // One payment that covered two installments is no single installment's amount.
+        const both = await connected(payment("both", 600, caracas("2026-12-20")));
+        await expect(both.buy({ paidInstallments: 2 })).resolves.toMatchObject({
+            error: expect.stringContaining("both"),
+        });
         await expect(buy({ paymentIds: ["november"] })).resolves.toMatchObject({ error: expect.any(String) });
         await expect(buy({ paidInstallments: 1, paymentIds: ["early"] })).resolves.toMatchObject({
             error: expect.stringContaining("early"),
