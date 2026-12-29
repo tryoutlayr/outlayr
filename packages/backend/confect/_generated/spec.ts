@@ -32,6 +32,7 @@ import mcpEntriesSpec from "../mcpEntries.spec";
 import mcpLedgerSpec from "../mcpLedger.spec";
 import mcpManagementSpec from "../mcpManagement.spec";
 import mcpPhotosSpec from "../mcpPhotos.spec";
+import mcpSchedulesSpec from "../mcpSchedules.spec";
 import mcpSpec from "../mcp.spec";
 import merchantKnowledgeSpec from "../merchantKnowledge.spec";
 import notificationReadSpec from "../notificationRead.spec";
@@ -96,6 +97,7 @@ const spec: Spec.Spec<{
   readonly mcpLedger: GroupSpec_.NamedAt<typeof mcpLedgerSpec, "mcpLedger">;
   readonly mcpManagement: GroupSpec_.NamedAt<typeof mcpManagementSpec, "mcpManagement">;
   readonly mcpPhotos: GroupSpec_.NamedAt<typeof mcpPhotosSpec, "mcpPhotos">;
+  readonly mcpSchedules: GroupSpec_.NamedAt<typeof mcpSchedulesSpec, "mcpSchedules">;
   readonly merchantKnowledge: GroupSpec_.NamedAt<typeof merchantKnowledgeSpec, "merchantKnowledge">;
   readonly notificationRead: GroupSpec_.NamedAt<typeof notificationReadSpec, "notificationRead">;
   readonly notion: GroupSpec_.NamedAt<typeof notionSpec, "notion">;
@@ -151,6 +153,7 @@ const spec: Spec.Spec<{
   ["mcpLedger"]: mcpLedgerSpec,
   ["mcpManagement"]: mcpManagementSpec,
   ["mcpPhotos"]: mcpPhotosSpec,
+  ["mcpSchedules"]: mcpSchedulesSpec,
   ["merchantKnowledge"]: merchantKnowledgeSpec,
   ["notificationRead"]: notificationReadSpec,
   ["notion"]: notionSpec,

@@ -1528,8 +1528,12 @@ describe("the MCP server", () => {
             "delete_entry",
             "link_installment_payment",
             "log_transfer",
+            "pause_schedule",
+            "resume_schedule",
+            "stop_schedule",
             "update_account",
             "update_entry",
+            "update_schedule",
             "update_transfer",
         ]) {
             expect(names).not.toContain(name);

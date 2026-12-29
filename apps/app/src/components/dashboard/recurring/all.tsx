@@ -1,4 +1,5 @@
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
+import type { ScheduleState } from "@outlayr/money/schedule";
 import { Fragment, useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -9,7 +10,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { RecurringModel, Schedule, ScheduleState } from "@/lib/recurring";
+import type { RecurringModel, Schedule } from "@/lib/recurring";
 import { remember } from "@/lib/remember";
 import { rowMark } from "@/lib/row-mark";
 import { useUrlText } from "@/lib/url-text";

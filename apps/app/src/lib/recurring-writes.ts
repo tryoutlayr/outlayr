@@ -1,6 +1,18 @@
+import { seedOf, withPause } from "@outlayr/backend/confect/lib/recurringBook";
+import type { Pause, RecurringBook, Seed } from "@outlayr/backend/confect/lib/recurringBook";
 import { filedOn, isoDay, wall } from "@outlayr/money/ledger-zone";
-import { occurrenceId, occurrenceRow } from "@outlayr/money/occurrence";
+import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import {
+    chainOf,
+    chargeAfter,
+    chargeRow,
+    firstFrom,
+    RETIRED,
+    resumeCharge,
+    resumedCharge,
+} from "@outlayr/money/schedule";
+import type { Charge, PauseMode } from "@outlayr/money/schedule";
 
 import { nextRow } from "./account-writes";
 import type { Ledger } from "./dashboard-series-ledger";
@@ -9,8 +21,7 @@ import { createdEntry, editedEntry } from "./entry-writes";
 import type { EntryDraft } from "./entry-writes";
 import { addDays } from "./ledger";
 import type { CommitRow } from "./ledger-committer";
-import { chainOf, chargeAt, firstFrom, seedOf, walk } from "./recurring";
-import type { Candidate, Charge, Pause, RecurringBook, Schedule, Seed } from "./recurring";
+import type { Candidate, Schedule } from "./recurring";
 
 type Doc = Ledger["books"]["transactions"][number];
 
@@ -62,10 +73,7 @@ const retired = (doc: Doc, at: number) =>
         doc,
         {
             accountId: doc.accountId ?? null,
-            recurringAnchorDay: null,
-            recurringCoefficient: 1,
-            recurringEndDate: null,
-            recurringType: RECURRING_TYPE.none,
+            ...RETIRED,
         },
         at
     );
@@ -90,22 +98,8 @@ interface Override {
     date?: number;
 }
 
-/** A charge of the chain under the id native's back-fill derives for it, so a phone sweeping later upserts it. */
 function chargeRows(ledger: Ledger, seed: Seed, charge: Charge, carries: boolean, at: number, override: Override = {}) {
-    const row = occurrenceRow(
-        {
-            ...seed,
-            date: new Date(seed.date),
-            id: seed.localId,
-            imageUri: null,
-            recurringAnchorDay: chainOf(seed, ledger.offsetAt).anchor,
-            recurringEndDate: seed.recurringEndDate === null ? null : new Date(seed.recurringEndDate),
-            reminderLeadDays: null,
-        },
-        new Date(charge.at),
-        carries,
-        new Date(at)
-    );
+    const row = chargeRow(seed, charge, carries, at, ledger.offsetAt);
     const date = override.date ?? charge.at;
     const filed = filedOn(date, ledger.offsetAt);
     return chargePush(
@@ -122,11 +116,6 @@ function chargeRows(ledger: Ledger, seed: Seed, charge: Charge, carries: boolean
         at
     );
 }
-
-const afterCharge = (ledger: Ledger, schedule: Schedule, charge: Pick<Charge, "at">): Charge | null => {
-    const [first] = walk({ ...schedule.chain, start: charge.at + ledger.offsetAt(charge.at) });
-    return first === undefined ? null : chargeAt(first, ledger.offsetAt);
-};
 
 export const createdSchedule = (ledger: Ledger, draft: ScheduleDraft, at: number) =>
     createdEntry(ledger, crypto.randomUUID(), entryDraftOf(draft), at);
@@ -199,7 +188,7 @@ export function carrierAfter(ledger: Ledger, schedule: Schedule, charge: Charge,
     const strays =
         next !== null &&
         charge.at === due.at(-1)?.at &&
-        afterCharge(ledger, schedule, { at: paidAt })?.day !== next.day;
+        chargeAfter(schedule.chain, { at: paidAt }, ledger.offsetAt)?.day !== next.day;
     return strays ? next : charge;
 }
 
@@ -230,23 +219,6 @@ export function skippedDue(ledger: Ledger, schedule: Schedule, at: number): Comm
     return [...chargeRows(ledger, schedule.seed, next, true, at), retired(carrier, at)];
 }
 
-export type PauseMode = "next" | "open" | "until";
-
-/** The charge a pause resumes on. Null when it waits for the person, or nothing is left to skip to. */
-export function resumeCharge(ledger: Ledger, schedule: Schedule, mode: PauseMode, until: string): Charge | null {
-    if (mode === "open") {
-        return null;
-    }
-    if (mode === "next") {
-        return schedule.next === null ? null : afterCharge(ledger, schedule, schedule.next);
-    }
-    const day = until > ledger.today ? until : addDays(ledger.today, 1);
-    if (schedule.next !== null && schedule.next.day >= day) {
-        return schedule.next;
-    }
-    return firstFrom(schedule.chain, day, ledger.offsetAt);
-}
-
 /** Native has no pause, so the chain really stops; a dated pause writes its resuming charge at once. */
 export function pausedSchedule(
     ledger: Ledger,
@@ -268,7 +240,7 @@ export function pausedSchedule(
         toId: resume ? occurrenceId(carrier.localId, new Date(resume.at)) : null,
     };
     return {
-        book: (book) => ({ ...book, paused: [...book.paused.filter((each) => each.fromId !== pause.fromId), pause] }),
+        book: (book) => withPause(book, pause.fromId, pause),
         rows: [
             ...withdrawn(ledger, carrier, at),
             ...(resume ? chargeRows(ledger, schedule.seed, resume, true, at) : []),
@@ -276,10 +248,7 @@ export function pausedSchedule(
     };
 }
 
-const withoutPause = (id: string) => (book: RecurringBook) => ({
-    ...book,
-    paused: book.paused.filter((each) => each.fromId !== id),
-});
+const withoutPause = (id: string) => (book: RecurringBook) => withPause(book, id, null);
 
 /** Picks the chain back up at its first charge after today. */
 export function resumedSchedule(ledger: Ledger, schedule: Schedule, at: number): Outcome {
@@ -287,11 +256,7 @@ export function resumedSchedule(ledger: Ledger, schedule: Schedule, at: number):
     if (!pause) {
         return { rows: [] };
     }
-    const chain = chainOf(pause.seed, ledger.offsetAt);
-    const tomorrow = addDays(ledger.today, 1);
-    // A walk starts after its seed, and the seed of a pause is the charge it withdrew, which may still be ahead.
-    const withdrawnCharge = chargeAt(chain.start, ledger.offsetAt);
-    const resume = withdrawnCharge.day >= tomorrow ? withdrawnCharge : firstFrom(chain, tomorrow, ledger.offsetAt);
+    const resume = resumedCharge(ledger, pause.seed);
     const book = withoutPause(pause.fromId);
     if (resume === null) {
         return { book, rows: carrier ? withdrawn(ledger, carrier, at) : [] };

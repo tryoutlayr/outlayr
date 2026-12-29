@@ -1,8 +1,8 @@
+import { EMPTY_RECURRING } from "@outlayr/backend/confect/lib/recurringBook";
 import { useIntlayer } from "react-intlayer";
 
 import { Sampled, useSample } from "@/components/dashboard/shell/sampled";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { EMPTY_RECURRING } from "@/lib/recurring";
 
 import { recurringData, useSeedName } from "./data";
 import type { RecurringWrites } from "./data";

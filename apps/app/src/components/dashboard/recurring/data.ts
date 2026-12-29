@@ -1,3 +1,5 @@
+import { RECURRING_KEY, recurringBookOf } from "@outlayr/backend/confect/lib/recurringBook";
+import type { RecurringBook, Seed } from "@outlayr/backend/confect/lib/recurringBook";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -9,8 +11,8 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { CommitRow } from "@/lib/ledger-committer";
 import { ledgerCollections, openTable } from "@/lib/ledger-db";
 import { useMetaValue, writeSettings } from "@/lib/ledger-settings";
-import { RECURRING_KEY, kpisOf, recurringBookOf, recurringModel, reverted } from "@/lib/recurring";
-import type { RecurringBook, RecurringKpis, RecurringModel, Seed } from "@/lib/recurring";
+import { kpisOf, recurringModel, reverted } from "@/lib/recurring";
+import type { RecurringKpis, RecurringModel } from "@/lib/recurring";
 import type { Outcome } from "@/lib/recurring-writes";
 
 import { titled } from "../home/format";

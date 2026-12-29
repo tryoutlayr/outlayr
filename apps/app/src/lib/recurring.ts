@@ -1,41 +1,18 @@
-import { transactionFields } from "@outlayr/backend/confect/lib/syncTables";
+import { activePauses, seedOf } from "@outlayr/backend/confect/lib/recurringBook";
+import type { Pause, RecurringBook, Seed } from "@outlayr/backend/confect/lib/recurringBook";
 import { decimalsFor } from "@outlayr/money/currency";
-import { fromWall, isoDay, wallDay } from "@outlayr/money/ledger-zone";
+import { isoDay, wallDay } from "@outlayr/money/ledger-zone";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { occurrenceId } from "@outlayr/money/occurrence";
-import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { chargeAt, firstFrom, isCarrier, standingOf, walk } from "@outlayr/money/schedule";
+import type { Chain, Charge, ScheduleClock, Standing } from "@outlayr/money/schedule";
 import { median } from "@outlayr/money/stats";
 import { monthlyChargeCount } from "@outlayr/money/subscription-cost";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
 import type { Ledger } from "./dashboard-series-ledger";
 import { addDays, daysBetween } from "./ledger";
-
-export const RECURRING_KEY = "recurring";
-
-/** A paused carrier's own row, kept here because a tombstoned row never reaches the web again. */
-export const Seed = Schema.Struct({ ...transactionFields, localId: Schema.String });
-
-export const Pause = Schema.Struct({
-    fromId: Schema.String,
-    resumes: Schema.NullOr(Schema.String),
-    seed: Seed,
-    since: Schema.String,
-    toId: Schema.NullOr(Schema.String),
-});
-
-export const RecurringBook = Schema.Struct({
-    dismissed: Schema.Array(Schema.String),
-    paused: Schema.Array(Pause),
-});
-
-export type Seed = typeof Seed.Type;
-export type Pause = typeof Pause.Type;
-export type RecurringBook = typeof RecurringBook.Type;
-
-export const EMPTY_RECURRING: RecurringBook = { dismissed: [], paused: [] };
 
 /** Takes back one write's change to the book, leaving whatever changed since. */
 export function reverted(current: RecurringBook, before: RecurringBook, after: RecurringBook): RecurringBook {
@@ -58,86 +35,7 @@ export function reverted(current: RecurringBook, before: RecurringBook, after: R
     };
 }
 
-const decodeBook = Schema.decodeUnknownOption(Schema.fromJsonString(RecurringBook));
-
-export const recurringBookOf = (raw: string | null | undefined): RecurringBook =>
-    raw ? Option.getOrElse(decodeBook(raw), () => EMPTY_RECURRING) : EMPTY_RECURRING;
-
 type Doc = Ledger["books"]["transactions"][number];
-type Clock = Pick<Ledger, "now" | "offsetAt" | "today">;
-
-export const seedOf = (doc: Doc): Seed => ({
-    accountId: doc.accountId ?? null,
-    amount: doc.amount,
-    amountUsd: doc.amountUsd,
-    categoryId: doc.categoryId,
-    currency: doc.currency,
-    customColor: doc.customColor,
-    date: doc.date,
-    day: doc.day,
-    details: doc.details,
-    emoji: doc.emoji,
-    exchangeRate: doc.exchangeRate,
-    exchangeRateType: doc.exchangeRateType,
-    icon: doc.icon,
-    imageColor: doc.imageColor,
-    imageKey: doc.imageKey,
-    income: doc.income,
-    localId: doc.localId,
-    month: doc.month,
-    note: doc.note,
-    onceRecurring: doc.onceRecurring,
-    recurringAnchorDay: doc.recurringAnchorDay ?? null,
-    recurringCoefficient: doc.recurringCoefficient,
-    recurringEndDate: doc.recurringEndDate,
-    recurringType: doc.recurringType,
-});
-
-const MAX_STEPS = 1000;
-
-export interface Chain {
-    anchor: number;
-    endDay: string | null;
-    every: number;
-    /** The carrier's wall instant. */
-    start: number;
-    type: number;
-}
-
-export function* walk(chain: Chain): Generator<number> {
-    let holding = chain.start;
-    for (let step = 0; step < MAX_STEPS; step += 1) {
-        const next = stepWall(holding, chain.type, chain.every, chain.anchor);
-        if (next === null || next <= holding || (chain.endDay !== null && wallDay(new Date(next)) > chain.endDay)) {
-            return;
-        }
-        yield next;
-        holding = next;
-    }
-}
-
-export const chainOf = (seed: Seed, offsetAt: Ledger["offsetAt"]): Chain => {
-    const start = seed.date + offsetAt(seed.date);
-    return {
-        anchor: seed.recurringAnchorDay ?? new Date(start).getUTCDate(),
-        endDay: seed.recurringEndDate === null ? null : isoDay(seed.recurringEndDate, offsetAt(seed.recurringEndDate)),
-        every: seed.recurringCoefficient,
-        start,
-        type: seed.recurringType,
-    };
-};
-
-export interface Charge {
-    /** The instant the back-fill would write it at, which its occurrence id derives from. */
-    at: number;
-    day: string;
-}
-
-export const chargeAt = (wallMs: number, offsetAt: Ledger["offsetAt"]): Charge => ({
-    at: fromWall(wallMs, offsetAt),
-    day: wallDay(new Date(wallMs)),
-});
-
 /** The charges of a chain landing from `from` through `to`, both ISO days. */
 export function chargesIn(chain: Chain, from: string, to: string, offsetAt: Ledger["offsetAt"]): Charge[] {
     const found: Charge[] = [];
@@ -153,32 +51,15 @@ export function chargesIn(chain: Chain, from: string, to: string, offsetAt: Ledg
     return found;
 }
 
-/** The first charge landing on or after `day`. */
-export function firstFrom(chain: Chain, day: string, offsetAt: Ledger["offsetAt"]): Charge | null {
-    for (const wallMs of walk(chain)) {
-        if (wallDay(new Date(wallMs)) >= day) {
-            return chargeAt(wallMs, offsetAt);
-        }
-    }
-    return null;
-}
-
-export type ScheduleState = "active" | "paused" | "stopped";
-
-export interface Schedule {
+export interface Schedule extends Standing {
     carrier: Doc | null;
-    chain: Chain;
-    /** Charges on or before today that no entry covers yet, oldest first. */
-    due: readonly Charge[];
     id: string;
     key: string;
     name: string;
-    next: Charge | null;
     pause: Pause | null;
     perMonth: number;
     seed: Seed;
     startDay: string;
-    state: ScheduleState;
     /** No rate converts the charge: `worth` is 0, so totals leave it out. */
     unvalued: boolean;
     worth: number;
@@ -270,13 +151,6 @@ export function candidateCharges(candidate: Candidate, offsetAt: Ledger["offsetA
     return chainedCharges(candidate.next, candidateChain(candidate, offsetAt), offsetAt, count);
 }
 
-const isCarrier = (doc: Doc) =>
-    doc.deletedAt === null &&
-    doc.recurringType > RECURRING_TYPE.none &&
-    !doc.feeForId &&
-    !doc.transferId &&
-    !doc.installmentId;
-
 const isPlain = (doc: Doc) => doc.deletedAt === null && !doc.feeForId && !doc.transferId && !doc.installmentId;
 
 const matchOf = (note: string, categoryId: string | null, income: boolean) =>
@@ -288,53 +162,28 @@ function worthAt(ledger: Pick<Ledger, "currency" | "rates">, seed: Seed, at: num
     return value ?? null;
 }
 
-/** The pauses still holding a chain back; a dated one ends on its own once its day comes. */
-export const activePauses = (book: RecurringBook, today: string) =>
-    book.paused.filter((pause) => pause.resumes === null || pause.resumes > today);
-
 function scheduleOf(
-    ledger: Clock & Pick<Ledger, "currency" | "rates">,
+    ledger: ScheduleClock & Pick<Ledger, "currency" | "rates">,
     seed: Seed,
     carrier: Doc | null,
     pause: Pause | null,
     nameOf: (seed: Seed) => string
 ): Schedule {
-    const { now, offsetAt, today } = ledger;
-    const chain = chainOf(seed, offsetAt);
-    const startDay = isoDay(seed.date, offsetAt(seed.date));
-    const due: Charge[] = [];
-    let next: Charge | null = null;
-    if (pause) {
-        next = carrier ? { at: carrier.date, day: isoDay(carrier.date, offsetAt(carrier.date)) } : null;
-    } else if (seed.date > now) {
-        next = chain.endDay !== null && startDay > chain.endDay ? null : { at: seed.date, day: startDay };
-    } else {
-        for (const wallMs of walk(chain)) {
-            const charge = chargeAt(wallMs, offsetAt);
-            if (charge.day > today) {
-                next = charge;
-                break;
-            }
-            due.push(charge);
-        }
-    }
-    const ended = next === null && due.length === 0 ? "stopped" : "active";
-    const state: ScheduleState = pause ? "paused" : ended;
+    const { now, offsetAt } = ledger;
+    const standing = standingOf(ledger, seed, pause && { carrier });
+    const { due, next, state } = standing;
     const value = worthAt(ledger, seed, (due[0] ?? next)?.at ?? now);
     const worth = value ?? 0;
     return {
+        ...standing,
         carrier,
-        chain,
-        due,
         id: pause?.fromId ?? seed.localId,
         key: matchOf(seed.note, seed.categoryId, seed.income),
         name: nameOf(seed),
-        next,
         pause,
         perMonth: state === "active" ? worth * monthlyChargeCount(seed.recurringType, seed.recurringCoefficient) : 0,
         seed,
-        startDay,
-        state,
+        startDay: isoDay(seed.date, offsetAt(seed.date)),
         unvalued: value === null,
         worth,
     };
@@ -387,7 +236,7 @@ export function cadenceOf(entries: readonly Pick<HistoryEntry, "amount" | "day">
 }
 
 export function recurringModel(
-    ledger: Clock & Pick<Ledger, "books" | "currency" | "rates" | "rows">,
+    ledger: ScheduleClock & Pick<Ledger, "books" | "currency" | "rates" | "rows">,
     book: RecurringBook,
     nameOf: (seed: Seed) => string
 ): RecurringModel {
@@ -527,7 +376,7 @@ export interface UpcomingRow {
 const UPCOMING_DAYS = 30;
 
 /** What is due and what lands in the next 30 days; a chain with nothing in that window shows its next charge last. */
-export function upcomingOf(model: RecurringModel, ledger: Clock, days = UPCOMING_DAYS): UpcomingRow[] {
+export function upcomingOf(model: RecurringModel, ledger: ScheduleClock, days = UPCOMING_DAYS): UpcomingRow[] {
     const { offsetAt, today } = ledger;
     const tomorrow = addDays(today, 1);
     const until = addDays(today, days);
@@ -589,7 +438,7 @@ export interface MonthEvent {
 }
 
 /** A month's charges: what was logged, what is due and what is still to come. */
-export function monthEvents(model: RecurringModel, ledger: Clock, month: string): MonthEvent[] {
+export function monthEvents(model: RecurringModel, ledger: ScheduleClock, month: string): MonthEvent[] {
     const { offsetAt } = ledger;
     const from = `${month}-01`;
     const to = addDays(wallDay(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1))), -1);
@@ -635,7 +484,7 @@ export function monthEvents(model: RecurringModel, ledger: Clock, month: string)
 }
 
 /** The chain's next `count` charges from its next one. */
-export function nextCharges(schedule: Schedule, ledger: Clock, count: number): Charge[] {
+export function nextCharges(schedule: Schedule, ledger: ScheduleClock, count: number): Charge[] {
     const { next } = schedule;
     if (next === null) {
         return [];
@@ -647,7 +496,7 @@ const MONTH_AGO = 30;
 const INCOME_MONTHS = 3;
 const PERCENT = 100;
 
-export function kpisOf(model: RecurringModel, ledger: Clock & Pick<Ledger, "rows">) {
+export function kpisOf(model: RecurringModel, ledger: ScheduleClock & Pick<Ledger, "rows">) {
     const { today } = ledger;
     const spending = model.schedules.filter((schedule) => !schedule.seed.income);
     const active = spending.filter(isActive);

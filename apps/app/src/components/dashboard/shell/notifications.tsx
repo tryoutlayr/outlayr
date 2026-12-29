@@ -1,5 +1,6 @@
 import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { RECURRING_KEY, recurringBookOf } from "@outlayr/backend/confect/lib/recurringBook";
 import { Link } from "@tanstack/react-router";
 import { createContext, useContext, useDeferredValue } from "react";
 import type { ReactNode } from "react";
@@ -12,7 +13,7 @@ import { useAccountName, useChargeMoney, useDay } from "@/components/dashboard/r
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { useDisplayFormat, useMetaValue, writeSettings } from "@/lib/ledger-settings";
-import { RECURRING_KEY, recurringBookOf, recurringModel } from "@/lib/recurring";
+import { recurringModel } from "@/lib/recurring";
 
 import { SEEN_KEY, feedOf, isUnread, noticesOf } from "./notices";
 import type { Feed, Notice } from "./notices";
