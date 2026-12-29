@@ -104,6 +104,7 @@ export const UpdateAccountInput = {
     archived: Schema.optional(Schema.Boolean),
     expectedVersion: Version,
     name: Schema.optional(Name),
+    statementDueDate: Schema.optional(Schema.NullOr(Schema.String)),
 };
 const AccountFields = {
     ...AccountSettings,

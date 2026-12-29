@@ -343,7 +343,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
     return { entries, nextCursor: isDone ? null : continueCursor };
 }, Effect.orDie);
 
-const ledgerClock = Effect.fn("McpLedger.ledgerClock")(function* ledgerClock(userId: string) {
+export const ledgerClock = Effect.fn("McpLedger.ledgerClock")(function* ledgerClock(userId: string) {
     const now = yield* Clock.currentTimeMillis;
     return { now, offsetAt: yield* zoneOffset(userId, now) };
 });

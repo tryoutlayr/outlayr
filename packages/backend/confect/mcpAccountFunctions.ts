@@ -1,5 +1,6 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { frozenUsd } from "@outlayr/money/canonical-usd";
+import { movedDue, statementCycle } from "@outlayr/money/card-statement";
 import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import { isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
@@ -30,8 +31,8 @@ import {
 import { filedDay, isoTimestamp, matchesFiledTime, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
-import { fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
-import { accountSettings, zoneOffset } from "./mcpLedger.impl";
+import { dayInstant, fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
+import { accountSettings, ledgerClock, zoneOffset } from "./mcpLedger.impl";
 import type { AccountOptions } from "./mcpManagement";
 import spec from "./mcpManagement.spec";
 
@@ -149,7 +150,38 @@ const resolveSettings = Effect.fn("McpAccounts.resolveSettings")(function* resol
     return { ...card, customColor: color, emoji, icon, imageColor: null, imageKey: key };
 });
 
-function sameSettings(row: AccountsDoc, settings: Effect.Success<ReturnType<typeof resolveSettings>>) {
+/** The stored form of the day the bank set for the card's last statement. Null goes back to its payment day. */
+const resolveStatementDue = Effect.fn("McpAccounts.resolveStatementDue")(function* resolveStatementDue(
+    row: AccountsDoc,
+    { paymentDay, statementDay }: { paymentDay: number | null; statementDay: number | null },
+    dueDate: string | null
+) {
+    if (dueDate === null) {
+        return null;
+    }
+    if (statementDay === null || paymentDay === null) {
+        return yield* managementError("Set the card's statementDay and paymentDay before statementDueDate.");
+    }
+    const { now, offsetAt } = yield* ledgerClock(row.userId);
+    const { closedOn, latestDueOn, scheduledDueOn } = statementCycle(
+        statementDay,
+        paymentDay,
+        isoDay(now, offsetAt(now)),
+        row.statementDue ?? null
+    );
+    yield* dayInstant(dueDate, offsetAt);
+    if (dueDate <= closedOn || dueDate > latestDueOn) {
+        return yield* managementError(
+            `Use a statementDueDate (YYYY-MM-DD) after ${closedOn}, when the last statement closed, and no later than ${latestDueOn}.`
+        );
+    }
+    return dueDate === scheduledDueOn ? null : movedDue(closedOn, dueDate);
+});
+
+function sameSettings(
+    row: AccountsDoc,
+    settings: Effect.Success<ReturnType<typeof resolveSettings>> & { statementDue: string | null }
+) {
     return Record.keys(settings).every((key) => (row[key] ?? null) === settings[key]);
 }
 
@@ -283,6 +315,7 @@ export const updateAccount = FunctionImpl.make(spec, "updateAccount", (args) =>
             archived,
             expectedVersion,
             name: requestedName,
+            statementDueDate,
             user: { userId },
         } = args;
         yield* requirePro(userId);
@@ -297,7 +330,12 @@ export const updateAccount = FunctionImpl.make(spec, "updateAccount", (args) =>
         if (row.seq !== expectedVersion) {
             return yield* managementError("Account changed. Read its current version and try again.");
         }
-        const settings = yield* resolveSettings(userId, args, toAccountKind(row.kind), row.currency, row);
+        const base = yield* resolveSettings(userId, args, toAccountKind(row.kind), row.currency, row);
+        const statementDue =
+            statementDueDate === undefined
+                ? (row.statementDue ?? null)
+                : yield* resolveStatementDue(row, base, statementDueDate);
+        const settings = { ...base, statementDue };
         const name = requestedName === undefined ? row.name : requestedName.trim();
         const isArchived = archived === undefined ? (row.archivedAt ?? null) !== null : archived;
         if (sameSettings(row, settings) && name === row.name && isArchived === ((row.archivedAt ?? null) !== null)) {
