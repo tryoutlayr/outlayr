@@ -604,6 +604,16 @@ interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "ins
     transfers: readonly (PlanRowOf<"transfers"> & Transfer)[];
 }
 
+interface StatementSummary {
+    currency: string;
+    dueDate: string;
+    exact: boolean;
+    periodEnd: string;
+    periodStart: string;
+    remainingDue: number | null;
+    statementAmount: number | null;
+}
+
 /**
  * The last closed statement of one card. `statementAmount` is what it asked for at its close; `remainingDue` takes off
  * what came in since, as the card view does. Null amounts mean the card opened after the close.
@@ -613,8 +623,9 @@ export function statementSummary(
     account: Pick<Account, "currency" | "deletedAt" | "initialBalance" | "localId"> & { initialBalanceDate: number },
     days: { paymentDay: number; statementDay: number; statementDue: string | null },
     rates: RateTable,
-    { now, offsetAt }: LedgerClock
-) {
+    clock: LedgerClock
+): StatementSummary {
+    const { now, offsetAt } = clock;
     const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
     const today = dayOf(now);
     const cycle = statementCycle(days.statementDay, days.paymentDay, today, days.statementDue);
@@ -655,13 +666,16 @@ export function statementSummary(
     // A zero opening balance has no real date, so a card with movements before it was already open then.
     const openedDay =
         account.initialBalance === 0 && billed.length > 0 ? cycle.closedOn : dayOf(account.initialBalanceDate);
-    const due =
-        cardStatement(
-            { ...days, currency, openedDay },
-            { flows, start },
-            today,
-            plansBy((row) => row.date <= now)
-        )?.due ?? null;
+    const statement = cardStatement(
+        { ...days, currency, openedDay },
+        { flows, start },
+        today,
+        plansBy((row) => row.date <= now)
+    );
+    if (statement !== null && statement.cycle.closedOn !== cycle.closedOn) {
+        return statementSummary(books, account, { ...days, statementDue: null }, rates, clock);
+    }
+    const due = statement?.due ?? null;
     const plansAtClose = plansBy((row) => dayOf(row.date) <= cycle.closedOn);
     return {
         currency,
