@@ -71,20 +71,24 @@ const syncLedgerPhotos = Effect.fn("BackgroundWork.syncLedgerPhotos")(function* 
         Effect.mapError((cause) => new PhotoTransferError({ cause, operation: "rows" }))
     );
     const transport = yield* photoTransport();
+    const asSubject = Effect.suspend(() =>
+        callsRunAs(subject)
+            ? Effect.void
+            : Effect.fail(
+                  new CloudError({
+                      cause: new Error("The ledger syncs as another account"),
+                      kind: "mutation",
+                      path: "photos:requestUpload",
+                  })
+              )
+    );
     return yield* runPhotoSync(db, photoFiles, {
         ...transport,
-        // A pass outlives a sign-in, and an upload lands under whoever is signed in when it starts.
+        // A pass outlives a sign-in, and so does a call waiting to reconnect. The photo goes to whoever is answered.
         requestUpload: (name, bytes) =>
-            Effect.suspend(() =>
-                callsRunAs(subject)
-                    ? transport.requestUpload(name, bytes)
-                    : Effect.fail(
-                          new CloudError({
-                              cause: new Error("The ledger syncs as another account"),
-                              kind: "mutation",
-                              path: "photos:requestUpload",
-                          })
-                      )
+            asSubject.pipe(
+                Effect.andThen(transport.requestUpload(name, bytes)),
+                Effect.tap(() => asSubject)
             ),
     });
 });

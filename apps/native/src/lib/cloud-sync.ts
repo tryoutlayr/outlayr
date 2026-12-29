@@ -14,7 +14,7 @@ import { profileArgs } from "@/domain/profiles";
 import { activeProfileId } from "./active-profile";
 import { CloudError } from "./cloud-error";
 import { cloudRuntime } from "./cloud-runtime";
-import { cloudMutation, cloudQuery, isCloudAccount, reachableUserId } from "./convex";
+import { cloudMutation, cloudQuery, currentCloudAccount, isCloudAccount, reachableUserId } from "./convex";
 import { activeLedgerIsJoined, requestJoinedReconcile } from "./joined-profiles";
 
 export interface SyncTransport {
@@ -95,9 +95,24 @@ const eraseFirst = Effect.suspend(() => {
         : Effect.void;
 });
 
-/** The server ages a row by how far this clock is from its own. */
+/**
+ * The server ages a row by how far this clock is from its own. Convex sends a push again once it reconnects, as whoever
+ * is signed in by then, so it names the account it is from.
+ */
 const push = (args: Parameters<PushFn>[0], profileId: string | undefined) =>
-    watched(cloudMutation("sync:pushV2", { ...args, sentAt: Date.now(), ...profileArgs(profileId) }));
+    watched(
+        Clock.currentTimeMillis.pipe(
+            Effect.flatMap((sentAt) => {
+                const accountId = currentCloudAccount();
+                return cloudMutation("sync:pushV2", {
+                    ...args,
+                    ...(accountId !== null && { accountId }),
+                    sentAt,
+                    ...profileArgs(profileId),
+                });
+            })
+        )
+    );
 
 export function syncTransport(): SyncTransport {
     return {

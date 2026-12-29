@@ -77,6 +77,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             // Null tells a signed-out device to keep its queue; the old mutation keeps throwing for installed builds.
             name: "pushV2",
             args: () => ({
+                /** Who the rows are from, not who owns the ledger. A client can resend a call after a new sign-in. */
+                accountId: Schema.optional(Schema.String),
                 /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
                 broughtAt: Schema.optional(Schema.Finite),
                 deviceId: Schema.String,

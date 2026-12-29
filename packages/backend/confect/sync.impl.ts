@@ -765,15 +765,16 @@ const push = FunctionImpl.make(
     )
 );
 
-// A dead session answers null, so the device keeps its queue instead of reading the refusal as an accepted push.
+// A dead session answers null, and so does one of another account than the rows are from, so the device keeps its queue
+// instead of reading the refusal as an accepted push.
 const pushV2 = FunctionImpl.make(
     spec,
     "pushV2",
     Effect.fn("Sync.pushV2")(
-        function* pushV2(args) {
+        function* pushV2({ accountId: sender, ...args }) {
             const ctx = yield* MutationCtx;
             const accountId = yield* optionalUserId(ctx);
-            if (accountId === null) {
+            if (accountId === null || (sender !== undefined && sender !== accountId)) {
                 return null;
             }
             return yield* pushFor(ctx, accountId, args);

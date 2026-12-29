@@ -1364,6 +1364,25 @@ describe("signed-out answers", () => {
         expect(stored.map((row) => row.localId)).toStrictEqual(["live"]);
     });
 
+    it("writes a push of one account to neither when it arrives as another", async () => {
+        const t = harness();
+        const [ana, bea] = [await seedProUser(t), await seedProUser(t)];
+        const send = (who: SeededIdentity) =>
+            authenticatedAs(t, who).mutation(api.sync.pushV2, {
+                accountId: ana.subject,
+                deviceId: DEVICE_A,
+                rows: [transactionRow("t1", 100)],
+            });
+        const owners = () =>
+            t.run(async (ctx) => (await ctx.db.query("transactions").collect()).map((row) => row.userId));
+
+        await expect(send(bea)).resolves.toBeNull();
+        await expect(owners()).resolves.toStrictEqual([]);
+
+        await expect(send(ana)).resolves.toMatchObject({ accepted: 1 });
+        await expect(owners()).resolves.toStrictEqual([ana.subject]);
+    });
+
     it("answers pullSinceV2 with null, never an empty page", async () => {
         const t = harness();
         const owner = await seedProUser(t);

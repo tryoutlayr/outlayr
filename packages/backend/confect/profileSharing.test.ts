@@ -93,6 +93,25 @@ async function share(t: TestClient, owner: SeededIdentity, member: SeededIdentit
 }
 
 describe("a joined profile", () => {
+    it("takes a member's push as the member's, and refuses it when it arrives as the owner", async () => {
+        const t = syncHarness();
+        const [owner, member] = [await seedProUser(t), await seedAuthUser(t)];
+        await push(t, owner, DEVICE_OWNER, [entry("owner-entry", 100)]);
+        await share(t, owner, member);
+        const send = (who: SeededIdentity) =>
+            authenticatedAs(t, who).mutation(api.sync.pushV2, {
+                accountId: member.subject,
+                deviceId: DEVICE_MEMBER,
+                profileId: HOME,
+                rows: [entry("member-entry", 200)],
+            });
+
+        await expect(send(owner)).resolves.toBeNull();
+        await expect(pulled(t, owner)).resolves.toStrictEqual(["owner-entry"]);
+        await expect(send(member)).resolves.toMatchObject({ accepted: 1 });
+        await expect(pulled(t, owner)).resolves.toStrictEqual(["owner-entry", "member-entry"]);
+    });
+
     it("syncs one ledger between owner and member, and no one else", async () => {
         const t = syncHarness();
         const owner = await seedProUser(t);

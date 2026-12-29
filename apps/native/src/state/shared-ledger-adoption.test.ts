@@ -108,7 +108,7 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
     cloudMutation: (path: FunctionReference<"mutation"> | string, args: DefaultFunctionArgs) =>
         mockOnServer(() =>
-            authenticatedAs(mockServer, mockAccount).mutation(
+            authenticatedAs(mockServer, mockArrivesAs ?? mockAccount).mutation(
                 typeof path === "string" ? makeFunctionReference<"mutation">(path) : path,
                 args
             )
@@ -118,6 +118,7 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     currentCloudAccount: () => mockAccount.subject,
 }));
 
+let mockArrivesAs: SeededIdentity | null = null;
 let mockDeletion: string | null = null;
 vi.mock("@/lib/deletion-resume", async (importOriginal) => {
     const { noteDeletedAccount } = await import("@/data/ledger-adoption");
@@ -913,6 +914,17 @@ describe("a ledger another account left on this phone", () => {
         await answer("anothers", "start-empty");
 
         expect(deviceHasProfiles()).toBe(true);
+    });
+
+    it("keeps in the queue what reaches the server only after another account signed in", async () => {
+        mockArrivesAs = bea;
+        await sync().catch(() => undefined);
+        mockArrivesAs = null;
+        await expect(openLedger().select().from(outbox)).resolves.toHaveLength(1);
+        await expect(onServer(bea)).resolves.toStrictEqual([]);
+
+        await sync();
+        await expect(onServer(ana)).resolves.toStrictEqual(["Rent", "Unsent"]);
     });
 
     it("keeps what waits when the second account is deleted before it answered", async () => {

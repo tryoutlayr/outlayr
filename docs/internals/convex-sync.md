@@ -219,7 +219,9 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   Personal, the sync and photo passes stay paused, and an invite, a switch or a move into it is
   refused. The file waits, unsent entries included, until that account returns. One with nothing
   unsent is deleted when the signed-in account isn't a member. An answer that arrives after another
-  account signed in counts as signed out, so the outbox stays.
+  account signed in counts as signed out, so the outbox stays. A push also names the account it is from
+  (`accountId`), since Convex can send it again after another sign-in, and the server answers null to
+  any other session. The argument only refuses: the write always goes to the authenticated account.
 - **Erasing a shared profile is its owner's call.** `pushFor` skips a member's erase and hands
   the stored rows back (`shareVerdict`). An erase stamps every row it changes with one instant and
   gives its entries the zero date, so the instant kept in `profileMembers.refusedErase` ties the
