@@ -86,9 +86,10 @@ describe("an own ledger after signing out", () => {
         screen.unmount();
     };
 
-    const signOut = () => {
+    const signOut = (account = "ana") => {
         const client: object = { signOut: () => Promise.resolve() };
         return signOutCommand.run(registry, {
+            accountId: account,
             allowLocal: () => undefined,
             // SAFETY: a sign-out only calls this one method of the client.
             client: client as Parameters<typeof signOutCommand.run>[1]["client"],
@@ -136,7 +137,7 @@ describe("an own ledger after signing out", () => {
         mockRegion = "GB";
         mockPlanPending = true;
         await appAs("luis");
-        await signOut();
+        await signOut("luis");
         mockPlanPending = false;
         await appAs("ana");
 

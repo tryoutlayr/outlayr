@@ -2,6 +2,8 @@ import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 
+import type { AdoptionQuestion } from "@/domain/ledger-adoption";
+
 export interface AdoptionRetry {
     run: <E, R>(reconcile: Effect.Effect<void, E, R>) => Effect.Effect<boolean, E, R>;
     schedule: () => void;
@@ -25,8 +27,8 @@ export function createAdoptionRetry(): AdoptionRetry {
     };
 }
 
-export type AdoptionOutcome = "ask" | "defer" | "settled";
-export type ReconciledStatus = "ask" | "settled";
+export type AdoptionOutcome = AdoptionQuestion | "defer" | "settled";
+export type ReconciledStatus = AdoptionQuestion | "settled";
 
 export interface AdoptionSlot {
     readonly accountId: string;
@@ -62,7 +64,7 @@ export const reconcileOnce = Effect.fn("AdoptionRetry.reconcileOnce")(function* 
     slot.inFlight = done;
     return yield* reconcile.pipe(
         Effect.tap((outcome) => (outcome === "defer" ? Effect.sync(slot.retry.schedule) : Effect.void)),
-        Effect.map((outcome): ReconciledStatus => (outcome === "ask" ? "ask" : "settled")),
+        Effect.map((outcome): ReconciledStatus => (outcome === "defer" ? "settled" : outcome)),
         Effect.catchCause((cause) =>
             Effect.logWarning("[outlayr] ledger adoption deferred", Cause.pretty(cause)).pipe(
                 Effect.andThen(Effect.sync(slot.retry.schedule)),

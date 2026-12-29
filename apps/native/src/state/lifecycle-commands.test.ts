@@ -14,7 +14,6 @@ import { isSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
 import { outbox, transactions } from "@/db/schema";
 import { migratedDatabase, transactionalDatabase } from "@/db/test-database";
-import { choiceActions } from "@/domain/ledger-adoption";
 import { appRuntime } from "@/lib/runtime";
 
 let mockEngine: AdoptionEngine | null = null;
@@ -125,8 +124,9 @@ async function chooseKeepLocal(db: Database) {
     const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
     const result = await completeAdoptionCommand.run(registry, {
         accountId: ACCOUNT,
-        actions: choiceActions("keep-local"),
+        choice: "keep-local",
         db,
+        question: "both",
     });
     registry.dispose();
     return AsyncResult.isSuccess(result);
@@ -164,7 +164,7 @@ describe("reconcileAdoption", () => {
         const { engine, replaced } = engineReading("populated");
         mockEngine = engine;
 
-        await expect(reconcile(db)).resolves.toBe("ask");
+        await expect(reconcile(db)).resolves.toBe("both");
 
         expect(replaced).not.toHaveBeenCalled();
         await expect(Effect.runPromise(adoptedAccount(db))).resolves.toBeNull();
@@ -228,7 +228,7 @@ describe("reconcileAdoption", () => {
             }
         }).engine;
 
-        await expect(reconcile(phone)).resolves.toBe("ask");
+        await expect(reconcile(phone)).resolves.toBe("both");
         const kept = await phone.select({ id: transactions.id }).from(transactions);
         expect(kept).toStrictEqual([{ id: "logged-meanwhile" }]);
         await expect(Effect.runPromise(adoptedAccount(phone))).resolves.toBeNull();
@@ -254,7 +254,7 @@ describe("reconcileAdoption", () => {
         const { engine, pushed } = accountEngine(phone);
         mockEngine = engine;
 
-        await expect(reconcile(phone)).resolves.toBe("ask");
+        await expect(reconcile(phone)).resolves.toBe("both");
         expect(pushed).not.toHaveBeenCalled();
         await expect(chooseKeepLocal(phone)).resolves.toBe(true);
 

@@ -3,11 +3,21 @@ export type LocalLedger = "empty" | "populated";
 // Its own value so no call site mistakes a build with no sync engine for `empty` and wipes a ledger over it.
 export type RemoteLedger = "empty" | "populated" | "unknown";
 
-export type AdoptionPlan = "fresh" | "adopt" | "replace" | "ask" | "defer";
+export type AdoptionChoice = "merge" | "keep-local" | "keep-account" | "start-empty";
 
-export const ADOPTION_CHOICES = ["merge", "keep-local", "keep-account"] as const;
+/** `anothers` is the ledger of another account over an empty one. In `both`, this account has entries too. */
+export const ADOPTION_CHOICES = {
+    anothers: ["merge", "start-empty"],
+    both: ["merge", "keep-local", "keep-account"],
+    "both-anothers": ["merge", "keep-local", "keep-account"],
+} as const satisfies Record<string, readonly AdoptionChoice[]>;
 
-export type AdoptionChoice = (typeof ADOPTION_CHOICES)[number];
+export type AdoptionQuestion = keyof typeof ADOPTION_CHOICES;
+
+export const isAdoptionQuestion = (value: unknown): value is AdoptionQuestion =>
+    typeof value === "string" && Object.hasOwn(ADOPTION_CHOICES, value);
+
+export type AdoptionPlan = "fresh" | "adopt" | "replace" | "defer" | AdoptionQuestion;
 
 export interface AdoptionActions {
     pushLocal: boolean;
@@ -18,15 +28,19 @@ export interface AdoptionActions {
 /** Turns sync on and queues this phone's ledger: the path the Settings switch and a free-sync opt-in share. */
 export const RESUME_ADOPTION: AdoptionActions = { pushLocal: true, wipeAccount: false, wipeLocal: false };
 
-// `docs/internals/convex-sync.md` §1: only both-populated asks, since merging double-counts and wiping destroys.
-export function adoptionPlan(local: LocalLedger, remote: RemoteLedger): AdoptionPlan {
+// `docs/internals/convex-sync.md` §1: both-populated asks, since merging double-counts and wiping destroys, and so does
+// a ledger of another account, which goes up as this one's only if the person says so.
+export function adoptionPlan(local: LocalLedger, remote: RemoteLedger, anothers: boolean): AdoptionPlan {
     if (remote === "unknown") {
         return "defer";
     }
     if (local === "empty") {
         return remote === "empty" ? "fresh" : "replace";
     }
-    return remote === "empty" ? "adopt" : "ask";
+    if (anothers) {
+        return remote === "empty" ? "anothers" : "both-anothers";
+    }
+    return remote === "empty" ? "adopt" : "both";
 }
 
 export function adoptionActions(plan: AdoptionPlan): AdoptionActions | null {
@@ -40,7 +54,9 @@ export function adoptionActions(plan: AdoptionPlan): AdoptionActions | null {
         case "replace": {
             return { pushLocal: false, wipeAccount: false, wipeLocal: true };
         }
-        case "ask":
+        case "anothers":
+        case "both":
+        case "both-anothers":
         case "defer": {
             return null;
         }
@@ -53,8 +69,9 @@ export function adoptionActions(plan: AdoptionPlan): AdoptionActions | null {
 
 export function choiceActions(choice: AdoptionChoice): AdoptionActions {
     switch (choice) {
-        case "merge": {
-            return { pushLocal: true, wipeAccount: false, wipeLocal: false };
+        case "merge":
+        case "start-empty": {
+            return RESUME_ADOPTION;
         }
         case "keep-local": {
             return { pushLocal: true, wipeAccount: true, wipeLocal: false };
@@ -69,9 +86,8 @@ export function choiceActions(choice: AdoptionChoice): AdoptionActions {
     }
 }
 
-export function isDestructiveChoice(choice: AdoptionChoice): boolean {
-    const actions = choiceActions(choice);
-    return actions.wipeLocal || actions.wipeAccount;
+export function isDestructiveChoice(choice: AdoptionChoice): choice is Exclude<AdoptionChoice, "merge"> {
+    return choice !== "merge";
 }
 
 export interface FirstPullProbe {

@@ -65,7 +65,10 @@ async function newPhone() {
     return db;
 }
 
-const signIn = (db: Database) => run(reconcileAdoption({ accountId: mockAccount.subject, db }));
+const signIn = (db: Database) => {
+    vi.spyOn(ProfileRegistry, "profileRegistry").mockReturnValue(db);
+    return run(reconcileAdoption({ accountId: mockAccount.subject, db }));
+};
 
 /** The sign-in builds before this fix ran on an untouched phone: sync on, nothing queued. */
 const signInBeforeFix = (db: Database) =>

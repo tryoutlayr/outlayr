@@ -28,10 +28,10 @@ const failed = (cause: unknown) => new WholeEraseError({ cause });
 const query = <A>(run: () => PromiseLike<A>) => Effect.tryPromise({ catch: failed, try: run });
 
 /**
- * Leaves Personal as the first launch does. Rows are dropped, not tombstoned: the server leaves the tombstones for the
- * other devices, and a row still waiting to go out leaves the queue with it. `along` is written with it or not at all.
+ * Leaves a ledger as the first launch does. Rows are dropped, not tombstoned, and a row still waiting to go out leaves
+ * the queue with it. `along` is written with it or not at all.
  */
-export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<E, R>(
+export const emptyLedger = Effect.fn("WholeErase.emptyLedger")(function* emptyLedger<E, R>(
     db: Database,
     language: Language,
     along: Effect.Effect<void, E, R>
@@ -49,7 +49,6 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
                 }
                 const now = yield* Clock.currentTimeMillis;
                 yield* forgetTraces(db, now);
-                yield* Meta.set(db, "wipedAt", now);
                 yield* Meta.remove(db, [
                     ...SYNCED_META_NAMES.filter(isErasedSetting),
                     "broughtAt",
@@ -65,6 +64,17 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
     );
     yield* Effect.sync(() => invalidateAll(SYNCED_TABLES));
 });
+
+/** The server leaves the tombstones for the other devices. The stamp is what empties this phone's profiles as well. */
+export const wipePersonal = <E, R>(db: Database, language: Language, along: Effect.Effect<void, E, R>) =>
+    emptyLedger(
+        db,
+        language,
+        Effect.gen(function* stamp() {
+            yield* along;
+            yield* Meta.set(db, "wipedAt", yield* Clock.currentTimeMillis);
+        })
+    );
 
 export const NO_LOOK = {
     customColor: null,

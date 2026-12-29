@@ -114,7 +114,7 @@ import { clearResidue, EraseResidueError } from "@/data/erased-traces";
 import type { ResidueStores } from "@/data/erased-traces";
 import { inboundPendingWrite } from "@/data/inbound-writes";
 import type { InboxRow } from "@/data/inbound-writes";
-import { completeAdoption, prepareAccountAdoption } from "@/data/ledger-adoption";
+import { completeAdoption } from "@/data/ledger-adoption";
 import { applyPendingWrites } from "@/data/pending-writes-core";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { runSync } from "@/data/sync-engine-core";
@@ -560,7 +560,6 @@ describe("erasing everything", () => {
         await eraseEverything(phone);
 
         Object.assign(phone, { account: luis, online: true });
-        await run(prepareAccountAdoption(phone.db, luis.userId));
         // The app closes before the last step of the adoption, and Ana signs in again.
         await run(
             completeAdoption(

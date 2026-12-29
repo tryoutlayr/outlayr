@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import type { Database } from "@/db/client";
-import { accounts, budgets, categories, mainBudget, profiles, transactions, transfers } from "@/db/schema";
+import { categories, oriOutcomes, profiles } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
@@ -24,9 +24,11 @@ import {
     getSyncAccountSubject,
     hasResidualSyncState,
     isSyncEnabled,
+    outboxPendingCount,
     resetSyncForAccountSwitch,
     setSyncEnabled,
 } from "./sync-outbox-core";
+import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 
 export class LedgerAdoptionError extends Schema.TaggedError<LedgerAdoptionError>()("LedgerAdoptionError", {
     cause: Schema.Defect(),
@@ -74,16 +76,18 @@ export const inAdoptionTurn =
         return turn.withPermits(1)(adoption);
     };
 
+// The starting categories and the settings are there before anyone writes anything.
+const CONTENT_TABLES = SYNCED_TABLES.filter((table) => table !== "appMeta" && table !== "categories");
+
 // Tombstones count as content: a row deleted offline is a decision this device made. `seedCategories` stamps every
 // row with `dateCreated` equal to `updatedAt`, so an edit, deletion or different count reads as touched. Every
 // uncertainty resolves toward `populated`: wrong that way asks a question, wrong the other way destroys a ledger.
 export const localLedgerState = Effect.fn("LedgerAdoption.localLedgerState")(function* localLedgerState(db: Database) {
-    const moneyTables = [transactions, budgets, mainBudget, accounts, transfers];
-    const moneyCounts = yield* Effect.all(
-        moneyTables.map((table) => query(() => db.select({ total: count() }).from(table))),
+    const contentCounts = yield* Effect.all(
+        CONTENT_TABLES.map((table) => query(() => db.select({ total: count() }).from(SYNCED_SPECS[table].table))),
         { concurrency: "unbounded" }
     );
-    if (moneyCounts.some((rows) => (rows[0]?.total ?? 0) > 0)) {
+    if (contentCounts.some((rows) => (rows[0]?.total ?? 0) > 0)) {
         return "populated";
     }
 
@@ -106,19 +110,6 @@ export const localLedgerState = Effect.fn("LedgerAdoption.localLedgerState")(fun
     return (touched?.total ?? 0) > 0 ? "populated" : "empty";
 });
 
-/** For a replace nobody chose: the ledger was untouched when it was planned, and the download can take minutes. */
-export const onlyUntouched = (db: Database, engine: AdoptionEngine): AdoptionEngine => ({
-    ...engine,
-    replaceFromAccount: (accountId) =>
-        engine.replaceFromAccount(
-            accountId,
-            localLedgerState(db).pipe(
-                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "read" })),
-                Effect.flatMap((local) => (local === "empty" ? Effect.void : Effect.fail(new LedgerFilledError())))
-            )
-        ),
-});
-
 export const adoptedAccount = Effect.fn("LedgerAdoption.adoptedAccount")(function* adoptedAccount(db: Database) {
     return yield* Meta.get(db, "ledgerAdoption");
 });
@@ -130,6 +121,46 @@ export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnothe
         return names.some((name) => name !== null && name !== accountId);
     }
 );
+
+/** On this phone only. Kept with Personal, so it holds for every profile here. */
+export const noteDeletedAccount = Effect.fn("LedgerAdoption.noteDeletedAccount")(function* noteDeletedAccount(
+    accountId: string
+) {
+    const registry = profileRegistry();
+    const deleted = yield* Meta.get(registry, "deletedAccounts");
+    yield* Meta.set(registry, "deletedAccounts", [...new Set([...deleted, accountId])]);
+});
+
+/** Whether this ledger is of another account that still exists. A deleted one left it to whoever has the phone. */
+export const isAnothers = Effect.fn("LedgerAdoption.isAnothers")(function* isAnothers(db: Database, accountId: string) {
+    const names = yield* Effect.all([adoptedAccount(db), getSyncAccountSubject(db)]);
+    const deleted = yield* Meta.get(profileRegistry(), "deletedAccounts");
+    return names.some((name) => name !== null && name !== accountId && !deleted.includes(name));
+});
+
+/** What another account has not sent counts too, such as a setting: nothing else holds it. */
+export const ledgerStateFor = Effect.fn("LedgerAdoption.ledgerStateFor")(function* ledgerStateFor(
+    db: Database,
+    accountId: string
+) {
+    if ((yield* isAnothers(db, accountId)) && (yield* outboxPendingCount(db)) > 0) {
+        return "populated";
+    }
+    return yield* localLedgerState(db);
+});
+
+/** For a replace nobody chose: the ledger was untouched when it was planned, and the download can take minutes. */
+export const onlyUntouched = (db: Database, engine: AdoptionEngine): AdoptionEngine => ({
+    ...engine,
+    replaceFromAccount: (accountId, before = Effect.void) =>
+        engine.replaceFromAccount(
+            accountId,
+            (accountId === undefined ? localLedgerState(db) : ledgerStateFor(db, accountId)).pipe(
+                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "read" })),
+                Effect.flatMap((local) => (local === "empty" ? before : Effect.fail(new LedgerFilledError())))
+            )
+        ),
+});
 
 /** Whether this ledger already syncs as the account, so there is nothing left to decide. */
 export const isSettledWith = Effect.fn("LedgerAdoption.isSettledWith")(function* isSettledWith(
@@ -146,6 +177,7 @@ export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* mar
     yield* Meta.set(db, "ledgerAdoption", accountId);
 });
 
+/** Takes the ledger off the account before. Only along with an answer: the queue is all that has its unsent changes. */
 export const prepareAccountAdoption = Effect.fn("LedgerAdoption.prepareAccountAdoption")(
     function* prepareAccountAdoption(db: Database, accountId: string) {
         const [marker, syncSubject, residual] = yield* Effect.all(
@@ -166,10 +198,19 @@ export const prepareAccountAdoption = Effect.fn("LedgerAdoption.prepareAccountAd
     }
 );
 
+/** For a ledger about to be emptied. The profiles go off the list and keep their files, for the account they are of. */
+export const releaseLedger = Effect.fn("LedgerAdoption.release")(function* releaseLedger(db: Database) {
+    yield* resetSyncForAccountSwitch(db);
+    yield* Meta.remove(db, ["freeSyncOptIn", "ledgerAdoption"]);
+    yield* query(() => db.delete(profiles));
+    yield* query(() => db.delete(oriOutcomes));
+});
+
 const runWipes = Effect.fn("LedgerAdoption.runWipes")(function* runWipes(
     engine: AdoptionEngine | null,
     actions: AdoptionActions,
-    accountId: string | undefined
+    accountId: string | undefined,
+    before?: Parameters<AdoptionEngine["replaceFromAccount"]>[1]
 ) {
     if (!(actions.wipeLocal || actions.wipeAccount)) {
         return;
@@ -184,20 +225,24 @@ const runWipes = Effect.fn("LedgerAdoption.runWipes")(function* runWipes(
         yield* engine.discardAccountLedger();
     }
     if (actions.wipeLocal) {
-        yield* engine.replaceFromAccount(accountId);
+        yield* engine.replaceFromAccount(accountId, before);
     }
 });
 
 // One transaction: a ledger left syncing without its marker sends its rows up, and the next launch asks about them.
-const startSync = <E = never>(
+const startSync = <E = never, E2 = never>(
     db: Database,
     actions: AdoptionActions,
     accountId: string | undefined,
-    mark: Effect.Effect<void, E> = Effect.void
+    {
+        before = Effect.void,
+        mark = Effect.void,
+    }: { before?: Effect.Effect<void, E>; mark?: Effect.Effect<void, E2> } = {}
 ) =>
     transaction(
         db,
         Effect.gen(function* start() {
+            yield* before;
             if (accountId === undefined) {
                 yield* setSyncEnabled(db, true);
             } else if (!(yield* isSyncEnabled(db))) {
@@ -249,11 +294,16 @@ export const completeAdoption = Effect.fn("LedgerAdoption.completeAdoption")(fun
     accountId: string,
     persistMarker: (target: Database, subject: string) => ReturnType<typeof markAdopted> = markAdopted
 ) {
+    // One made for this account has nobody's queue in it, and the reset would take its maker's name off.
+    const before = (yield* awaitedMaker(db)) === accountId ? Effect.void : prepareAccountAdoption(db, accountId);
     if (yield* isBrought(db, accountId)) {
         yield* Meta.set(db, "broughtAt", yield* Clock.currentTimeMillis);
     }
-    yield* runWipes(engine, actions, accountId);
-    yield* startSync(db, actions, accountId, persistMarker(db, accountId));
+    const beforeWipe = before.pipe(
+        Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "replace" }))
+    );
+    yield* runWipes(engine, actions, accountId, beforeWipe);
+    yield* startSync(db, actions, accountId, { before, mark: persistMarker(db, accountId) });
 });
 
 /**

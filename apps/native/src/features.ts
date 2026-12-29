@@ -490,6 +490,29 @@ export const features = {
             },
         ],
     },
+    "ledger-of-another-account": {
+        link: "/dev/sheets?sheet=adopt&state=anothers",
+        proves: "Signing in to an empty account over another account's entries offers to add them, start empty or sign out, and Back from the confirmation only returns to the question.",
+        says: ["this phone has entries from another account", "start empty", "a second account on the same phone"],
+        steps: [
+            { see: "Add them to this account" },
+            { see: "Changes nothing on this phone." },
+            {
+                press: 'label="02, Start empty, Deletes these entries. The other account keeps what it already synced."',
+            },
+            {
+                see: "Anything the other account had not synced will be lost, and so will chats with Ori started here while signed out.",
+            },
+            { press: 'label="Back" role="button"' },
+            { see: "Add them to this account" },
+        ],
+    },
+    "ledger-choice-over-another-account": {
+        link: "/dev/sheets?sheet=adopt&state=both-anothers",
+        proves: "Over another account's entries, the choice between two ledgers can also be left by signing out.",
+        says: ["leave the ledger question", "sign out of the ledger choice"],
+        steps: [{ see: "Keep both" }, { scroll: "down" }, { see: "Changes nothing on this phone." }],
+    },
     "voice-consent": {
         link: "/dev/sheets?sheet=voice-consent",
         proves: "Dictation asks first over a still backdrop, and Not now leaves without recording.",

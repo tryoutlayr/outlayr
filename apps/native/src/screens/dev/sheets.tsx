@@ -14,10 +14,11 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { Meta } from "@/data/app-meta-core";
 import { writeAutologAccess, writeAutologWaiting } from "@/data/autolog-cap-core";
 import { autologMonthKey } from "@/domain/autolog-cap";
+import { isAdoptionQuestion } from "@/domain/ledger-adoption";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
-import { LedgerAdoption } from "@/screens/auth/adopt";
+import { LedgerQuestion } from "@/screens/auth/adopt";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
@@ -91,7 +92,7 @@ export function DevSheets() {
             {sheet === "update-required" ? (
                 <UpdateRequiredView current="1.22.0" minimum="1.30.0" onOpen={close} />
             ) : null}
-            {sheet === "adopt" ? <LedgerAdoption /> : null}
+            {sheet === "adopt" ? <AdoptFixture onDone={close} state={state} /> : null}
             {sheet === "ai-consent" ? <AiConsentPromptSheet onAnswer={close} open /> : null}
             {sheet === "voice-consent" ? <AiConsentGate ask="voice" /> : null}
             {sheet === "receipt-consent" ? <AiConsentPromptSheet ask="receipt" onAnswer={close} open /> : null}
@@ -146,6 +147,18 @@ export function DevSheets() {
 }
 
 // A server-refused session cannot be staged on a simulator, so this writes the two flags a refused pass leaves.
+function AdoptFixture({ onDone, state }: { onDone: () => void; state: string | undefined }) {
+    return (
+        <LedgerQuestion
+            failed={false}
+            onChoose={onDone}
+            onSignOut={onDone}
+            question={isAdoptionQuestion(state) ? state : "both"}
+            working={false}
+        />
+    );
+}
+
 function SessionEndedFixture() {
     const db = useDatabase();
     const router = useRouter();

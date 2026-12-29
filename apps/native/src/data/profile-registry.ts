@@ -15,7 +15,7 @@ import { hasPendingQueueWork, retireLedger } from "@/lib/widget-bridge";
 import migrationsBundle from "../../drizzle/migrations";
 import { canGo } from "./erased-profiles";
 import { emptiedAt } from "./erased-traces";
-import { deleteProfileLedger, profileLedgerDeletionPending } from "./profile-ledger-files";
+import { deleteProfileLedger, profileLedgerDeletionPending, profileLedgerIds } from "./profile-ledger-files";
 
 let registry: { db: Database; own: boolean } | null = null;
 
@@ -102,6 +102,8 @@ export function deviceHasProfiles(): boolean {
         // An inactive joined ledger still owns photos this device must not purge.
         joined.length > 0 ||
         departed.length > 0 ||
+        // Starting empty takes an account's profiles off the list and keeps their files, which still name photos.
+        profileLedgerIds().length > 0 ||
         profileRegistry().select({ id: profiles.id }).from(profiles).where(isNull(profiles.deletedAt)).limit(1).all()
             .length > 0
     );

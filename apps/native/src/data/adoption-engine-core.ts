@@ -209,6 +209,27 @@ export const discardAccountLedger = Effect.fn("AdoptionEngine.discardAccountLedg
         }
     }
 
+    // The backend hands out `seq` one per accepted row in arrival order (`packages/backend/confect/sync.ts`), so
+    // overlapping batches would interleave the account's change log.
+    for (let i = 0; i < tombstones.length; i += PUSH_BATCH_LIMIT) {
+        yield* transport
+            .push({
+                deviceId,
+                rows: tombstones.slice(i, i + PUSH_BATCH_LIMIT),
+            })
+            .pipe(
+                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "push" })),
+                // Null means nothing was accepted, so continuing would tombstone the rest of the log behind a
+                // dead session.
+                Effect.flatMap((answer) =>
+                    answer === null
+                        ? Effect.fail(new AdoptionEngineError({ cause: new Error("signed out"), operation: "push" }))
+                        : Effect.void
+                )
+            );
+    }
+
+    // Last: until the account took the deletes nothing was chosen, and a ledger of another account would queue these.
     if (lifts.size > 0) {
         yield* transaction(
             db,
@@ -236,25 +257,5 @@ export const discardAccountLedger = Effect.fn("AdoptionEngine.discardAccountLedg
             }),
             (cause) => new AdoptionEngineError({ cause, operation: "lift" })
         );
-    }
-
-    // The backend hands out `seq` one per accepted row in arrival order (`packages/backend/confect/sync.ts`), so
-    // overlapping batches would interleave the account's change log.
-    for (let i = 0; i < tombstones.length; i += PUSH_BATCH_LIMIT) {
-        yield* transport
-            .push({
-                deviceId,
-                rows: tombstones.slice(i, i + PUSH_BATCH_LIMIT),
-            })
-            .pipe(
-                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "push" })),
-                // Null means nothing was accepted, so continuing would tombstone the rest of the log behind a
-                // dead session.
-                Effect.flatMap((answer) =>
-                    answer === null
-                        ? Effect.fail(new AdoptionEngineError({ cause: new Error("signed out"), operation: "push" }))
-                        : Effect.void
-                )
-            );
     }
 });

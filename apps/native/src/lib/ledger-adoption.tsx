@@ -5,11 +5,10 @@ import type { ReactNode } from "react";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { createAdoptionSlot } from "@/data/adoption-retry";
-import type { AdoptionSlot } from "@/data/adoption-retry";
+import type { AdoptionSlot, ReconciledStatus } from "@/data/adoption-retry";
 import { useMeta } from "@/data/app-meta";
 import { inOptInRegion } from "@/domain/analytics-consent";
-import { choiceActions } from "@/domain/ledger-adoption";
-import type { AdoptionChoice } from "@/domain/ledger-adoption";
+import type { AdoptionChoice, AdoptionQuestion } from "@/domain/ledger-adoption";
 import { useProLocked, useProPending } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { subscribeAppState } from "@/lib/app-state";
@@ -28,6 +27,8 @@ export type AdoptionStatus = "resolving" | "settled" | "ask" | "working";
 export interface LedgerAdoption {
     choose: (choice: AdoptionChoice) => void;
     failed: boolean;
+    /** The one on screen, also while its answer is carried out. */
+    question: AdoptionQuestion | null;
     status: AdoptionStatus;
     /** The ledger is open, but the server has not confirmed its account yet, so nothing may turn sync on. */
     unconfirmed: boolean;
@@ -38,6 +39,7 @@ const SETTLED: LedgerAdoption = {
         // Nothing left to choose once adoption has settled.
     },
     failed: false,
+    question: null,
     status: "settled",
     unconfirmed: false,
 };
@@ -88,6 +90,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     const anothers = waitsForMaker && madeFor !== accountId;
 
     const [reconciled, setReconciled] = useState<AdoptionStatus>("resolving");
+    const [question, setQuestion] = useState<AdoptionQuestion | null>(null);
     const [failed, setFailed] = useState(false);
     const confirmedFree = useProLocked();
     const entitlementPending = useProPending();
@@ -114,6 +117,10 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
             setFailed(false);
         }
     }
+    const show = (outcome: ReconciledStatus) => {
+        setQuestion(outcome === "settled" ? null : outcome);
+        setReconciled(outcome === "settled" ? "settled" : "ask");
+    };
     const retryByAccount = useRef<AdoptionSlot | null>(null);
 
     useMirror([db, reconcilingFor, registry], () => {
@@ -126,9 +133,9 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
         retryByAccount.current = slot;
         const input = {
             db,
-            report: (outcome: AdoptionStatus) => {
+            report: (outcome: ReconciledStatus) => {
                 if (!cancelled) {
-                    setReconciled(outcome);
+                    show(outcome);
                 }
             },
             slot,
@@ -164,7 +171,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     });
 
     const choose = (choice: AdoptionChoice) => {
-        if (accountId == null || status !== "ask") {
+        if (accountId == null || question === null || status !== "ask") {
             return;
         }
         setReconciled("working");
@@ -172,20 +179,20 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
         fireAtomCommand(
             registry,
             completeAdoptionCommand,
-            { accountId, actions: choiceActions(choice), db },
+            { accountId, choice, db, question },
             {
                 onFailure: (cause) => {
                     console.warn("[outlayr] ledger adoption failed", Cause.squash(cause));
                     setFailed(true);
                     setReconciled("ask");
                 },
-                onSuccess: () => setReconciled("settled"),
+                onSuccess: show,
             },
             SILENT
         );
     };
 
-    const value = { choose, failed, status, unconfirmed: accountId != null && !settled && !skipping };
+    const value = { choose, failed, question, status, unconfirmed: accountId != null && !settled && !skipping };
 
     // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider.
     return <LedgerAdoptionContext.Provider value={value}>{children}</LedgerAdoptionContext.Provider>;

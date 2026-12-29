@@ -90,6 +90,7 @@ const STORED_TODAY = {
             },
         ]),
     ],
+    deletedAccounts: [JSON.stringify(["account-a"]), "[]"],
     droppedChangesQueued: BIT,
     enrichmentOutbox: [JSON.stringify(["tx-1", "tx-2"]), "[]"],
     favouriteCurrencies: ["EUR,GBP", ""],

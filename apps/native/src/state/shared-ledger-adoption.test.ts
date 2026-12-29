@@ -118,30 +118,46 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     currentCloudAccount: () => mockAccount.subject,
 }));
 
+let mockDeletion: string | null = null;
+vi.mock("@/lib/deletion-resume", async (importOriginal) => {
+    const { noteDeletedAccount } = await import("@/data/ledger-adoption");
+    return {
+        ...(await importOriginal<typeof import("@/lib/deletion-resume")>()),
+        resumePersistedCloudDeletion: () =>
+            Effect.suspend(() => (mockDeletion === null ? Effect.void : noteDeletedAccount(mockDeletion))),
+    };
+});
+
+import { createAdoptionSlot } from "@/data/adoption-retry";
 import { Meta } from "@/data/app-meta-core";
+import { seedCategories } from "@/data/categories-core";
 import { queueDroppedChanges } from "@/data/dropped-changes";
 import { eraseLedger } from "@/data/erase-core";
 import { clearResidue, noteErasedPhotos } from "@/data/erased-traces";
 import { openKept } from "@/data/kept-ledgers";
 import { adoptedAccount, markAdopted } from "@/data/ledger-adoption";
 import { reopenDrains } from "@/data/pending-writes";
-import { openProfileRegistry } from "@/data/profile-registry";
+import { deviceHasProfiles, openProfileRegistry } from "@/data/profile-registry";
 import { runSync } from "@/data/sync-engine-core";
-import { enableSyncForAccount, setSyncEnabled } from "@/data/sync-outbox-core";
+import { enableSyncForAccount, resumeSync, setSyncEnabled } from "@/data/sync-outbox-core";
 import { tombstoneProfiles, wipePersonal } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
-import { accounts, categories, mainBudget, outbox, profiles, transactions } from "@/db/schema";
+import { accounts, categories, mainBudget, outbox, profiles, tags, transactions } from "@/db/schema";
+import { transaction } from "@/db/transaction";
+import type { AdoptionChoice, AdoptionQuestion } from "@/domain/ledger-adoption";
 import { databaseNameFor } from "@/domain/profiles";
 import { syncTransport } from "@/lib/cloud-sync";
 import { setCloudSession } from "@/lib/convex";
 import { resetJoinedProfiles } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
+import { SecureStorage } from "@/lib/secure-storage";
 
 import { api } from "../../../../packages/backend/convex/_generated/api";
-import { signOutCommand } from "./cloud-commands";
+import { reconcileLedgerCommand } from "./adoption-commands";
+import { deleteAccountCommand, signOutCommand } from "./cloud-commands";
 import { moveEntryToProfile, MoveEntryError } from "./entry-move";
 import { joinProfileCommand, reconcileJoinedProfiles } from "./joined-profiles-commands";
-import { reconcileAdoption } from "./lifecycle-commands";
+import { completeAdoptionCommand, reconcileAdoption } from "./lifecycle-commands";
 import { createProfileCommand, switchProfileCommand } from "./profiles-commands";
 
 const run = Effect.runPromise;
@@ -207,7 +223,12 @@ async function dispatch<Input>(
     },
     input: Input
 ) {
-    const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
+    const storage = Layer.succeed(SecureStorage, {
+        get: () => Effect.succeed(null),
+        remove: () => Effect.void,
+        set: () => Effect.void,
+    });
+    const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, storage]] });
     const result = await command.run(registry, input);
     registry.dispose();
     reopenDrains();
@@ -225,6 +246,7 @@ const signIn = async (account: SeededIdentity) => {
 const signOut = () => {
     const client: object = { signOut: () => Promise.resolve() };
     return dispatch(signOutCommand, {
+        accountId: mockAccount.subject,
         allowLocal: () => undefined,
         // SAFETY: a sign-out only calls this one method of the client.
         client: client as Parameters<typeof signOutCommand.run>[1]["client"],
@@ -622,7 +644,7 @@ describe("a joined profile when someone signs in", () => {
         mockFiles.set(databaseNameFor(HOME), mockMigratedDatabase());
         await openLedger().insert(transactions).values(entry("Mine"));
 
-        await expect(signIn(owner)).resolves.toBe("ask");
+        await expect(signIn(owner)).resolves.toBe("both");
 
         expect(mockOpenProfile).toBe(HOME);
         await expect(run(adoptedAccount(openLedger()))).resolves.toBeNull();
@@ -752,5 +774,230 @@ describe("a profile made without a connection", () => {
 
         await expect(notesIn(openLedger())).resolves.toStrictEqual(["Elsewhere", "Offline"]);
         await expect(serverNotes(maker)).resolves.toStrictEqual(["Elsewhere", "Offline"]);
+    });
+});
+
+describe("a ledger another account left on this phone", () => {
+    let ana: SeededIdentity;
+    let bea: SeededIdentity;
+
+    const add = (note: string) => openLedger().insert(transactions).values(entry(note));
+
+    /** Another phone of this account, with nothing of its own. */
+    const phoneOf = async (account: SeededIdentity) => {
+        const here = mockAccount;
+        const phone = mockMigratedDatabase();
+        await run(setSyncEnabled(phone, true));
+        mockAccount = account;
+        await run(runSync(phone, syncTransport()));
+        mockAccount = here;
+        return phone;
+    };
+
+    const onServer = async (account: SeededIdentity) => notesIn(await phoneOf(account));
+
+    /** Signs in as the app does: the ledger opens, and its sync with it, only once nothing is left to answer. */
+    const open = async (account: SeededIdentity) => {
+        const outcome = await signIn(account);
+        if (outcome === "settled") {
+            await run(resumeSync(openLedger(), account.subject));
+            await sync();
+        }
+        return outcome;
+    };
+
+    const answer = async (question: AdoptionQuestion, choice: AdoptionChoice) => {
+        await dispatch(completeAdoptionCommand, { accountId: mockAccount.subject, choice, db: openLedger(), question });
+        await sync();
+    };
+
+    beforeEach(async () => {
+        vi.stubGlobal("__DEV__", false);
+        const personal = mockMigratedDatabase();
+        await run(seedCategories(personal, "en"));
+        mockFiles = new Map([[databaseNameFor(undefined), personal]]);
+        mockOpenProfile = undefined;
+        mockNextProfile = undefined;
+        await run(openProfileRegistry(personal));
+        resetJoinedProfiles();
+        reopenDrains();
+        mockServer = syncHarness();
+        ana = await seedProUser(mockServer);
+        bea = await seedProUser(mockServer);
+        await add("Rent");
+        await open(ana);
+        await add("Unsent");
+    });
+
+    const beaHasEntries = async () => {
+        const phone = mockMigratedDatabase();
+        await run(setSyncEnabled(phone, true));
+        await phone.insert(transactions).values(entry("Lunch"));
+        mockAccount = bea;
+        await run(runSync(phone, syncTransport()));
+        mockAccount = ana;
+    };
+
+    const ENDINGS: [string, () => Promise<unknown>][] = [
+        ["signed out", signOut],
+        ["lost its session", async () => undefined],
+    ];
+
+    it.each(ENDINGS)(
+        "sends nothing to an empty account, and all of it to its own once back, when it %s",
+        async (_, end) => {
+            await end();
+            await expect(open(bea)).resolves.toBe("anothers");
+            await signOut();
+            await expect(onServer(bea)).resolves.toStrictEqual([]);
+
+            await expect(open(ana)).resolves.toBe("settled");
+            await expect(onServer(ana)).resolves.toStrictEqual(["Rent", "Unsent"]);
+            await expect(openLedger().select().from(outbox)).resolves.toHaveLength(0);
+        }
+    );
+
+    it.each(ENDINGS)("keeps what waits while an account with entries has not answered, when it %s", async (_, end) => {
+        await beaHasEntries();
+        await end();
+        await expect(open(bea)).resolves.toBe("both-anothers");
+        await signOut();
+        await expect(onServer(bea)).resolves.toStrictEqual(["Lunch"]);
+
+        await expect(open(ana)).resolves.toBe("settled");
+        await expect(onServer(ana)).resolves.toStrictEqual(["Rent", "Unsent"]);
+    });
+
+    it("copies it to the new account when that is the answer, and the first one keeps only what it had", async () => {
+        await signOut();
+        await open(bea);
+        await answer("anothers", "merge");
+
+        await expect(onServer(bea)).resolves.toStrictEqual(["Rent", "Unsent"]);
+        await expect(onServer(ana)).resolves.toStrictEqual(["Rent"]);
+    });
+
+    it("starts empty with the starting categories and the currency, and nothing of the first account goes up", async () => {
+        const at = new Date(1000);
+        await run(Meta.set(openLedger(), "currency", "VES"));
+        await openLedger().insert(profiles).values({ dateCreated: at, id: HOME, name: "Hers", updatedAt: at });
+        await signOut();
+        await open(bea);
+        await answer("anothers", "start-empty");
+
+        const elsewhere = await phoneOf(bea);
+        await expect(notesIn(elsewhere)).resolves.toStrictEqual([]);
+        await expect(elsewhere.select().from(profiles)).resolves.toHaveLength(0);
+        await expect(elsewhere.select().from(categories)).resolves.toHaveLength(14);
+        await expect(run(Meta.get(elsewhere, "currency"))).resolves.toBe("VES");
+        await expect(onServer(ana)).resolves.toStrictEqual(["Rent"]);
+    });
+
+    it("asks again instead of acting when the account got entries after the question", async () => {
+        await signOut();
+        await open(bea);
+        await beaHasEntries();
+        mockAccount = bea;
+        await answer("anothers", "start-empty");
+
+        await expect(notesIn(openLedger())).resolves.toStrictEqual(["Rent", "Unsent"]);
+        await expect(run(adoptedAccount(openLedger()))).resolves.toBe(ana.subject);
+    });
+
+    it("keeps the photos of the first account's profiles after starting empty", async () => {
+        const at = new Date(1000);
+        mockFiles.set(databaseNameFor(HOME), mockMigratedDatabase());
+        await openLedger().insert(profiles).values({ dateCreated: at, id: HOME, name: "Hers", updatedAt: at });
+        await signOut();
+        await open(bea);
+        await answer("anothers", "start-empty");
+
+        expect(deviceHasProfiles()).toBe(true);
+    });
+
+    it("keeps what waits when the second account is deleted before it answered", async () => {
+        await signOut();
+        await open(bea);
+        await dispatch(deleteAccountCommand, {
+            action: "deleteCloud",
+            allowLocal: () => undefined,
+            db: openLedger(),
+            navigateToLedger: () => undefined,
+            navigateToOnboarding: () => undefined,
+            userId: bea.subject,
+        });
+
+        await expect(open(ana)).resolves.toBe("settled");
+        await expect(onServer(ana)).resolves.toStrictEqual(["Rent", "Unsent"]);
+    });
+
+    it("asks about an own profile of the first account too", async () => {
+        await dispatch(createProfileCommand, {
+            accountId: ana.subject,
+            currency: "USD",
+            from: openLedger(),
+            id: HOME,
+            identity: { ...LOOK, imageUri: null },
+            name: "Home",
+        });
+        await add("Paint");
+        await open(ana);
+        await expect(run(adoptedAccount(openLedger()))).resolves.toBe(ana.subject);
+
+        await expect(open(bea)).resolves.toBe("anothers");
+    });
+
+    describe("without entries", () => {
+        beforeEach(async () => {
+            await sync();
+            await openLedger().delete(transactions);
+            await beaHasEntries();
+        });
+
+        it("is replaced without a question once everything in it is sent", async () => {
+            await signOut();
+            await expect(open(bea)).resolves.toBe("settled");
+            await expect(notesIn(openLedger())).resolves.toStrictEqual(["Lunch"]);
+        });
+
+        it("asks when an entry is saved between the check and the switch to an empty account", async () => {
+            await signOut();
+            const third = await seedProUser(mockServer);
+            const saved = Effect.gen(function* save() {
+                yield* Effect.sleep("300 millis");
+                yield* Effect.promise(() => add("Late"));
+            });
+            const saving = run(transaction(openLedger(), saved, String));
+
+            await expect(open(third)).resolves.toBe("anothers");
+            await saving;
+            await expect(notesIn(openLedger())).resolves.toStrictEqual(["Late"]);
+        });
+
+        it("asks over a tag or a setting that was not sent", async () => {
+            await run(Meta.set(openLedger(), "currency", "VES"));
+            await signOut();
+            await expect(open(bea)).resolves.toBe("both-anothers");
+
+            await signOut();
+            await open(ana);
+            await openLedger().insert(tags).values({ id: "trip", name: "Trip", updatedAt: AT });
+            await signOut();
+            await expect(open(bea)).resolves.toBe("both-anothers");
+        });
+    });
+
+    it("goes up without a question once the first account's deletion completed, also while the app was closed", async () => {
+        await signOut();
+        mockDeletion = ana.subject;
+        mockAccount = bea;
+        setCloudSession("account", bea.subject);
+        const report = vi.fn();
+        await dispatch(reconcileLedgerCommand, { db: openLedger(), report, slot: createAdoptionSlot(bea.subject) });
+        mockDeletion = null;
+
+        expect(report).toHaveBeenCalledWith("settled");
+        await sync();
+        await expect(onServer(bea)).resolves.toStrictEqual(["Rent", "Unsent"]);
     });
 });

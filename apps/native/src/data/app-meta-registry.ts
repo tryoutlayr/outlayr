@@ -259,6 +259,8 @@ const BOOKKEEPING = defineMeta({
     syncCursor: { default: 0, schema: CountText, scope: "device" },
     // Breaks same-millisecond write ties, so it must stay device-local or every device gets the same one.
     syncDeviceId: { default: null, schema: Schema.String, scope: "device" },
+    // Accounts whose deletion completed on this phone, kept in Personal. Nobody else owns the ledgers they left here.
+    deletedAccounts: { elements: Schema.String, scope: "device" },
     // The outbox triggers read it, so a ledger that never syncs never queues a row. One that did keeps queueing.
     syncEnabled: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a batch over the free plan; cleared by the next push that lands.

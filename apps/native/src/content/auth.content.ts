@@ -3,6 +3,39 @@ import type { Dictionary } from "intlayer";
 
 const auth = {
     content: {
+        "auth.adopt.add.body": t({
+            en: "Copies these entries to your account. The other account keeps what it already synced.",
+            de: "Kopiert diese Einträge in dein Konto. Das andere Konto behält, was es schon synchronisiert hat.",
+            es: "Copia estas entradas a tu cuenta. La otra cuenta conserva lo que ya sincronizó.",
+            fr: "Copie ces opérations dans votre compte. L'autre compte garde ce qu'il a déjà synchronisé.",
+            pt: "Copia estes lançamentos para a sua conta. A outra conta mantém o que já sincronizou.",
+            "pt-PT": "Copia estes registos para a sua conta. A outra conta mantém o que já sincronizou.",
+        }),
+        "auth.adopt.add.title": t({
+            en: "Add them to this account",
+            de: "Zu diesem Konto hinzufügen",
+            es: "Agregarlas a esta cuenta",
+            "es-ES": "Añadirlas a esta cuenta",
+            fr: "Les ajouter à ce compte",
+            pt: "Adicionar a esta conta",
+        }),
+        "auth.adopt.anothers.body": t({
+            en: "Your account is empty. Choose what to do with them.",
+            de: "Dein Konto ist leer. Wähle, was damit passieren soll.",
+            es: "Tu cuenta está vacía. Elige qué hacer con ellas.",
+            fr: "Votre compte est vide. Choisissez quoi en faire.",
+            pt: "Sua conta está vazia. Escolha o que fazer com eles.",
+            "pt-PT": "A sua conta está vazia. Escolha o que fazer com eles.",
+        }),
+        "auth.adopt.anothers.title": t({
+            en: "This phone has entries from another account",
+            de: "Dieses Handy enthält Einträge eines anderen Kontos",
+            es: "Este celular tiene entradas de otra cuenta",
+            "es-ES": "Este móvil tiene entradas de otra cuenta",
+            fr: "Ce téléphone contient des opérations d'un autre compte",
+            pt: "Este celular tem lançamentos de outra conta",
+            "pt-PT": "Este telemóvel tem registos de outra conta",
+        }),
         "auth.adopt.body": t({
             en: "Choose what to keep. Only the first option keeps everything; the other two delete entries permanently.",
             de: "Wähle, was du behältst. Nur die erste Option behält alles; die anderen beiden löschen Einträge dauerhaft.",
@@ -12,12 +45,14 @@ const auth = {
             "pt-PT":
                 "Escolha o que manter. Só a primeira opção mantém tudo; as outras duas apagam registos para sempre.",
         }),
-        "auth.adopt.confirm.cancel": t({
-            en: "Keep both instead",
-            de: "Doch beide behalten",
-            es: "Mejor conservar los dos",
-            fr: "Plutôt garder les deux",
-            pt: "Melhor manter os dois",
+        "auth.adopt.bothAnothers.body": t({
+            en: "Choose what to keep. Only the first option keeps everything; the next two delete entries permanently.",
+            de: "Wähle, was du behältst. Nur die erste Option behält alles; die nächsten beiden löschen Einträge dauerhaft.",
+            es: "Elige qué quieres conservar. Solo la primera opción conserva todo; las dos siguientes borran entradas para siempre.",
+            fr: "Choisissez ce que vous gardez. Seule la première option garde tout. Les deux suivantes suppriment des opérations définitivement.",
+            pt: "Escolha o que manter. Só a primeira opção mantém tudo; as duas seguintes apagam lançamentos para sempre.",
+            "pt-PT":
+                "Escolha o que manter. Só a primeira opção mantém tudo; as duas seguintes apagam registos para sempre.",
         }),
         "auth.adopt.confirm.keepAccount": t({
             en: "This phone's entries and chats with Ori will be deleted and cannot be recovered. Your account's ledger is what remains.",
@@ -47,6 +82,15 @@ const auth = {
             es: "Borrar y continuar",
             fr: "Supprimer et continuer",
             pt: "Apagar e continuar",
+        }),
+        "auth.adopt.confirm.startEmpty": t({
+            en: "Anything the other account had not synced will be lost, and so will chats with Ori started here while signed out.",
+            de: "Was das andere Konto noch nicht synchronisiert hat, geht verloren, ebenso Chats mit Ori, die hier ohne Anmeldung begonnen wurden.",
+            es: "Se perderá lo que la otra cuenta no haya sincronizado, y también los chats con Ori empezados aquí sin haber iniciado sesión.",
+            fr: "Ce que l'autre compte n'avait pas synchronisé sera perdu, ainsi que les discussions avec Ori commencées ici sans être connecté.",
+            pt: "O que a outra conta não sincronizou será perdido, e também as conversas com a Ori iniciadas aqui sem login.",
+            "pt-PT":
+                "O que a outra conta não sincronizou será perdido, tal como as conversas com a Ori iniciadas aqui sem sessão.",
         }),
         "auth.adopt.confirm.title": t({
             en: "This deletes entries",
@@ -116,6 +160,30 @@ const auth = {
             es: "Conservar los dos",
             fr: "Garder les deux",
             pt: "Manter os dois",
+        }),
+        "auth.adopt.signOut.body": t({
+            en: "Changes nothing on this phone.",
+            de: "Ändert nichts auf diesem Handy.",
+            es: "No cambia nada en este celular.",
+            "es-ES": "No cambia nada en este móvil.",
+            fr: "Ne change rien sur ce téléphone.",
+            pt: "Não muda nada neste celular.",
+            "pt-PT": "Não muda nada neste telemóvel.",
+        }),
+        "auth.adopt.startEmpty.body": t({
+            en: "Deletes these entries. The other account keeps what it already synced.",
+            de: "Löscht diese Einträge. Das andere Konto behält, was es schon synchronisiert hat.",
+            es: "Borra estas entradas. La otra cuenta conserva lo que ya sincronizó.",
+            fr: "Supprime ces opérations. L'autre compte garde ce qu'il a déjà synchronisé.",
+            pt: "Apaga estes lançamentos. A outra conta mantém o que já sincronizou.",
+            "pt-PT": "Apaga estes registos. A outra conta mantém o que já sincronizou.",
+        }),
+        "auth.adopt.startEmpty.title": t({
+            en: "Start empty",
+            de: "Leer anfangen",
+            es: "Empezar de cero",
+            fr: "Repartir de zéro",
+            pt: "Começar do zero",
         }),
         "auth.adopt.title": t({
             en: "This phone and your account both hold entries",

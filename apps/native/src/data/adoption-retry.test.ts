@@ -33,10 +33,10 @@ describe("adoption retry", () => {
 
         const first = Effect.runPromise(reconcileOnce(slot, reconcile));
         const second = Effect.runPromise(reconcileOnce(slot, reconcile));
-        land("ask");
+        land("both");
 
-        await expect(first).resolves.toBe("ask");
-        await expect(second).resolves.toBe("ask");
+        await expect(first).resolves.toBe("both");
+        await expect(second).resolves.toBe("both");
         expect(run).toHaveBeenCalledOnce();
         expect(slot.inFlight).toBeNull();
     });
