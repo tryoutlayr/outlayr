@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
+import { concatBytes } from "./lib/concatBytes";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { InboundWrite } from "./tables/inboundWrites";
 
@@ -72,7 +73,7 @@ export async function readCappedBytes(request: Request, max: number): Promise<Ui
     }
     const chunks: Uint8Array[] = [];
     const size = await readChunks(request.body.getReader(), chunks, 0, max);
-    return size === null ? null : concatBytes(chunks, size);
+    return size === null ? null : concatBytes(chunks);
 }
 
 async function readChunks(
@@ -92,16 +93,6 @@ async function readChunks(
     }
     chunks.push(value);
     return await readChunks(reader, chunks, next, max);
-}
-
-function concatBytes(chunks: readonly Uint8Array[], size: number): Uint8Array {
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-    }
-    return bytes;
 }
 
 export const receiveInbound = Effect.fn("Webhooks.receiveInbound")(function* receiveInbound(

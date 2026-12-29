@@ -73,12 +73,11 @@ const storePhoto = Effect.fn("McpPhotos.store")(function* storePhoto(
     if (provider.kind === "unconfigured") {
         return yield* Effect.die(new ConvexError({ code: "STORAGE_UNCONFIGURED" }));
     }
-    const body = Uint8Array.from(bytes);
-    const digest = yield* sha256HexOfBytes(body);
+    const digest = yield* sha256HexOfBytes(image.bytes);
     const reserved = yield* Effect.promise(() =>
         ctx.runMutation(internal.mcpPhotos.reserve, {
             ...owner,
-            bytes: body.length,
+            bytes: image.bytes.length,
             digest,
             extension: image.extension,
         })
@@ -90,13 +89,15 @@ const storePhoto = Effect.fn("McpPhotos.store")(function* storePhoto(
     if (reserved.kind === "reserved") {
         yield* Effect.promise(() =>
             ctx.runAction(components.storage.objects.put, {
-                bytes: body.buffer,
+                bytes: image.bytes.buffer,
                 contentType: image.type,
                 key,
                 provider,
             })
         );
-        yield* Effect.promise(() => ctx.runMutation(internal.photos.recordPhotoSize, { bytes: body.length, key }));
+        yield* Effect.promise(() =>
+            ctx.runMutation(internal.photos.recordPhotoSize, { bytes: image.bytes.length, key })
+        );
     }
     return { imageKey: key };
 });
@@ -141,7 +142,7 @@ const UploadedPhoto = Schema.Struct({ imageKey: Schema.String });
 const PhotoUploadLink = Schema.Struct({ expiresAt: Schema.String, uploadUrl: Schema.String });
 
 const PHOTO_RULES =
-    "JPEG or PNG, up to 5 MB and 4096 px a side; a square of about 512 px is best, as it shows as a small tile. The photo goes to the user's own Outlayr photo storage. Pass the `imageKey` to update_merchant_artwork, set_merchant_rule, create_account or update_account; a photo nothing uses is removed after two days. Sending the same photo again is safe.";
+    "JPEG or PNG, up to 5 MB and 4096 px a side; a square of about 512 px is best, as it shows as a small tile. The photo goes to the user's own Outlayr photo storage, without its location, camera details or other metadata. Pass the `imageKey` to update_merchant_artwork, set_merchant_rule, create_account or update_account; a photo nothing uses is removed after two days. Sending the same photo again is safe.";
 
 export const photoTools = (scope: string, server: () => string) => ({
     upload_photo: tool({
