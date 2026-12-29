@@ -1,6 +1,6 @@
 import type { DebtsScreenOverview, useDebtsOverview } from "@/data/debts";
 
-import { withoutInstallmentApps } from "./installment-rows";
+import { withoutEmptyInstallmentApps } from "./installment-rows";
 
 type DebtListRow = DebtsScreenOverview["youOwe"][number];
 
@@ -15,7 +15,7 @@ export function goingOutRows(debts: ReturnType<typeof useDebtsOverview>): DebtLi
         return line !== undefined && line.endedOn === null ? line.targetDate.getTime() : null;
     };
     const rows = [
-        ...withoutInstallmentApps(
+        ...withoutEmptyInstallmentApps(
             debts.youOwe.filter((item) => item.kind === "liability"),
             debts.installments
         ),
@@ -37,14 +37,6 @@ export function goingOutRows(debts: ReturnType<typeof useDebtsOverview>): DebtLi
     });
 }
 
-const sumAmounts = (rows: readonly DebtListRow[], part: (amount: number) => number) =>
-    rows.reduce((sum, row) => sum + part(row.amount), 0);
-
-/** What the section lists, so an installment app counted under Installments is left out of its header. */
-export function goingOutTotal(rows: readonly DebtListRow[]): number {
-    return sumAmounts(rows, (amount) => Math.max(amount, 0));
-}
-
 export function comingBackTotal(rows: readonly DebtListRow[]): number {
-    return sumAmounts(rows, (amount) => amount);
+    return rows.reduce((sum, row) => sum + row.amount, 0);
 }

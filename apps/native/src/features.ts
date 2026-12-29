@@ -355,6 +355,12 @@ export const features = {
             { see: "Left to pay" },
         ],
     },
+    "installment-debt": {
+        link: "/balances?view=accounts",
+        proves: "An installment app keeps its row under Going out with its open payment nested under it. Needs the purchase from installment-purchase.",
+        says: ["installment purchase under going out", "installment app row on balances", "nested installment payment"],
+        steps: [{ see: "Going out" }, { see: "Affirm" }, { see: "Samsung A16" }],
+    },
     "installment-purchase-said": {
         link: "/installments/new?name=TV&amount=300&currency=USD&count=6&every=days14&upfrontShare=0.4",
         proves: "What Ori heard of a purchase is still filled in after picking where it was bought.",
@@ -749,10 +755,17 @@ export const features = {
         ],
     },
     "free-accounts": {
-        link: "/balances",
+        link: "/balances?view=accounts",
         proves: "A Free ledger shows how many of its 4 free accounts and people it uses before the paywall.",
         says: ["how many free accounts I have", "the free account limit", "accounts left on Free"],
-        steps: [{ see: "4 of 4 accounts and people" }],
+        steps: [
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { see: "4 of 4 accounts and people" },
+        ],
     },
     "last-free-account": {
         link: "/accounts/create",

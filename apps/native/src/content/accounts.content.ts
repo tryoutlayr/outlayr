@@ -672,6 +672,13 @@ const accounts = {
             pt: "{used} de {limit} contas e pessoas",
             "pt-PT": "{used} de {limit} contas e pessoas",
         }),
+        "accounts.freeUsed.hint": t({
+            en: "Includes archived accounts and settled people.",
+            de: "Archivierte Konten und beglichene Personen zählen mit.",
+            es: "Incluye cuentas archivadas y personas sin saldo.",
+            fr: "Comptes archivés et personnes soldées inclus.",
+            pt: "Inclui contas arquivadas e pessoas sem saldo.",
+        }),
         "accounts.form.matures": t({
             en: "Matures",
             de: "Fällig am",
@@ -685,6 +692,14 @@ const accounts = {
             es: "Interés anual",
             fr: "Intérêt annuel",
             pt: "Juros anuais",
+        }),
+        "accounts.installments.paid": t({
+            en: "{paid} of {total} paid",
+            de: "{paid} von {total} bezahlt",
+            es: "{paid} de {total} pagadas",
+            fr: "{paid} sur {total} payées",
+            pt: "{paid} de {total} pagas",
+            "pt-PT": "{paid} de {total} pagas",
         }),
         "accounts.installments.progress": t({
             en: "{provider} · {paid} of {total} paid",
