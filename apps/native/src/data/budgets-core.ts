@@ -92,6 +92,8 @@ export function liveBudgetExists(db: Database, id: string): boolean {
 export interface CreateBudgetInput {
     amount: number;
     categoryId: string;
+    /** Omitted means the ledger's own. */
+    currency?: string;
     name?: string | null;
     rollover?: boolean;
     startDate?: Date | null;
@@ -215,7 +217,7 @@ const createBudgetInTransaction = Effect.fn("Budgets.createBudgetInTransaction")
     const now = yield* DateTime.nowAsDate;
     const id = newId("budgets");
     const start = yield* anchorFor("create-budget", db, input.startDate, input.type, now);
-    const limit = yield* budgetLimit("create-budget", db, input.amount, start);
+    const limit = yield* budgetLimit("create-budget", db, input.amount, start, input.currency);
     yield* query("create-budget", () =>
         db.insert(budgets).values({
             id,

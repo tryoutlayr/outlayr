@@ -272,7 +272,12 @@ export const applyAppImport = Effect.fn("AppImport.apply")(function* applyAppImp
                     });
                 }
                 const id = yield* budgetsRepo
-                    .createBudgetInTransaction(db, { amount: budget.amount, categoryId, type: BUDGET_TYPE.month })
+                    .createBudgetInTransaction(db, {
+                        amount: budget.amount,
+                        categoryId,
+                        currency: budget.currency,
+                        type: BUDGET_TYPE.month,
+                    })
                     .pipe(Effect.mapError(fail("apply")));
                 budgetIds.push(id);
             }

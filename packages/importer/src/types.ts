@@ -264,6 +264,7 @@ export interface PlannedCategory {
 export interface PlannedBudget {
     categoryKey: string;
     amount: number;
+    currency: string;
 }
 
 export interface PlannedEntry {

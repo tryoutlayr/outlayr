@@ -772,6 +772,7 @@ function planRecordedTransfers(
 }
 
 function planBudgets(
+    currency: string,
     analysis: ImportAnalysis,
     choices: ImportChoices,
     ledger: OutlayrLedgerState,
@@ -796,7 +797,7 @@ function planBudgets(
         }
         budgetSums.set(key, (budgetSums.get(key) ?? 0) + view.limit);
     }
-    return [...budgetSums.entries()].map(([categoryKey, amount]) => ({ amount, categoryKey }));
+    return [...budgetSums.entries()].map(([categoryKey, amount]) => ({ amount, categoryKey, currency }));
 }
 
 export function buildImportPlan(
@@ -826,7 +827,7 @@ export function buildImportPlan(
     transfers.sort((left, right) => left.date.getTime() - right.date.getTime());
     return {
         accounts,
-        budgets: planBudgets(analysis, choices, ledger, planned),
+        budgets: planBudgets(snapshot.defaultCurrency, analysis, choices, ledger, planned),
         categories: orderCategories([...planned.values()]),
         entries,
         ledgerCurrency: ledger.currencyChosen ? null : snapshot.defaultCurrency,
