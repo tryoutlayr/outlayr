@@ -274,19 +274,26 @@ describe(readStatement, () => {
         expect(model.requests.length).toBeGreaterThan(1);
     });
 
-    it("gives a later chunk the statement's header, so its yearless dates can resolve", async () => {
+    it("gives a later chunk a period printed below the address and notices, so its yearless dates can resolve", async () => {
         const model = mockModel(JSON.stringify({ rows: ROWS }));
+        const notice = [
+            "Please read the updated deposit agreement online or at any branch near you before the end of the month.",
+        ];
+        const cover = [
+            ...Array.from({ length: 9 }, () => notice),
+            ["Statement period December 14, 2025 to January 13, 2026"],
+        ];
         const fullPage = Array.from({ length: 50 }, (_, line) => [
-            `0${(line % 9) + 1}/03`,
-            `COMERCIO NUMERO ${line} CON UNA DESCRIPCION BASTANTE LARGA PARA LLENAR LA PAGINA ENTERA DEL EXTRACTO`,
-            "-1,00",
+            "01/05",
+            `STORE NUMBER ${line} WITH A DESCRIPTION LONG ENOUGH TO FILL THE WHOLE PAGE OF THE STATEMENT WITH TEXT`,
+            "-1.00",
         ]);
 
-        await read(model, statementPdf(fullPage, 3));
+        await read(model, statementPdfPages([[...cover, ...fullPage.slice(cover.length)], fullPage, fullPage]));
 
         expect(model.requests.length).toBeGreaterThan(1);
         expect(promptOf(model, 0)).not.toContain("statement_header");
-        expect(promptOf(model, 1)).toContain("statement_header");
+        expect(promptOf(model, 1)).toContain("December 14, 2025 to January 13, 2026");
     });
 
     it("counts a short page's text before masking, so a long account number doesn't make it look unread", async () => {
