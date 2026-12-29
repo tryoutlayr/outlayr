@@ -29,8 +29,8 @@ interface EntryTime {
 }
 
 // Search and recent transactions retain the original filing day even if the ledger changes zones.
-export const filedDay = (row: { day: number; month: number }, offsetAt: OffsetAt) =>
-    isoDay(row.day, utcOffsetOf(row.day, offsetAt(row.day), row.month));
+export const filedDay = (row: { day: number; month: number }, offsetAt: OffsetAt | null) =>
+    isoDay(row.day, utcOffsetOf(row.day, offsetAt?.(row.day), row.month));
 
 export const matchesFiledTime = (
     row: { date: number; day: number; month: number },

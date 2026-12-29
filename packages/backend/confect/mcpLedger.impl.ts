@@ -19,7 +19,6 @@ import {
     ledgerZoneName,
     monthWindow,
     utcDayStart,
-    utcOffsetOf,
     zoneOffsets,
 } from "@outlayr/money/ledger-zone";
 import { P2P_QUOTE, P2P_RATE_TYPES } from "@outlayr/money/rates";
@@ -55,7 +54,7 @@ import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
 import { budgetReadFrom } from "./lib/budgetReadFrom";
 import { dieAsConvexError } from "./lib/convexError";
-import { isoTimestamp } from "./lib/mcpTimestamp";
+import { filedDay, isoTimestamp } from "./lib/mcpTimestamp";
 import { tagKey } from "./mcpEntries";
 import { EXPORT_ROW_LIMIT, InvalidExportRange, NoCardStatement, SCAN_WINDOW } from "./mcpLedger";
 import spec from "./mcpLedger.spec";
@@ -270,7 +269,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
         )
         .paginate({ cursor: cursor ?? null, numItems });
     const candidates = page.flatMap((row) => {
-        const date = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day), row.month));
+        const date = filedDay(row, zone);
         if (term !== "" && !row.note.toLowerCase().includes(term)) {
             return [];
         }
@@ -945,7 +944,7 @@ export const exportCsvOf = Effect.fn("McpLedger.exportCsv")(function* exportCsv(
                 .stream()
                 .pipe(
                     Stream.filter((row) => {
-                        const day = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day), row.month));
+                        const day = filedDay(row, zone);
                         return day >= low && day <= high;
                     }),
                     Stream.take(limit + 1),

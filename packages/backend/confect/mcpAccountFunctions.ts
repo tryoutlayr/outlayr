@@ -22,7 +22,7 @@ import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcp
 import { filedDay, isoTimestamp, matchesFiledTime, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
-import { entryInstant, fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
+import { fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
 import { zoneOffset } from "./mcpLedger.impl";
 import spec from "./mcpManagement.spec";
 
@@ -378,9 +378,6 @@ export const logTransfer = FunctionImpl.make(spec, "logTransfer", (args) =>
         if (logged) {
             if (logged.deletedAt !== null) {
                 return yield* managementError("The transfer saved with this idempotency key was deleted.");
-            }
-            if (args.timestamp === undefined && args.date !== undefined) {
-                yield* entryInstant(args.date, now, offsetAt);
             }
             if (
                 !transferMatches(logged, values) ||
