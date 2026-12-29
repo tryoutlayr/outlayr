@@ -47,6 +47,28 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         | { kind: "boundElsewhere" },
         Name
       >;
+      put: FunctionReference<
+        "action",
+        "internal",
+        {
+          bytes: ArrayBuffer;
+          contentType: string;
+          key: string;
+          provider:
+            | { kind: "convex" }
+            | {
+                accessKeyId: string;
+                bucket: string;
+                endpoint?: string;
+                forcePathStyle: boolean;
+                kind: "s3";
+                region: string;
+                secretAccessKey: string;
+              };
+        },
+        null,
+        Name
+      >;
       read: FunctionReference<
         "action",
         "internal",

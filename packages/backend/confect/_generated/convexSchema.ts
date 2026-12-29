@@ -37,6 +37,7 @@ import ledgerWindowsTable from "./tables/ledgerWindows";
 import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
+import mcpPhotoLinksTable from "./tables/mcpPhotoLinks";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
@@ -129,6 +130,7 @@ export default defineSchema_({
   mailState: Table_.tableDefinition(mailStateTable),
   mainBudget: Table_.tableDefinition(mainBudgetTable),
   mcpCreateRequests: Table_.tableDefinition(mcpCreateRequestsTable),
+  mcpPhotoLinks: Table_.tableDefinition(mcpPhotoLinksTable),
   merchantKnowledge: Table_.tableDefinition(merchantKnowledgeTable),
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),

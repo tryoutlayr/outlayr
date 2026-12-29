@@ -506,7 +506,13 @@ const dropAccountRecords = Effect.fn("DataErasure.dropAccountRecords")(function*
             return false;
         }
     }
-    for (const table of ["webhookDeliveries", "webhookEvents", "inboundWrites", "mcpCreateRequests"] as const) {
+    for (const table of [
+        "webhookDeliveries",
+        "webhookEvents",
+        "inboundWrites",
+        "mcpCreateRequests",
+        "mcpPhotoLinks",
+    ] as const) {
         const rows = yield* takePage<{ _id: Id<typeof table> }>(
             db.query(table).withIndex("by_userId", (q) => q.eq("userId", userId).lt("_creationTime", at))
         );

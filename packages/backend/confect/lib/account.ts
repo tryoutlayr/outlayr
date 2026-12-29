@@ -56,6 +56,7 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         "bankEntries",
         "merchantRules",
         "mcpCreateRequests",
+        "mcpPhotoLinks",
         "featureRequests",
     ] as const) {
         const queued = yield* Effect.promise(() =>
