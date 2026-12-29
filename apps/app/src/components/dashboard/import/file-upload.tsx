@@ -25,48 +25,24 @@ interface ProblemText {
     title: ReactNode;
 }
 
-function useProblemText() {
+function useProblemText(kind: Kind): Record<UploadProblem, ProblemText> {
     const { upload } = useIntlayer("dashboard-import");
     const { problem } = upload;
-    return (kind: Kind, which: UploadProblem): ProblemText => {
-        switch (which) {
-            case "tooLarge": {
-                return { hint: problem.tooLargeHint, title: problem.tooLargeTitle };
-            }
-            case "noRows": {
-                return { hint: problem.noRowsHint, title: problem.noRowsTitle };
-            }
-            case "fewColumns": {
-                return { hint: problem.fewColumnsHint, title: problem.fewColumnsTitle };
-            }
-            case "notCsv": {
-                return { hint: upload.notCsvHint, title: upload.notCsv };
-            }
-            case "notPdf": {
-                return { hint: upload.notPdfHint, title: upload.notPdf };
-            }
-            case "notRead": {
-                return { hint: upload.cantReadPdfHint, title: upload.cantReadPdf };
-            }
-            case "aiOff": {
-                return { hint: upload.aiOffHint, title: upload.aiOff };
-            }
-            case "overLimit": {
-                return { hint: problem.overLimitText, title: problem.overLimitHint };
-            }
-            case "offline": {
-                return { hint: problem.offlineHint, title: problem.offline };
-            }
-            case "cantOpen": {
-                return { hint: problem.cantOpenHint, title: problem.cantOpen };
-            }
-            default: {
-                return {
-                    hint: kind === "pdf" ? problem.serviceText : upload.notCsvHint,
-                    title: problem.serviceTitle,
-                };
-            }
-        }
+    return {
+        aiOff: { hint: upload.aiOffHint, title: upload.aiOff },
+        cantOpen: { hint: problem.cantOpenHint, title: problem.cantOpen },
+        fewColumns: { hint: problem.fewColumnsHint, title: problem.fewColumnsTitle },
+        noRows: { hint: problem.noRowsHint, title: problem.noRowsTitle },
+        notCsv: { hint: upload.notCsvHint, title: upload.notCsv },
+        notPdf: { hint: upload.notPdfHint, title: upload.notPdf },
+        notRead: { hint: upload.cantReadPdfHint, title: upload.cantReadPdf },
+        offline: { hint: problem.offlineHint, title: problem.offline },
+        overLimit: { hint: problem.overLimitText, title: problem.overLimitHint },
+        service: {
+            hint: kind === "pdf" ? problem.serviceText : upload.notCsvHint,
+            title: problem.serviceTitle,
+        },
+        tooLarge: { hint: problem.tooLargeHint, title: problem.tooLargeTitle },
     };
 }
 
@@ -291,8 +267,8 @@ export function UploadStep({
     const source = kind === "pdf" ? "pdf" : "csv";
     const order = fileSteps(kind);
     const rail = railSteps(order, "upload", stepLabels);
-    const problemText = useProblemText();
-    const detail = problem === null ? null : problemText(kind, problem);
+    const problemText = useProblemText(kind);
+    const detail = problem === null ? null : problemText[problem];
 
     let meta: ReactNode = kind === "pdf" ? upload.pdfLimit : upload.csvLimit;
     if (file !== null) {
