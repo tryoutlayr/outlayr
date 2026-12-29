@@ -256,7 +256,7 @@ function LedgerRow({
                                 {!hidden && fee !== null && fee > 0 ? (
                                     <>
                                         <span aria-hidden>·</span>
-                                        <span className="min-w-0 truncate font-mono tabular-nums">
+                                        <span className="shrink-0 font-mono tabular-nums">
                                             {money(fee, ledger.currency)} {home.transactions.feeWord}
                                         </span>
                                     </>
