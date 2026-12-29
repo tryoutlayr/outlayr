@@ -515,7 +515,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         description: [
                             "Edit one transfer in place. Use its id and version from search_transfers as transferId and expectedVersion. Requires ledger:read. On a stale version, read again.",
                             "Pass only changed fields in patch. Use null to clear note, sourceFee or destinationFee. Fees are positive amounts in the respective account currencies, separate from the two legs.",
-                            "amount is sent and toAmount arrives. Equal amounts in one currency change together. Otherwise edit each amount independently. Supply amounts for changed currencies. When a currency change leaves both accounts in one currency, the amounts must match. Use fromAccountId and toAccountId from account_balances.",
+                            "amount is sent and toAmount arrives. In one currency, a new amount also moves a toAmount that was equal to it, unless you pass toAmount too. toAmount alone changes only what arrived. Supply amounts for changed currencies. Use fromAccountId and toAccountId from account_balances.",
                             "date is YYYY-MM-DD in the ledger zone. Repeating the same day keeps the time. Set timestamp with ISO 8601 Z or an explicit offset to change the instant. If both are given their ledger days must agree. Split transfers take their time from the original expense.",
                         ].join(" "),
                         handler: (ctx, args, user) => {

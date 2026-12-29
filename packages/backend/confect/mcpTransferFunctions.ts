@@ -1,6 +1,5 @@
-import { decimalsFor } from "@outlayr/money/currency";
+import { effectiveAllocations } from "@outlayr/money/installment-books";
 import { DAY_MS, isoDay, wallMidnight, zoneCalendar } from "@outlayr/money/ledger-zone";
-import { roundMoney } from "@outlayr/money/round";
 import {
     carriedUsd,
     chargedFees,
@@ -16,10 +15,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import type { AccountsDoc, TransactionsDoc, TransfersDoc } from "./_generated/docs";
+import type { AccountsDoc, InstallmentAllocationsDoc, TransactionsDoc, TransfersDoc } from "./_generated/docs";
 import { FunctionImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter } from "./_generated/services";
 import installmentAllocationsTable from "./_generated/tables/installmentAllocations";
+import installmentPlansTable from "./_generated/tables/installmentPlans";
 import transactionsTable from "./_generated/tables/transactions";
 import transfersTable from "./_generated/tables/transfers";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
@@ -29,6 +29,7 @@ import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { seqCounter } from "./lib/syncGuards";
 import { accountRows, positiveAmount } from "./mcpAccountFunctions";
 import { dayInstant, fold, MCP_DEVICE_ID } from "./mcpEntries";
+import { sumMoney } from "./mcpInstallmentFunctions";
 import { zoneOffset } from "./mcpLedger.impl";
 import type { UpdateTransferInput } from "./mcpManagement";
 import spec from "./mcpManagement.spec";
@@ -61,9 +62,7 @@ const linksFor = Effect.fn("McpTransfers.linksFor")(function* linksFor({ userId,
         { concurrency: "unbounded" }
     );
     return {
-        allocations: allocations
-            .filter((item) => item.deletedAt === null)
-            .map(({ amount, planId }) => ({ amount, planId })),
+        allocations: allocations.filter((item) => item.deletedAt === null),
         fees: fees
             .filter((item) => item.deletedAt === null)
             .map((item) => ({ ...item, accountId: item.accountId ?? null })),
@@ -76,7 +75,7 @@ const transferView = Effect.fn("McpTransfers.transferView")(function* transferVi
 ) {
     const { allocations, fees } = yield* linksFor(row);
     return {
-        allocations,
+        allocations: allocations.map(({ amount, planId }) => ({ amount, planId })),
         amount: row.fromAmount,
         currency: row.fromCurrency,
         date: isoDay(row.date, offsetAt(row.date)),
@@ -208,23 +207,20 @@ const editedLegs = Effect.fn("McpTransfers.editedLegs")(function* editedLegs(
     const from = swapped ? received : sent;
     const to = swapped ? sent : received;
     const crossed = fromCurrency !== toCurrency;
-    // A same-currency transfer can arrive short. Only mirror amounts that moved together.
+    // A same-currency transfer can arrive short, so a new sent amount only carries over when it arrived whole.
     const mirror =
         !crossed && (fromCurrency !== from.currency || toCurrency !== to.currency || from.amount === to.amount);
-    const amount = patch.amount ?? (mirror ? patch.toAmount : undefined);
-    if (amount === undefined && fromCurrency !== from.currency) {
+    if (patch.amount === undefined && fromCurrency !== from.currency) {
         return yield* managementError("Supply amount in the new source currency.");
     }
     if (crossed && patch.toAmount === undefined && toCurrency !== to.currency) {
         return yield* managementError("Supply toAmount in the new destination currency.");
     }
-    const fromAmount = amount === undefined ? from.amount : yield* positiveAmount(amount, fromCurrency, "amount");
+    const fromAmount =
+        patch.amount === undefined ? from.amount : yield* positiveAmount(patch.amount, fromCurrency, "amount");
     const arrival = mirror ? fromAmount : to.amount;
     const toAmount =
         patch.toAmount === undefined ? arrival : yield* positiveAmount(patch.toAmount, toCurrency, "toAmount");
-    if (mirror && fromAmount !== toAmount) {
-        return yield* managementError("The two amounts must match for a single currency.");
-    }
     const repriced =
         fromCurrency !== row.fromCurrency ||
         toCurrency !== row.toCurrency ||
@@ -243,6 +239,49 @@ const editedLegs = Effect.fn("McpTransfers.editedLegs")(function* editedLegs(
         toCurrency,
     };
     return { from, legs, swapped, to };
+});
+
+// A link that already stopped counting must not block the edit that would bring it back.
+const requirePlansStayPaid = Effect.fn("McpTransfers.requirePlansStayPaid")(function* requirePlansStayPaid(
+    row: TransfersDoc,
+    legs: { toAccountId: string; toAmount: number; toCurrency: string },
+    allocations: readonly InstallmentAllocationsDoc[],
+    { accounts }: Context
+) {
+    const planIds = new Set([row.installmentPlanId, ...allocations.map((item) => item.planId)]);
+    const plans = (yield* DatabaseReader).table(installmentPlansTable);
+    const found = yield* Effect.all(
+        [...planIds]
+            .filter((id) => id != null)
+            .map((id) =>
+                plans
+                    .get("by_user_and_localId", row.userId, id)
+                    .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }))
+            ),
+        { concurrency: "unbounded" }
+    );
+    const installmentPlans = found.filter((plan) => plan !== null);
+    const allocated = (transfer: TransfersDoc) =>
+        sumMoney(
+            effectiveAllocations({
+                accounts: [...accounts.values()],
+                installmentAllocations: allocations,
+                installmentPlans,
+                transfers: [transfer],
+            }).applied.map((item) => item.amount),
+            transfer.toCurrency
+        );
+    const unlinked =
+        legs.toAccountId !== row.toAccountId &&
+        installmentPlans.some(
+            (plan) =>
+                plan.deletedAt === null && plan.localId === row.installmentPlanId && plan.accountId === row.toAccountId
+        );
+    if (unlinked || allocated({ ...row, ...legs }) < allocated(row)) {
+        return yield* managementError(
+            "This transfer pays installments. Keep its destination account and an arriving amount that covers them."
+        );
+    }
 });
 
 const editFees = Effect.fn("McpTransfers.editFees")(function* editFees(
@@ -398,18 +437,7 @@ export const updateTransfer = FunctionImpl.make(
                 return yield* transferView({ ...row, ...change }, context);
             }
             const { allocations, fees } = yield* linksFor(row);
-            if ((allocations.length > 0 || row.installmentPlanId != null) && legs.toAccountId !== row.toAccountId) {
-                return yield* managementError("Changing the destination would unlink an installment payment.");
-            }
-            const allocated = roundMoney(
-                allocations.reduce((sum, item) => sum + item.amount, 0),
-                decimalsFor(legs.toCurrency)
-            );
-            if (legs.toAmount < row.toAmount && legs.toAmount < allocated) {
-                return yield* managementError(
-                    "The destination amount cannot be less than its installment allocations."
-                );
-            }
+            yield* requirePlansStayPaid(row, legs, allocations, context);
             const route = swapped ? legs : row;
             const input: TransferInput = { ...legs, date: asDate(date), note };
             const rewriteFees = routeChanged || feesChanged || date !== row.date;

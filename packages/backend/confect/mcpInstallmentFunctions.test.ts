@@ -330,6 +330,32 @@ describe("reconciling existing transfers", () => {
         });
     });
 
+    it("corrects only what arrived when one currency came in short", async () => {
+        const { call, stored } = await connected([transfer("move", 100)]);
+        const [row] = (await stored()).transfers;
+        await expect(
+            call("update_transfer", { expectedVersion: row?.seq, patch: { toAmount: 98 }, transferId: "move" })
+        ).resolves.toMatchObject({ amount: 100, toAmount: 98 });
+        await expect(stored()).resolves.toMatchObject({ transfers: [{ fromAmountUsd: 100, toAmountUsd: 98 }] });
+    });
+
+    it("keeps a linked payment on its plan, and lets one that left come back", async () => {
+        const { call, link, stored } = await connected([
+            ...LAPTOP,
+            transfer("payment", 100),
+            transfer("astray", 100, { installmentPlanId: "laptop", toAccountId: "cash" }),
+            account("cash", "asset"),
+        ]);
+        await link("payment", [{ installmentId: "laptop-1" }]);
+        const move = async (transferId: string, toAccountId: string) => {
+            const row = (await stored()).transfers.find((each) => each.localId === transferId);
+            return call("update_transfer", { expectedVersion: row?.seq, patch: { toAccountId }, transferId });
+        };
+        await expect(move("payment", "cash")).resolves.toMatchObject({ error: expect.any(String) });
+        await expect(move("astray", "card")).resolves.toMatchObject({ toAccountId: "card" });
+        await expect(move("astray", "cash")).resolves.toMatchObject({ error: expect.any(String) });
+    });
+
     it("keeps a short arrival independent and leaves the split date to the parent expense", async () => {
         const { call, stored } = await connected([
             transfer("share", 100, { splitForId: "dinner", toAmount: 98.5, toAmountUsd: 98.5 }),

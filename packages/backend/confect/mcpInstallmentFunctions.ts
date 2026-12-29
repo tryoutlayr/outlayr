@@ -27,7 +27,7 @@ type AllocationRow = Omit<InstallmentAllocationsDoc, "_id" | "_creationTime">;
 type Books = Effect.Success<ReturnType<typeof installmentBooks>>;
 type Requested = (typeof LinkInstallmentPaymentInput.installments.Type)[number];
 
-const sumMoney = (amounts: readonly number[], currency: string) =>
+export const sumMoney = (amounts: readonly number[], currency: string) =>
     roundMoney(
         amounts.reduce((sum, amount) => sum + amount, 0),
         decimalsFor(currency)
