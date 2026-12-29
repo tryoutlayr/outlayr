@@ -32,6 +32,13 @@ const accounts = {
             fr: "Modifier le solde",
             pt: "Editar o saldo",
         }),
+        "accounts.a11y.usePaymentDay": t({
+            en: "Go back to the payment day",
+            de: "Zurück zum Zahlungstag",
+            es: "Volver a la fecha de pago",
+            fr: "Revenir à la date de paiement",
+            pt: "Voltar ao vencimento normal",
+        }),
         "accounts.add.account": t({
             en: "An account",
             de: "Ein Konto",
@@ -649,6 +656,13 @@ const accounts = {
             es: "Fecha de corte",
             fr: "Date du relevé",
             pt: "Fechamento da fatura",
+        }),
+        "accounts.field.thisStatementDue": t({
+            en: "This statement due",
+            de: "Diese Abrechnung fällig",
+            es: "Pago de este corte",
+            fr: "Échéance de ce relevé",
+            pt: "Vencimento desta fatura",
         }),
         "accounts.freeUsed": t({
             en: "{used} of {limit} accounts and people",

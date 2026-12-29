@@ -1167,7 +1167,7 @@ function StatementSection({ className, row }: { className?: string; row: Account
             flow="section:statement"
             right={
                 <span className="text-muted-foreground text-app-caption font-mono font-normal">
-                    {date.day(cycle.closedOn)}
+                    {date.day(statement.cycle.closedOn)}
                 </span>
             }
             title={detail.statement}

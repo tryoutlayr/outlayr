@@ -74,6 +74,8 @@ export const accounts = sqliteTable(
         paymentDay: integer("paymentDay"),
         sortOrder: integer("sortOrder").notNull().default(0),
         statementDay: integer("statementDay"),
+        /** A `movedDue` of `@outlayr/money/card-statement`: the day the bank set for one statement. */
+        statementDue: text("statementDue"),
         updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
     },
     (table) => [index("accounts_deletedAt_idx").on(table.deletedAt)]

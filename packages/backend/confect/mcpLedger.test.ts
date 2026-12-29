@@ -1031,6 +1031,43 @@ describe("card_statement", () => {
         });
     });
 
+    it("gives the due date the bank set for this statement", async () => {
+        const t = await seeded({
+            accounts: [card({ statementDue: "2026-09-25/2026-10-20" })],
+            currency: "USD",
+            timeZone: "UTC",
+        });
+
+        await expect(ask(t)).resolves.toMatchObject({ dueDate: "2026-10-20", periodEnd: "2026-09-25" });
+    });
+
+    it("stays on a statement the bank moved past the next close until it is paid", async () => {
+        const held = card({ initialBalance: 0, initialBalanceUsd: 0, statementDue: "2026-08-25/2026-10-12" });
+        const ledger = {
+            accounts: [accountRow("checking"), held],
+            currency: "USD",
+            timeZone: "UTC",
+            transactions: [
+                spent("august", 100, "2026-08-10T12:00:00Z"),
+                spent("september", 40, "2026-09-10T12:00:00Z"),
+            ],
+        };
+
+        await expect(ask(await seeded(ledger))).resolves.toMatchObject({
+            dueDate: "2026-10-12",
+            periodEnd: "2026-08-25",
+            remainingDue: 100,
+        });
+        await expect(
+            ask(await seeded({ ...ledger, transfers: [pay("paid", 100, "2026-10-01T12:00:00Z")] }))
+        ).resolves.toMatchObject({
+            dueDate: "2026-10-15",
+            periodEnd: "2026-09-25",
+            remainingDue: 40,
+            statementAmount: 140,
+        });
+    });
+
     it("bills only the installments due by the payment day, whichever one a payment covers", async () => {
         const t = await seeded({
             accounts: [accountRow("checking"), card({ initialBalance: 0, initialBalanceUsd: 0 })],

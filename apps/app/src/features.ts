@@ -89,6 +89,12 @@ export const features = {
         says: ["accounts", "my balances", "what I have in each account"],
         steps: [{ see: "Checking" }, { press: 'text="Net worth"' }, { see: "Monthly change" }],
     },
+    statementDue: {
+        link: "/accounts",
+        proves: "Editing a card shows when its last statement is due, and the bank's own date can be set there.",
+        says: ["this statement's due date", "the bank moved my due date", "card payment date for one month"],
+        steps: [{ press: 'text="Visa Platinum"' }, { press: 'text="Edit account"' }, { see: "This statement due" }],
+    },
     currency: {
         link: "/settings/currency",
         proves: "Currency opens on the hydrated account list, including accounts with the same sort order.",

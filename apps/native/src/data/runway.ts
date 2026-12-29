@@ -128,7 +128,7 @@ export function useRunwayLedger(db: Database, nowMs: number) {
             return {
                 accountId: due.accountId,
                 amount: due.amount,
-                billed: due.billed,
+                billedIn: due.billedIn,
                 count: due.count,
                 currency: due.currency,
                 dueOn: due.dueOn,
@@ -145,6 +145,7 @@ export function useRunwayLedger(db: Database, nowMs: number) {
                 amount: due.amount,
                 currency: due.currency,
                 dueOn: due.dueOn,
+                id: due.id,
                 kind: "card",
                 name: due.name,
             };

@@ -16,7 +16,7 @@ import { occurrencesBetween } from "./upcoming";
 export type RunwaySource =
     | { kind: "transaction"; category: string | null; id: string; recurring: boolean }
     | { kind: "cuota"; planId: string; index: number; count: number; overdue: boolean }
-    | { kind: "card"; accountId: string; overdue: boolean }
+    | { kind: "card"; accountId: string; dueId: string; overdue: boolean }
     | { kind: "debt"; accountId: string }
     | { kind: "loan"; accountId: string; number: number; count: number }
     | { kind: "transfer"; id: string; note: string }
@@ -114,7 +114,7 @@ interface RunwayDueBase {
 export interface RunwayCuotaDueInput extends RunwayDueBase {
     kind: "cuota";
     /** Already inside its card's statement, so only the statement is charged. */
-    billed: boolean;
+    billedIn: string | null;
     count: number;
     index: number;
     overdue: boolean;
@@ -122,6 +122,7 @@ export interface RunwayCuotaDueInput extends RunwayDueBase {
 }
 
 export interface RunwayCardDueInput extends RunwayDueBase {
+    id: string;
     kind: "card";
 }
 
@@ -486,7 +487,7 @@ function byDistanceFrom(dayMs: number) {
 }
 
 function isBilled({ due }: OpenBill): boolean {
-    return due.kind === "cuota" && due.billed;
+    return due.kind === "cuota" && due.billedIn !== null;
 }
 
 /** An account edited to another currency keeps the transfers written in the old one. */
@@ -511,7 +512,11 @@ function billsFor(payment: ScheduledPayment, bills: readonly OpenBill[]): OpenBi
         return own;
     }
     const inTime = nearestFirst.filter((bill) => !isBilled(bill) && payment.dayMs - bill.dayMs <= LATE_PAYMENT_MS);
-    return inTime.filter((bill) => bill.dayMs === inTime[0]?.dayMs);
+    const [nearest] = inTime;
+    // One payment can clear a card's two statements, so what the nearest leaves goes to the other.
+    return inTime.filter(
+        (bill) => bill.dayMs === nearest?.dayMs || (nearest?.due.kind === "card" && bill.due.kind === "card")
+    );
 }
 
 /** What one account still asks for once its scheduled payments are taken off. */
@@ -528,13 +533,14 @@ function openBillsOf(
         open: due.amount,
     }));
     const bills = all.filter(({ due }) => due.kind !== "debt");
-    const statement = bills.find(({ due }) => due.kind === "card");
+    const statementOf = ({ due: cuota }: OpenBill) =>
+        cuota.kind === "cuota" ? bills.find(({ due }) => due.kind === "card" && due.id === cuota.billedIn) : undefined;
     // Payments that name a plan go first, so an unnamed one never takes the bill they are for.
     const namedFirst = [...payments].sort((a, b) => Number(a.planId === null) - Number(b.planId === null));
     for (const payment of namedFirst) {
         let left = payment.amount;
         for (const bill of billsFor(payment, bills)) {
-            const billedIn = isBilled(bill) ? statement : undefined;
+            const billedIn = statementOf(bill);
             const covered = Math.min(left, bill.open, billedIn?.open ?? bill.open);
             const decimals = decimalsFor(bill.due.currency);
             bill.open = roundMoney(bill.open - covered, decimals);
@@ -567,7 +573,7 @@ function dueSource(due: RunwayDueInput, overdue: boolean): RunwaySource {
         return { count: due.count, index: due.index, kind: "cuota", overdue, planId: due.planId };
     }
     return due.kind === "card"
-        ? { accountId: due.accountId, kind: "card", overdue }
+        ? { accountId: due.accountId, dueId: due.id, kind: "card", overdue }
         : { accountId: due.accountId, kind: "debt" };
 }
 
@@ -575,7 +581,7 @@ function dueKey(due: RunwayDueInput): string {
     if (due.kind === "cuota") {
         return `${due.planId}:${due.index}`;
     }
-    return due.kind === "card" ? due.accountId : due.goalId;
+    return due.kind === "card" ? due.id : due.goalId;
 }
 
 function projectDues(

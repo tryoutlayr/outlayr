@@ -152,6 +152,8 @@ export const accountFields = {
     paymentDay: Schema.optional(Schema.NullOr(Schema.Number)),
     sortOrder: Schema.Number,
     statementDay: Schema.optional(Schema.NullOr(Schema.Number)),
+    /** The day the bank set for one statement: `movedDue` in `@outlayr/money/card-statement`. */
+    statementDue: Schema.optional(Schema.NullOr(Schema.String)),
 };
 
 // `imageUri` is a device-local path that must never replicate; it stays here only so older documents validate.

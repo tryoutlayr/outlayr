@@ -130,6 +130,7 @@ test("keeps the priority order, caps at three and does not also list the bill be
         name: "Visa",
         income: false,
         kind: "card",
+        scheduledDueOn: day(12),
     } satisfies TodayInput["dues"][number];
     const full = { ...input, dues: [due], budgets: [budget, { ...budget, id: "other", spent: 450 }] };
     expect(matters(full).map((item) => item.kind)).toStrictEqual(["short", "due", "overBudget"]);
@@ -189,6 +190,7 @@ test("a statement that causes the shortfall is not also a due or a movable trans
         name: "Visa",
         income: false,
         kind: "card",
+        scheduledDueOn: day(13),
     } satisfies TodayInput["dues"][number];
     const items = matters(ledger([netflix], 1000, [due]));
     expect(items.map((item) => item.kind)).toStrictEqual(["short", "charge"]);
@@ -258,6 +260,7 @@ test("an account notice shows its later due once and falls back when it has been
         name: "Visa",
         income: false,
         kind: "card",
+        scheduledDueOn: day(14),
     } satisfies TodayInput["dues"][number];
     const about = { kind: "account", id: "visa" } satisfies TodayInput["about"];
     expect(matters({ ...ledger([netflix], 1000, [due]), about })).toMatchObject([{ due }, { charge: netflix }]);

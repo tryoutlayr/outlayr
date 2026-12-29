@@ -1298,6 +1298,46 @@ describe("the MCP server", () => {
         await expect(update(cleared.version, { creditLimit: null })).resolves.toMatchObject({ paymentDay: 6 });
     });
 
+    it("moves the due date of one card statement, and only inside the days the bank can move it to", async () => {
+        vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 12), toFake: ["Date"] });
+        try {
+            const t = setup();
+            const { userId } = await seedProUser(t);
+            const user = { connectionId: "test", scopes: ["ledger:read", "ledger:edit"], userId };
+            const card = await t.mutation(internal.mcpManagement.createAccount, {
+                currency: "USD",
+                kind: "liability",
+                name: "Card",
+                paymentDay: 23,
+                statementDay: 25,
+                user,
+            });
+            const accountId = card.id;
+            const move = (expectedVersion: number, statementDueDate: string | null) =>
+                t.mutation(internal.mcpManagement.updateAccount, {
+                    accountId,
+                    expectedVersion,
+                    statementDueDate,
+                    user,
+                });
+            const dueDate = async () => (await t.query(internal.mcpLedger.cardStatement, { accountId, user })).dueDate;
+
+            const moved = await move(card.version, "2027-01-28 ");
+            expect(moved).toMatchObject({ paymentDay: 23, statementDay: 25 });
+            await expect(dueDate()).resolves.toBe("2027-01-28");
+            await expect(move(moved.version, "2026-12-25")).rejects.toThrow("after 2026-12-25");
+            await expect(move(moved.version, "2027-02-23")).rejects.toThrow("no later than 2027-02-22");
+            await expect(move(moved.version, "2027-01-32")).rejects.toThrow("YYYY-MM-DD");
+            vi.setSystemTime(Date.UTC(2027, 0, 29, 12));
+            await expect(dueDate()).resolves.toBe("2027-02-23");
+            vi.setSystemTime(Date.UTC(2027, 0, 27, 12));
+            await move(moved.version, null);
+            await expect(dueDate()).resolves.toBe("2027-02-23");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("rejects unverified account images and replaces a logo with a confirmed personal photo", async () => {
         const t = setup();
         const { userId } = await seedProUser(t);
