@@ -104,23 +104,46 @@ export interface CardStatement {
     since: number;
 }
 
-/** What the last statement asks for: the debt at the close, less what came in since and installments billed later. */
-export function cardStatement(
-    row: {
-        currency: string;
-        openedDay: string;
-        paymentDay: number | null;
-        statementDay: number | null;
-        statementDue: string | null;
-    },
-    { flows, start }: { flows: readonly { day: string; value: number }[]; start: number },
+/**
+ * What a card still asks for, oldest first. `current` can be held past the next close by its moved day; `latest` is
+ * the last one closed. A held one leaves once it is paid, and until then `latest` asks only for what it does not.
+ */
+export function openStatements<Statement extends { cycle: { closedOn: Date | string }; due: number | null }>(
+    current: Statement,
+    latest: Statement,
+    decimals: number
+): [Statement, ...Statement[]] {
+    if (latest.cycle.closedOn <= current.cycle.closedOn) {
+        return [current];
+    }
+    if (!current.due) {
+        return [latest];
+    }
+    const due = latest.due === null ? null : roundMoney(Math.max(0, latest.due - current.due), decimals);
+    return [current, { ...latest, due }];
+}
+
+interface StatementRow {
+    currency: string;
+    openedDay: string;
+    paymentDay: number | null;
+    statementDay: number | null;
+    statementDue: string | null;
+}
+
+interface StatementFlows {
+    flows: readonly { day: string; value: number }[];
+    start: number;
+}
+
+/** What one statement asks for: the debt at its close, less what came in since and installments billed later. */
+function statementOn(
+    cycle: StatementCycle,
+    row: StatementRow,
+    { flows, start }: StatementFlows,
     today: string,
     plans: readonly StatementPlan[]
-): CardStatement | null {
-    if (row.statementDay === null || row.paymentDay === null) {
-        return null;
-    }
-    const cycle = statementCycle(row.statementDay, row.paymentDay, today, row.statementDue);
+): CardStatement {
     const decimals = decimalsFor(row.currency);
     let atClose = start;
     let inSince = 0;
@@ -138,18 +161,26 @@ export function cardStatement(
         row.openedDay > cycle.closedOn
             ? null
             : roundMoney(Math.max(0, -atClose - billedLater(plans, cycle) - inSince), decimals) || 0;
-    // A statement held past the next close has nothing left to wait for once it is paid.
-    const next =
-        due === 0 && row.statementDue !== null
-            ? cardStatement({ ...row, statementDue: null }, { flows, start }, today, plans)
-            : null;
-    if (next !== null && next.cycle.closedOn > cycle.closedOn) {
-        return next;
-    }
     return {
         cycle,
         due,
         overdue: due !== null && due > 0 && cycle.dueOn < today,
         since: roundMoney(since, decimals),
     };
+}
+
+/** The statement the card shows. `flows` start at the close of the one `statementDue` names, when it holds one. */
+export function cardStatement(
+    row: StatementRow,
+    books: StatementFlows,
+    today: string,
+    plans: readonly StatementPlan[]
+): CardStatement | null {
+    const { paymentDay, statementDay } = row;
+    if (statementDay === null || paymentDay === null) {
+        return null;
+    }
+    const closing = (moved: string | null) =>
+        statementOn(statementCycle(statementDay, paymentDay, today, moved), row, books, today, plans);
+    return openStatements(closing(row.statementDue), closing(null), decimalsFor(row.currency))[0];
 }

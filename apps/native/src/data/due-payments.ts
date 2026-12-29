@@ -116,6 +116,7 @@ export function duePayments(
         }
     }
 
+    const listed = new Set<string>();
     for (const { account, statement } of cards) {
         if (
             toAccountKind(account.kind) !== "liability" ||
@@ -131,6 +132,11 @@ export function duePayments(
         if (dueOn.getTime() < today.getTime() && !keepOverdueCards) {
             continue;
         }
+        // The first keeps the plain id, and a newer statement behind a held one adds its close to stay apart.
+        const id = listed.has(account.id)
+            ? `card:${account.id}:${statement.cycle.closedOn.getTime()}`
+            : `card:${account.id}`;
+        listed.add(account.id);
         dues.push({
             accountId: account.id,
             amount: statement.due,
@@ -138,7 +144,7 @@ export function duePayments(
             currency: account.currency,
             date: dueOn,
             dueOn,
-            id: `card:${account.id}`,
+            id,
             income: false,
             kind: "card",
             name: account.name,

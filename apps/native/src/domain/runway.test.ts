@@ -469,6 +469,22 @@ describe("runway projection", () => {
         toCurrency: "USD",
         ...overrides,
     });
+    it("projects both statements a card asks for, and a payment settles the one it is for", () => {
+        const newer = { ...visaBill, amount: 40, dueOn: day(NEW_YORK, 2026, 9, 25) };
+        const rowsOf = (transfers: RunwayTransferInput[]) =>
+            projectRunway(input({ accounts: [CHECKING, VISA], dues: [visaBill, newer], transfers })).months[0]?.rows ??
+            [];
+
+        const bills = rowsOf([]).filter((row) => row.source.kind === "card");
+        expect(bills.map((row) => row.amount)).toStrictEqual([-100, -40]);
+        expect(new Set(bills.map((row) => row.id)).size).toBe(2);
+        expect(
+            rowsOf([payment()])
+                .filter((row) => row.source.kind === "card")
+                .map((row) => row.amount)
+        ).toStrictEqual([-40]);
+    });
+
     const septemberOf = (overrides: Partial<RunwayInput>) =>
         projectRunway(input({ accounts: [CHECKING, VISA], ...overrides })).months[0]?.rows.map((row) => [
             row.source.kind,

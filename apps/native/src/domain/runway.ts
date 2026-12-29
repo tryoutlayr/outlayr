@@ -528,13 +528,14 @@ function openBillsOf(
         open: due.amount,
     }));
     const bills = all.filter(({ due }) => due.kind !== "debt");
-    const statement = bills.find(({ due }) => due.kind === "card");
+    const statements = bills.filter(({ due }) => due.kind === "card");
+    const statementOf = (bill: OpenBill) => statements.find(({ dayMs }) => dayMs >= bill.dayMs) ?? statements.at(-1);
     // Payments that name a plan go first, so an unnamed one never takes the bill they are for.
     const namedFirst = [...payments].sort((a, b) => Number(a.planId === null) - Number(b.planId === null));
     for (const payment of namedFirst) {
         let left = payment.amount;
         for (const bill of billsFor(payment, bills)) {
-            const billedIn = isBilled(bill) ? statement : undefined;
+            const billedIn = isBilled(bill) ? statementOf(bill) : undefined;
             const covered = Math.min(left, bill.open, billedIn?.open ?? bill.open);
             const decimals = decimalsFor(bill.due.currency);
             bill.open = roundMoney(bill.open - covered, decimals);
@@ -575,7 +576,8 @@ function dueKey(due: RunwayDueInput): string {
     if (due.kind === "cuota") {
         return `${due.planId}:${due.index}`;
     }
-    return due.kind === "card" ? due.accountId : due.goalId;
+    // A card can ask for two statements at once, on different days.
+    return due.kind === "card" ? `${due.accountId}:${due.dueOn.getTime()}` : due.goalId;
 }
 
 function projectDues(

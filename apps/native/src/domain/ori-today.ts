@@ -9,7 +9,7 @@ import type { DuePayment } from "@/data/due-payments";
 
 import { budgetPace } from "./budget-math";
 import type { OriAbout } from "./ori-open";
-import type { Runway, RunwayRow, RunwaySource } from "./runway";
+import type { Runway, RunwayRow } from "./runway";
 import type { WeekRecap } from "./week-recap";
 
 export interface TodayBill {
@@ -121,12 +121,12 @@ function shortMath(rows: RunwayRow[], decimals: number) {
     };
 }
 
-function sameDue(source: RunwaySource, due: DuePayment) {
+function sameDue({ date, source }: RunwayRow, due: DuePayment) {
     if (due.kind === "cuota") {
         return source.kind === "cuota" && source.planId === due.planId && source.index === due.index;
     }
     if (due.kind === "card") {
-        return source.kind === "card" && source.accountId === due.accountId;
+        return source.kind === "card" && source.accountId === due.accountId && date.getTime() === due.dueOn.getTime();
     }
     return (source.kind === "loan" || source.kind === "debt") && source.accountId === due.accountId;
 }
@@ -283,8 +283,7 @@ function todayMatters(input: TodayInput, until: number, after: Date) {
     let requested: TodayMatter | undefined;
     const sameBill =
         short &&
-        ((askedDue && sameDue(short.row.source, askedDue)) ||
-            (askedCharge && short.charge?.bill.id === askedCharge.bill.id));
+        ((askedDue && sameDue(short.row, askedDue)) || (askedCharge && short.charge?.bill.id === askedCharge.bill.id));
     if (short && !sameBill) {
         matters.push({ ...short, kind: "short", dismiss: { key: "short", until } });
     }
@@ -292,7 +291,7 @@ function todayMatters(input: TodayInput, until: number, after: Date) {
         [requested] = matters;
     }
     for (const due of sortedDues) {
-        if (due === askedDue || (due.dueOn < after && !(short && sameDue(short.row.source, due)))) {
+        if (due === askedDue || (due.dueOn < after && !(short && sameDue(short.row, due)))) {
             const matter: TodayMatter = { kind: "due", due, dismiss: { key: `due:${due.id}`, until } };
             matters.push(matter);
             if (due === askedDue) {
