@@ -85,6 +85,7 @@ class PhoneLink private constructor(private val context: Context, sample: Snapsh
 
   @Synchronized
   fun log(write: Write): Boolean {
+    if (ledger.value.pending.any { it.id == write.id }) return true
     val pending = listOf(write) + ledger.value.pending
     if (prefs != null && !prefs.edit().putString(PENDING, encode(pending)).commit()) return false
     ledger.value = ledger.value.copy(pending = pending)
