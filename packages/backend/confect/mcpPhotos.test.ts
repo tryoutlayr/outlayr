@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from "vite-plus
 
 import { api, components, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { readPhotoImage } from "./lib/photoImage";
 import { photoKeyFor } from "./lib/photoKeys";
 import { LINK_TTL_MS, MAX_ARTWORK_BYTES, MAX_ARTWORK_SIDE } from "./mcpPhotos";
 import { PHOTO_QUOTA_BYTES } from "./photos";
@@ -191,8 +190,110 @@ describe("a photo sent as text", () => {
     });
 });
 
-test("reads a JPEG's size from its frame", () => {
-    expect(readPhotoImage(JPEG)).toStrictEqual({ extension: "jpg", height: 16, type: "image/jpeg", width: 32 });
+/** The first directory of an Exif block: the camera's name, how it was held, and the way to the location. */
+function exif(orientation: number) {
+    const tiff = new Uint8Array(80);
+    const view = new DataView(tiff.buffer);
+    tiff.set(new TextEncoder().encode("II"));
+    view.setUint16(2, 42, true);
+    view.setUint32(4, 8, true);
+    view.setUint16(8, 3, true);
+    for (const [index, [tag = 0, type = 0, count = 0, value = 0]] of [
+        [0x01_0f, 2, 14, 50],
+        [0x01_12, 3, 1, orientation],
+        [0x88_25, 4, 1, 64],
+    ].entries()) {
+        const at = 10 + index * 12;
+        view.setUint16(at, tag, true);
+        view.setUint16(at + 2, type, true);
+        view.setUint32(at + 4, count, true);
+        view.setUint32(at + 8, value, true);
+    }
+    tiff.set(new TextEncoder().encode("SECRET 48.85N"), 50);
+    return tiff;
+}
+
+const bytesOf = (...parts: (string | readonly number[] | Uint8Array)[]) =>
+    Uint8Array.from(Buffer.concat(parts.map((part) => Buffer.from(part as string))));
+
+const segment = (marker: number, ...parts: Parameters<typeof bytesOf>) => {
+    const payload = bytesOf(...parts);
+    return bytesOf([0xff, marker, 0, payload.length + 2], payload);
+};
+
+/** What the store holds for a photo, after checking that both ways in give the same key. */
+async function stored(photo: Uint8Array) {
+    const t = setup();
+    const owner = await seedProUser(t);
+    const connection = await connect(t, owner.userId);
+    const { result } = await connection.call("upload_photo", { data: base64(photo) });
+    const key = result?.structuredContent?.imageKey ?? "";
+    await expect(send(t, await link(connection), photo)).resolves.toMatchObject({ body: { imageKey: key } });
+    const read = await t.action(components.storage.objects.read, { key, maxBytes: MAX_ARTWORK_BYTES });
+    const bytes = read.kind === "stored" ? new Uint8Array(read.bytes) : new Uint8Array();
+    await expect(sizes(t)).resolves.toMatchObject([{ bytes: bytes.length, key }]);
+    return bytes;
+}
+
+describe("a photo that says where it was taken", () => {
+    const held = (orientation: number) =>
+        bytesOf("MM", [0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
+
+    it("is stored as a JPEG with only its colors and how it was held", async () => {
+        const icc = segment(0xe2, "ICC_PROFILE\0", [1, 1], "colors");
+        const adobe = segment(0xee, "Adobe", [0, 100, 0, 0, 0, 0, 1]);
+        const frame = [0xff, 0xc0, 0, 11, 8, 0, 16, 0, 32, 1, 1, 0x11, 0];
+        const scan = [0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 1, 0xff, 0, 0xff, 0xd0, 2];
+        const table = segment(0xc4, [0, 1, 2]);
+        const photo = bytesOf(
+            [0xff, 0xd8],
+            segment(0xe0, "JFIF\0", [1, 1, 0, 0, 1, 0, 1, 2, 1], "SECRET"),
+            segment(0xe0, "JFXX\0", [0x10], "SECRET"),
+            segment(0xe1, "Exif\0\0", exif(6)),
+            segment(0xe1, "Exif\0\0", exif(1)),
+            segment(0xe1, "http://ns.adobe.com/xap/1.0/\0SECRET"),
+            segment(0xe2, "MPF\0SECRET"),
+            icc,
+            segment(0xed, "Photoshop 3.0\0SECRET"),
+            adobe,
+            segment(0xfe, "SECRET"),
+            frame,
+            scan,
+            segment(0xfe, "SECRET between scans"),
+            table,
+            scan,
+            [0xff, 0xd9],
+            [0xff, 0xd8],
+            segment(0xe1, "Exif\0\0", exif(1)),
+            [0xff, 0xd9]
+        );
+
+        await expect(stored(photo)).resolves.toStrictEqual(
+            bytesOf(
+                [0xff, 0xd8],
+                segment(0xe0, "JFIF\0", [1, 1, 0, 0, 1, 0, 1, 0, 0]),
+                segment(0xe1, "Exif\0\0", held(6)),
+                segment(0xe1, "Exif\0\0", held(1)),
+                icc,
+                adobe,
+                frame,
+                scan,
+                table,
+                scan,
+                [0xff, 0xd9]
+            )
+        );
+    });
+
+    it("is stored as a PNG without its text, time or Exif", async () => {
+        const plain = png();
+        const colors = chunk("gAMA", new Uint8Array([0, 0, 0xb1, 0x8f]));
+        const [head, rest] = [plain.subarray(0, 33), plain.subarray(33)];
+        const hidden = ["tEXt", "zTXt", "iTXt", "tIME", "prVt"].map((name) => chunk(name, bytesOf("SECRET")));
+        const photo = bytesOf(head, colors, ...hidden, chunk("eXIf", exif(8)), rest, "SECRET");
+
+        await expect(stored(photo)).resolves.toStrictEqual(bytesOf(head, colors, chunk("eXIf", held(8)), rest));
+    });
 });
 
 describe("an upload link", () => {
