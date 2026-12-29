@@ -117,6 +117,23 @@ const AccountFields = {
 export const Account = Schema.Struct({ ...AccountFields, archived: Schema.Boolean });
 export const CreatedAccount = Schema.Struct(AccountFields);
 
+export const MarkAccountCheckedInput = {
+    accountId: Id,
+    balance: Schema.Number,
+    idempotencyKey: Schema.String,
+};
+export const AccountCheck = Schema.Struct({
+    accountId: Id,
+    balanceAtCheck: Schema.NullOr(Schema.Number),
+    checked: Schema.Boolean,
+    checkedAt: Schema.NullOr(Schema.String),
+    currency: Schema.String,
+    difference: Schema.Number,
+    exact: Schema.Boolean,
+    ledgerBalance: Schema.Number,
+    version: Version,
+});
+
 export const LogTransferInput = {
     amount: Schema.Number,
     date: Schema.optional(Schema.String),

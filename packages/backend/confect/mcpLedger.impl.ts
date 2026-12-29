@@ -6,6 +6,7 @@ import { COUNTED_WHOLE, purchaseDaysBefore } from "@outlayr/money/installments-b
 import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import {
     accountBalances as accountBalancesFrom,
+    balancesAtCheck,
     budgetStatus as budgetStatusFrom,
     recentTransactions as recentTransactionsFrom,
     spendingSummary as spendingSummaryFrom,
@@ -664,12 +665,9 @@ export const accountBalancesOf = Effect.fn("McpLedger.accountBalances")(function
         currency,
         ...accounts.filter((row) => row.deletedAt === null).map((row) => row.currency)
     );
-    const balances = accountBalancesFrom(
-        { accounts, installmentPlans, outsideMoves, outsidePayments, transactions, transfers },
-        currency,
-        rates,
-        clock
-    );
+    const books = { accounts, installmentPlans, outsideMoves, outsidePayments, transactions, transfers };
+    const balances = accountBalancesFrom(books, currency, rates, clock);
+    const atCheck = balancesAtCheck(books, rates, clock.now);
     const byId = new Map(accounts.map((row) => [row.localId, row]));
     return {
         ...balances,
@@ -678,7 +676,13 @@ export const accountBalancesOf = Effect.fn("McpLedger.accountBalances")(function
             if (!row) {
                 throw new Error("Balance has no matching account.");
             }
-            return { ...account, ...accountSettings(row), version: row.seq };
+            return {
+                ...account,
+                ...accountSettings(row),
+                balanceAtCheck: atCheck.get(account.id) ?? null,
+                checkedAt: row.checkedAt == null ? null : isoTimestamp(row.checkedAt),
+                version: row.seq,
+            };
         }),
     };
 }, Effect.orDie);
