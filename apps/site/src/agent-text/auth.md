@@ -38,7 +38,7 @@ Request the scopes the assistant needs. The consent screen shows each requested 
 - `ledger:read` reads the account email and the synced ledger, including categories and budget status.
 - `ledger:write` adds expenses and income.
 - `ledger:manage` creates and updates categories, budgets, goals, and merchant rules.
-- `ledger:edit` changes or deletes entries, adds transfers, links payments to installments, and creates, edits or archives accounts, including card settings.
+- `ledger:edit` changes or deletes entries, adds and edits transfers, links payments to installments, and creates, edits or archives accounts, including card settings.
 - `ledger:goals:read` reads savings goals and debt payoff plans.
 
 With no `scope`, the request asks for all five. Budget writes also require `ledger:read`. Goal writes require both read scopes. A connection keeps the scopes it was approved with, including across refreshes. To add a scope, sign in again and approve the new request.
@@ -70,6 +70,8 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `card_statement`: a card's last closed statement by account ID: its period, due date, amount and what is left to pay. Outlayr works it out from the ledger, so it is not bank-confirmed, and purchases made since the close wait for the next one.
 - `create_account` and `update_account`: create asset or liability accounts with an opening balance, rename them, or archive and restore them. Replace `artwork` with a color and/or one icon, emoji, website logo or confirmed image key. Cards also accept `creditLimit`, `statementDay` and `paymentDay` (days 1–31). Omit settings to keep them or pass null to clear artwork, the limit or both days.
 - `log_transfer`: move money between two accounts, in one currency or across currencies with an explicit arriving amount.
+- `search_transfers`: lists each movement once with both accounts, amounts, currencies, ledger date, UTC timestamp, fees and installment links. Filter by source, destination, note text, sent amount or date range. Follow `nextCursor` until null, even after an empty page. Only the fees count as expenses, and they already appear in entries.
+- `update_transfer`: edits a movement in place with `transferId`, `expectedVersion` and a `patch`. Pass null to clear `note`, `sourceFee` or `destinationFee`. A `timestamp` needs Z or a UTC offset and must agree with any supplied ledger date. Requires both `ledger:read` and `ledger:edit`.
 - `list_installments`: purchases with installments left to pay, what each installment still owes, and the payments that can be linked to them.
 - `link_installment_payment`: counts a payment already in the ledger toward one or more installments, without a new payment or a balance change. Needs `ledger:read` and `ledger:edit`.
 - `budget_status`: the overall and category budgets for the current period, with IDs, versions, spending and amounts remaining.

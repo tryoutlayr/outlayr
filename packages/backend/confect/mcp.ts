@@ -70,6 +70,10 @@ import {
     Merchants,
     SavedBudget,
     SearchMerchantsInput,
+    SearchTransfersInput,
+    Transfer,
+    Transfers,
+    UpdateTransferInput,
     SetMerchantRuleInput,
     UpdateAccountInput,
     UpdateBudgetInput,
@@ -120,11 +124,11 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
         "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",
     name: SERVER.name,
     scopes: {
-        [READ]: "See your email address and read your accounts, balances, categories, budgets, installments and entries",
+        [READ]: "See your email address and read your accounts, balances, categories, budgets, installments, transfers and entries",
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add transfers, link payments to installments, and create, edit or archive accounts, including card settings",
+        [EDIT]: "Change or delete your entries, add or edit transfers, link payments to installments, and create, edit or archive accounts, including card settings",
     },
     title: "Outlayr ledger",
     warnings: false,
@@ -448,7 +452,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`details` is the separate note about this purchase, shown as Note in the app; null clears it.",
                             "`date` is YYYY-MM-DD in the user's time zone.",
                             "When `amount`, `currency` or `date` changes, the USD value and exchange rate are frozen again like a new entry.",
-                            "Transfer legs, card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
+                            "Use update_transfer for transfers and their fees. Card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpEntries.updateEntry, { user, ...args }),
@@ -486,6 +490,39 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpManagement.logTransfer, { ...args, user }),
                         returns: SchemaToValidator.compileSchema(LoggedTransfer),
+                        scope: EDIT,
+                    })
+                ),
+                search_transfers: statesLedgerDay(
+                    tool({
+                        annotations: { readOnlyHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(SearchTransfersInput)).fields,
+                        description: [
+                            "List transfers newest first, once per movement. Neither leg is income or spending. Fees are expenses already included in entries. Allocations show stored links to installment plans.",
+                            "Filter by fromAccountId, toAccountId, query (case-insensitive note text), from and to (inclusive ledger days YYYY-MM-DD), or minAmount and maxAmount (sent amount). Returns the ledger date and exact UTC timestamp.",
+                            "Limit counts transfers examined (1 to 100, default 50). Even an empty page can have a nextCursor. Pass it as cursor with the same filters until null.",
+                        ].join(" "),
+                        handler: (ctx, args, user) =>
+                            ctx.runQuery(internal.mcpManagement.searchTransfers, { ...args, user }),
+                        returns: SchemaToValidator.compileSchema(Transfers),
+                        scope: READ,
+                    })
+                ),
+                update_transfer: statesLedgerDay(
+                    tool({
+                        annotations: { openWorldHint: false },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(UpdateTransferInput)).fields,
+                        description: [
+                            "Edit one transfer in place. Use its id and version from search_transfers as transferId and expectedVersion. Requires ledger:read. On a stale version, read again.",
+                            "Pass only changed fields in patch. Use null to clear note, sourceFee or destinationFee. Fees are positive amounts in the respective account currencies, separate from the two legs.",
+                            "amount is sent and toAmount arrives. In one currency, a new amount also moves a toAmount that was equal to it, unless you pass toAmount too. toAmount alone changes only what arrived. Supply amounts for changed currencies. Use fromAccountId and toAccountId from account_balances.",
+                            "date is YYYY-MM-DD in the ledger zone. Repeating the same day keeps the time. Set timestamp with ISO 8601 Z or an explicit offset to change the instant. If both are given their ledger days must agree. Split transfers take their time from the original expense.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.updateTransfer, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(Transfer),
                         scope: EDIT,
                     })
                 ),

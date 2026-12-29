@@ -7,6 +7,7 @@ import { replicated, transactionColumns } from "../lib/syncTables";
 // `amount` is float64 on both sides (SQLite REAL), so it round-trips bit for bit. `amountUsd` and the rate
 // fields are frozen at write and move only with `amount`, `currency` and `date`; nothing here recomputes them.
 export default Table.make(() => Schema.Struct({ ...replicated, ...transactionColumns }))
+    .index("by_user_and_transferId", ["userId", "transferId"])
     .index("by_user_and_seq", ["userId", "seq"])
     .index("by_user_and_localId", ["userId", "localId"])
     .index("by_user_and_imageKey", ["userId", "imageKey"])

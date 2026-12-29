@@ -36,7 +36,7 @@ import spec from "./mcpManagement.spec";
 
 const MAX_NAME_LENGTH = 120;
 
-const accountRows = Effect.fn("McpAccounts.rows")(function* accountRows(userId: string) {
+export const accountRows = Effect.fn("McpAccounts.rows")(function* accountRows(userId: string) {
     const reader = yield* DatabaseReader;
     return yield* reader
         .table(accountsTable)
@@ -72,7 +72,7 @@ function nameProblem(rows: readonly AccountsDoc[], id: string | null, name: stri
     return null;
 }
 
-const positiveAmount = Effect.fn("McpAccounts.positiveAmount")(function* positiveAmount(
+export const positiveAmount = Effect.fn("McpAccounts.positiveAmount")(function* positiveAmount(
     amount: number,
     currency: string,
     label: string

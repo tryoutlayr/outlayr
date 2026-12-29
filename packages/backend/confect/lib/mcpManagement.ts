@@ -56,6 +56,8 @@ export function validateArtwork({
 
 export const handleErrors = Effect.catchTags({
     AccountDeleting: dieAsConvexError,
+    InvalidDate: dieAsConvexError,
+    InvalidTimestamp: dieAsConvexError,
     ManagementError: dieAsConvexError,
 });
 
