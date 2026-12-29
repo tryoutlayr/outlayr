@@ -115,8 +115,8 @@ describe("log_entry", () => {
             details: null,
             id: expect.any(String),
             kind: "expense",
-            merchant: { emoji: null, icon: null, imageKey: null, name: "Groceries" },
-            note: "Groceries",
+            merchant: { emoji: null, icon: null, imageKey: null, name: null },
+            note: "",
             repeat: null,
             tags: [],
             timestamp: "2026-10-01T16:00:00.000Z",
@@ -398,7 +398,7 @@ describe("log_entry", () => {
         expect(entry.repeat).toStrictEqual({ every: "month", interval: 1, until: null });
         const user = { connectionId: "test", scopes: ["ledger:read"], userId: owner.userId };
         const { charges } = await t.query(internal.mcpLedger.upcomingCharges, { user });
-        expect(charges.find((charge) => charge.note === "Groceries")).toMatchObject({
+        expect(charges.find((charge) => charge.category === "Groceries")).toMatchObject({
             nextCharge: "2026-11-09",
             repeats: { cadence: "monthly", every: 1 },
         });
@@ -433,7 +433,7 @@ describe("log_entry", () => {
         expect(entry.repeat).toStrictEqual({ every: "week", interval: 2, until: null });
         const user = { connectionId: "test", scopes: ["ledger:read"], userId: owner.userId };
         const { charges } = await t.query(internal.mcpLedger.upcomingCharges, { user });
-        expect(charges.find((charge) => charge.note === "Coffee")).toMatchObject({
+        expect(charges.find((charge) => charge.category === "Coffee")).toMatchObject({
             nextCharge: "2026-10-15",
             repeats: { cadence: "weekly", every: 2 },
         });
@@ -592,6 +592,60 @@ describe("merchantId and details", () => {
             imageKey: "merchants/bluebottlecoffee.com",
             note: "Blue Bottle",
         });
+    });
+
+    it("clears a merchant and never reads the category's name back as one", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        await authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: "phone", rows: [latte] });
+        const user = manager(owner);
+        const before = await saved(t, "latte");
+        const none = { merchant: { emoji: null, icon: null, imageKey: null, name: null }, note: "" };
+        const update = (args: Omit<FunctionArgs<typeof internal.mcpEntries.updateEntry>, "entryId" | "user">) =>
+            t.mutation(internal.mcpEntries.updateEntry, { ...args, entryId: "latte", user });
+
+        const cleared = await update({ expectedVersion: before?.seq ?? 0, note: null });
+        expect(cleared).toMatchObject({ ...none, amount: 4.5, category: "Coffee", details: "with Ana" });
+        // Installed apps title the row by its note, so the category's name is what they must sync.
+        await expect(saved(t, "latte")).resolves.toMatchObject({
+            accountId: null,
+            categoryId: "coffee",
+            date: before?.date,
+            imageColor: null,
+            imageKey: null,
+            note: "Coffee",
+        });
+
+        const refiled = await update({ categoryId: "groceries", expectedVersion: cleared.version });
+        expect(refiled).toMatchObject({ ...none, category: "Groceries" });
+        await expect(saved(t, "latte")).resolves.toMatchObject({ note: "Groceries" });
+        await expect(t.query(internal.mcpLedger.searchTransactions, { user })).resolves.toMatchObject({
+            entries: [{ category: "Groceries", id: "latte", note: "" }, { note: "Blue Bottle" }],
+        });
+        const { merchants } = await t.query(internal.mcpManagement.searchMerchants, { query: "", user });
+        expect(merchants.map((merchant) => merchant.displayName)).toStrictEqual(["Blue Bottle"]);
+        await expect(
+            log(t, owner, { amount: 3, category: "Coffee", kind: "expense", merchantId: "latte" })
+        ).rejects.toThrow("Merchant not found");
+
+        const unfiled = await update({ categoryId: null, expectedVersion: refiled.version });
+        expect(unfiled).toMatchObject({ ...none, category: null });
+        await expect(saved(t, "latte")).resolves.toMatchObject({ note: "" });
+    });
+
+    it("keeps a merchant that shares its category's name when it has artwork", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        const named = { ...latte, fields: { ...latte.fields, note: "Coffee" } } as PushRows[number];
+        await authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: "phone", rows: [named] });
+
+        const moved = await t.mutation(internal.mcpEntries.updateEntry, {
+            categoryId: "groceries",
+            entryId: "latte",
+            expectedVersion: (await saved(t, "latte"))?.seq ?? 0,
+            user: manager(owner),
+        });
+        expect(moved).toMatchObject({ category: "Groceries", merchant: { name: "Coffee" }, note: "Coffee" });
     });
 
     it("applies a merchant rule to the picked merchant only when search showed that rule", async () => {

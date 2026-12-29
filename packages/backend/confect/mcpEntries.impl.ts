@@ -1,6 +1,6 @@
 import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import { deletionPlan } from "@outlayr/money/entry-deletion";
-import { entryRow } from "@outlayr/money/entry-row";
+import { entryRow, merchantNote } from "@outlayr/money/entry-row";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { filedOn, isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
@@ -75,7 +75,7 @@ const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
         category?: string;
         categoryId?: string;
         kind: "expense" | "income";
-        note?: string;
+        note?: string | null;
         user: { userId: string };
     },
     categories: CategoriesDoc[],
@@ -117,12 +117,12 @@ const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
 /** The merchant a caller picked in search_merchants, whose ids name the entry that carries the merchant's look. */
 const pickedMerchant = Effect.fn("McpEntries.pickedMerchant")(function* pickedMerchant(
     { scopes, userId }: { scopes: readonly string[]; userId: string },
-    args: { merchantId?: string | undefined; note?: string | undefined }
+    args: { merchantId?: string | undefined; note?: string | null | undefined }
 ) {
     if (args.merchantId === undefined) {
         return null;
     }
-    if (args.note?.trim()) {
+    if (args.note === null || args.note?.trim()) {
         return yield* managementError("Pass merchantId or note, not both. Use details for a note about the purchase.");
     }
     const reader = yield* DatabaseReader;
@@ -130,7 +130,13 @@ const pickedMerchant = Effect.fn("McpEntries.pickedMerchant")(function* pickedMe
         .table(transactionsTable)
         .get("by_user_and_localId", userId, args.merchantId)
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
-    const descriptor = row?.note.trim() ?? "";
+    const filed = row?.categoryId
+        ? yield* reader
+              .table(categoriesTable)
+              .get("by_user_and_localId", userId, row.categoryId)
+              .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }))
+        : null;
+    const descriptor = row ? merchantNote(row, filed?.name).trim() : "";
     if (!row || row.deletedAt !== null || descriptor === "") {
         return yield* managementError("Merchant not found. Use an id from search_merchants.");
     }
@@ -144,6 +150,11 @@ const pickedMerchant = Effect.fn("McpEntries.pickedMerchant")(function* pickedMe
         name: rule?.displayName ?? descriptor,
     };
 });
+
+const merchantView = (row: MerchantLook & { note: string }, categoryName: string | null | undefined) => {
+    const note = merchantNote(row, categoryName);
+    return { merchant: { ...artworkOf(row), name: note || null }, note };
+};
 
 interface RepeatRequest {
     every: keyof typeof REPEAT_TYPE;
@@ -408,7 +419,9 @@ const logEntry = FunctionImpl.make(
                 ) {
                     return yield* new IdempotencyKeyReused();
                 }
+                const category = categoryRows.find((item) => item.localId === logged.categoryId);
                 return {
+                    ...merchantView(logged, category?.name),
                     amount,
                     currency,
                     id: logged.localId,
@@ -418,8 +431,6 @@ const logEntry = FunctionImpl.make(
                     categoryId: logged.categoryId,
                     date: filedDay(logged, offsetAt),
                     details: logged.details,
-                    merchant: { ...artworkOf(logged), name: logged.note },
-                    note: logged.note,
                     repeat: repeatView(logged, offsetAt),
                     tags: yield* entryTagNames(userId, logged.localId, tagRows),
                     timestamp: isoTimestamp(logged.date),
@@ -450,8 +461,7 @@ const logEntry = FunctionImpl.make(
                 timestamp: isoTimestamp(date),
                 details,
                 kind: args.kind,
-                merchant: { ...artworkOf(look), name: note || (category.name ?? "") },
-                note: note || (category.name ?? ""),
+                ...merchantView({ ...look, note }, category.name),
                 repeat: repeatOutput(repeat),
                 tags,
             };
@@ -549,7 +559,7 @@ interface EntryEditArgs {
     details?: string | null | undefined;
     kind?: "expense" | "income" | undefined;
     merchantId?: string | undefined;
-    note?: string | undefined;
+    note?: string | null | undefined;
     timestamp?: string | undefined;
 }
 
@@ -652,6 +662,24 @@ function editedAmount(
 const requestedEntryTime = (args: EntryEditArgs, now: number, offsetAt: OffsetAt) =>
     args.timestamp === undefined && args.date?.trim() === "" ? { date: isoDay(now, offsetAt(now)) } : args;
 
+const editedMerchant = (
+    row: TransactionsDoc,
+    note: string | null | undefined,
+    categories: readonly CategoriesDoc[],
+    category: CategoriesDoc | null
+) => {
+    const look = merchantLook(row, null);
+    const placeholder = category?.name ?? "";
+    if (note !== undefined) {
+        const name = note?.trim() ?? "";
+        return name === "" ? { look: ruleLook(null), name: placeholder } : { look, name };
+    }
+    const filed = categories.find((item) => item.localId === row.categoryId);
+    // The placeholder follows the category, or the old category's name would read as a merchant.
+    const moved = (category?.localId ?? null) !== row.categoryId;
+    return { look, name: moved && merchantNote(row, filed?.name).trim() === "" ? placeholder : row.note };
+};
+
 const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
@@ -708,8 +736,7 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
         return yield* managementError(`${account.name} is archived. Unarchive it before moving entries to it.`);
     }
     const merchant = yield* pickedMerchant(user, args);
-    const typed = args.note === undefined ? row.note : args.note.trim() || (category?.name ?? "");
-    const { look, name: note } = merchant ?? { look: merchantLook(row, null), name: typed };
+    const { look, name: note } = merchant ?? editedMerchant(row, args.note, categoryRows, category);
     const details = args.details === undefined ? row.details : args.details?.trim() || null;
     return {
         account,
@@ -756,8 +783,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     details: edit.details,
     id: row.localId,
     kind: edit.kind,
-    merchant: { ...artworkOf(edit.look), name: edit.note },
-    note: edit.note,
+    ...merchantView({ ...edit.look, note: edit.note }, edit.category?.name),
     // Repeating entries are refused before any edit.
     repeat: null,
     tags,
