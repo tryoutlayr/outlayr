@@ -21,14 +21,10 @@ import type { Measure } from "./options";
 const SHOWN_ENTRIES = 5;
 const ENTRY_DOT = 9;
 
-const transactionTypeOf = (measure: Measure) => {
-    if (measure === "income") {
-        return "income";
-    }
-    if (measure === "spent") {
-        return "expenses";
-    }
-    return "all";
+const TRANSACTION_TYPE: Record<Measure, "all" | "expenses" | "income"> = {
+    income: "income",
+    kept: "all",
+    spent: "expenses",
 };
 
 /** The selected month's totals, top spending categories and latest entries, scoped to the month. */
@@ -61,7 +57,7 @@ export function YearEvidence({
             : transactionsSearchOf({
                   accounts: filters.accounts,
                   ...spanLinkOf(evidence.period, ledger.today),
-                  type: transactionTypeOf(measure),
+                  type: TRANSACTION_TYPE[measure],
               });
     const stats =
         evidence === null || !incomeTracking
@@ -71,14 +67,7 @@ export function YearEvidence({
                   { id: "spent", label: copy.table.spent.value, value: evidence.spent },
                   { id: "kept", label: copy.table.kept.value, value: evidence.kept },
               ].filter((stat) => stat.id !== measure);
-    let primary = evidence?.spent ?? 0;
-    if (evidence !== null) {
-        if (measure === "kept") {
-            primary = evidence.kept;
-        } else if (measure === "income") {
-            primary = evidence.income;
-        }
-    }
+    const primary = evidence?.[measure] ?? 0;
 
     return (
         <InspectorPane onClose={onClose} open={selected !== null && evidence !== null} title={title}>

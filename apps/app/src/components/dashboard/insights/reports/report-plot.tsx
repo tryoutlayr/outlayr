@@ -9,22 +9,13 @@ import { matches, selectionOf } from "./selection";
 import type { ReportSelection } from "./selection";
 
 /** The measure sets the one colour a single series wears; categories keep their own. */
-function seriesColor(measure: Report["measure"]) {
-    switch (measure) {
-        case "spending": {
-            return "var(--color-app-trace)";
-        }
-        case "income": {
-            return "var(--color-app-income)";
-        }
-        case "net": {
-            return "var(--color-app-kept)";
-        }
-        default: {
-            return "var(--color-app-worth)";
-        }
-    }
-}
+const SERIES_COLOR: Record<Report["measure"], string> = {
+    average: "var(--color-app-worth)",
+    count: "var(--color-app-worth)",
+    income: "var(--color-app-income)",
+    net: "var(--color-app-kept)",
+    spending: "var(--color-app-trace)",
+};
 
 interface SegmentProps {
     ariaLabel: string;
@@ -116,7 +107,7 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                         : [
                               {
                                   ariaLabel: `${words.title({ columns: grouping, rows: kind })}, ${columnName}, ${totalLabel}`,
-                                  color: seriesColor(measure),
+                                  color: SERIES_COLOR[measure],
                                   key: "total",
                                   selection: { columnKey: column.key, kind: "total" } satisfies ReportSelection,
                                   width: maxSingle === 0 ? 0 : (Math.abs(total) / maxSingle) * 100,
