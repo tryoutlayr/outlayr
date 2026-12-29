@@ -2,6 +2,8 @@ import { FunctionSpec, GroupSpec } from "@confect/core";
 
 import { McpUser } from "./mcpLedger";
 import {
+    CorrectedCharge,
+    CorrectPostedChargeInput,
     ListSchedulesInput,
     PauseScheduleInput,
     ResumeScheduleInput,
@@ -24,6 +26,13 @@ export default GroupSpec.make()
             name: "updateSchedule",
             args: () => ({ ...UpdateScheduleInput, user: McpUser }),
             returns: () => ScheduleView,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "correctPostedCharge",
+            args: () => ({ ...CorrectPostedChargeInput, user: McpUser }),
+            returns: () => CorrectedCharge,
         })
     )
     .addFunction(

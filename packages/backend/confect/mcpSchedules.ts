@@ -1,7 +1,7 @@
 import { EntryKind } from "@outlayr/money/ledger-view";
 import * as Schema from "effect/Schema";
 
-import { RepeatInput } from "./mcpEntries";
+import { LoggedEntry, RepeatInput } from "./mcpEntries";
 
 const { every: RepeatEvery, interval: Interval } = RepeatInput.fields;
 const State = Schema.Literals(["active", "paused", "finished"]);
@@ -45,6 +45,16 @@ export const UpdateScheduleInput = {
         until: Schema.optional(Schema.NullOr(Schema.String)),
     }),
 };
+
+export const CorrectPostedChargeInput = {
+    amount: Schema.optional(Schema.Number),
+    date: Schema.optional(Schema.String),
+    entryId: Schema.String,
+    expectedVersion: Schema.Number,
+    timestamp: Schema.optional(Schema.String),
+};
+
+export const CorrectedCharge = Schema.Struct({ entry: LoggedEntry, schedule: Schema.NullOr(ScheduleView) });
 
 export const PauseScheduleInput = { ...Target, ...SkipDue, resumeOn: Schema.optional(Schema.String) };
 export const ResumeScheduleInput = Target;

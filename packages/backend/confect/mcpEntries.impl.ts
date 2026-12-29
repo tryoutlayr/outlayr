@@ -303,7 +303,7 @@ const writeTags = Effect.fn("McpEntries.writeTags")(function* writeTags(
     return next;
 });
 
-const entryTagNames = Effect.fn("McpEntries.entryTagNames")(function* entryTagNames(
+export const entryTagNames = Effect.fn("McpEntries.entryTagNames")(function* entryTagNames(
     userId: string,
     entryId: string,
     tags: readonly TagsDoc[]
@@ -570,9 +570,9 @@ interface FrozenEdit {
 }
 
 const REPEATS =
-    "This entry repeats. Change its schedule with list_schedules and update_schedule, or end it with stop_schedule.";
+    "This entry repeats. Correct this one charge with correct_posted_charge, change the ones to come with update_schedule, or end them with stop_schedule.";
 
-function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
+export function ownedElsewhere(row: TransactionsDoc) {
     if (row.deletedAt !== null) {
         return "Entry not found.";
     }
@@ -584,6 +584,14 @@ function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
     }
     if (row.installmentId != null) {
         return "This entry is an installment's fee. Change it with update_installment_plan instead.";
+    }
+    return null;
+}
+
+function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
+    const refusal = ownedElsewhere(row);
+    if (refusal !== null) {
+        return refusal;
     }
     // The app splits a schedule before changing one charge, so editing the carrier here would rewrite every charge.
     if ((row.recurringType ?? 0) > 0) {
@@ -775,7 +783,13 @@ export const entryChanged = (row: TransactionsDoc, edit: EntryEdit) =>
     edit.look.imageColor !== row.imageColor ||
     edit.look.imageKey !== row.imageKey;
 
-const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, version: number, tags: string[]) => ({
+export const entryView = (
+    row: TransactionsDoc,
+    edit: EntryEdit,
+    offsetAt: OffsetAt,
+    version: number,
+    tags: string[]
+) => ({
     account: edit.account?.name ?? null,
     amount: edit.amount,
     category: edit.category?.deletedAt === null ? edit.category.name : null,
@@ -787,10 +801,43 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     id: row.localId,
     kind: edit.kind,
     ...merchantView({ ...edit.look, note: edit.note }, edit.category?.name),
-    // Repeating entries are refused before any edit.
-    repeat: null,
+    repeat: repeatView(row, offsetAt),
     tags,
     version,
+});
+
+/** The USD value and rate an edit freezes at. Null keeps the stored ones. */
+export const refrozen = Effect.fn("McpEntries.refrozen")(function* refrozen(
+    row: TransactionsDoc,
+    edit: EntryEdit,
+    now: number,
+    offsetAt: OffsetAt
+) {
+    if (!canonicalMoved(row, edit)) {
+        return null;
+    }
+    const { amountUsd, exchangeRate, exchangeRateType } = yield* entryRow(
+        yield* writeRates(),
+        row.localId,
+        {
+            accountId: edit.accountId,
+            amount: edit.amount,
+            categoryId: edit.categoryId,
+            currency: edit.currency,
+            date: DateTime.toDate(DateTime.makeUnsafe(edit.date)),
+            details: edit.details,
+            income: edit.income,
+            note: edit.note,
+            ...keptRate(row, edit.currency),
+        },
+        {
+            calendar: zoneCalendar(offsetAt),
+            categoryName: edit.category?.name ?? null,
+            currency: edit.currency,
+            now: DateTime.toDate(DateTime.makeUnsafe(now)),
+        }
+    );
+    return { amountUsd, exchangeRate, exchangeRateType };
 });
 
 export const entryPatch = (
@@ -850,35 +897,7 @@ const updateEntry = FunctionImpl.make(
             if (!entryChanged(row, edit)) {
                 return entryView(row, edit, offsetAt, row.seq, tags);
             }
-            let frozen: FrozenEdit | null = null;
-            if (canonicalMoved(row, edit)) {
-                const entry = yield* entryRow(
-                    yield* writeRates(),
-                    row.localId,
-                    {
-                        accountId: edit.accountId,
-                        amount: edit.amount,
-                        categoryId: edit.categoryId,
-                        currency: edit.currency,
-                        date: DateTime.toDate(DateTime.makeUnsafe(edit.date)),
-                        details: edit.details,
-                        income: edit.income,
-                        note: edit.note,
-                        ...keptRate(row, edit.currency),
-                    },
-                    {
-                        calendar: zoneCalendar(offsetAt),
-                        categoryName: edit.category?.name ?? null,
-                        currency: edit.currency,
-                        now: DateTime.toDate(DateTime.makeUnsafe(now)),
-                    }
-                );
-                frozen = {
-                    amountUsd: entry.amountUsd,
-                    exchangeRate: entry.exchangeRate,
-                    exchangeRateType: entry.exchangeRateType,
-                };
-            }
+            const frozen = yield* refrozen(row, edit, now, offsetAt);
             const counter = yield* seqCounter(userId);
             yield* writer
                 .table(transactionsTable)

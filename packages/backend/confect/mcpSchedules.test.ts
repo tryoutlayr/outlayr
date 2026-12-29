@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
 
 import mcpTest from "@convex-dev/mcp/test";
+import { ERASED_DATE } from "@outlayr/money/erase";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { chainOf, chargeRow, firstFrom, RETIRED } from "@outlayr/money/schedule";
+import { chainOf, chargeAt, chargeRow, RETIRED, walk } from "@outlayr/money/schedule";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
@@ -14,7 +15,7 @@ import type { Doc } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { activePauses, recurringBookOf, seedOf } from "./lib/recurringBook";
 import type { Seed } from "./lib/recurringBook";
-import type { Schedules, ScheduleView } from "./mcpSchedules";
+import type { CorrectedCharge, Schedules, ScheduleView } from "./mcpSchedules";
 import { authenticatedAs, modules, seedProUser } from "./test.helpers";
 
 type PushRow = FunctionArgs<typeof api.sync.push>["rows"][number];
@@ -123,6 +124,8 @@ async function connected(rows: PushRow[], scopes = EVERYTHING) {
     };
     return {
         act: async (tool: string, args: Record<string, unknown>) => (await call(tool, args)) as View,
+        correct: async (args: Record<string, unknown>) =>
+            (await call("correct_posted_charge", args)) as typeof CorrectedCharge.Type,
         list: async () => ((await call("list_schedules")) as typeof Schedules.Type).schedules,
         live: async () => (await stored()).filter((row) => row.deletedAt === null),
         // What the web lists as paused, each with a Resume button.
@@ -132,37 +135,56 @@ async function connected(rows: PushRow[], scopes = EVERYTHING) {
             return activePauses(recurringBookOf(metas.find((row) => row.key === "recurring")?.value), today);
         },
         push,
+        quoteEuro: (date: string, rate: number) =>
+            t.run((ctx) =>
+                ctx.db.insert("exchangeRates", {
+                    date,
+                    fetchedAt: 0,
+                    quote: "EUR",
+                    rate,
+                    rateType: "official",
+                    source: "openexchangerates",
+                })
+            ),
         rowOf,
     };
 }
 
-/** What a phone pushes after launching on `today` with an old copy of a carrier: its next charge holds the chain. */
+/** What a phone pushes after launching on `today` with an old copy of a carrier: its newest charge holds the chain. */
 function lateSweep(carrier: Doc<"transactions"> | Seed, today: string): PushRow[] {
     const seed = "_id" in carrier ? seedOf(carrier) : carrier;
     const now = at(`${today}T15:00:00Z`);
-    const charge = firstFrom(chainOf(seed, caracas), "", caracas);
-    if (!charge) {
-        throw new Error("Nothing to sweep");
+    const charges = [];
+    for (const wallMs of walk(chainOf(seed, caracas))) {
+        const charge = chargeAt(wallMs, caracas);
+        if (charge.day > today && charges.length > 0) {
+            break;
+        }
+        charges.push(charge);
     }
-    const {
-        deletedAt,
-        id,
-        imageUri: _file,
-        reminderLeadDays: _lead,
-        updatedAt: _stamp,
-        ...row
-    } = chargeRow(seed, charge, true, now, caracas);
-    const { localId, ...fields } = seed;
-    const swept = entry(id, {
-        ...row,
-        amountUsd: row.amount,
-        date: charge.at,
-        day: row.day.getTime(),
-        month: row.month.getTime(),
-        recurringEndDate: seed.recurringEndDate,
+    const swept = charges.map((charge, index) => {
+        const carries = index === charges.length - 1;
+        const {
+            deletedAt,
+            id,
+            imageUri: _file,
+            reminderLeadDays: _lead,
+            updatedAt: _stamp,
+            ...row
+        } = chargeRow(seed, charge, carries, now, caracas);
+        const fields = {
+            ...row,
+            amountUsd: row.amount,
+            date: charge.at,
+            day: row.day.getTime(),
+            month: row.month.getTime(),
+            recurringEndDate: carries ? seed.recurringEndDate : null,
+        };
+        return { ...entry(id, fields), deletedAt, updatedAt: now };
     });
+    const { localId, ...fields } = seed;
     return [
-        { ...swept, deletedAt, updatedAt: now },
+        ...swept,
         { deletedAt: null, fields: { ...fields, ...RETIRED }, localId, table: "transactions", updatedAt: now },
     ];
 }
@@ -296,6 +318,158 @@ describe("update_schedule", () => {
         await expect(
             act("update_schedule", { expectedVersion, patch: { amount: 900 }, scheduleId: "rent" })
         ).rejects.toThrow("card fee");
+    });
+});
+
+describe("correct_posted_charge", () => {
+    // Planned for the 28th at noon in Caracas.
+    const check = { date: at("2026-12-28T16:00:00Z"), note: "Check", recurringAnchorDay: 28 };
+
+    it("records a check that cleared on the 1st and keeps every later one on the 28th, once, past a late phone", async () => {
+        vi.setSystemTime(at("2027-01-03T15:00:00Z"));
+        const { correct, list, live, push, rowOf } = await connected([entry("check", check)]);
+        const before = await rowOf("check");
+        // 21:30 on the 1st in Caracas, already the 2nd in UTC.
+        const args = {
+            amount: 812.5,
+            entryId: "check",
+            expectedVersion: before.seq,
+            timestamp: "2027-01-02T01:30:00Z",
+        };
+        const corrected = await correct(args);
+        expect(corrected).toMatchObject({
+            entry: { amount: 812.5, date: "2027-01-01", id: "check", repeat: null },
+            schedule: { amount: 800, dayOfMonth: 28, nextCharge: "2027-01-28", state: "active" },
+        });
+        await expect(correct(args)).resolves.toStrictEqual(corrected);
+        await expect(list()).resolves.toStrictEqual([corrected.schedule]);
+        // Totals by month read the filing columns, not the instant.
+        await expect(rowOf("check")).resolves.toMatchObject({
+            day: at("2027-01-01T04:00:00Z"),
+            month: at("2027-01-01T04:00:00Z"),
+        });
+
+        // The phone never saw the correction: it posts the 28th and hands on its own copy of the check.
+        vi.setSystemTime(at("2027-01-29T15:00:00Z"));
+        await push("phone", lateSweep(before, "2027-01-29"));
+        expect((await live()).map((row) => [day(row), row.amount])).toStrictEqual([
+            ["2027-01-01", 812.5],
+            ["2027-01-28", 800],
+        ]);
+        await expect(list()).resolves.toMatchObject([{ amount: 800, dayOfMonth: 28, nextCharge: "2027-02-28" }]);
+    });
+
+    it("leaves one schedule when the late phone catches up on two charges at once", async () => {
+        const { correct, list, live, push, rowOf } = await connected([entry("check", check)]);
+        const before = await rowOf("check");
+        await correct({ amount: 700, entryId: "check", expectedVersion: before.seq });
+
+        await push("phone", lateSweep(before, "2027-03-01"));
+        expect((await live()).map((row) => [day(row), row.amount])).toStrictEqual([
+            ["2026-12-28", 700],
+            ["2027-01-28", 800],
+        ]);
+        await expect(list()).resolves.toHaveLength(1);
+        // Recently Deleted skips rows on this date, so nobody can restore a February charge that never happened.
+        const february = await rowOf(occurrenceId("check", new Date("2027-02-28T16:00:00Z")));
+        expect(february.date).toBe(ERASED_DATE.getTime());
+    });
+
+    it("answers a retry on an entry from before currencies were stored", async () => {
+        const { correct, rowOf } = await connected([entry("check", { ...check, currency: null })]);
+        const args = { amount: 700, entryId: "check", expectedVersion: (await rowOf("check")).seq };
+        const corrected = await correct(args);
+        await expect(correct(args)).resolves.toStrictEqual(corrected);
+    });
+
+    it("comes back to the 31st after a short month", async () => {
+        vi.setSystemTime(at("2027-03-02T15:00:00Z"));
+        const clamped = { ...check, date: at("2027-02-28T16:00:00Z"), recurringAnchorDay: 31 };
+        const { correct, rowOf } = await connected([entry("check", clamped)]);
+        const { seq: expectedVersion } = await rowOf("check");
+        await expect(correct({ date: "2027-03-01", entryId: "check", expectedVersion })).resolves.toMatchObject({
+            entry: { amount: 800, date: "2027-03-01" },
+            schedule: { dayOfMonth: 31, nextCharge: "2027-03-31" },
+        });
+    });
+
+    it("prices the correction at its own day and the next charge at the planned amount", async () => {
+        const euros = { ...check, amount: 100, amountUsd: 200, currency: "EUR", exchangeRate: 0.5 };
+        const { correct, quoteEuro, rowOf } = await connected([entry("check", euros)]);
+        await quoteEuro("2026-12-20", 0.5);
+        await quoteEuro("2026-12-29", 0.8);
+        await quoteEuro("2027-01-28", 0.4);
+        const { seq: expectedVersion } = await rowOf("check");
+        const { schedule } = await correct({ amount: 120, date: "2026-12-29", entryId: "check", expectedVersion });
+        await expect(rowOf("check")).resolves.toMatchObject({ amount: 120, amountUsd: 150, exchangeRate: 0.8 });
+        await expect(rowOf(schedule?.id ?? "")).resolves.toMatchObject({
+            amount: 100,
+            amountUsd: 250,
+            exchangeRate: 0.4,
+        });
+    });
+
+    it("corrects a paused schedule's last charge, and neither a late phone nor the correction ends the pause", async () => {
+        const { act, correct, list, live, push, rowOf } = await connected([entry("check", check)]);
+        const before = await rowOf("check");
+        const paused = await act("pause_schedule", { expectedVersion: before.seq, scheduleId: "check" });
+        const { seq: expectedVersion } = await rowOf("check");
+        await expect(correct({ amount: 700, entryId: "check", expectedVersion })).resolves.toMatchObject({
+            schedule: paused,
+        });
+
+        vi.setSystemTime(at("2027-01-28T14:00:00Z"));
+        await push("phone", lateSweep(before, "2027-01-28"));
+        expect((await live()).map((row) => [day(row), row.amount])).toStrictEqual([["2026-12-28", 700]]);
+        await expect(list()).resolves.toStrictEqual([paused]);
+    });
+
+    it("keeps a finished schedule that a new date can start again on its own terms", async () => {
+        const over = { ...check, recurringEndDate: check.date };
+        const { act, correct, list, rowOf } = await connected([entry("check", over)]);
+        const args = { amount: 700, entryId: "check", expectedVersion: (await rowOf("check")).seq };
+        const corrected = await correct(args);
+        expect(corrected.schedule).toMatchObject({ amount: 800, id: "check", nextCharge: null, state: "finished" });
+        await expect(correct(args)).resolves.toStrictEqual(corrected);
+
+        await act("update_schedule", {
+            expectedVersion: corrected.schedule?.version,
+            patch: { nextDate: "2027-02-28", until: null },
+            scheduleId: "check",
+        });
+        await expect(list()).resolves.toMatchObject([{ amount: 800, nextCharge: "2027-02-28", state: "active" }]);
+    });
+
+    it("writes nothing for a stale version, a future day, a charge still due or a plain edit or delete", async () => {
+        const { act, correct, list, rowOf } = await connected([
+            entry("check", check),
+            entry("behind", { ...check, date: at("2026-11-28T16:00:00Z") }),
+            entry("groceries", { onceRecurring: false, recurringType: RECURRING_TYPE.none }),
+            entry("shared", check),
+            {
+                deletedAt: null,
+                fields: { amount: 400, categoryId: null, sortOrder: 0, transactionId: "shared" },
+                localId: "half",
+                table: "transactionSplits",
+                updatedAt: 1,
+            },
+        ]);
+        const { seq: expectedVersion } = await rowOf("check");
+        const before = await list();
+        const target = { entryId: "check", expectedVersion };
+
+        await expect(correct({ ...target, amount: 1, expectedVersion: expectedVersion - 1 })).rejects.toThrow(
+            "Entry changed"
+        );
+        await expect(correct({ ...target, date: "2026-12-30" })).rejects.toThrow("future");
+        await expect(act("update_entry", { ...target, amount: 1 })).rejects.toThrow("correct_posted_charge");
+        await expect(act("delete_entry", target)).rejects.toThrow("correct_posted_charge");
+        const other = async (entryId: string) =>
+            correct({ amount: 1, entryId, expectedVersion: (await rowOf(entryId)).seq });
+        await expect(other("behind")).rejects.toThrow("Not posted yet: 2026-12-28");
+        await expect(other("groceries")).rejects.toThrow("update_entry");
+        await expect(other("shared")).rejects.toThrow("split");
+        await expect(list()).resolves.toStrictEqual(before);
     });
 });
 

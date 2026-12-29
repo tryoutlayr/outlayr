@@ -17,6 +17,7 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
 export default {
 ["listSchedules"]: RegisteredConvexFunction.register({ ...definitions["listSchedules"], handler: forward(definitions["listSchedules"].handler) }),
 ["updateSchedule"]: RegisteredConvexFunction.register({ ...definitions["updateSchedule"], handler: forward(definitions["updateSchedule"].handler) }),
+["correctPostedCharge"]: RegisteredConvexFunction.register({ ...definitions["correctPostedCharge"], handler: forward(definitions["correctPostedCharge"].handler) }),
 ["pauseSchedule"]: RegisteredConvexFunction.register({ ...definitions["pauseSchedule"], handler: forward(definitions["pauseSchedule"].handler) }),
 ["resumeSchedule"]: RegisteredConvexFunction.register({ ...definitions["resumeSchedule"], handler: forward(definitions["resumeSchedule"].handler) }),
 ["stopSchedule"]: RegisteredConvexFunction.register({ ...definitions["stopSchedule"], handler: forward(definitions["stopSchedule"].handler) }),

@@ -486,7 +486,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
                             TIMESTAMP_HELP,
                             "When `amount`, `currency`, `date` or `timestamp` changes, the USD value and exchange rate are frozen again like a new entry.",
-                            "Use update_transfer for transfers and their fees, and update_installment_plan for a purchase paid in installments and its fees. Card fees and purchases with a card fee must be edited in the Outlayr app. An entry that still carries a schedule is refused: use update_schedule.",
+                            "Use update_transfer for transfers and their fees, and update_installment_plan for a purchase paid in installments and its fees. Card fees and purchases with a card fee must be edited in the Outlayr app. An entry that still carries a schedule is refused, so an edit here never changes one: use correct_posted_charge for that one charge or update_schedule for the ones to come.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpEntries.updateEntry, { user, ...args }),
@@ -501,7 +501,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         "Deletes one entry from the signed-in user's Outlayr ledger, as if they had deleted it in the app. Confirm with the user before deleting; this cannot be undone from here.",
                         "`entryId` and `expectedVersion` come from recent_transactions or search_transactions. A stale version fails with a message to read the entry again.",
                         "Deletion also removes the rows that go with the entry, as the app's delete does: a linked transfer with its entries and card fees, or an installment purchase's plan, installments, outside payments and allocations. Already-deleted rows are skipped.",
-                        "An entry that still carries a repeating schedule is refused: use update_schedule or stop_schedule.",
+                        "An entry that still carries a repeating schedule is refused, since deleting it would end the schedule: use stop_schedule, or correct_posted_charge if only that charge is wrong.",
                         "Returns `deleted: true` and the number of rows removed in each table.",
                     ].join(" "),
                     handler: (ctx, args, user) => ctx.runMutation(internal.mcpEntries.deleteEntry, { user, ...args }),
