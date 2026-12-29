@@ -25,7 +25,7 @@ import { parseAmount } from "@/lib/account-writes";
 import { categoryPush, newCategory } from "@/lib/category-writes";
 import { draftAmount } from "@/lib/currency-amount";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
-import { blankValues, isPlanProblem } from "@/lib/entry-writes";
+import { blankValues } from "@/lib/entry-writes";
 import type { EntryProblem, EntryValues } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/transfer-create";
@@ -33,7 +33,7 @@ import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/trans
 import { useCategoryName } from "../home/format";
 import { useWide } from "../insights/use-wide";
 import { useAddEntry } from "./entry-add";
-import { KindTabs, NoteSlot, useRepeatNames } from "./entry-form-parts";
+import { entryMessages, KindTabs, NoteSlot, useRepeatNames } from "./entry-form-parts";
 import { AccountToken, CategoryToken } from "./entry-pane-pickers";
 import { PaneShell } from "./entry-pane-shell";
 import { PerUsdRateInput } from "./rate-input";
@@ -64,31 +64,10 @@ function messageOf(
     problem: EntryProblem | null,
     form: ReturnType<typeof useIntlayer<"dashboard-transactions">>["form"]
 ) {
-    if (problem === "amount" || problem === "fee") {
-        return form.amountRequired.value;
+    if (problem === null) {
+        return null;
     }
-    if (problem === "category") {
-        return form.categoryRequired.value;
-    }
-    if (problem === "date") {
-        return form.dateRequired.value;
-    }
-    if (problem === "time") {
-        return form.timeRequired.value;
-    }
-    if (problem === "rate") {
-        return form.rateRequired.value;
-    }
-    if (problem === "rateMissing") {
-        return form.rateMissing.value;
-    }
-    if (problem === "split") {
-        return form.splitOff.value;
-    }
-    if (isPlanProblem(problem)) {
-        return form[problem].value;
-    }
-    return null;
+    return entryMessages(form)[problem].value;
 }
 
 interface EntryDraftProps {

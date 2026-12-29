@@ -13,6 +13,7 @@ import { ChartSpan } from "@/components/ui/chart-motion";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
+import type { SyncStatus } from "@/lib/sync-status";
 
 import { currentMinute, serverMinute, subscribeMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection, StatStrip, Tray } from "./parts";
@@ -103,12 +104,12 @@ export function Sync() {
         replicationNote = copy.thisSession;
     }
 
-    let statusValue: ReactNode = copy.syncing;
-    if (status === "upToDate") {
-        statusValue = copy.upToDate;
-    } else if (status === "failed") {
-        statusValue = copy.notSyncing;
-    }
+    const statusValues: Record<SyncStatus, ReactNode> = {
+        failed: copy.notSyncing,
+        syncing: copy.syncing,
+        upToDate: copy.upToDate,
+    };
+    const statusValue = statusValues[status];
 
     return (
         <Tray>

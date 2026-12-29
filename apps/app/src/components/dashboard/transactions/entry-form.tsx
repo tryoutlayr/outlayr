@@ -64,6 +64,7 @@ import { readTyped } from "@/lib/typed-amount";
 import { useIncomingRules } from "../rules/incoming";
 import { ruleInput, useAddEntry } from "./entry-add";
 import {
+    entryMessages,
     KindTabs,
     merchantOf,
     NoteSlot,
@@ -1198,19 +1199,7 @@ export function EntryEditor({
         if (!closing) {
             setProblem(found);
         } else if (found !== null) {
-            const messages = {
-                amount: form.amountRequired,
-                category: form.categoryRequired,
-                date: form.dateRequired,
-                fee: form.amountRequired,
-                planBelowPaid: form.planBelowPaid,
-                planPaid: form.planPaid,
-                planTooSmall: form.planTooSmall,
-                rate: form.rateRequired,
-                rateMissing: form.rateMissing,
-                split: form.splitOff,
-                time: form.timeRequired,
-            };
+            const messages = entryMessages(form);
             committer.notify({ failed: true, text: messages[found].value });
         }
         if (found !== null) {
