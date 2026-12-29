@@ -21,6 +21,7 @@ import {
     LinkInstallmentPaymentInput,
     ListCategoriesInput,
     ListGoalsInput,
+    ListInstallmentsInput,
     LoggedTransfer,
     LogTransferInput,
     MarkAccountCheckedInput,
@@ -40,7 +41,9 @@ import {
     UpdateAccountInput,
     UpdateBudgetInput,
     UpdateCategoryInput,
+    UpdatedInstallmentPlan,
     UpdateGoalInput,
+    UpdateInstallmentPlanInput,
     UpdateMerchantArtworkInput,
 } from "./mcpManagement";
 
@@ -125,7 +128,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalQuery({
             name: "listInstallments",
-            args: () => ({ user: McpUser }),
+            args: () => ({ ...ListInstallmentsInput, user: McpUser }),
             returns: () => Installments,
         })
     )
@@ -141,6 +144,13 @@ export default GroupSpec.make()
             name: "linkInstallmentPayment",
             args: () => ({ ...LinkInstallmentPaymentInput, user: McpUser }),
             returns: () => LinkedInstallmentPayment,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "updateInstallmentPlan",
+            args: () => ({ ...UpdateInstallmentPlanInput, user: McpUser }),
+            returns: () => UpdatedInstallmentPlan,
         })
     )
     .addFunction(

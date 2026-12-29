@@ -20,5 +20,6 @@ export const updateAccount = registeredFunctions.updateAccount;
 export const updateBudget = registeredFunctions.updateBudget;
 export const updateCategory = registeredFunctions.updateCategory;
 export const updateGoal = registeredFunctions.updateGoal;
+export const updateInstallmentPlan = registeredFunctions.updateInstallmentPlan;
 export const updateMerchantArtwork = registeredFunctions.updateMerchantArtwork;
 export const updateTransfer = registeredFunctions.updateTransfer;

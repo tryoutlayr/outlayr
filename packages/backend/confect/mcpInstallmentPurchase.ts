@@ -10,7 +10,7 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import type { AccountsDoc } from "./_generated/docs";
+import type { AccountsDoc, TransactionsDoc } from "./_generated/docs";
 import { FunctionImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter } from "./_generated/services";
 import categoriesTable from "./_generated/tables/categories";
@@ -42,16 +42,31 @@ type Terms = {
         | (typeof CreateInstallmentPurchaseInput)[Field]["Type"]
         | undefined;
 };
-interface LedgerClock {
+export interface LedgerClock {
     now: number;
     offsetAt: OffsetAt;
 }
 
-const entryById = Effect.fn("McpInstallments.entryById")(function* entryById(userId: string, localId: string) {
+export const entryById = Effect.fn("McpInstallments.entryById")(function* entryById(userId: string, localId: string) {
     return yield* (yield* DatabaseReader)
         .table(transactionsTable)
         .get("by_user_and_localId", userId, localId)
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+});
+
+export const purchaseEntry = (
+    row: Omit<TransactionsDoc, "_creationTime" | "_id">,
+    planCurrency: string,
+    offsetAt: OffsetAt
+) => ({
+    amount: row.amount,
+    categoryId: row.categoryId,
+    currency: row.currency ?? planCurrency,
+    date: filedDay(row, offsetAt),
+    id: row.localId,
+    name: row.note,
+    timestamp: isoTimestamp(row.date),
+    version: row.seq,
 });
 
 const purchaseView = (
@@ -75,16 +90,7 @@ const purchaseView = (
             plan.view.currency
         ),
         plan: plan.view,
-        purchase: {
-            amount: purchase.amount,
-            categoryId: purchase.categoryId,
-            currency: purchase.currency ?? plan.view.currency,
-            date: filedDay(purchase, clock.offsetAt),
-            id: purchase.localId,
-            name: purchase.note,
-            timestamp: isoTimestamp(purchase.date),
-            version: purchase.seq,
-        },
+        purchase: purchaseEntry(purchase, plan.view.currency, clock.offsetAt),
     };
 };
 
@@ -125,7 +131,7 @@ const checkCategory = Effect.fn("McpInstallments.checkCategory")(function* check
     return category;
 });
 
-const purchaseInstant = Effect.fn("McpInstallments.purchaseInstant")(function* purchaseInstant(
+export const purchaseInstant = Effect.fn("McpInstallments.purchaseInstant")(function* purchaseInstant(
     time: { date?: string | undefined; timestamp?: string | undefined },
     { now, offsetAt }: LedgerClock
 ) {
@@ -140,6 +146,19 @@ const purchaseInstant = Effect.fn("McpInstallments.purchaseInstant")(function* p
     return { day, opens, purchasedAt };
 });
 
+export const checkName = (name: string) =>
+    name.length === 0 || name.length > 120
+        ? managementError("Use a name of 1 to 120 characters.")
+        : Effect.succeed(name);
+
+export const dueInstant = Effect.fn("McpInstallments.dueInstant")(function* dueInstant(
+    date: string,
+    offsetAt: OffsetAt
+) {
+    yield* dayInstant(date, offsetAt);
+    return dayStart(wallMidnight(date.trim()), offsetAt);
+});
+
 const planned = Effect.fn("McpInstallments.planned")(function* planned(
     { count, every, firstDueDate, installments, upfront }: Terms,
     { currency, price }: { currency: string; price: number },
@@ -147,11 +166,11 @@ const planned = Effect.fn("McpInstallments.planned")(function* planned(
     offsetAt: OffsetAt
 ) {
     const dueAt = Effect.fn("McpInstallments.dueAt")(function* dueAt(date: string) {
-        yield* dayInstant(date, offsetAt);
+        const due = yield* dueInstant(date, offsetAt);
         if (date.trim() < bought.day) {
             return yield* managementError(`An installment cannot be due before the purchase (${bought.day}).`);
         }
-        return DateTime.toDate(DateTime.makeUnsafe(dayStart(wallMidnight(date.trim()), offsetAt)));
+        return DateTime.toDate(DateTime.makeUnsafe(due));
     });
     const listed: { amount: number; dueDate: Date; fee: number }[] = [];
     for (const row of installments ?? []) {
@@ -289,10 +308,7 @@ export const createInstallmentPurchase = FunctionImpl.make(spec, "createInstallm
         }
 
         const { currency } = yield* cardFor(books.accounts, args);
-        const name = args.name.trim();
-        if (name.length === 0 || name.length > 120) {
-            return yield* managementError("Use a name of 1 to 120 characters.");
-        }
+        const name = yield* checkName(args.name.trim());
         const category = yield* checkCategory(userId, args.categoryId);
         const price = yield* positiveAmount(args.amount, currency, "amount");
         const bought = yield* purchaseInstant(args, { now, offsetAt });

@@ -1533,6 +1533,7 @@ describe("the MCP server", () => {
             "stop_schedule",
             "update_account",
             "update_entry",
+            "update_installment_plan",
             "update_schedule",
             "update_transfer",
         ]) {

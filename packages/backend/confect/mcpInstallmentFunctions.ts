@@ -91,10 +91,18 @@ export function installmentStandings(books: StandingBooks, { now, offsetAt }: { 
     for (const row of books.installments) {
         versions.set(row.planId, Math.max(row.seq, versions.get(row.planId) ?? 0));
     }
+    const planOf = new Map(books.installments.map((row) => [row.localId, row.planId]));
+    for (const row of books.transactions) {
+        const planId = row.deletedAt === null && row.installmentId != null ? planOf.get(row.installmentId) : undefined;
+        if (planId !== undefined) {
+            versions.set(planId, Math.max(row.seq, versions.get(planId) ?? 0));
+        }
+    }
     const accountNames = new Map(books.accounts.map((row) => [row.localId, row.name]));
     const dayOf = (at: number) => isoDay(at, offsetAt(at));
     const plans = planStandings(books, now).map(({ account, plan, purchase, standing }) => ({
         purchasedAt: purchase?.date ?? null,
+        rows: standing.rows,
         view: {
             account: accountNames.get(account.localId) ?? "",
             accountId: account.localId,
@@ -116,6 +124,11 @@ export function installmentStandings(books: StandingBooks, { now, offsetAt }: { 
             }),
             name: purchase?.note.trim() ?? "",
             paid: standing.paid,
+            // Interest makes the installments add up to more, and a price in another currency compares with nothing.
+            priceDifference:
+                purchase && (purchase.currency ?? account.currency) === account.currency
+                    ? sumMoney([...standing.rows.map((each) => each.row.amount), -purchase.amount], account.currency)
+                    : null,
             purchaseDate: purchase ? dayOf(purchase.date) : null,
             purchaseId: purchase?.localId ?? null,
             remaining: standing.remaining,
@@ -145,7 +158,7 @@ function paymentProblem(payment: TransfersDoc, plan: Plan, now: number) {
     return null;
 }
 
-export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ user: { userId } }) =>
+export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ includePaid, user: { userId } }) =>
     Effect.gen(function* run() {
         const now = yield* Clock.currentTimeMillis;
         const offsetAt = yield* zoneOffset(userId, now);
@@ -177,7 +190,7 @@ export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ u
                         : [];
                 })
                 .toReversed(),
-            plans: unpaid.map((plan) => plan.view),
+            plans: (includePaid === true ? plans : unpaid).map((plan) => plan.view),
         };
     }).pipe(Effect.orDie)
 );
