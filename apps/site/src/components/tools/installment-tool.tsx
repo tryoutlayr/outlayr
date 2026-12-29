@@ -69,17 +69,16 @@ export function InstallmentTool() {
 
     const amount = <Figure code={code} minor={Math.abs(extra)} tone={extra > 0 ? "spend" : "income"} />;
     const totalPrice = <Figure code={code} minor={total} />;
-    let answer: ReactNode = page.answer.same({ end, total: totalPrice });
-    if (kind === "more") {
-        const rate = <span className="font-mono font-medium">{formatRate(annualRate ?? 0, tag)}</span>;
-        answer = page.answer.more({ amount, end, rate, total: totalPrice });
-    } else if (kind === "covered") {
-        answer = page.answer.covered({ amount });
-    } else if (kind === "less") {
-        answer = page.answer.less({ amount, end, total: totalPrice });
-    } else if (kind !== "same") {
-        answer = page.answer[kind];
-    }
+    const rate = <span className="font-mono font-medium">{formatRate(annualRate ?? 0, tag)}</span>;
+    const answers: Record<typeof kind, ReactNode> = {
+        covered: page.answer.covered({ amount }),
+        empty: page.answer.empty,
+        less: page.answer.less({ amount, end, total: totalPrice }),
+        more: page.answer.more({ amount, end, rate, total: totalPrice }),
+        paid: page.answer.paid,
+        same: page.answer.same({ end, total: totalPrice }),
+    };
+    let answer = answers[kind];
     if (verdict !== null && (plan.cashDiscountPercent > 0 || plan.monthlyInflationPercent > 0)) {
         const cashPrice = <Figure code={code} minor={cash} />;
         const worth = <Figure code={code} minor={present} />;
