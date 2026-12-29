@@ -36,7 +36,11 @@ describe("a card's statement cycle", () => {
             closedOn: new Date("2027-02-28T04:00:00Z"),
             dueOn: new Date("2027-03-30T04:00:00Z"),
             nextCloseOn: new Date("2027-03-31T04:00:00Z"),
+            scheduledDueOn: new Date("2027-03-30T04:00:00Z"),
         });
+        const moved = (statementDueOn: string) => statementCycle({ ...card, statementDueOn }, march, home).dueOn;
+        expect(moved("2027-03-31")).toStrictEqual(new Date("2027-03-31T04:00:00Z"));
+        expect(moved("2027-04-01")).toStrictEqual(new Date("2027-03-30T04:00:00Z"));
     });
 
     it("is due the month after it closes when the payment day comes first", () => {
@@ -44,6 +48,7 @@ describe("a card's statement cycle", () => {
             closedOn: day(2026, 10, 25),
             dueOn: day(2026, 11, 10),
             nextCloseOn: day(2026, 11, 25),
+            scheduledDueOn: day(2026, 11, 10),
         });
     });
 

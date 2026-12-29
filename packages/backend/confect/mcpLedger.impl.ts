@@ -805,7 +805,7 @@ export const cardStatementOf = Effect.fn("McpLedger.cardStatement")(function* ca
                 transfers,
             },
             account,
-            { paymentDay, statementDay },
+            { paymentDay, statementDay, statementDueOn: account.statementDueOn ?? null },
             rates,
             clock
         ),

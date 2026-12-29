@@ -2416,6 +2416,7 @@ describe("two devices against one account", () => {
             paymentDay: 10,
             sortOrder: 2,
             statementDay: 25,
+            statementDueOn: "2026-12-28",
             updatedAt: AT(3000),
         });
         await Effect.runPromise(runSync(alpha, server.transport));
@@ -2434,6 +2435,7 @@ describe("two devices against one account", () => {
         expect(row.sortOrder).toBe(2);
         expect(row.checkedAt?.getTime()).toBe(5000);
         expect([row.creditLimit, row.statementDay, row.paymentDay]).toStrictEqual([5000, 25, 10]);
+        expect(row.statementDueOn).toBe("2026-12-28");
         expect(row.interestRate).toBe(0.185);
         expect(row.maturityDate?.getTime()).toBe(9000);
         expect(row.imageUri).toBeNull();
@@ -2699,6 +2701,29 @@ describe("two devices against one account", () => {
         await expect(db.select().from(installmentPlans)).resolves.toHaveLength(1);
         await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(9);
         await expect(Effect.runPromise(Meta.get(db, "syncReread"))).resolves.toBeNull();
+    });
+
+    it("keeps the account's moved due date when a phone updates with an unsent edit", async () => {
+        const db = makeDb();
+        const server = makeServer();
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await db.insert(accounts).values({
+            currency: "USD",
+            dateCreated: AT(1000),
+            id: "visa",
+            initialBalanceDate: AT(1000),
+            name: "Visa",
+            updatedAt: AT(6000),
+        });
+        await Effect.runPromise(Meta.set(db, "syncReread", "accounts"));
+
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        expect(server.rows.get("accounts visa")?.fields).not.toHaveProperty("statementDueOn");
+
+        await Effect.runPromise(Meta.remove(db, ["syncReread"]));
+        await db.update(accounts).set({ updatedAt: AT(7000) });
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        expect(server.rows.get("accounts visa")?.fields).toHaveProperty("statementDueOn", null);
     });
 
     it("does not pull while the gate is shut", async () => {

@@ -611,13 +611,13 @@ interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "ins
 export function statementSummary(
     books: StatementBooks,
     account: Pick<Account, "currency" | "deletedAt" | "initialBalance" | "localId"> & { initialBalanceDate: number },
-    days: { paymentDay: number; statementDay: number },
+    days: { paymentDay: number; statementDay: number; statementDueOn: string | null },
     rates: RateTable,
     { now, offsetAt }: LedgerClock
 ) {
     const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
     const today = dayOf(now);
-    const cycle = statementCycle(days.statementDay, days.paymentDay, today);
+    const cycle = statementCycle(days.statementDay, days.paymentDay, today, days.statementDueOn);
     const { currency } = account;
     const decimals = decimalsFor(currency);
     const legs = [...(accountLegs(books, [account], now).get(account.localId) ?? [])].sort(

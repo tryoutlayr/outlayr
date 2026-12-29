@@ -34,6 +34,8 @@ export interface AccountDraft {
     name: string;
     paymentDay: number | null;
     statementDay: number | null;
+    /** Omitted by editors that do not show it, so an edit keeps the stored day. */
+    statementDueOn?: string | null;
 }
 
 interface SyncedDoc {

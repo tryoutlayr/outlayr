@@ -51,6 +51,7 @@ export interface AccountRow {
     openedDay: string;
     paymentDay: number | null;
     statementDay: number | null;
+    statementDueOn: string | null;
     /** The balance in the main currency. */
     value: number;
 }
@@ -87,6 +88,7 @@ export function accountRows(ledger: Ledger, overview: Overview): AccountRow[] {
                 openedDay: openedOn(ledger, row),
                 paymentDay: row.paymentDay ?? null,
                 statementDay: row.statementDay ?? null,
+                statementDueOn: row.statementDueOn ?? null,
                 value: shown.balanceInMainCurrency,
             },
         ];
@@ -442,7 +444,7 @@ export function openCycle(statementDay: number, paymentDay: number, today: strin
 
 export function statementOf(
     ledger: Ledger,
-    row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay">
+    row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDueOn">
 ) {
     if (row.statementDay === null || row.paymentDay === null) {
         return null;
@@ -467,7 +469,10 @@ export interface CardPayAmounts {
 
 export function cardPayAmounts(
     ledger: Ledger,
-    row: Pick<AccountRow, "balance" | "currency" | "id" | "openedDay" | "paymentDay" | "statementDay">
+    row: Pick<
+        AccountRow,
+        "balance" | "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDueOn"
+    >
 ): CardPayAmounts {
     return {
         full: roundMoney(Math.max(0, -row.balance), decimalsFor(row.currency)),

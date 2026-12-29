@@ -29,9 +29,11 @@ import { useGlobalCurrency } from "@/data/app-meta";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { formatFeeRate } from "@/domain/card-fee";
+import { statementCycle } from "@/domain/card-statement";
 import { formatTargetDate } from "@/domain/dates";
 import { interestRateText, readInterestRate } from "@/domain/interest-rate";
 import { impliedPaidCount, nextPreviewDue } from "@/domain/loan-display";
+import { localDayKey, tomorrowLocal } from "@/domain/local-day";
 import { formatAmount, minorUnitsFor, roundToMinorUnits } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import { FREE_ACCOUNTS } from "@/domain/pro-limits";
@@ -71,6 +73,19 @@ export interface CardFields {
     paymentDayLabel: string;
     statementDay: number | null;
     statementDayLabel: string;
+    /** The real due date of the last statement; null until both days are set. */
+    statementDue: StatementDueFields | null;
+}
+
+export interface StatementDueFields {
+    clearLabel: string;
+    date: Date;
+    label: string;
+    /** Whether `date` differs from the monthly payment day. */
+    moved: boolean;
+    onChange: (date: Date) => void;
+    onClear: () => void;
+    range: { end: Date; start: Date };
 }
 
 export interface AccountFields {
@@ -206,6 +221,17 @@ export function useAccountForm(props: AccountEditorProps) {
                 ? lastUsedAccount.id
                 : (startingAssets[0]?.id ?? null);
     }
+    const statementOf = (days: Pick<Account, "paymentDay" | "statementDay" | "statementDueOn">) => {
+        if (days.paymentDay === null || days.statementDay === null) {
+            return null;
+        }
+        const cycle = statementCycle(
+            { paymentDay: days.paymentDay, statementDay: days.statementDay, statementDueOn: days.statementDueOn },
+            balanceAt,
+            zone
+        );
+        return { ...cycle, moved: cycle.dueOn.getTime() !== cycle.scheduledDueOn.getTime() };
+    };
     const [initialValues] = useState(() => {
         const startingBalance = roundToMinorUnits(currentBalance, startingCurrency);
         const newLiability = props.mode === "create" && props.liability === true;
@@ -232,6 +258,7 @@ export function useAccountForm(props: AccountEditorProps) {
             negative: startingBalance < 0 || newLiability,
             paymentDay: loaded?.paymentDay ?? null,
             statementDay: loaded?.statementDay ?? null,
+            statementDueOn: loaded?.statementDueOn ?? null,
         };
     });
     const form = useForm({
@@ -292,6 +319,7 @@ export function useAccountForm(props: AccountEditorProps) {
                       name: value.name.trim(),
                       paymentDay: value.paymentDay,
                       statementDay: null,
+                      statementDueOn: null,
                   }
                 : {
                       creditLimit: card && limit > 0 ? limit : null,
@@ -307,6 +335,7 @@ export function useAccountForm(props: AccountEditorProps) {
                       name: value.name.trim(),
                       paymentDay: card ? value.paymentDay : null,
                       statementDay: card ? value.statementDay : null,
+                      statementDueOn: card && statementOf(value)?.moved ? value.statementDueOn : null,
                   };
             if (mode === "edit" && loaded == null) {
                 return;
@@ -377,6 +406,7 @@ export function useAccountForm(props: AccountEditorProps) {
         limitText,
         paymentDay,
         statementDay,
+        statementDueOn,
         interestText,
         maturityDate,
         loanAutopay,
@@ -402,6 +432,7 @@ export function useAccountForm(props: AccountEditorProps) {
         principal: loanPrincipal,
         termMonths: loanTerm ?? 0,
     };
+    const statement = statementOf({ paymentDay, statementDay, statementDueOn });
     const loanCanContinue = name.trim() !== "" && paymentDay !== null;
     const loanCanSave =
         name.trim() !== "" &&
@@ -714,6 +745,22 @@ export function useAccountForm(props: AccountEditorProps) {
                       paymentDayLabel: t("accounts.field.paymentDay"),
                       statementDay,
                       statementDayLabel: t("accounts.field.statementDay"),
+                      statementDue:
+                          statement === null || mode === "create"
+                              ? null
+                              : {
+                                    clearLabel: t("accounts.a11y.usePaymentDay"),
+                                    date: statement.dueOn,
+                                    label: t("accounts.field.thisStatementDue"),
+                                    moved: statement.moved,
+                                    onChange: (date) =>
+                                        form.setFieldValue("statementDueOn", localDayKey(date.getTime(), zone)),
+                                    onClear: () => form.setFieldValue("statementDueOn", null),
+                                    range: {
+                                        end: statement.nextCloseOn,
+                                        start: tomorrowLocal(statement.closedOn.getTime(), zone),
+                                    },
+                                },
                   }
                 : null,
         currencyCode: currency,

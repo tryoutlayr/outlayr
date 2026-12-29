@@ -38,6 +38,7 @@ describe("the migration that adds outside moves", () => {
             "accounts",
             "transfers",
             "accounts",
+            "accounts",
         ]);
     });
 });

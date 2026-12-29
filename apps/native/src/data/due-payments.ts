@@ -40,6 +40,7 @@ export interface CuotaDuePayment extends DuePaymentBase {
 export interface CardDuePayment extends DuePaymentBase {
     closedOn: Date;
     kind: "card";
+    scheduledDueOn: Date;
 }
 
 export interface DebtDuePayment extends DuePaymentBase {
@@ -141,6 +142,7 @@ export function duePayments(
             income: false,
             kind: "card",
             name: account.name,
+            scheduledDueOn: statement.cycle.scheduledDueOn,
         });
     }
 
@@ -242,7 +244,7 @@ function billedByListedCard(cuota: CuotaDuePayment, cards: readonly CardDuePayme
             card.currency === cuota.currency &&
             billedInStatement(
                 card,
-                { closedOn: card.closedOn, dueOn: card.dueOn },
+                card,
                 {
                     accountId: cuota.accountId,
                     currency: cuota.currency,

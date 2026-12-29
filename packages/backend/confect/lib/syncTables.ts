@@ -152,6 +152,8 @@ export const accountFields = {
     paymentDay: Schema.optional(Schema.NullOr(Schema.Number)),
     sortOrder: Schema.Number,
     statementDay: Schema.optional(Schema.NullOr(Schema.Number)),
+    /** "YYYY-MM-DD", when the bank moved one statement's due date. Optional so older builds still validate. */
+    statementDueOn: Schema.optional(Schema.NullOr(Schema.String)),
 };
 
 // `imageUri` is a device-local path that must never replicate; it stays here only so older documents validate.

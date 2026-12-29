@@ -1,3 +1,4 @@
+import { yearMonth } from "@outlayr/money/card-statement";
 import { valueCell } from "@outlayr/money/currency-totals";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -10,12 +11,16 @@ import { roundToMinorUnits } from "./money";
 export interface StatementDays {
     paymentDay: number;
     statementDay: number;
+    /** `statementCycle` in `@outlayr/money/card-statement` says when it counts. */
+    statementDueOn?: string | null;
 }
 
 export interface StatementCycle {
     closedOn: Date;
     dueOn: Date;
     nextCloseOn: Date;
+    /** Where the monthly payment day falls. What a statement bills goes by it, wherever the bank moved `dueOn`. */
+    scheduledDueOn: Date;
 }
 
 export interface BilledLater {
@@ -51,28 +56,36 @@ export function nextStatementCloseOn(statementDay: number, nowMs: number, zone =
 }
 
 export function statementCycle(
-    { paymentDay, statementDay }: StatementDays,
+    { paymentDay, statementDay, statementDueOn = null }: StatementDays,
     nowMs: number,
     zone = DEVICE_ZONE
 ): StatementCycle {
     const closedOn = closeOn(statementDay, nowMs, zone);
     const { year, month } = zonedCalendar(zone).parts(closedOn.getTime());
+    const nextCloseOn = statementCloseAfter(closedOn, statementDay, zone);
     const sameMonth = onDay(year, month, paymentDay, zone);
+    const scheduledDueOn =
+        sameMonth.getTime() > closedOn.getTime() ? sameMonth : onDay(year, month + 1, paymentDay, zone);
+    const applies =
+        statementDueOn !== null &&
+        statementDueOn > localDayKey(closedOn.getTime(), zone) &&
+        statementDueOn <= localDayKey(nextCloseOn.getTime(), zone);
     return {
         closedOn,
-        dueOn: sameMonth.getTime() > closedOn.getTime() ? sameMonth : onDay(year, month + 1, paymentDay, zone),
-        nextCloseOn: statementCloseAfter(closedOn, statementDay, zone),
+        dueOn: applies ? onDay(...yearMonth(statementDueOn), Number(statementDueOn.slice(8)), zone) : scheduledDueOn,
+        nextCloseOn,
+        scheduledDueOn,
     };
 }
 
 /**
- * Whether a statement already bills this purchase's row: bought by the close and due by the payment day, on this
+ * Whether a statement already bills this purchase's row: bought by the close and due by the scheduled day, on this
  * account and in this currency. `notYetBilled` counts the rest of a purchase made by the close, and the Upcoming
  * list drops cuotas it catches.
  */
 export function billedInStatement(
     card: { accountId: string; currency: string },
-    cycle: { closedOn: Date; dueOn: Date },
+    cycle: Pick<StatementCycle, "closedOn" | "scheduledDueOn">,
     purchase: { accountId: string; currency: string; purchasedOn: Date | null },
     dueDate: Date,
     zone = DEVICE_ZONE
@@ -86,7 +99,7 @@ export function billedInStatement(
     const closeKey = localDayKey(cycle.closedOn.getTime(), zone);
     return (
         localDayKey(purchase.purchasedOn.getTime(), zone) <= closeKey &&
-        localDayKey(dueDate.getTime(), zone) <= localDayKey(cycle.dueOn.getTime(), zone)
+        localDayKey(dueDate.getTime(), zone) <= localDayKey(cycle.scheduledDueOn.getTime(), zone)
     );
 }
 

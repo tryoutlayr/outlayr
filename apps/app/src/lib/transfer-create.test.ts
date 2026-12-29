@@ -3,7 +3,6 @@ import { cardStatement } from "@outlayr/money/card-statement";
 import { describe, expect, it } from "vite-plus/test";
 
 import { flowsOf } from "../components/dashboard/accounts/model";
-import type { AccountRow } from "../components/dashboard/accounts/model";
 import { prepareLedger } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
 import type { RateRow } from "./ledger-books";
@@ -108,7 +107,8 @@ const statementOf = (ledger: Ledger) =>
             openedDay: "2026-01-01",
             paymentDay: 20,
             statementDay: 25,
-        } as Pick<AccountRow, "currency" | "openedDay" | "paymentDay" | "statementDay">,
+            statementDueOn: null,
+        },
         { flows: flowsOf(ledger, "amex"), start: -1200 },
         ledger.today,
         []

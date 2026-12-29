@@ -7,7 +7,12 @@ import type { PlanWithStanding } from "./installments-core";
 
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date);
 const AT = day(2026, 9, 1);
-const CYCLE = { closedOn: day(2026, 10, 31), dueOn: day(2026, 11, 10), nextCloseOn: day(2026, 11, 30) };
+const CYCLE = {
+    closedOn: day(2026, 10, 31),
+    dueOn: day(2026, 11, 10),
+    nextCloseOn: day(2026, 11, 30),
+    scheduledDueOn: day(2026, 11, 10),
+};
 
 let serial = 0;
 

@@ -54,7 +54,7 @@ function cardWith(
             statementDay: 5,
         },
         statement: {
-            cycle: { closedOn, dueOn, nextCloseOn: day(2027, 1, 5) },
+            cycle: { closedOn, dueOn, nextCloseOn: day(2027, 1, 5), scheduledDueOn: day(2026, 12, 15) },
             due: overrides.due ?? 100,
         },
     };
@@ -88,6 +88,16 @@ describe("duePayments", () => {
         const listed = listedPayments(dues, NOW);
 
         expect(listed.map((due) => due.id)).toStrictEqual(["card:visa", "cuota:later"]);
+    });
+
+    it("keeps a billed cuota inside the card when the bank asks for the statement earlier", () => {
+        const plans = [planWith([{ amount: 40, dueDate: day(2026, 12, 15), id: "billed", sequence: 1 }])];
+        const now = day(2026, 12, 8);
+        const cards = [cardWith({ dueOn: day(2026, 12, 12) })];
+
+        const listed = listedPayments(duePayments({ cards, now, payoffs: [], plans }), now);
+
+        expect(listed.map((due) => [due.id, due.dueOn])).toStrictEqual([["card:visa", day(2026, 12, 12)]]);
     });
 
     it("keeps an unbilled cuota even when another card is listed", () => {

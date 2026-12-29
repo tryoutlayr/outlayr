@@ -15,18 +15,21 @@ export interface CardStatement {
 }
 
 export function cardStatement(
-    account: Pick<Account, "currency" | "id" | "initialBalance" | "initialBalanceDate" | "paymentDay" | "statementDay">,
+    account: Pick<
+        Account,
+        "currency" | "id" | "initialBalance" | "initialBalanceDate" | "paymentDay" | "statementDay" | "statementDueOn"
+    >,
     cells: readonly PlottedCell[],
     rates: RateTable,
     plans: readonly PlanWithStanding[],
     nowMs: number,
     zone = DEVICE_ZONE
 ): CardStatement | null {
-    const { paymentDay, statementDay } = account;
+    const { paymentDay, statementDay, statementDueOn } = account;
     if (paymentDay === null || statementDay === null) {
         return null;
     }
-    const cycle = statementCycle({ paymentDay, statementDay }, nowMs, zone);
+    const cycle = statementCycle({ paymentDay, statementDay, statementDueOn }, nowMs, zone);
     if (localDayKey(account.initialBalanceDate.getTime(), zone) > localDayKey(cycle.closedOn.getTime(), zone)) {
         return { cycle, due: null };
     }

@@ -1031,6 +1031,16 @@ describe("card_statement", () => {
         });
     });
 
+    it("gives the due date the bank set for this statement", async () => {
+        const t = await seeded({
+            accounts: [card({ statementDueOn: "2026-10-20" })],
+            currency: "USD",
+            timeZone: "UTC",
+        });
+
+        await expect(ask(t)).resolves.toMatchObject({ dueDate: "2026-10-20", periodEnd: "2026-09-25" });
+    });
+
     it("bills only the installments due by the payment day, whichever one a payment covers", async () => {
         const t = await seeded({
             accounts: [accountRow("checking"), card({ initialBalance: 0, initialBalanceUsd: 0 })],

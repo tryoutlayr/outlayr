@@ -21,7 +21,7 @@ describe("the migration that adds split loans", () => {
 
         applyMigrations(sqlite, (file) => file >= SPLIT_FOR_ID);
 
-        expect(reread(sqlite)).toBe("transfers,accounts");
+        expect(reread(sqlite)).toBe("transfers,accounts,accounts");
     });
 
     it("queues nothing for a device that never synced", () => {

@@ -184,12 +184,14 @@ function toWireValue(value: LocalValue | undefined): WireValue {
     return value instanceof Date ? value.getTime() : (value ?? null);
 }
 
-function toWireFields(spec: SyncedTableSpec, row: Row): WireFields {
+function toWireFields(spec: SyncedTableSpec, row: Row, unread = false): WireFields {
     return Object.fromEntries(
-        spec.pushed.map((name) => {
-            const value = row[name];
-            return [name, spec.dates.includes(name) ? toEpoch(value) : toWireValue(value)];
-        })
+        spec.pushed
+            .filter((name) => !unread || row[name] !== null || !spec.addedLater.includes(name))
+            .map((name) => {
+                const value = row[name];
+                return [name, spec.dates.includes(name) ? toEpoch(value) : toWireValue(value)];
+            })
     );
 }
 
@@ -336,6 +338,7 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
     }
     const deviceId = yield* getOrCreateDeviceId(db);
     const broughtAt = yield* Meta.get(db, "broughtAt").pipe(Effect.mapError(failedAt("read")));
+    const unread = (yield* Meta.get(db, "syncReread").pipe(Effect.mapError(failedAt("read"))))?.split(",") ?? [];
     let held = yield* Meta.get(db, "syncHeldByLimit").pipe(Effect.mapError(failedAt("read")));
     let pushed = 0;
 
@@ -374,7 +377,7 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
             const restoredAt = toEpoch(row.restoredAt);
             rows.push({
                 deletedAt: toEpoch(row.deletedAt),
-                fields: toWireFields(spec, row),
+                fields: toWireFields(spec, row, unread.includes(table)),
                 localId: entry.localId,
                 ...(restoredAt !== null && { restoredAt }),
                 table,

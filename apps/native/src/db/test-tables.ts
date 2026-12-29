@@ -6,7 +6,7 @@ const tables = {
         id text PRIMARY KEY NOT NULL, name text NOT NULL, currency text NOT NULL,
         initialBalance real NOT NULL DEFAULT 0, initialBalanceUsd real,
         initialBalanceDate integer NOT NULL, kind text NOT NULL DEFAULT 'asset', checkedAt integer,
-        archivedAt integer, creditLimit real, paymentDay integer, statementDay integer,
+        archivedAt integer, creditLimit real, paymentDay integer, statementDay integer, statementDueOn text,
         interestRate real, maturityDate integer, loanAutopay integer NOT NULL DEFAULT 0,
         loanFirstDue integer, loanFromAccountId text, loanLender text, loanPayment real,
         loanPrincipal real, loanTermMonths integer, icon text, emoji text, customColor text,
