@@ -19,7 +19,6 @@ const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffse
 const startsWith = (bytes: Uint8Array, signature: Uint8Array) =>
     signature.every((byte, index) => bytes[index] === byte);
 
-const UPRIGHT = 1;
 const ORIENTATION = 0x01_12;
 const SHORT = 3;
 const TIFF_ENTRY = 12;
@@ -29,7 +28,7 @@ function orientationOf(tiff: Uint8Array) {
     const view = viewOf(tiff);
     const isLittle = startsWith(tiff, ascii("II"));
     if (tiff.length < 8 || !(isLittle || startsWith(tiff, ascii("MM")))) {
-        return UPRIGHT;
+        return null;
     }
     const start = view.getUint32(4, isLittle);
     const count = start + 2 <= tiff.length ? view.getUint16(start, isLittle) : 0;
@@ -40,10 +39,10 @@ function orientationOf(tiff: Uint8Array) {
         }
         if (view.getUint16(at, isLittle) === ORIENTATION && view.getUint16(at + 2, isLittle) === SHORT) {
             const value = view.getUint16(at + 8, isLittle);
-            return value >= 1 && value <= 8 ? value : UPRIGHT;
+            return value >= 1 && value <= 8 ? value : null;
         }
     }
-    return UPRIGHT;
+    return null;
 }
 
 /** A TIFF block with one entry, so a phone photo stays upright without the rest of what the camera wrote. */
@@ -117,8 +116,10 @@ function readPng(bytes: Uint8Array): PhotoImage | null {
         hasPixels ||= name === "IDAT";
         if (PNG_KEPT.has(name)) {
             kept.push(bytes.subarray(at, end));
-        } else if (name === "eXIf" && orientationOf(data) !== UPRIGHT) {
-            kept.push(pngChunk(name, orientationOnly(orientationOf(data))));
+        }
+        const orientation = name === "eXIf" ? orientationOf(data) : null;
+        if (orientation !== null) {
+            kept.push(pngChunk(name, orientationOnly(orientation)));
         }
         if (name === "IEND") {
             return hasPixels ? { ...size, bytes: concatBytes(kept), extension: "png", type: "image/png" } : null;
@@ -153,7 +154,7 @@ function appSegment(marker: number, payload: Uint8Array) {
     }
     if (marker === APP1 && startsWith(payload, EXIF)) {
         const orientation = orientationOf(payload.subarray(EXIF.length));
-        return orientation === UPRIGHT ? null : segment(marker, concatBytes([EXIF, orientationOnly(orientation)]));
+        return orientation === null ? null : segment(marker, concatBytes([EXIF, orientationOnly(orientation)]));
     }
     if (marker === APP2 && startsWith(payload, ascii("ICC_PROFILE\0"))) {
         return segment(marker, payload);
