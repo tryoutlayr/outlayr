@@ -577,6 +577,8 @@ const advanceJob = Effect.fn("AccountDeletion.advanceJob")(function* advanceJob(
         yield* writer.table(accountDeletionJobsTable).patch(job._id, { phase: "authDeleting" });
         return publicStatus({ ...job, phase: "authDeleting" });
     }
+    // Everything below removes the user, so a new phase has to be handled above.
+    job.phase satisfies "authDeleting";
     if (!(yield* revokeAccess(userId))) {
         return publicStatus(job);
     }
@@ -697,6 +699,7 @@ const claimBilling = FunctionImpl.make(
                 return yield* new DeletionRefused({ reason: "purgeRequired" });
             }
             if (job.phase !== "purged") {
+                job.phase satisfies "authDeleting" | "billingErased" | "complete";
                 return { kind: "done" as const, status: publicStatus(job) };
             }
             const { userId } = job;

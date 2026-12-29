@@ -38,31 +38,37 @@ export function eraseInstant(row: PushRow): number | null {
     }
 }
 
-// Phones keep `restoredAt` on these rows, so every later version has to match the one that brought the row back.
-const KEEPS_ERA = new Set<SyncedTable>([
-    "budgetPlans",
-    "installmentAllocations",
-    "installmentPlans",
-    "installments",
-    "outsideMoves",
-    "outsidePayments",
-    "transactions",
-    "transfers",
-]);
-
-// Phones have no `restoredAt` here. Serving it past the first read would overwrite an edit still waiting to be sent.
-const FORGETS_ERA = new Set<SyncedTable>([
-    "accounts",
-    "budgets",
-    "mainBudget",
-    "transactionAttachments",
-    "transactionPhotos",
-    "transactionSplits",
-]);
+/**
+ * How a member's refused erase hands each table back. "keeps": phones store `restoredAt`, so every later version has to
+ * match the one that brought the row back. "forgets": phones have no `restoredAt`, and serving it past the first read
+ * would overwrite an edit still waiting to be sent. Null: never handed back.
+ */
+const ERA_ON_PHONES: Record<SyncedTable, "forgets" | "keeps" | null> = {
+    accounts: "forgets",
+    appMeta: null,
+    budgetPlans: "keeps",
+    budgets: "forgets",
+    categories: null,
+    installmentAllocations: "keeps",
+    installmentPlans: "keeps",
+    installments: "keeps",
+    mainBudget: "forgets",
+    outsideMoves: "keeps",
+    outsidePayments: "keeps",
+    profiles: null,
+    savingsGoals: null,
+    tags: null,
+    transactionAttachments: "forgets",
+    transactionPhotos: "forgets",
+    transactionSplits: "forgets",
+    transactionTags: null,
+    transactions: "keeps",
+    transfers: "keeps",
+};
 
 /** The rest of an erase shows no zero date, so the shared instant is what ties it to the rows that do. */
 export const isErasedAt = (row: PushRow, at: number) =>
-    (KEEPS_ERA.has(row.table) || FORGETS_ERA.has(row.table)) && (row.deletedAt === at || row.updatedAt === at);
+    ERA_ON_PHONES[row.table] !== null && (row.deletedAt === at || row.updatedAt === at);
 
 const BUDGET_TABLES = new Set<SyncedTable>(["budgetPlans", "budgets", "mainBudget"]);
 
@@ -79,9 +85,8 @@ export function servedToMember(
     refused: RefusedErase,
     cursor: number
 ) {
-    const lifted =
-        created <= refused.created &&
-        (KEEPS_ERA.has(row.table) || (FORGETS_ERA.has(row.table) && cursor < refused.seq));
+    const era = ERA_ON_PHONES[row.table];
+    const lifted = created <= refused.created && (era === "keeps" || (era === "forgets" && cursor < refused.seq));
     const floor = (refused.eras.at(-1) ?? 0) + (row.restoredAt === null ? 0 : 1);
     return lifted ? { ...row, restoredAt: Math.max(row.restoredAt ?? 0, floor) } : row;
 }
