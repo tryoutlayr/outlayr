@@ -393,7 +393,8 @@ export const updateTransfer = FunctionImpl.make(
                     return yield* transferView(row, context);
                 }
                 yield* writer.table(transfersTable).patch(row._id, change);
-                yield* counter.advanceTo(counter.nextSeq + 1);
+                // No instants: a note moves no balance.
+                yield* counter.advanceTo(counter.nextSeq + 1, []);
                 return yield* transferView({ ...row, ...change }, context);
             }
             const { allocations, fees } = yield* linksFor(row);

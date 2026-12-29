@@ -309,6 +309,27 @@ describe("reconciling existing transfers", () => {
         expect((await stored()).transactions).toMatchObject([{ deletedAt: expect.any(Number), localId: fee?.localId }]);
     });
 
+    it("charges two fees left on one side once, at the total the caller names", async () => {
+        const date = at("2026-11-10");
+        const { call, stored } = await connected([
+            transfer("move", 100, { date }),
+            entry("first", { accountId: "bank", amount: 2, date, transferId: "move" }),
+            entry("second", { accountId: "bank", amount: 3, date, transferId: "move" }),
+        ]);
+        const [row] = (await stored()).transfers;
+        const args = { expectedVersion: row?.seq, transferId: "move" };
+        const timestamp = "2026-11-12T13:00:00Z";
+        await expect(call("update_transfer", { ...args, patch: { timestamp } })).resolves.toMatchObject({
+            error: expect.any(String),
+        });
+        await expect(call("update_transfer", { ...args, patch: { sourceFee: 5, timestamp } })).resolves.toMatchObject({
+            fees: [{ accountId: "bank", amount: 5 }],
+        });
+        await expect(call("account_balances")).resolves.toMatchObject({
+            accounts: expect.arrayContaining([expect.objectContaining({ balance: -105, id: "bank" })]),
+        });
+    });
+
     it("keeps a short arrival independent and leaves the split date to the parent expense", async () => {
         const { call, stored } = await connected([
             transfer("share", 100, { splitForId: "dinner", toAmount: 98.5, toAmountUsd: 98.5 }),
