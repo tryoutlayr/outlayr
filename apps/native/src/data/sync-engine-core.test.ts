@@ -83,7 +83,13 @@ function makeServer() {
                 skipped += 1;
                 continue;
             }
-            rows.set(key, { ...row, deviceId, restoredAt: row.restoredAt ?? null, seq: nextSeq });
+            rows.set(key, {
+                ...row,
+                deviceId,
+                fields: { ...existing?.fields, ...row.fields },
+                restoredAt: row.restoredAt ?? null,
+                seq: nextSeq,
+            });
             nextSeq += 1;
             accepted += 1;
         }
@@ -2724,6 +2730,36 @@ describe("two devices against one account", () => {
         await db.update(accounts).set({ updatedAt: AT(7000) });
         await Effect.runPromise(drainOutbox(db, server.pushFn));
         expect(server.rows.get("accounts visa")?.fields).toHaveProperty("statementDue", null);
+    });
+
+    it("learns the account's moved due date when a card is edited while the updated phone reads it", async () => {
+        const db = makeDb();
+        const server = makeServer();
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await db.insert(accounts).values({
+            currency: "USD",
+            dateCreated: AT(1000),
+            id: "visa",
+            initialBalanceDate: AT(1000),
+            name: "Visa",
+            updatedAt: AT(6000),
+        });
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        const stored = server.rows.get("accounts visa");
+        if (stored === undefined) {
+            throw new Error("expected the card on the server");
+        }
+        stored.fields = { ...stored.fields, statementDue: "2026-12-25/2027-01-28" };
+        await Effect.runPromise(Meta.set(db, "syncReread", "accounts"));
+
+        await db.update(accounts).set({ name: "Visa Gold", updatedAt: AT(7000) });
+        await Effect.runPromise(pullAndApply(db, server.pullFn));
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        await Effect.runPromise(pullAndApply(db, server.pullFn));
+
+        const [card] = await db.select().from(accounts).where(eq(accounts.id, "visa"));
+        expect(card).toMatchObject({ name: "Visa Gold", statementDue: "2026-12-25/2027-01-28" });
+        await expect(Effect.runPromise(Meta.get(db, "syncReread"))).resolves.toBeNull();
     });
 
     it("does not pull while the gate is shut", async () => {

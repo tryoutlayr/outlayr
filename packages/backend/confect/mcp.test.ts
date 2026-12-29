@@ -1322,7 +1322,7 @@ describe("the MCP server", () => {
                 });
             const dueDate = async () => (await t.query(internal.mcpLedger.cardStatement, { accountId, user })).dueDate;
 
-            const moved = await move(card.version, "2027-01-28");
+            const moved = await move(card.version, "2027-01-28 ");
             expect(moved).toMatchObject({ paymentDay: 23, statementDay: 25 });
             await expect(dueDate()).resolves.toBe("2027-01-28");
             await expect(move(moved.version, "2026-12-25")).rejects.toThrow("after 2026-12-25");

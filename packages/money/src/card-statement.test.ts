@@ -133,6 +133,26 @@ describe("card statement", () => {
         expect(on("2026-11-17", "2026-11-16")).toMatchObject({ due: 50, overdue: true });
     });
 
+    it("holds an unpaid statement past the next close, and moves on once it is paid", () => {
+        const held = { ...card, statementDue: "2026-10-25/2026-11-28" };
+        const bought = { day: "2026-11-10", value: -400 };
+        expect(cardStatement(held, { flows: [bought], start: -200 }, "2026-11-27", [])).toMatchObject({
+            cycle: { closedOn: "2026-10-25", dueOn: "2026-11-28" },
+            due: 200,
+        });
+        const paid = { day: "2026-11-26", value: 200 };
+        expect(cardStatement(held, { flows: [bought, paid], start: -200 }, "2026-11-27", [])).toMatchObject({
+            cycle: { closedOn: "2026-11-25", dueOn: "2026-12-20" },
+            due: 400,
+        });
+    });
+
+    it("never lets a moved day hide the next statement past its own payment day", () => {
+        const latest = (today: string) => statementCycle(30, 31, today).latestDueOn;
+        expect(latest("2027-03-15")).toBe("2027-03-31");
+        expect(latest("2027-03-31")).toBe("2027-05-30");
+    });
+
     it("shows no amount when the card is newer than the close", () => {
         expect(
             cardStatement({ ...card, openedDay: "2026-11-01" }, { flows: [], start: -200 }, "2026-11-08", [])?.due

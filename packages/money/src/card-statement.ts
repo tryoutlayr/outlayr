@@ -27,14 +27,20 @@ const dayBefore = (day: string) => wallDay(new Date(wallNoon(day) - DAY_MS));
 /** The year and the 0-based month of a "YYYY-MM-DD" day. */
 export const yearMonth = (day: string) => [Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1] as const;
 
+function scheduledDue(statementDay: number, paymentDay: number, year: number, month: number) {
+    const sameMonth = onDay(year, month, paymentDay);
+    return sameMonth > onDay(year, month, statementDay) ? sameMonth : onDay(year, month + 1, paymentDay);
+}
+
 function cycleClosing(statementDay: number, paymentDay: number, year: number, month: number): StatementCycle {
     const closedOn = onDay(year, month, statementDay);
-    const dueMonth = onDay(year, month, paymentDay) > closedOn ? month : month + 1;
-    const scheduledDueOn = onDay(year, dueMonth, paymentDay);
+    const scheduledDueOn = scheduledDue(statementDay, paymentDay, year, month);
+    // A short month can put two statements on one payment day, so the day before the next one can be too early.
+    const beforeNext = dayBefore(scheduledDue(statementDay, paymentDay, year, month + 1));
     return {
         closedOn,
         dueOn: scheduledDueOn,
-        latestDueOn: dayBefore(onDay(year, dueMonth + 1, paymentDay)),
+        latestDueOn: beforeNext > scheduledDueOn ? beforeNext : scheduledDueOn,
         nextCloseOn: onDay(year, month + 1, statementDay),
         scheduledDueOn,
     };
@@ -132,6 +138,14 @@ export function cardStatement(
         row.openedDay > cycle.closedOn
             ? null
             : roundMoney(Math.max(0, -atClose - billedLater(plans, cycle) - inSince), decimals) || 0;
+    // A statement held past the next close has nothing left to wait for once it is paid.
+    const next =
+        due === 0 && row.statementDue !== null
+            ? cardStatement({ ...row, statementDue: null }, { flows, start }, today, plans)
+            : null;
+    if (next !== null && next.cycle.closedOn > cycle.closedOn) {
+        return next;
+    }
     return {
         cycle,
         due,

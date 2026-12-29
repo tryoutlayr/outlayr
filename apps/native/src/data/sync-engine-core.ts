@@ -1620,7 +1620,17 @@ export const pullAndApply = Effect.fn("SyncCore.pullAndApply")(function* pullAnd
         tables.length === 0
             ? { ...nothingApplied(), caughtUp: true }
             : yield* walkLog(db, pull, 0, now, { markersOnly: new Set(markersOnly), repair: restores, tables });
+    const unsent = yield* query("read", () =>
+        db.selectDistinct({ table: outbox.tableName }).from(outbox).where(inArray(outbox.tableName, whole))
+    );
+    // A row edited during the walk kept its own version, so what the server holds in a later column is still unread.
+    const unread = whole.filter(
+        (table) => SYNCED_SPECS[table].addedLater.length > 0 && unsent.some((entry) => entry.table === table)
+    );
     yield* Meta.remove(db, ["syncReread", "syncRestoresReread"]).pipe(Effect.mapError(failedAt("write")));
+    if (unread.length > 0) {
+        yield* Meta.set(db, "syncReread", unread.join(",")).pipe(Effect.mapError(failedAt("write")));
+    }
     const pulled = { applied: main.applied + extra.applied, tables: [...new Set([...main.tables, ...extra.tables])] };
     return { ...(yield* settleLoans(db, pulled, now)), caughtUp: main.caughtUp && extra.caughtUp };
 });

@@ -45,5 +45,11 @@ export function cardStatement(
         { accountId: account.id, currency: account.currency, cycle },
         zone
     );
-    return { cycle, due: statementBalance(account, cells, rates, cycle.closedOn, later, zone) };
+    const due = statementBalance(account, cells, rates, cycle.closedOn, later, zone);
+    // A statement held past the next close has nothing left to wait for once it is paid.
+    const next =
+        due === 0 && statementDue !== null
+            ? cardStatement({ ...account, statementDue: null }, cells, rates, plans, nowMs, zone)
+            : null;
+    return next !== null && next.cycle.closedOn > cycle.closedOn ? next : { cycle, due };
 }

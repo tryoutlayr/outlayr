@@ -159,6 +159,9 @@ const resolveStatementDue = Effect.fn("McpAccounts.resolveStatementDue")(functio
     if (dueDate === null) {
         return null;
     }
+    if (toAccountKind(row.kind) !== "liability" || row.loanTermMonths != null) {
+        return yield* managementError("Only a card can have a statementDueDate.");
+    }
     if (statementDay === null || paymentDay === null) {
         return yield* managementError("Set the card's statementDay and paymentDay before statementDueDate.");
     }
@@ -169,13 +172,14 @@ const resolveStatementDue = Effect.fn("McpAccounts.resolveStatementDue")(functio
         isoDay(now, offsetAt(now)),
         row.statementDue ?? null
     );
-    yield* dayInstant(dueDate, offsetAt);
-    if (dueDate <= closedOn || dueDate > latestDueOn) {
+    const dueOn = dueDate.trim();
+    yield* dayInstant(dueOn, offsetAt);
+    if (dueOn <= closedOn || dueOn > latestDueOn) {
         return yield* managementError(
             `Use a statementDueDate (YYYY-MM-DD) after ${closedOn}, when the last statement closed, and no later than ${latestDueOn}.`
         );
     }
-    return dueDate === scheduledDueOn ? null : movedDue(closedOn, dueDate);
+    return dueOn === scheduledDueOn ? null : movedDue(closedOn, dueOn);
 });
 
 function sameSettings(
