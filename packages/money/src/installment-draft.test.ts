@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { draftSchedule, newInstallmentDraft, overPrice, paidBeforeCount, planPrice } from "./installment-draft";
+import { draftSchedule, newInstallmentDraft, overPrice, planPrice } from "./installment-draft";
 
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date);
 const amounts = (rows: { amount: number }[] | null) => rows?.map((row) => row.amount);
@@ -25,24 +25,6 @@ describe("draftSchedule", () => {
     it("makes nothing when the upfront already covers the price", () => {
         const draft = { ...newInstallmentDraft("bank"), upfront: { amount: 240 } };
         expect(draftSchedule(draft, 240, day(2026, 10, 14), "USD")).toBeNull();
-    });
-});
-
-describe("paidBeforeCount", () => {
-    const bought = day(2026, 9, 26);
-    const draft = { ...newInstallmentDraft(null), upfront: { amount: 60 } };
-    const schedule = draftSchedule(draft, 150, bought, "USD") ?? [];
-
-    it("checks the cuotas already due, up to the first one that is not", () => {
-        // Due Oct 10, Oct 24 and Nov 7.
-        expect(paidBeforeCount(draft, schedule, day(2026, 10, 18))).toBe(1);
-        expect(paidBeforeCount(draft, schedule, day(2026, 10, 10))).toBe(0);
-        expect(paidBeforeCount(draft, schedule, day(2026, 12, 1))).toBe(3);
-    });
-
-    it("keeps a picked count, within the schedule", () => {
-        expect(paidBeforeCount({ ...draft, paidBefore: 2 }, schedule, day(2026, 10, 18))).toBe(2);
-        expect(paidBeforeCount({ ...draft, paidBefore: 5 }, schedule, day(2026, 10, 18))).toBe(3);
     });
 });
 

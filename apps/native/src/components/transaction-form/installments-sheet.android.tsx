@@ -100,7 +100,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                     accessibilityValue={money(upfront)}
                                     dropdown={false}
                                     ground={sheetSurface}
-                                    label={t("installments.paidNow")}
+                                    label={form.upfrontLabel}
                                     onPress={() => openPad("upfront", upfront)}
                                     value={fieldValue(money(upfront))}
                                 />

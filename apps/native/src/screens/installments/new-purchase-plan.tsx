@@ -4,11 +4,13 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { draftSchedule, upfrontOf } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { CategoryPickerSheet } from "@/components/category-picker-sheet";
+import { OriDateSheet } from "@/components/ori/ori-date-sheet";
 import { TagPickerSheet } from "@/components/tag-picker-sheet";
 import { ROUNDED, Text, TextInput } from "@/components/text";
 import { createTagEntry } from "@/components/transaction-form/entry-flows";
@@ -19,8 +21,9 @@ import type { Account } from "@/data/accounts-core";
 import type { Category } from "@/data/categories-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useTags } from "@/data/tags";
+import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
-import { formatChargeDate } from "@/domain/dates";
+import { formatChargeDate, formatTargetDate } from "@/domain/dates";
 import type { InstallmentSeed } from "@/domain/installment-scan";
 import { formatAmount } from "@/domain/money";
 import { normalizeTagName } from "@/domain/tags";
@@ -44,6 +47,8 @@ interface NewPurchasePlanProps {
     onContentHeight: (height: number) => void;
     onDraft: (draft: InstallmentDraft) => void;
     onName: (name: string) => void;
+    /** Left out for a saved purchase, whose own entry holds its date. */
+    onPurchaseDay?: (day: Date) => void;
     onSave: () => void;
     onTags: (tags: TagPicks) => void;
     problem: string | null;
@@ -98,6 +103,7 @@ export function NewPurchasePlan({
     onContentHeight,
     onDraft,
     onName,
+    onPurchaseDay,
     onSave,
     onTags,
     problem,
@@ -111,6 +117,7 @@ export function NewPurchasePlan({
     const sheetRef = useRef<BottomSheetModal>(null);
     const categoryRef = useRef<BottomSheetModal>(null);
     const tagsRef = useRef<BottomSheetModal>(null);
+    const nowMs = useNow();
     const allTags = useTags(db);
     const tagNames = [
         ...allTags.filter((tag) => tags.tagIds.includes(tag.id)).map((tag) => tag.name),
@@ -122,6 +129,9 @@ export function NewPurchasePlan({
     const zone = useLedgerZone(useDatabase());
     const schedule = editing ? editing.schedule : draftSchedule(draft, amount, purchaseDay, currency, zone);
     const upfront = editing ? 0 : upfrontOf(draft, amount, currency);
+    const { startOfLocalDay } = zonedCalendar(zone);
+    const boughtToday = startOfLocalDay(purchaseDay.getTime()) === startOfLocalDay(nowMs);
+    const paid = editing?.paid ?? draft.paidBefore;
     const installments = schedule?.filter((row) => row.sequence > (editing?.paid ?? 0)) ?? [];
     const [first] = installments;
     const each = draft.each ?? first?.amount ?? 0;
@@ -134,7 +144,7 @@ export function NewPurchasePlan({
         every: t(`installments.every.${draft.every}`),
         mixed: !sameEach,
         t,
-        today: upfront > 0 ? money(upfront) : null,
+        today: upfront > 0 && boughtToday ? money(upfront) : null,
     });
     const present = () => sheetRef.current?.present();
     const submit = () => {
@@ -180,13 +190,17 @@ export function NewPurchasePlan({
                         key={row.sequence}
                         money={money}
                         onPress={present}
-                        paid={editing !== undefined && row.sequence <= editing.paid}
+                        paid={row.sequence <= paid && (editing !== undefined || row.sequence > 0)}
+                        paidToday={editing === undefined && boughtToday && row.sequence === 0}
                         purchaseDay={purchaseDay}
                         row={row}
                     />
                 ))}
 
                 <View className="pt-6">
+                    {onPurchaseDay ? (
+                        <PurchaseDayRow nowMs={nowMs} onChange={onPurchaseDay} value={purchaseDay} zone={zone} />
+                    ) : null}
                     <View className="border-border border-b py-3">
                         <Text className="text-footnote text-muted">{t("installments.new.name")}</Text>
                         <TextInput
@@ -288,6 +302,39 @@ export function NewPurchasePlan({
     );
 }
 
+function PurchaseDayRow({
+    nowMs,
+    onChange,
+    value,
+    zone,
+}: {
+    nowMs: number;
+    onChange: (day: Date) => void;
+    value: Date;
+    zone: LedgerZone;
+}) {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const [picking, setPicking] = useState(false);
+    return (
+        <>
+            <FieldRow
+                label={t("installments.new.purchaseDate")}
+                onPress={() => setPicking(true)}
+                value={formatTargetDate(value, language, zone)}
+            />
+            <OriDateSheet
+                onChange={onChange}
+                onClose={() => setPicking(false)}
+                open={picking}
+                range={{ end: new Date(nowMs) }}
+                value={value}
+                zone={zone}
+            />
+        </>
+    );
+}
+
 function PlanRow({
     zone,
     editing,
@@ -295,6 +342,7 @@ function PlanRow({
     money,
     onPress,
     paid,
+    paidToday,
     purchaseDay,
     row,
 }: {
@@ -303,6 +351,7 @@ function PlanRow({
     money: (value: number) => string;
     onPress: () => void;
     paid: boolean;
+    paidToday: boolean;
     purchaseDay: Date;
     zone: LedgerZone;
     row: ScheduledInstallment;
@@ -310,10 +359,9 @@ function PlanRow({
     const t = useTranslation();
     const { language } = useLanguage();
     const date = formatChargeDate(row.dueDate, purchaseDay, language, zone);
-    const paidToday = row.sequence === 0 && !editing;
     let title = t("installments.new.payment", { n: row.sequence });
     if (row.sequence === 0) {
-        title = t(editing ? "installments.upfront" : "installments.new.paidToday");
+        title = t(paidToday ? "installments.new.paidToday" : "installments.upfront");
     }
     const source =
         from === null ? t("installments.notFromAccount") : t("installments.new.fromAccount", { account: from.name });
@@ -326,7 +374,7 @@ function PlanRow({
             <View className="flex-1 gap-0.5">
                 <Text className="text-body text-foreground">{title}</Text>
                 <Text className="text-muted text-subtitle leading-snug">
-                    {[date, paidToday ? source : null, paid ? t("installments.paid") : null]
+                    {[date, row.sequence === 0 && !editing ? source : null, paid ? t("installments.paid") : null]
                         .filter(Boolean)
                         .join(" · ")}
                 </Text>

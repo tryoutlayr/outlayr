@@ -17,13 +17,14 @@ export interface OriDateSheetProps {
     onChange: (next: Date) => void;
     onClose: () => void;
     open: boolean;
+    range?: { end?: Date; start?: Date };
     value: Date;
     zone: LedgerZone;
 }
 
 const WHEEL_HEIGHT = 216;
 
-export function OriDateSheet({ onChange, onClose, open, value, zone }: OriDateSheetProps) {
+export function OriDateSheet({ onChange, onClose, open, range, value, zone }: OriDateSheetProps) {
     const t = useTranslation();
     const colors = useColors();
     const sheetInsets = useSheetInsets();
@@ -54,6 +55,7 @@ export function OriDateSheet({ onChange, onClose, open, value, zone }: OriDateSh
                             displayedComponents={["date"]}
                             modifiers={[datePickerStyle("wheel"), labelsHidden(), locale]}
                             onDateChange={onChange}
+                            range={range}
                             selection={value}
                             zone={zone}
                         />
