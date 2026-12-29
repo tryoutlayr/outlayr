@@ -254,6 +254,13 @@ export type MainBudgetDoc = Document.Document<typeof schemaDefinition, "mainBudg
  */
 export type McpCreateRequestsDoc = Document.Document<typeof schemaDefinition, "mcpCreateRequests">;
 /**
+ * Decoded document from `mcpPhotoLinks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type McpPhotoLinksDoc = Document.Document<typeof schemaDefinition, "mcpPhotoLinks">;
+/**
  * Decoded document from `merchantKnowledge`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -598,6 +605,7 @@ export interface Docs {
   mailState: MailStateDoc;
   mainBudget: MainBudgetDoc;
   mcpCreateRequests: McpCreateRequestsDoc;
+  mcpPhotoLinks: McpPhotoLinksDoc;
   merchantKnowledge: MerchantKnowledgeDoc;
   merchantRules: MerchantRulesDoc;
   openStats: OpenStatsDoc;

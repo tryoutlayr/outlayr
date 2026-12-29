@@ -79,10 +79,11 @@ export const requireConfirmedPhoto = Effect.fn("McpManagement.requireConfirmedPh
             .index("by_key", (q) => q.eq("key", imageKey))
             .first(),
     ]);
-    const isConfirmed = Option.exists(photo, (row) => row.bytes > 0) || Option.isSome(legacy);
+    const isConfirmed =
+        Option.exists(photo, (row) => row.bytes > 0 && row.goneBy === undefined) || Option.isSome(legacy);
     // An erased photo keeps its size until the store lets go of it.
     if (!isConfirmed || (yield* withoutErased(userId, [imageKey])).length === 0) {
-        return yield* managementError("Upload and confirm the photo in Outlayr before using it.");
+        return yield* managementError("That photo is not in Outlayr. Upload it before using it.");
     }
 });
 

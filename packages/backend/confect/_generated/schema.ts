@@ -36,6 +36,7 @@ import ledgerWindowsTable from "./tables/ledgerWindows";
 import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
+import mcpPhotoLinksTable from "./tables/mcpPhotoLinks";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
@@ -128,6 +129,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly mailState: typeof mailStateTable;
   readonly mainBudget: typeof mainBudgetTable;
   readonly mcpCreateRequests: typeof mcpCreateRequestsTable;
+  readonly mcpPhotoLinks: typeof mcpPhotoLinksTable;
   readonly merchantKnowledge: typeof merchantKnowledgeTable;
   readonly merchantRules: typeof merchantRulesTable;
   readonly openStats: typeof openStatsTable;
@@ -208,6 +210,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   mailState: mailStateTable,
   mainBudget: mainBudgetTable,
   mcpCreateRequests: mcpCreateRequestsTable,
+  mcpPhotoLinks: mcpPhotoLinksTable,
   merchantKnowledge: merchantKnowledgeTable,
   merchantRules: merchantRulesTable,
   openStats: openStatsTable,

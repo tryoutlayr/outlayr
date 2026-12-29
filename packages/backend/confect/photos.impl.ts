@@ -89,7 +89,7 @@ const legacyUrls = Effect.fn("Photos.legacyUrls")(function* legacyUrls(keys: rea
 
 // Refused before a url is minted: once a client holds a signed upload url the bytes are the store's problem. A caller
 // that reports its size also counts this upload; an older one only bounds what is already stored.
-const checkPhotoQuota = Effect.fn("Photos.checkPhotoQuota")(function* checkPhotoQuota(
+export const checkPhotoQuota = Effect.fn("Photos.checkPhotoQuota")(function* checkPhotoQuota(
     userId: string,
     limit: number,
     bytes?: number
@@ -105,7 +105,7 @@ const checkPhotoQuota = Effect.fn("Photos.checkPhotoQuota")(function* checkPhoto
     }
 });
 
-const photoSizeOf = Effect.fn("Photos.photoSizeOf")(function* photoSizeOf(key: string) {
+export const photoSizeOf = Effect.fn("Photos.photoSizeOf")(function* photoSizeOf(key: string) {
     const reader = yield* DatabaseReader;
     return yield* reader
         .table(photoSizesTable)
@@ -114,13 +114,14 @@ const photoSizeOf = Effect.fn("Photos.photoSizeOf")(function* photoSizeOf(key: s
 });
 
 // An unconfirmed object has no size for the quota to count, so without this cap an account could mint urls forever.
-const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* reserveUploadKey(userId: string, key: string) {
+export const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* reserveUploadKey(
+    userId: string,
+    key: string
+) {
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
     const existing = yield* photoSizeOf(key);
-    if (existing) {
-        // An erase let go of the photo that had this name, and this one is new.
-        yield* writer.table(photoSizesTable).patch(existing._id, { goneBy: undefined });
+    if (existing && existing.goneBy === undefined) {
         return;
     }
     const unweighed = yield* reader
@@ -129,6 +130,10 @@ const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* reserveU
         .take(UNCONFIRMED_UPLOAD_LIMIT);
     if (unweighed.length >= UNCONFIRMED_UPLOAD_LIMIT) {
         return yield* new PhotoUploadsUnconfirmed({ limit: UNCONFIRMED_UPLOAD_LIMIT });
+    }
+    if (existing) {
+        // An erase let go of the photo that had this name. This one is new, and unconfirmed until its bytes arrive.
+        yield* writer.table(photoSizesTable).delete(existing._id);
     }
     yield* writer.table(photoSizesTable).insert({ bytes: 0, key, userId });
 });

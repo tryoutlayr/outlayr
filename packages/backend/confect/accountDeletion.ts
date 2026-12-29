@@ -30,6 +30,7 @@ const USAGE_BY_USER = [
     "billing",
     "enrichmentQueue",
     "featureRequestsPerUser",
+    "mcpPhotoUploads",
     "profileInviteClaim",
     "referralRedeem",
 ] as const;

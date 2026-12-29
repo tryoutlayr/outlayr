@@ -62,30 +62,36 @@ const REFUSED = {
 
 // Content-Length is optional on a chunked request, so the cap holds while reading.
 export async function readCapped(request: Request): Promise<string | null> {
+    const bytes = await readCappedBytes(request, MAX_BODY_LENGTH);
+    return bytes === null ? null : new TextDecoder().decode(bytes);
+}
+
+export async function readCappedBytes(request: Request, max: number): Promise<Uint8Array | null> {
     if (request.body === null) {
-        return "";
+        return new Uint8Array();
     }
     const chunks: Uint8Array[] = [];
-    const size = await readChunks(request.body.getReader(), chunks, 0);
-    return size === null ? null : new TextDecoder().decode(concatBytes(chunks, size));
+    const size = await readChunks(request.body.getReader(), chunks, 0, max);
+    return size === null ? null : concatBytes(chunks, size);
 }
 
 async function readChunks(
     reader: ReadableStreamDefaultReader<Uint8Array>,
     chunks: Uint8Array[],
-    size: number
+    size: number,
+    max: number
 ): Promise<number | null> {
     const { done, value } = await reader.read();
     if (done) {
         return size;
     }
     const next = size + value.byteLength;
-    if (next > MAX_BODY_LENGTH) {
+    if (next > max) {
         await reader.cancel();
         return null;
     }
     chunks.push(value);
-    return await readChunks(reader, chunks, next);
+    return await readChunks(reader, chunks, next, max);
 }
 
 function concatBytes(chunks: readonly Uint8Array[], size: number): Uint8Array {

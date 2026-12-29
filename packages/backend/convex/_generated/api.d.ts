@@ -43,6 +43,7 @@ import type * as mcp from "../mcp.js";
 import type * as mcpEntries from "../mcpEntries.js";
 import type * as mcpLedger from "../mcpLedger.js";
 import type * as mcpManagement from "../mcpManagement.js";
+import type * as mcpPhotos from "../mcpPhotos.js";
 import type * as merchantKnowledge from "../merchantKnowledge.js";
 import type * as notificationRead from "../notificationRead.js";
 import type * as notion from "../notion.js";
@@ -106,6 +107,7 @@ declare const fullApi: ApiFromModules<{
   mcpEntries: typeof mcpEntries;
   mcpLedger: typeof mcpLedger;
   mcpManagement: typeof mcpManagement;
+  mcpPhotos: typeof mcpPhotos;
   merchantKnowledge: typeof merchantKnowledge;
   notificationRead: typeof notificationRead;
   notion: typeof notion;

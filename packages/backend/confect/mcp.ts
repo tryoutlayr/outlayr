@@ -82,6 +82,7 @@ import {
     UpdateMerchantArtworkInput,
     UpdatedMerchantArtwork,
 } from "./mcpManagement";
+import { photoTools } from "./mcpPhotos";
 
 const TIMESTAMP_HELP =
     "For an exact time, pass `timestamp` in ISO 8601 with Z or an offset, for example 2026-10-08T12:35:00-04:00 (up to milliseconds). Results use UTC. If supplied, `date` must match the timestamp's ledger day.";
@@ -94,7 +95,7 @@ const SERVER = { name: "com.tryoutlayr/ledger", version: "0.1.0" };
 const Whoami = Schema.Struct({ email: Schema.String });
 
 const ACCOUNT_OPTIONS =
-    "Set artwork with an optional color (#RRGGBB) and at most one icon, emoji, website domain for a logo, or imageKey for a confirmed photo or a logo already in the ledger. Only cards (liabilities other than loans) take a positive creditLimit in the account currency and a billing cycle of statementDay and paymentDay (1–31).";
+    "Set artwork with an optional color (#RRGGBB) and at most one icon, emoji, website domain for a logo, or imageKey from upload_photo, create_photo_upload_link or a logo already in the ledger. Only cards (liabilities other than loans) take a positive creditLimit in the account currency and a billing cycle of statementDay and paymentDay (1–31).";
 
 async function checkLogo(website: string | undefined) {
     const domain = website === undefined ? null : normalizeDomain(website);
@@ -130,7 +131,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add or edit transfers, link payments to installments, and create, edit or archive accounts, including card settings",
+        [EDIT]: "Change or delete your entries, add or edit transfers, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings",
     },
     title: "Outlayr ledger",
     warnings: false,
@@ -338,19 +339,20 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     annotations: { idempotentHint: true, openWorldHint: false },
                     args: SchemaToValidator.compileSchema(Schema.Struct(SetMerchantRuleInput)).fields,
                     description:
-                        "Set a rule that renames a matching statement description and suggests a category on future log_entry calls. Supply the categoryId from list_categories. Optional currency narrows the match. Optional icon and imageKey set artwork for future entries. imageKey must identify a confirmed photo in your Outlayr account. Omit artwork to keep it or pass null to clear it. Repeating the descriptor and currency updates that rule. Existing entries keep their saved fields; update_merchant_artwork changes their image.",
+                        "Set a rule that renames a matching statement description and suggests a category on future log_entry calls. Supply the categoryId from list_categories. Optional currency narrows the match. Optional icon and imageKey set artwork for future entries. imageKey comes from upload_photo or create_photo_upload_link. Omit artwork to keep it or pass null to clear it. Repeating the descriptor and currency updates that rule. Existing entries keep their saved fields; update_merchant_artwork changes their image.",
                     handler: (ctx, args, user) =>
                         ctx.runMutation(internal.mcpManagement.setMerchantRule, { ...args, user }),
                     returns: SchemaToValidator.compileSchema(MerchantRule),
                     scope: MANAGE,
                 }),
+                ...photoTools(EDIT, () => mcp.siteUrl),
                 update_merchant_artwork: tool({
                     annotations: { idempotentHint: true, openWorldHint: false },
                     args: SchemaToValidator.compileSchema(Schema.Struct(UpdateMerchantArtworkInput)).fields,
                     description: [
                         "Changes the image on every existing entry of one merchant, past and upcoming. Notes, categories and merchant rules stay as they are. New entries do not pick the image up on their own, except the next charges of a repeating entry; use set_merchant_rule for those.",
                         "`descriptor` is the merchant as it appears on the entries; case, accents, spacing and punctuation are ignored. When search_merchants lists several `descriptors` for a merchant, call this once for each that differs beyond those.",
-                        "Provide one of `website`, the merchant's domain such as starbucks.com, to use its logo, or `imageKey`, one search_merchants shows for any merchant or a confirmed photo in your Outlayr account.",
+                        "Provide one of `website`, the merchant's domain such as starbucks.com, to use its logo, or `imageKey`, one search_merchants shows for any merchant, or one from upload_photo or create_photo_upload_link.",
                         "Optional `currency` narrows the match to entries in that currency.",
                         "Transfers and card fees are left out. Returns how many entries `changed`, and how many matching entries `kept` an icon, emoji or color someone chose.",
                     ].join(" "),

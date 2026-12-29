@@ -934,7 +934,7 @@ describe("the MCP server", () => {
             await expect(attempt(call, { imageKey })).resolves.toContain("photo uploaded to your Outlayr account");
         }
         await expect(attempt(call, { imageKey: `transaction-photos/${owner.userId}/cat.jpg` })).resolves.toContain(
-            "Upload and confirm"
+            "not in Outlayr"
         );
         const probes = missing.mock.calls.length;
         await expect(attempt(manager, { website })).resolves.not.toContain("changed");
