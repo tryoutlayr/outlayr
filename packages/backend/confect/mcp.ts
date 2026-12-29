@@ -47,6 +47,7 @@ import {
 import type { MerchantArtworkPage } from "./mcpManagement";
 import {
     Account,
+    AccountCheck,
     Categories,
     Category,
     CreateAccountInput,
@@ -63,6 +64,7 @@ import {
     ListGoalsInput,
     LoggedTransfer,
     LogTransferInput,
+    MarkAccountCheckedInput,
     MerchantRule,
     MerchantRules,
     RemovedMerchantRule,
@@ -131,7 +133,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add or edit transfers, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings",
+        [EDIT]: "Change or delete your entries, add or edit transfers, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings and balance checks",
     },
     title: "Outlayr ledger",
     warnings: false,
@@ -143,7 +145,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "Every account's balance today, as on Outlayr's Accounts screen: in the account's own currency and in the user's main currency, with its kind, artwork, credit limit, statement and payment days, and what the user owns, owes and is worth in total. A kind is `asset`, `liability`, or `person`: someone the user lent to or borrowed from, positive when they owe the user and negative when the user owes them, so it counts as owned or owed by its sign. People are listed here though the Accounts screen leaves them out. Entries and transfers dated later than now are not counted. `exact` is false when a rate was missing and part of a figure stayed at face value. Pass an account's `version` as `expectedVersion` to update_account.",
+                            "Every account's balance today, as on Outlayr's Accounts screen: in the account's own currency and in the user's main currency, with its kind, artwork, credit limit, statement and payment days, when it was last checked, and what the user owns, owes and is worth in total. A kind is `asset`, `liability`, or `person`: someone the user lent to or borrowed from, positive when they owe the user and negative when the user owes them, so it counts as owned or owed by its sign. People are listed here though the Accounts screen leaves them out. Entries and transfers dated later than now are not counted. `exact` is false when a rate was missing and part of a figure stayed at face value. Pass an account's `version` as `expectedVersion` to update_account. `checkedAt` is when the user last confirmed the balance against the bank, in UTC, and `balanceAtCheck` is what the ledger holds today for that moment, in the account's own currency; both are null when it was never checked. An entry logged later with an earlier date moves `balanceAtCheck`, so a figure that no longer matches the bank points to one.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.accountBalances, { user }),
                         returns: SchemaToValidator.compileSchema(AccountBalances),
                         scope: READ,
@@ -187,6 +189,25 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         return ctx.runMutation(internal.mcpManagement.updateAccount, { ...args, user });
                     },
                     returns: SchemaToValidator.compileSchema(Account),
+                    scope: EDIT,
+                }),
+                mark_account_checked: tool({
+                    annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+                    args: SchemaToValidator.compileSchema(Schema.Struct(MarkAccountCheckedInput)).fields,
+                    description: [
+                        "Marks an account as checked now, after the user compared its balance with the bank. It creates no entry and moves no money. Requires ledger:read.",
+                        "`accountId` comes from account_balances. Person accounts and archived accounts cannot be checked.",
+                        "`balance` is the balance the bank shows now, in the account's currency and signed as account_balances shows it: what a card owes is negative. Take it from the user or their statement, never from account_balances.",
+                        "When it equals the ledger, `checked` is true and `checkedAt` is the time of the check.",
+                        "Otherwise nothing is saved, `checked` is false, and `difference` is `balance` minus `ledgerBalance`. Tell the user and help them find the missing or wrong entry; never add an entry just to close the gap.",
+                        "`exact` is false when a rate was missing, so `ledgerBalance` may be off.",
+                        "Reuse idempotencyKey on retry so the time does not move, and use a new one for each new check; a key stays matched to its request for 30 days.",
+                    ].join(" "),
+                    handler: (ctx, args, user) => {
+                        requireScopes(user, READ);
+                        return ctx.runMutation(internal.mcpManagement.markAccountChecked, { ...args, user });
+                    },
+                    returns: SchemaToValidator.compileSchema(AccountCheck),
                     scope: EDIT,
                 }),
                 budget_status: statesLedgerDay(
