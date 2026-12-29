@@ -83,6 +83,8 @@ import {
     UpdatedMerchantArtwork,
 } from "./mcpManagement";
 
+const TIMESTAMP_HELP =
+    "For an exact time, pass `timestamp` in ISO 8601 with Z or an offset, for example 2026-10-08T12:35:00-04:00 (up to milliseconds). Results use UTC. If supplied, `date` must match the timestamp's ledger day.";
 const READ = "ledger:read";
 const WRITE = "ledger:write";
 const MANAGE = "ledger:manage";
@@ -385,11 +387,12 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`merchantId` is an `id` from search_merchants: the entry takes that merchant's name and artwork. To file under a merchant the user already has, pass it instead of `note`; passing both is refused.",
                             "`note` is the merchant or a short description.",
                             "`details` is an optional separate note about this purchase, shown as Note in the app.",
-                            "`date` is YYYY-MM-DD in the user's time zone, default now.",
+                            "`date` is YYYY-MM-DD in the ledger's time zone. Today or omitted defaults to now, other days to local noon.",
+                            TIMESTAMP_HELP,
                             "`account` is an account name, optional.",
                             "`repeat` makes it recurring: `every` is day, week, month or year, optional `interval` is how many of those between charges (1 to 365, default 1), and optional `until` is the last YYYY-MM-DD, which cannot be before the entry's date. It then appears in upcoming_charges.",
                             "`tags` is up to 10 tag names; a name that does not exist is created.",
-                            "`idempotencyKey` is any unique string for this entry: send the same one on a retry so it is not logged twice. A retry with a different amount, currency, kind or repeat is refused.",
+                            "`idempotencyKey` is any unique string for this entry: send the same one on a retry so it is not logged twice. A retry with a different amount, currency, kind, repeat or explicit timestamp is refused.",
                             "`id` and `version` identify the saved entry for the update and delete tools.",
                         ].join(" "),
                         handler: (ctx, args, user) => ctx.runMutation(internal.mcpEntries.logEntry, { user, ...args }),
@@ -403,7 +406,8 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         args: SchemaToValidator.compileSchema(Schema.Struct(PreviewImportInput)).fields,
                         description: [
                             "Checks a batch of up to 100 statement rows before anything is written. Preview first, show the user the ready rows, the likely duplicates with their matches, and the unresolved rows with their problems, and import only what the user approves.",
-                            "`rows` is 1 to 100 rows; split a longer statement into batches and import each before previewing the next. Each row has a unique `rowId` of 1 to 200 characters, `kind`, positive `amount`, and required `date` (YYYY-MM-DD in the user's time zone); optional `currency` defaults to the user's main currency, then USD, and optional `note` is the statement description.",
+                            "`rows` is 1 to 100 rows; split a longer statement into batches and import each before previewing the next. Each row has a unique `rowId` of 1 to 200 characters, `kind`, positive `amount`, and a ledger `date` (YYYY-MM-DD) or `timestamp`; optional `currency` defaults to the user's main currency, then USD, and optional `note` is the statement description.",
+                            TIMESTAMP_HELP,
                             "`account` or `accountId` as a name or stable ID; null or omitted means no account. IDs win over names.",
                             "`category` or `categoryId` as a name or stable ID; IDs win over names. Omitted, Outlayr infers from a merchant rule, then where the same note was last filed. Pass `category: null` (or `categoryId: null`) to leave a category blank and never infer one. An unresolved row with no match is listed instead of guessed.",
                             "Leave out transfers between the user's own accounts; use log_transfer for those.",
@@ -450,8 +454,9 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`merchantId` is an `id` from search_merchants: the entry takes that merchant's name and artwork and keeps its category unless you pass `categoryId`. Passing it with `note` is refused.",
                             "`note` renames the merchant or short description and keeps the artwork; an empty note falls back to the category name.",
                             "`details` is the separate note about this purchase, shown as Note in the app; null clears it.",
-                            "`date` is YYYY-MM-DD in the user's time zone.",
-                            "When `amount`, `currency` or `date` changes, the USD value and exchange rate are frozen again like a new entry.",
+                            "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
+                            TIMESTAMP_HELP,
+                            "When `amount`, `currency`, `date` or `timestamp` changes, the USD value and exchange rate are frozen again like a new entry.",
                             "Use update_transfer for transfers and their fees. Card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
@@ -483,9 +488,10 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`fromAccountId` and `toAccountId` come from account_balances; they must differ and neither may be archived or deleted.",
                             "`amount` is positive and in the from account's currency.",
                             "`toAmount` is the amount that arrives in the to account's currency, required when the currencies differ; with one currency omit it or repeat `amount`.",
-                            "`date` is YYYY-MM-DD in the user's time zone, default now.",
+                            "`date` is YYYY-MM-DD in the ledger's time zone. Today or omitted defaults to now, other days to local noon.",
+                            TIMESTAMP_HELP,
                             "`note` is optional.",
-                            "`idempotencyKey` is any unique string for this transfer: send the same one on a retry so it is not logged twice.",
+                            "`idempotencyKey` is any unique string for this transfer: send the same one on a retry so it is not logged twice. A different explicit timestamp is refused.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpManagement.logTransfer, { ...args, user }),
@@ -562,7 +568,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(RecentTransactionsInput)).fields,
                         description:
-                            "The signed-in user's most recent Outlayr entries, newest first: date, amount, currency, category, note, and whether each is an expense or income. `id` and `version` identify the entry for the update and delete tools. Reads what the user's devices last synced; scheduled entries that have not happened yet are in upcoming_charges instead. `limit` defaults to 20, at most 50.",
+                            "The signed-in user's most recent Outlayr entries, newest first: ledger `date`, UTC `timestamp`, amount, currency, category, note, and whether each is an expense or income. `id` and `version` identify the entry for the update and delete tools. Reads what the user's devices last synced; scheduled entries that have not happened yet are in upcoming_charges instead. `limit` defaults to 20, at most 50.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.recentTransactions, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(RecentTransactions),
@@ -585,7 +591,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(SearchTransactionsInput)).fields,
                         description:
-                            "Search the signed-in user's entries, newest first, with their IDs, versions and tags. `query` matches the note, ignoring case. `categoryId` includes that category and its subcategories. `accountId` and `kind` narrow to one account or to expense or income. `tag` narrows to entries carrying that tag name, ignoring case. `from` and `to` are YYYY-MM-DD in the user's time zone and inclusive. `minAmount` and `maxAmount` compare the absolute amount in the entry's own currency. `limit` is 1 to 200, default 50, and counts the rows examined per page, so a page can return fewer entries than that or none. Pass `nextCursor` as `cursor` and follow it until it is null.",
+                            "Search the signed-in user's entries, newest first, with their ledger `date`, UTC `timestamp`, IDs, versions and tags. `query` matches the note, ignoring case. `categoryId` includes that category and its subcategories. `accountId` and `kind` narrow to one account or to expense or income. `tag` narrows to entries carrying that tag name, ignoring case. `from` and `to` are YYYY-MM-DD in the user's time zone and inclusive. `minAmount` and `maxAmount` compare the absolute amount in the entry's own currency. `limit` is 1 to 200, default 50, and counts the rows examined per page, so a page can return fewer entries than that or none. Pass `nextCursor` as `cursor` and follow it until it is null.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.searchTransactions, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(SearchTransactions),

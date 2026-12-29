@@ -66,6 +66,7 @@ export const LogEntryInput = {
     note: Schema.optional(Schema.String),
     repeat: Schema.optional(RepeatInput),
     tags: Schema.optional(Schema.Array(Schema.String)),
+    timestamp: Schema.optional(Schema.String),
 };
 
 const MerchantArtwork = {
@@ -90,6 +91,7 @@ export const LoggedEntry = Schema.Struct({
     note: Schema.String,
     repeat: Schema.NullOr(LoggedRepeat),
     tags: Schema.mutable(Schema.Array(Schema.String)),
+    timestamp: Schema.String,
     version: Schema.Number,
 });
 
@@ -113,6 +115,7 @@ export const UpdateEntryInput = {
     kind: Schema.optional(EntryKind),
     merchantId: Schema.optional(Schema.String),
     note: Schema.optional(Schema.String),
+    timestamp: Schema.optional(Schema.String),
 };
 
 export const DeleteEntryInput = {

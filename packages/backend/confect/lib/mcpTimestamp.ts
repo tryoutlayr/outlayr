@@ -1,5 +1,5 @@
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
-import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
+import { isoDay, utcOffsetOf, wallNoon } from "@outlayr/money/ledger-zone";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -23,21 +23,30 @@ export function parseTimestamp(timestamp: string) {
     return Number.isFinite(instant) && isoDay(wallNoon(day), 0) === day ? instant : null;
 }
 
+interface EntryTime {
+    date?: string | undefined;
+    timestamp?: string | undefined;
+}
+
+// Search and recent transactions retain the original filing day even if the ledger changes zones.
+export const filedDay = (row: { day: number; month: number }, offsetAt: OffsetAt | null) =>
+    isoDay(row.day, utcOffsetOf(row.day, offsetAt?.(row.day), row.month));
+
+export const matchesFiledTime = (
+    row: { date: number; day: number; month: number },
+    { date, timestamp }: EntryTime,
+    offsetAt: OffsetAt
+) =>
+    (date === undefined || date.trim() === filedDay(row, offsetAt)) &&
+    (timestamp === undefined || parseTimestamp(timestamp) === row.date);
+
 export const resolveEntryInstant = Effect.fn("McpTimestamp.resolveEntryInstant")(function* resolveEntryInstant(
-    { date, timestamp }: { date?: string | undefined; timestamp?: string | undefined },
+    { date, timestamp }: EntryTime,
     now: number,
-    offsetAt: OffsetAt,
-    current?: number
+    offsetAt: OffsetAt
 ) {
     if (timestamp === undefined) {
-        if (date === undefined && current !== undefined) {
-            return current;
-        }
-        const wanted = yield* entryInstant(date, now, offsetAt);
-        // Repeating the ledger day on an edit must not reset a bank time to noon or now.
-        return current !== undefined && isoDay(wanted, offsetAt(wanted)) === isoDay(current, offsetAt(current))
-            ? current
-            : wanted;
+        return yield* entryInstant(date, now, offsetAt);
     }
 
     const instant = parseTimestamp(timestamp);

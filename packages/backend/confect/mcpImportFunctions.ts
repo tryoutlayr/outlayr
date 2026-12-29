@@ -17,20 +17,12 @@ import { dieAsConvexError } from "./lib/convexError";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { entryAmount, insertEntryRow, loadMerchantMemory, newestMatchingCategory } from "./lib/mcpEntryWrite";
 import { managementError, writeRates } from "./lib/mcpManagement";
+import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { findMerchantRule, ruleLook } from "./lib/merchantRules";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { emitEntriesFiled } from "./lib/webhookEvents";
 import type { FiledEntry } from "./lib/webhookEvents";
-import {
-    choicesOf,
-    entryInstant,
-    EntryNeedsPro,
-    InvalidDate,
-    keyedLocalId,
-    named,
-    UnknownCurrency,
-    UnknownName,
-} from "./mcpEntries";
+import { choicesOf, EntryNeedsPro, InvalidDate, keyedLocalId, named, UnknownCurrency, UnknownName } from "./mcpEntries";
 import spec from "./mcpEntries.spec";
 import type {
     CategorySourceValue,
@@ -72,7 +64,8 @@ interface ResolveInput {
     readonly rowId: string;
     readonly kind: ImportRowValue["kind"];
     readonly amount: number;
-    readonly date: string;
+    readonly date: string | undefined;
+    readonly timestamp: string | undefined;
     readonly currency: string | undefined;
     readonly note: string | undefined;
     readonly account: AccountDirective;
@@ -139,6 +132,7 @@ const directivesFromPreview = (input: ImportRowInputValue): ResolveInput => ({
     category: previewCategoryDirective(input),
     currency: input.currency,
     date: input.date,
+    timestamp: input.timestamp,
     kind: input.kind,
     note: input.note,
     rowId: input.rowId,
@@ -150,6 +144,7 @@ const directivesFromImport = (row: ImportBatchRowValue): ResolveInput => ({
     category: row.categoryId === null ? { kind: "blank" } : { kind: "id", id: row.categoryId },
     currency: row.currency,
     date: row.date,
+    timestamp: row.timestamp,
     kind: row.kind,
     note: row.note,
     rowId: row.rowId,
@@ -168,12 +163,10 @@ const checkedAmount = (raw: number, currency: string): Effect.Effect<Checked<num
         })
     );
 
-const checkedInstant = (date: string, now: number, offsetAt: OffsetAt): Effect.Effect<Checked<number>, never> =>
-    entryInstant(date, now, offsetAt).pipe(
+const checkedInstant = (input: ResolveInput, now: number, offsetAt: OffsetAt): Effect.Effect<Checked<number>, never> =>
+    resolveEntryInstant(input, now, offsetAt).pipe(
         Effect.map((value) => ({ problem: null, value })),
-        Effect.catchTags({
-            InvalidDate: (error) => Effect.succeed({ problem: error.message, value: null }),
-        })
+        Effect.catch((error) => Effect.succeed({ problem: error.message, value: null }))
     );
 
 const checkedName = <T extends { readonly name: string | null }>(
@@ -357,11 +350,10 @@ const resolveRow = Effect.fn("McpImport.resolveRow")(function* resolveRow(
 
     let date: string | null = null;
     let dateInstant: number | null = null;
-    const wantedDate = input.date.trim();
-    if (wantedDate === "") {
-        problems.push(new InvalidDate({ date: input.date }).message);
+    if (!input.date?.trim() && input.timestamp === undefined) {
+        problems.push(new InvalidDate({ date: input.date ?? "" }).message);
     } else {
-        const instantChecked = yield* checkedInstant(wantedDate, now, offsetAt);
+        const instantChecked = yield* checkedInstant(input, now, offsetAt);
         if (instantChecked.problem !== null) {
             problems.push(instantChecked.problem);
         }
@@ -396,6 +388,7 @@ const resolveRow = Effect.fn("McpImport.resolveRow")(function* resolveRow(
         date,
         kind: input.kind,
         note: descriptor || categoryName || "",
+        ...(input.timestamp !== undefined && { timestamp: isoTimestamp(dateInstant) }),
         rowId,
     };
     return {
@@ -455,6 +448,7 @@ const matchesFor = (
                 currency,
                 date: isoDay(ledgerRow.date, offsetAt(ledgerRow.date)),
                 entryId: ledgerRow.localId,
+                timestamp: isoTimestamp(ledgerRow.date),
                 note: ledgerRow.note,
                 rowId: null,
             },
@@ -476,6 +470,7 @@ const matchesFor = (
                 entryId: null,
                 note: other.row.note,
                 rowId: other.row.rowId,
+                ...(other.row.timestamp !== undefined && { timestamp: other.row.timestamp }),
             },
             sameMerchant: duplicate.sameMerchant,
         });

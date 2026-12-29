@@ -14,14 +14,11 @@ import {
 } from "@outlayr/money/ledger-view";
 import {
     DAY_MS,
-    dayStart,
     fallbackZone,
     isoDay,
     ledgerZoneName,
     monthWindow,
     utcDayStart,
-    utcOffsetOf,
-    wallMidnight,
     zoneOffsets,
 } from "@outlayr/money/ledger-zone";
 import { P2P_QUOTE, P2P_RATE_TYPES } from "@outlayr/money/rates";
@@ -34,6 +31,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 
 import type { AccountsDoc, TransactionTagsDoc } from "./_generated/docs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
@@ -56,6 +54,7 @@ import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
 import { budgetReadFrom } from "./lib/budgetReadFrom";
 import { dieAsConvexError } from "./lib/convexError";
+import { filedDay, isoTimestamp } from "./lib/mcpTimestamp";
 import { tagKey } from "./mcpEntries";
 import { EXPORT_ROW_LIMIT, InvalidExportRange, NoCardStatement, SCAN_WINDOW } from "./mcpLedger";
 import spec from "./mcpLedger.spec";
@@ -270,7 +269,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
         )
         .paginate({ cursor: cursor ?? null, numItems });
     const candidates = page.flatMap((row) => {
-        const date = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day)));
+        const date = filedDay(row, zone);
         if (term !== "" && !row.note.toLowerCase().includes(term)) {
             return [];
         }
@@ -333,6 +332,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
                 kind: row.income ? ("income" as const) : ("expense" as const),
                 note: row.note,
                 tags: entryTags,
+                timestamp: isoTimestamp(row.date),
                 version: row.seq,
             },
         ];
@@ -907,7 +907,6 @@ export const upcomingChargesOf = Effect.fn("McpLedger.upcomingCharges")(function
 }, Effect.orDie);
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const EXPORT_SLACK = 500;
 
 const validDay = (day: string) =>
     ISO_DAY.test(day) && !Number.isNaN(Date.parse(day)) && new Date(Date.parse(day)).toISOString().slice(0, 10) === day;
@@ -926,10 +925,9 @@ export const exportCsvOf = Effect.fn("McpLedger.exportCsv")(function* exportCsv(
     const timeZone = yield* zoneName(userId);
     const zone = timeZone === null ? null : zoneOffsets(timeZone);
     const ledgerCurrency = (yield* setting(userId, "currency")) ?? "USD";
-    const fromMs = Date.parse(low);
-    const toMs = Date.parse(high);
-    const startMs = zone === null ? fromMs - DAY_MS : dayStart(wallMidnight(low), zone);
-    const endMs = zone === null ? toMs + 2 * DAY_MS : dayStart(wallMidnight(high) + DAY_MS, zone);
+    // A changed ledger zone can put an original filing day outside today's local midnight bounds.
+    const startMs = Date.parse(low) - DAY_MS;
+    const endMs = Date.parse(high) + 2 * DAY_MS;
     const [categories, rows] = yield* Effect.all(
         [
             reader
@@ -943,36 +941,35 @@ export const exportCsvOf = Effect.fn("McpLedger.exportCsv")(function* exportCsv(
                     (q) => q.eq("userId", userId).eq("deletedAt", null).gte("date", startMs).lt("date", endMs),
                     "desc"
                 )
-                .take(zone === null ? limit + 1 + EXPORT_SLACK : limit + 1),
+                .stream()
+                .pipe(
+                    Stream.filter((row) => {
+                        const day = filedDay(row, zone);
+                        return day >= low && day <= high;
+                    }),
+                    Stream.take(limit + 1),
+                    Stream.runCollect
+                ),
         ],
         { concurrency: "unbounded" }
     );
     const categoryNames = new Map(
         categories.filter((row) => row.deletedAt === null).map((row) => [row.localId, row.name])
     );
-    const matched: ExportableTransaction[] = rows.flatMap((row) => {
-        const day = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day)));
-        if (day < low || day > high) {
-            return [];
-        }
-        return [
-            {
-                amount: row.amount,
-                categoryName: row.categoryId ? (categoryNames.get(row.categoryId) ?? null) : null,
-                currency: row.currency,
-                date: new Date(row.date),
-                exchangeRate: row.exchangeRate ?? null,
-                exchangeRateType: row.exchangeRateType ?? null,
-                income: row.income,
-                note: row.note,
-            },
-        ];
-    });
-    const picked = matched.slice(0, limit);
+    const picked: ExportableTransaction[] = rows.slice(0, limit).map((row) => ({
+        amount: row.amount,
+        categoryName: row.categoryId ? (categoryNames.get(row.categoryId) ?? null) : null,
+        currency: row.currency,
+        date: new Date(row.date),
+        exchangeRate: row.exchangeRate ?? null,
+        exchangeRateType: row.exchangeRateType ?? null,
+        income: row.income,
+        note: row.note,
+    }));
     return {
         csv: transactionsToCsv(picked, ledgerCurrency),
         rows: picked.length,
-        truncated: matched.length > limit,
+        truncated: rows.length > limit,
     };
 });
 

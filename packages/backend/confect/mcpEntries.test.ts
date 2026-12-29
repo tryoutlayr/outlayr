@@ -119,6 +119,7 @@ describe("log_entry", () => {
             note: "Groceries",
             repeat: null,
             tags: [],
+            timestamp: "2026-10-01T16:00:00.000Z",
             version: before,
         });
         const page = await authenticatedAs(t, owner).query(api.sync.pullSince, { cursor: before - 1 });
@@ -182,6 +183,92 @@ describe("log_entry", () => {
             day: at("2025-11-05T05:00:00Z"),
             month: at("2025-11-01T04:00:00Z"),
         });
+    });
+
+    it("keeps same-day bank times distinct across reads and only moves the time on an explicit edit", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(at("2026-10-10T08:00:00Z"));
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        const setZone = (value: string, updatedAt: number) =>
+            authenticatedAs(t, owner).mutation(api.sync.push, {
+                deviceId: "phone",
+                rows: [{ deletedAt: null, fields: { value }, localId: "timeZone", table: "appMeta", updatedAt }],
+            });
+        await setZone("Pacific/Kiritimati", 1);
+        const user = { connectionId: "test", scopes: ["ledger:read", "ledger:edit"], userId: owner.userId };
+        const args = { amount: 5, category: "Coffee", date: "2026-10-10", kind: "expense" } as const;
+        const lunch = { ...args, idempotencyKey: "lunch", timestamp: "2026-10-10T12:35+14:00" };
+        const later = await log(t, owner, lunch);
+        const earlier = await log(t, owner, { ...args, timestamp: "2026-10-10T09:27:00.123+14:00" });
+        const expected = [
+            { date: args.date, id: later.id, timestamp: "2026-10-09T22:35:00.000Z" },
+            { date: args.date, id: earlier.id, timestamp: "2026-10-09T19:27:00.123Z" },
+        ];
+        await expect(t.query(internal.mcpLedger.recentTransactions, { limit: 2, user })).resolves.toMatchObject(
+            expected
+        );
+        const search = () => t.query(internal.mcpLedger.searchTransactions, { from: args.date, to: args.date, user });
+        expect((await search()).entries).toMatchObject(expected);
+
+        const change = { date: args.date, entryId: earlier.id, expectedVersion: earlier.version, user };
+        await expect(t.mutation(internal.mcpEntries.updateEntry, change)).resolves.toStrictEqual(earlier);
+        await expect(t.mutation(internal.mcpEntries.updateEntry, { ...change, date: " " })).resolves.toStrictEqual(
+            earlier
+        );
+        const moved = await t.mutation(internal.mcpEntries.updateEntry, {
+            ...change,
+            timestamp: "2026-10-09T23:15:00Z",
+        });
+        expect(moved.version).toBeGreaterThan(earlier.version);
+        expect((await search()).entries[0]).toMatchObject({
+            date: args.date,
+            id: earlier.id,
+            timestamp: "2026-10-09T23:15:00.000Z",
+            version: moved.version,
+        });
+
+        // The two sides of the date line share a UTC midnight. Moving zones must not refile either entry.
+        await setZone("America/New_York", 2);
+        await expect(log(t, owner, lunch)).resolves.toStrictEqual(later);
+        const exported = await t.query(internal.mcpLedger.exportCsv, { from: args.date, to: args.date, user });
+        expect(exported.csv).toContain(moved.timestamp);
+        const [read] = (await search()).entries;
+        const edited = await t.mutation(internal.mcpEntries.updateEntry, {
+            ...change,
+            date: read?.date ?? "",
+            expectedVersion: moved.version,
+            amount: 7,
+        });
+        expect(edited).toMatchObject({ date: args.date, timestamp: moved.timestamp });
+        expect((await search()).entries[0]).toMatchObject({ amount: 7, id: earlier.id });
+        await expect(log(t, owner, { ...lunch, date: "2026-10-01" })).rejects.toThrow(/already used/);
+
+        // The original instant already falls on Oct 9 in New York, but the entry was filed on Oct 10.
+        await expect(
+            t.mutation(internal.mcpEntries.updateEntry, {
+                ...change,
+                date: "2026-10-09",
+                expectedVersion: edited.version,
+            })
+        ).resolves.toMatchObject({ date: "2026-10-09", timestamp: "2026-10-09T16:00:00.000Z" });
+    });
+
+    it("rejects ambiguous times, invalid offsets, calendar rollovers and a conflicting ledger day", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        const args = { amount: 5, category: "Coffee", kind: "expense" } as const;
+        for (const timestamp of [
+            "2026-10-09T09:27",
+            "2026-10-09T09:27+14:30",
+            "2026-10-09T09:27-02:60",
+            "2026-02-30T12:00Z",
+        ]) {
+            await expect(log(t, owner, { ...args, timestamp })).rejects.toThrow(/timestamp/);
+        }
+        await expect(log(t, owner, { ...args, date: "2026-10-09", timestamp: "2026-10-09T01:00Z" })).rejects.toThrow(
+            /2026-10-08/
+        );
     });
 
     it("refuses a caller without Pro and writes nothing", async () => {

@@ -173,10 +173,21 @@ export function dayStart(wallMidnightMs: number, offsetAt: OffsetAt) {
     return valid.length > 0 ? Math.min(...valid) : before;
 }
 
-export function utcOffsetOf(calendarDay: number, hintMs?: number): number {
+export function utcOffsetOf(calendarDay: number, hintMs?: number, month?: number): number {
     const sinceUtcMidnight = ((calendarDay % DAY_MS) + DAY_MS) % DAY_MS;
     const west = 0 - sinceUtcMidnight;
     const east = DAY_MS - sinceUtcMidnight;
+    // Midnight at +14 and -10 is the same instant. For an ambiguous day, the filed month
+    // starts on the first in UTC to the west, and on the previous month's last day to the east.
+    if (
+        month !== undefined &&
+        calendarDay >= month &&
+        calendarDay - month < 31 * DAY_MS &&
+        sinceUtcMidnight >= FARTHEST_WEST_MS &&
+        sinceUtcMidnight <= DAY_MS / 2
+    ) {
+        return new Date(month).getUTCDate() === 1 ? west : east;
+    }
     if (hintMs === west || hintMs === east) {
         return hintMs;
     }

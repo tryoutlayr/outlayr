@@ -17,6 +17,7 @@ import outsidePaymentsTable from "./_generated/tables/outsidePayments";
 import transactionsTable from "./_generated/tables/transactions";
 import transfersTable from "./_generated/tables/transfers";
 import { createId, handleErrors, managementError, requirePro } from "./lib/mcpManagement";
+import { filedDay, isoTimestamp } from "./lib/mcpTimestamp";
 import { seqCounter } from "./lib/syncGuards";
 import { keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
 import { zoneOffset } from "./mcpLedger.impl";
@@ -156,11 +157,12 @@ export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ u
                                   amount: row.toAmount,
                                   available,
                                   currency: row.toCurrency,
-                                  date: isoDay(row.date, offsetAt(row.date)),
+                                  date: filedDay(row, offsetAt),
                                   from: accountNames.get(row.fromAccountId) ?? null,
                                   id: row.localId,
                                   note: row.note,
                                   planIds,
+                                  timestamp: isoTimestamp(row.date),
                               },
                           ]
                         : [];
