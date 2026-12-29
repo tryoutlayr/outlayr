@@ -26,19 +26,13 @@ export class NotionError extends Schema.TaggedError<NotionError>()("NotionError"
     status: Schema.optional(Schema.Number),
 }) {
     override get message(): string {
-        if (this.reason === "status") {
-            return `Notion request failed with HTTP ${this.status}`;
-        }
-        if (this.reason === "contract") {
-            return "Notion response did not match the expected shape";
-        }
-        if (this.reason === "revoked") {
-            return "Notion access was revoked";
-        }
-        if (this.reason === "rateLimited") {
-            return "Notion rate limit reached";
-        }
-        return "Notion request failed";
+        return {
+            contract: "Notion response did not match the expected shape",
+            rateLimited: "Notion rate limit reached",
+            revoked: "Notion access was revoked",
+            status: `Notion request failed with HTTP ${this.status}`,
+            transport: "Notion request failed",
+        }[this.reason];
     }
 }
 
