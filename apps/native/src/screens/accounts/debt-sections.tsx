@@ -11,11 +11,13 @@ import {
     frame,
     lineLimit,
     listRowBackground,
+    listRowSeparator,
     monospacedDigit,
     onTapGesture,
+    padding,
 } from "@expo/ui/swift-ui/modifiers";
 import { useRouter } from "expo-router";
-import { use, useState } from "react";
+import { Fragment, use, useState } from "react";
 import { View } from "react-native";
 
 import { AccountTile } from "@/components/account-tile";
@@ -35,15 +37,17 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { useListSelection } from "@/navigation/list-detail";
-import { debtSubtitle, payoffRowWording } from "@/screens/debts/debts-wording";
+import { debtSubtitle, payoffRowWording, planBalanceWording } from "@/screens/debts/debts-wording";
 import { PayoffBar } from "@/screens/debts/payoff-line";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 import { TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import type { ThemeColors } from "@/theme/use-colors";
 
-import { comingBackTotal, goingOutRows, goingOutTotal } from "./going-out-rows";
-import { InstallmentSection } from "./installment-list";
+import { comingBackTotal, goingOutRows } from "./going-out-rows";
+import { AddInstallmentRow } from "./installment-list";
+import { installmentRow, openInstallments } from "./installment-rows";
+import type { InstallmentWording } from "./installment-rows";
 import { PushedDebts } from "./pushed-debts";
 
 type DebtListRow = DebtsScreenOverview["youOwe"][number];
@@ -58,8 +62,12 @@ const AMOUNT = font({ design: "rounded", textStyle: "subheadline", weight: "medi
 const APPROX = font({ design: "rounded", textStyle: "caption", weight: "semibold" });
 const CHEVRON = font({ design: "rounded", textStyle: "footnote", weight: "semibold" });
 const PLAN_DATE = font({ design: "rounded", textStyle: "footnote" });
+const PLAN_NAME = font({ design: "rounded", textStyle: "body" });
+const PLAN_PROGRESS = font({ design: "rounded", textStyle: "caption" });
+const OWN_AMOUNT = font({ design: "rounded", textStyle: "footnote" });
 const ADD_GLYPH = font({ design: "rounded", textStyle: "body", weight: "semibold" });
 const TILE_RADIUS = 10;
+const INDENT = PARENT_TILE + 12;
 
 /** Every row opens its account, which for a person is the person detail. */
 export function DebtSections({ currency, debts }: SectionsProps) {
@@ -85,13 +93,16 @@ export function DebtSections({ currency, debts }: SectionsProps) {
         const line = debts.payoff.get(item.id);
         const plan = payoffRowWording(item, line, currency, hidden, nowMs, wording);
         const paidOff = subtitle.text === null && plan !== null && "paidOff" in plan ? plan.paidOff : null;
+        const { gap, own } = planBalanceWording(item, debts, wording);
         return (
             <DebtRow
                 colors={colors}
                 currency={currency}
                 format={format}
+                gap={gap}
                 key={item.id}
                 onOpen={open}
+                own={own}
                 plan={line && plan && "date" in plan ? { ...plan, line } : null}
                 row={item}
                 sign={sign}
@@ -109,7 +120,7 @@ export function DebtSections({ currency, debts }: SectionsProps) {
     );
 
     // Always shown for Add a debt, so an empty or credit-only list keeps a blank total, not "−$0.00".
-    const owing = goingOutTotal(goingOut);
+    const owing = debts.youOweTotal;
     return (
         <>
             {debts.owedToYou.length > 0 ? (
@@ -132,10 +143,22 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                 modifiers={[rowGround]}
             >
                 {/* An overpaid card sits here with a negative amount: its credit reads as money coming back. */}
-                {goingOut.map((item) => row(item, item.amount < 0 ? "+" : "−"))}
+                {goingOut.map((item) => (
+                    <Fragment key={item.id}>
+                        {row(item, item.amount < 0 ? "+" : "−")}
+                        {debts.installments.has(item.id) ? (
+                            <AccountPlans
+                                account={item.account}
+                                colors={colors}
+                                debts={debts}
+                                wording={{ ...wording, nowMs }}
+                            />
+                        ) : null}
+                    </Fragment>
+                ))}
                 <AddDebtRow colors={colors} />
+                {debts.installments.size > 0 ? <AddInstallmentRow /> : null}
             </Section>
-            <InstallmentSection debts={debts} />
             {debts.settled.length > 0 ? (
                 <Section modifiers={[rowGround]}>
                     <HStack
@@ -207,7 +230,9 @@ interface DebtRowProps {
     colors: ThemeColors;
     currency: string;
     format: (amount: number) => string;
+    gap: string | null;
     onOpen: (id: string) => void;
+    own: string | null;
     plan: { a11y: string; date: string; line: PayoffLine; overdue: boolean } | null;
     row: DebtListRow;
     sign?: "+" | "−";
@@ -215,26 +240,54 @@ interface DebtRowProps {
     subtitleColor: string;
 }
 
-function DebtRow({ colors, currency, format, onOpen, plan, row, sign, subtitle, subtitleColor }: DebtRowProps) {
+function DebtRow({
+    colors,
+    currency,
+    format,
+    gap,
+    onOpen,
+    own,
+    plan,
+    row,
+    sign,
+    subtitle,
+    subtitleColor,
+}: DebtRowProps) {
     const { account } = row;
     const selection = useListSelection();
     const selected = selection !== null && selection.selectedId === account.id;
     const stacked = useAccessibilityTextSize();
-    const label = [account.name, plan?.a11y, subtitle].filter(Boolean).join(", ");
+    const label = [account.name, plan?.a11y, subtitle, gap, own].filter(Boolean).join(", ");
     const amountColor = sign === "+" ? colors.income : LABEL;
     const amount = (
         <>
             {row.exact ? null : (
                 <SwiftText modifiers={[APPROX, foregroundStyle(colors.subtle)]}>{`${currency}?`}</SwiftText>
             )}
-            {sign === undefined ? null : (
-                <SwiftText modifiers={[AMOUNT, monospacedDigit(), foregroundStyle(amountColor)]}>{sign}</SwiftText>
-            )}
             <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), fixedSize(), foregroundStyle(amountColor)]}>
-                {format(Math.abs(row.amount))}
+                {`${sign ?? ""}${format(Math.abs(row.amount))}`}
             </SwiftText>
         </>
     );
+    const ownAmount =
+        own === null ? null : (
+            <SwiftText modifiers={[OWN_AMOUNT, ...(stacked ? [] : [lineLimit(1)]), foregroundStyle(colors.muted)]}>
+                {own}
+            </SwiftText>
+        );
+    // Beside the whole text column, the amount would squeeze these longer lines into wrapping.
+    const paired = !stacked && (gap !== null || own !== null);
+    const name = (
+        <SwiftText modifiers={[PARENT_NAME, ...(stacked ? [] : [lineLimit(2)]), foregroundStyle(LABEL)]}>
+            {account.name}
+        </SwiftText>
+    );
+    const subtitleText =
+        subtitle === null ? null : (
+            <SwiftText modifiers={[SUBTITLE, ...(stacked ? [] : [lineLimit(2)]), foregroundStyle(subtitleColor)]}>
+                {subtitle}
+            </SwiftText>
+        );
 
     return (
         <HStack
@@ -255,10 +308,21 @@ function DebtRow({ colors, currency, format, onOpen, plan, row, sign, subtitle, 
                 </View>
             </RNHostView>
             <VStack alignment="leading" spacing={1}>
-                <SwiftText modifiers={[PARENT_NAME, ...(stacked ? [] : [lineLimit(2)]), foregroundStyle(LABEL)]}>
-                    {account.name}
-                </SwiftText>
-                {stacked ? <HStack spacing={6}>{amount}</HStack> : null}
+                {paired ? (
+                    <HStack spacing={6}>
+                        {name}
+                        <Spacer />
+                        {amount}
+                    </HStack>
+                ) : (
+                    name
+                )}
+                {stacked ? (
+                    <>
+                        <HStack spacing={6}>{amount}</HStack>
+                        {ownAmount}
+                    </>
+                ) : null}
                 {plan === null ? null : (
                     <HStack modifiers={[frame({ maxWidth: Number.POSITIVE_INFINITY })]} spacing={8}>
                         <RNHostView matchContents={{ vertical: true }}>
@@ -270,7 +334,7 @@ function DebtRow({ colors, currency, format, onOpen, plan, row, sign, subtitle, 
                             modifiers={[
                                 PLAN_DATE,
                                 monospacedDigit(),
-                                lineLimit(1),
+                                ...(stacked ? [] : [lineLimit(1)]),
                                 foregroundStyle(plan.overdue ? colors.expense : colors.muted),
                             ]}
                         >
@@ -278,17 +342,126 @@ function DebtRow({ colors, currency, format, onOpen, plan, row, sign, subtitle, 
                         </SwiftText>
                     </HStack>
                 )}
-                {subtitle === null ? null : (
-                    <SwiftText modifiers={[SUBTITLE, lineLimit(2), foregroundStyle(subtitleColor)]}>
-                        {subtitle}
+                {paired ? (
+                    <HStack spacing={6}>
+                        {subtitleText}
+                        <Spacer />
+                        {ownAmount}
+                    </HStack>
+                ) : (
+                    subtitleText
+                )}
+                {gap === null ? null : (
+                    <SwiftText modifiers={[SUBTITLE, ...(stacked ? [] : [lineLimit(2)]), foregroundStyle(LABEL)]}>
+                        {gap}
                     </SwiftText>
                 )}
             </VStack>
-            <Spacer />
-            {stacked ? null : amount}
+            {paired ? null : <Spacer />}
+            {stacked || paired ? null : amount}
             {selection === null ? (
                 <Image color={colors.muted} modifiers={[CHEVRON]} systemName="chevron.right" />
             ) : null}
         </HStack>
+    );
+}
+
+function AccountPlans({
+    account,
+    colors,
+    debts,
+    wording,
+}: {
+    account: DebtListRow["account"];
+    colors: ThemeColors;
+    debts: DebtsScreenOverview;
+    wording: InstallmentWording;
+}) {
+    const router = useRouter();
+    const stacked = useAccessibilityTextSize();
+    const orders = debts.installments.get(account.id);
+    const entries = orders === undefined ? [] : openInstallments(orders.open, [account]);
+    return (
+        <>
+            <HStack modifiers={[padding({ leading: INDENT }), listRowSeparator("hidden", "bottom")]} spacing={8}>
+                <Eyebrow colors={colors}>{wording.t("installments.comingUp")}</Eyebrow>
+            </HStack>
+            {entries.map((entry) => {
+                const line = installmentRow(entry, wording, { provider: false });
+                return (
+                    <HStack
+                        key={entry.id}
+                        modifiers={[
+                            hitArea(outline.rectangle()),
+                            padding({ leading: INDENT }),
+                            onTapGesture(() =>
+                                router.push({
+                                    params: { planId: entry.id },
+                                    pathname: "/installments/[planId]",
+                                })
+                            ),
+                            accessibilityElement("combine"),
+                            accessibilityAddTraits(["isButton"]),
+                            accessibilityLabel(`${line.title}, ${line.progress}, ${line.when}`),
+                            accessibilityValue(line.amount),
+                        ]}
+                        spacing={12}
+                    >
+                        {stacked ? (
+                            <>
+                                <VStack alignment="leading" spacing={1}>
+                                    <SwiftText modifiers={[PLAN_NAME, foregroundStyle(LABEL)]}>{line.title}</SwiftText>
+                                    <SwiftText modifiers={[PLAN_PROGRESS, foregroundStyle(colors.muted)]}>
+                                        {line.progress}
+                                    </SwiftText>
+                                    <HStack spacing={6}>
+                                        <SwiftText modifiers={[AMOUNT, monospacedDigit(), foregroundStyle(LABEL)]}>
+                                            {line.amount}
+                                        </SwiftText>
+                                        <SwiftText
+                                            modifiers={[
+                                                PLAN_DATE,
+                                                foregroundStyle(line.overdue ? colors.expense : colors.muted),
+                                            ]}
+                                        >
+                                            {line.when}
+                                        </SwiftText>
+                                    </HStack>
+                                </VStack>
+                                <Spacer />
+                            </>
+                        ) : (
+                            <>
+                                <VStack alignment="leading" spacing={1}>
+                                    <SwiftText modifiers={[PLAN_NAME, lineLimit(1), foregroundStyle(LABEL)]}>
+                                        {line.title}
+                                    </SwiftText>
+                                    <SwiftText modifiers={[PLAN_PROGRESS, lineLimit(1), foregroundStyle(colors.muted)]}>
+                                        {line.progress}
+                                    </SwiftText>
+                                </VStack>
+                                <Spacer />
+                                <VStack alignment="trailing" spacing={1}>
+                                    <SwiftText
+                                        modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), foregroundStyle(LABEL)]}
+                                    >
+                                        {line.amount}
+                                    </SwiftText>
+                                    <SwiftText
+                                        modifiers={[
+                                            PLAN_DATE,
+                                            lineLimit(1),
+                                            foregroundStyle(line.overdue ? colors.expense : colors.muted),
+                                        ]}
+                                    >
+                                        {line.when}
+                                    </SwiftText>
+                                </VStack>
+                            </>
+                        )}
+                    </HStack>
+                );
+            })}
+        </>
     );
 }

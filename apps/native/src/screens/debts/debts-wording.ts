@@ -1,13 +1,13 @@
 import { isPerson } from "@outlayr/money/account-kind";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
-import type { DebtsScreenOverview } from "@/data/debts";
+import type { DebtsScreenOverview, useDebtsOverview } from "@/data/debts";
 import { DUE_WINDOW_DAYS } from "@/data/debts-due";
 import type { UndoNotice } from "@/data/deferred-delete-registry";
 import type { PayoffLine } from "@/data/payoff-plans";
 import { formatDayMonth, formatSentenceDate } from "@/domain/dates";
 import { daysBetween, startOfLocalDay } from "@/domain/local-day";
-import { formatAmount, maskedAmount } from "@/domain/money";
+import { formatAmount, maskedAmount, roundToMinorUnits } from "@/domain/money";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 
@@ -33,7 +33,7 @@ export interface DebtSubtitle {
 export function debtSubtitle(
     item: DebtListRow,
     debts: DebtsScreenOverview,
-    { currency, language, showCents, t, zone }: Wording
+    { currency, language, showCents, t }: Wording
 ): DebtSubtitle {
     const otherCurrency = item.account.currency === currency ? null : item.account.currency;
     const withCurrency = (text: string) => (otherCurrency === null ? text : `${text} · ${otherCurrency}`);
@@ -44,30 +44,47 @@ export function debtSubtitle(
             tone: owesYou ? "income" : "muted",
         };
     }
+    const orders = debts.installments.get(item.id);
+    if (orders !== undefined) {
+        const left = orders.open.reduce((sum, entry) => sum + entry.standing.remaining, 0);
+        return {
+            text: t("debts.plans.left", {
+                amount: formatAmount(
+                    roundToMinorUnits(left, item.account.currency),
+                    item.account.currency,
+                    showCents,
+                    language
+                ),
+                count: orders.open.length,
+            }),
+            tone: "muted",
+        };
+    }
     if (item.amount < 0) {
         return { text: withCurrency(t("debts.card.inFavor")), tone: "income" };
     }
     const tone = item.id === debts.due?.next.accountId ? "due" : "muted";
-    const orders = debts.installments.get(item.id);
-    if (orders === undefined) {
-        return { text: otherCurrency, tone };
+    return { text: otherCurrency, tone };
+}
+
+/** The account's own-currency balance, and how far it sits from its open plans. */
+export function planBalanceWording(
+    item: DebtListRow,
+    { planBalances }: Pick<ReturnType<typeof useDebtsOverview>, "planBalances">,
+    { currency, language, showCents, t }: Wording
+) {
+    const balance = planBalances.get(item.id);
+    if (balance === undefined) {
+        return { gap: null, own: null };
     }
-    const [only, ...others] = orders.open;
-    const { overdue } = orders.next;
-    const date = formatSentenceDate(orders.next.row.dueDate, language, zone);
-    const next = {
-        amount: formatAmount(orders.next.remaining, item.account.currency, showCents, language),
-        date: overdue ? `${date} · ${t("installments.overdue")}` : date,
+    const code = item.account.currency;
+    const { exact, gap, owed } = balance;
+    // A gap under one unit keeps its cents, or it would read as "$0".
+    const amount = formatAmount(Math.abs(gap), code, showCents || Math.abs(gap) < 1, language);
+    return {
+        gap: gap === 0 ? null : t(gap > 0 ? "debts.plans.more" : "debts.plans.less", { amount }),
+        own: code === currency || !exact ? null : formatAmount(Math.abs(owed), code, showCents, language),
     };
-    const text =
-        only && others.length === 0
-            ? t(overdue ? "debts.overdue.of" : "debts.next.of", {
-                  ...next,
-                  paid: only.standing.installmentsPaid,
-                  total: only.standing.installmentsTotal,
-              })
-            : t(overdue ? "debts.overdue.orders" : "debts.next.orders", { ...next, count: orders.open.length });
-    return { text, tone: overdue ? "overdue" : tone };
 }
 
 export function dueStripWording(

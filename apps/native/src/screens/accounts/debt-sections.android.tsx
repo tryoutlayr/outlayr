@@ -4,7 +4,7 @@ import ArrowUp01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUp01Icon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useRouter } from "expo-router";
-import { use, useRef, useState } from "react";
+import { Fragment, use, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AccountTile } from "@/components/account-tile";
@@ -23,7 +23,7 @@ import { formatSignedAmount } from "@/domain/account-display";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useListSelection } from "@/navigation/list-detail";
-import { debtSubtitle, payoffRowWording } from "@/screens/debts/debts-wording";
+import { debtSubtitle, payoffRowWording, planBalanceWording } from "@/screens/debts/debts-wording";
 import type { DebtSubtitle } from "@/screens/debts/debts-wording";
 import { PayoffBar } from "@/screens/debts/payoff-line";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
@@ -31,8 +31,10 @@ import { TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
-import { comingBackTotal, goingOutRows, goingOutTotal } from "./going-out-rows";
-import { InstallmentSection } from "./installment-list";
+import { comingBackTotal, goingOutRows } from "./going-out-rows";
+import { AddInstallmentRow } from "./installment-list";
+import { installmentRow, openInstallments } from "./installment-rows";
+import type { InstallmentWording } from "./installment-rows";
 import { PushedDebts } from "./pushed-debts";
 
 type DebtListRow = DebtsScreenOverview["youOwe"][number];
@@ -71,12 +73,15 @@ export function DebtSections({ currency, debts }: SectionsProps) {
         const line = debts.payoff.get(item.id);
         const plan = payoffRowWording(item, line, currency, hidden, nowMs, wording);
         const paidOff = subtitle.text === null && plan !== null && "paidOff" in plan ? plan.paidOff : null;
+        const { gap, own } = planBalanceWording(item, debts, wording);
         return (
             <DebtRow
                 currency={currency}
                 format={format}
+                gap={gap}
                 key={item.id}
                 onOpen={open}
+                own={own}
                 plan={line && plan && "date" in plan ? { ...plan, line } : null}
                 row={item}
                 sign={sign}
@@ -95,7 +100,7 @@ export function DebtSections({ currency, debts }: SectionsProps) {
     );
 
     // Always shown for Add a debt, so an empty or credit-only list keeps a blank total, not "−$0.00".
-    const owing = goingOutTotal(goingOut);
+    const owing = debts.youOweTotal;
     return (
         <>
             {debts.owedToYou.length === 0 ? null : (
@@ -113,9 +118,21 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                 owing > 0 ? `−${formatAmount(owing, currency, showCents, language)}` : ""
             )}
             {/* An overpaid card sits here with a negative amount: its credit reads as money coming back. */}
-            {goingOut.map((item) => row(item, item.amount < 0 ? "+" : "−"))}
+            {goingOut.map((item) => (
+                <Fragment key={item.id}>
+                    {row(item, item.amount < 0 ? "+" : "−")}
+                    {debts.installments.has(item.id) ? (
+                        <AccountPlans
+                            account={item.account}
+                            colors={colors}
+                            debts={debts}
+                            wording={{ ...wording, nowMs }}
+                        />
+                    ) : null}
+                </Fragment>
+            ))}
             <AddDebtRow />
-            <InstallmentSection debts={debts} />
+            {debts.installments.size > 0 ? <AddInstallmentRow /> : null}
             {debts.settled.length > 0 ? (
                 <>
                     <SettledToggle
@@ -190,7 +207,9 @@ function SettledToggle({ count, onToggle, open }: { count: number; onToggle: () 
 interface DebtRowProps {
     currency: string;
     format: (amount: number) => string;
+    gap: string | null;
     onOpen: (id: string) => void;
+    own: string | null;
     plan: { a11y: string; date: string; line: PayoffLine; overdue: boolean } | null;
     row: DebtListRow;
     sign?: "+" | "−";
@@ -206,7 +225,7 @@ const SUBTITLE_TONE = {
     paidOff: "text-income",
 } as const;
 
-function DebtRow({ currency, format, onOpen, plan, row, sign, subtitle, tone }: DebtRowProps) {
+function DebtRow({ currency, format, gap, onOpen, own, plan, row, sign, subtitle, tone }: DebtRowProps) {
     const m3 = useMaterialColors();
     const selection = useListSelection();
     const { account } = row;
@@ -215,7 +234,7 @@ function DebtRow({ currency, format, onOpen, plan, row, sign, subtitle, tone }: 
 
     return (
         <Pressable
-            accessibilityLabel={[account.name, plan?.a11y, subtitle].filter(Boolean).join(", ")}
+            accessibilityLabel={[account.name, plan?.a11y, subtitle, gap, own].filter(Boolean).join(", ")}
             accessibilityRole="button"
             accessibilityState={{ selected }}
             accessibilityValue={{ text: `${sign ?? ""}${amount}` }}
@@ -249,17 +268,102 @@ function DebtRow({ currency, format, onOpen, plan, row, sign, subtitle, tone }: 
                         {subtitle}
                     </Text>
                 )}
+                {gap === null ? null : (
+                    <Text className="text-caption text-m3-on-surface" numberOfLines={2}>
+                        {gap}
+                    </Text>
+                )}
             </View>
-            {row.exact ? null : (
-                <Text className="font-sans-semibold text-label text-m3-on-surface-variant">{`${currency}?`}</Text>
-            )}
-            <Text
-                className={`text-body font-sans-medium tabular-nums ${sign === "+" ? "text-income" : "text-m3-on-surface"}`}
-                numberOfLines={1}
-            >
-                {sign ?? ""}
-                {amount}
-            </Text>
+            <View className="items-end">
+                <View className="flex-row items-center gap-2">
+                    {row.exact ? null : (
+                        <Text className="font-sans-semibold text-label text-m3-on-surface-variant">{`${currency}?`}</Text>
+                    )}
+                    <Text
+                        className={`text-body font-sans-medium tabular-nums ${sign === "+" ? "text-income" : "text-m3-on-surface"}`}
+                        numberOfLines={1}
+                    >
+                        {sign ?? ""}
+                        {amount}
+                    </Text>
+                </View>
+                {own === null ? null : (
+                    <Text className="text-caption text-m3-on-surface-variant" numberOfLines={1}>
+                        {own}
+                    </Text>
+                )}
+            </View>
         </Pressable>
+    );
+}
+
+function AccountPlans({
+    account,
+    colors,
+    debts,
+    wording,
+}: {
+    account: DebtListRow["account"];
+    colors: ReturnType<typeof useColors>;
+    debts: DebtsScreenOverview;
+    wording: InstallmentWording;
+}) {
+    const router = useRouter();
+    const m3 = useMaterialColors();
+    const orders = debts.installments.get(account.id);
+    const entries = orders === undefined ? [] : openInstallments(orders.open, [account]);
+    return (
+        <>
+            <View className="pt-3 pr-4 pb-1" style={{ paddingLeft: TEXT_LEADING }}>
+                <Eyebrow colors={colors}>{wording.t("installments.comingUp")}</Eyebrow>
+            </View>
+            {entries.map((entry) => {
+                const line = installmentRow(entry, wording, { provider: false });
+                return (
+                    <Pressable
+                        accessibilityLabel={`${line.title}, ${line.progress}, ${line.when}`}
+                        accessibilityRole="button"
+                        accessibilityValue={{ text: line.amount }}
+                        android_ripple={{ color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
+                        className="border-m3-outline-variant bg-m3-surface min-h-14 flex-row items-center gap-4 border-b py-2 pr-4"
+                        key={entry.id}
+                        onPress={() =>
+                            router.push({
+                                params: { planId: entry.id },
+                                pathname: "/installments/[planId]",
+                            })
+                        }
+                        style={{ paddingLeft: TEXT_LEADING }}
+                    >
+                        <View className="flex-1">
+                            <Text className="text-body text-m3-on-surface" numberOfLines={1}>
+                                {line.title}
+                            </Text>
+                            <Text className="text-caption text-m3-on-surface-variant" numberOfLines={1}>
+                                {line.progress}
+                            </Text>
+                        </View>
+                        <View className="items-end">
+                            <Text
+                                className="font-sans-medium text-body text-m3-on-surface tabular-nums"
+                                numberOfLines={1}
+                            >
+                                {line.amount}
+                            </Text>
+                            <Text
+                                className={
+                                    line.overdue
+                                        ? "text-caption text-m3-error"
+                                        : "text-caption text-m3-on-surface-variant"
+                                }
+                                numberOfLines={1}
+                            >
+                                {line.when}
+                            </Text>
+                        </View>
+                    </Pressable>
+                );
+            })}
+        </>
     );
 }
