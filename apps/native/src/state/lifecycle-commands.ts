@@ -20,7 +20,6 @@ import {
     ledgerStateFor,
     onlyUntouched,
     releaseLedger,
-    runAdoption,
 } from "@/data/ledger-adoption";
 import { deferAccount, finishFirstRun } from "@/data/onboarding-core";
 import { reconcilePhotos } from "@/data/photo-store-core";
@@ -34,7 +33,7 @@ import { pickCardAccount } from "@/data/wallet-state-core";
 import { emptyLedger, tombstoneProfiles, wipePersonal } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { adoptionActions, adoptionPlan, choiceActions, RESUME_ADOPTION } from "@/domain/ledger-adoption";
-import type { AdoptionActions, AdoptionChoice, AdoptionQuestion } from "@/domain/ledger-adoption";
+import type { AdoptionChoice, AdoptionQuestion } from "@/domain/ledger-adoption";
 import { runtimeLanguage } from "@/i18n/runtime";
 import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
@@ -311,12 +310,6 @@ const chooseLedger = Effect.fn("Adoption.choose")(function* chooseLedger(input: 
 export const completeAdoptionCommand = createRuntimeCommand(appRuntime, {
     execute: (input: Parameters<typeof chooseLedger>[0]) => chooseLedger(input).pipe(inAdoptionTurn(input.db)),
     label: "adoption:complete",
-});
-
-export const runAdoptionCommand = createRuntimeCommand(appRuntime, {
-    execute: (input: { accountId: string; actions: AdoptionActions; db: Database }) =>
-        runAdoption(input.db, adoptionEngine(input.db, input.accountId), input.actions, input.accountId),
-    label: "adoption:run",
 });
 
 export const pickCardAccountCommand = createRuntimeCommand(appRuntime, {

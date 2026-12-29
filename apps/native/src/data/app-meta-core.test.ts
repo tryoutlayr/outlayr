@@ -240,6 +240,7 @@ const STORED_TODAY = {
     syncHeldByLimit: ["accounts", "installmentApps", "currencies", "budgets", "profiles"],
     syncReread: ["installmentPlans,installments,outsidePayments,transfers"],
     syncRestoresReread: ["1"],
+    syncOffNotice: [JSON.stringify({ ana: "offered", bea: "answered" }), "{}"],
     syncPausedBySignOut: BIT,
     syncSignedOut: BIT,
     syncedAt: ["1762650000000"],

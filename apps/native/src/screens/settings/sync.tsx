@@ -1,6 +1,4 @@
-import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import { View } from "react-native";
 
 import { LinkRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
@@ -12,22 +10,10 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useSyncStatus } from "@/data/use-sync-status";
 import { formatDayHeader, formatTime } from "@/domain/dates";
-import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
-import { effectiveCapabilityStatus, ownsSyncSwitch, syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
-import { useFreeSyncWaiting } from "@/hooks/use-free-sync-sheet-due";
+import { syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
+import { useSyncSwitch } from "@/hooks/use-sync-switch";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useAuthSession } from "@/lib/auth-session";
-import { cloudRuntime } from "@/lib/cloud-runtime";
-import { useLedgerAdoption } from "@/lib/ledger-adoption";
-import { notifyFailure } from "@/lib/notify";
-import { posthog } from "@/lib/posthog";
-import { SILENT } from "@/state/atom-command";
-import { runAdoptionCommand } from "@/state/lifecycle-commands";
-import { optInFreeSyncCommand, setSyncEnabledCommand } from "@/state/sync-commands";
-import { useAtomAction } from "@/state/use-atom-action";
-
-const syncTracked = (on: boolean) => () => posthog?.capture("setting_changed", { enabled: on, setting: "sync" });
 
 export function Sync() {
     const db = useDatabase();
@@ -35,45 +21,10 @@ export function Sync() {
     const router = useRouter();
     const openPaywall = useOpenPaywall();
     const { language } = useLanguage();
-    const { accountId } = useAuthSession();
-    const { status, unconfirmed } = useLedgerAdoption();
-    const { enabled, heldByLimit, pending, signedOut, syncedAt } = useSyncStatus(db);
+    const { busy, enabled, kind, owned, toggle } = useSyncSwitch(db);
+    const { heldByLimit, pending, signedOut, syncedAt } = useSyncStatus(db);
     const { use24Hour } = useDisplaySettings().state;
-    const [busy, setBusy] = useState(false);
-    const handlers = {
-        onFailure: (cause: Cause.Cause<unknown>) => {
-            console.error("Sync switch failed", Cause.squash(cause));
-            notifyFailure({ body: t("settings.sync.failedBody"), title: t("settings.sync.failedTitle") });
-        },
-        onSettled: () => setBusy(false),
-    };
-    const setSyncEnabled = useAtomAction(setSyncEnabledCommand, { ...handlers, onSuccess: syncTracked(false) }, SILENT);
-    const runAdoption = useAtomAction(runAdoptionCommand, { ...handlers, onSuccess: syncTracked(true) }, SILENT);
-    const optIn = useAtomAction(optInFreeSyncCommand, { ...handlers, onSuccess: syncTracked(true) }, SILENT);
-
-    const capability = effectiveCapabilityStatus({
-        accountId,
-        cloud: cloudRuntime === null ? "unconfigured" : "configured",
-        local: false,
-        pending,
-        syncEnabled: enabled,
-        syncedAt,
-    });
-    const owned = !unconfirmed && ownsSyncSwitch(capability.kind, status);
-    const presentation = syncPresentation(capability.kind, { enabled, limit: heldByLimit, signedOut });
-    // Opting in sets the flag and resumes, which is the one path that turns a settled device's sync back on.
-    const waitingForOptIn = useFreeSyncWaiting();
-
-    const toggle = (next: boolean) => {
-        setBusy(true);
-        if (next && waitingForOptIn) {
-            optIn({ accountId, db });
-        } else if (next && accountId) {
-            runAdoption({ accountId, actions: RESUME_ADOPTION, db });
-        } else {
-            setSyncEnabled({ db, enabled: false });
-        }
-    };
+    const presentation = syncPresentation(kind, { enabled, limit: heldByLimit, signedOut });
 
     return (
         <SettingsScreen>
@@ -109,7 +60,7 @@ export function Sync() {
 
             {busy ? <Text className="text-muted text-subtitle pt-2">{t("settings.sync.working")}</Text> : null}
 
-            {capability.kind === "active" || (enabled && signedOut) ? (
+            {kind === "active" || (enabled && signedOut) ? (
                 <SettingsSection title={t("settings.sync.statusSection")}>
                     <LinkRow icon="Cloud" title={t("settings.sync.waiting")} value={String(pending)} />
                     <LinkRow

@@ -44,16 +44,15 @@ import { pendingNotices, policyNoticeDue } from "@/domain/policy-notice";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
 import { upcomingBoundary, WEEK_AHEAD_DAYS } from "@/domain/upcoming";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useProductNewsDue } from "@/hooks/use-product-news-due";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { freshEntries } from "@/lib/fresh-entries";
 import { useTimers, useWhen } from "@/lib/lifecycle";
 import { policyNoticesAtom } from "@/lib/policy-notices";
-import { useProductNews } from "@/lib/product-news";
 import { reviewRequestedThisSession } from "@/lib/review-prompt";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { paymentAlertsOpenAtom, paymentAlertsRequestAtom } from "@/state/payment-alerts";
-import { productNewsShownForAtom } from "@/state/product-news";
 import { answerPaymentAlertsCommand } from "@/state/surfaces-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
@@ -97,10 +96,7 @@ export function PaymentAlertsSheet() {
     const paymentAlertsAnswered = useMetaHas(db, "paymentAlerts");
     const installmentRemindersAnswered = useMetaHas(db, "installmentReminders");
     const neverAnswered = !paymentAlertsAnswered && !installmentRemindersAnswered;
-    const productNews = useProductNews();
-    const newsShownFor = useAtomValue(productNewsShownForAtom);
-    const productNewsDue =
-        productNews.kind === "ready" && productNews.view.prompt !== null && productNews.view.email !== newsShownFor;
+    const productNewsDue = useProductNewsDue();
     const onTabs = segments[0] === "(tabs)";
     const logInFront = segments[1] === "(transactions)";
     const noticeDue = policyNoticeDue({

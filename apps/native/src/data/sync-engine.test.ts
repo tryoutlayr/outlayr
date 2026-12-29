@@ -10,6 +10,7 @@ import { migratedDatabase } from "@/db/test-database";
 import type { SyncLimit } from "@/domain/sync-limit";
 import { WatchAppState } from "@/lib/app-events";
 import { appRuntime } from "@/lib/runtime";
+import { syncPass } from "@/lib/sync-pass";
 import { watchable } from "@/lib/test-watch";
 
 import { Meta } from "./app-meta-core";
@@ -268,6 +269,23 @@ describe("sync engine", () => {
 
         await setGate(true);
         expect(passes).toHaveBeenCalledOnce();
+    });
+
+    it("does not report a pass that began with sync off as how turning it on went", async () => {
+        const { ended } = syncPass();
+        await setGate(false);
+        const finish = holdNextPass(Effect.succeed({ caughtUp: false, heldByLimit: null }));
+        await start();
+        const finishFirst = holdNextPass();
+        await setGate(true);
+
+        finish();
+        await flush();
+        expect(syncPass()).toMatchObject({ ended, running: true });
+
+        finishFirst();
+        await flush();
+        expect(syncPass()).toMatchObject({ ended: ended + 1, outcome: "synced", running: false });
     });
 
     it("finishes the pass in flight and then lets go of every trigger when unmounted", async () => {

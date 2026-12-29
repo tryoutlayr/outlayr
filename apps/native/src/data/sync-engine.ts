@@ -1,16 +1,19 @@
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import type { Database } from "@/db/client";
+import type { SyncLimit } from "@/domain/sync-limit";
 import { isBehindWatermark } from "@/domain/sync-wakeup";
 import { listen, signals, WatchAppState } from "@/lib/app-events";
 import type { Signal, Watch } from "@/lib/app-events";
 import { watchSyncWatermark } from "@/lib/cloud-sync";
 import { subscribeSyncNudge } from "@/lib/sync-nudge";
+import { syncPassEnded, syncPassStarted } from "@/lib/sync-pass";
 
 import { subscribeToTableChanges } from "./database-changes";
 import { SyncStore } from "./sync-store";
@@ -48,6 +51,17 @@ const tableChanges = (tables: readonly string[]) =>
 
 const warn = (error: SyncError) => Effect.logWarning(error.message, error.cause);
 
+const lastPass = (exit: Exit.Exit<{ readonly caughtUp: boolean; readonly heldByLimit: SyncLimit | null }, unknown>) => {
+    if (Exit.isFailure(exit)) {
+        return { held: null, outcome: "failed" } as const;
+    }
+    const { caughtUp, heldByLimit } = exit.value;
+    if (heldByLimit !== null) {
+        return { held: heldByLimit, outcome: "held" } as const;
+    }
+    return { held: null, outcome: caughtUp ? "synced" : "partial" } as const;
+};
+
 export const make = Effect.gen(function* make() {
     const store = yield* SyncStore;
     const watchWatermark = yield* WatchWatermark;
@@ -56,13 +70,21 @@ export const make = Effect.gen(function* make() {
     const inFlight = yield* Semaphore.make(1);
 
     const run = Effect.fn("SyncEngine.run")(function* run(db: Database) {
-        const pass = store.sync(db).pipe(
+        const sync = store.sync(db).pipe(
             // A batch the free plan refused keeps its rows queued; stamping would rewrite appMeta and wake this engine
             // every debounce, which is faster than any retry the server could accept.
             // A pass with sync off pulls nothing, and the empty Log reads a stamp as the account's rows having arrived.
             Effect.tap(({ caughtUp, heldByLimit }) =>
                 caughtUp && heldByLimit === null ? store.stamp(db) : Effect.void
-            ),
+            )
+        );
+        const reported = Effect.sync(syncPassStarted).pipe(
+            Effect.andThen(sync),
+            Effect.onExit((exit) => Effect.sync(() => syncPassEnded(lastPass(exit))))
+        );
+        const pass = store.enabled(db).pipe(
+            // One that begins with sync off sends nothing, so it is not how turning it on went.
+            Effect.flatMap((enabled) => (enabled ? reported : sync)),
             Effect.catchTags({ SyncError: warn }),
             Effect.uninterruptible,
             // Each pass drains the outbox the previous one left behind, so a second push must not start until the
