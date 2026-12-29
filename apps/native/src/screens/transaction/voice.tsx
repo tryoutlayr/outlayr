@@ -28,6 +28,7 @@ import type { AuthGate } from "@/domain/auth-gate";
 import type { ResolvedVoiceEntry } from "@/domain/voice-entry";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
+import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useWhen } from "@/lib/lifecycle";
@@ -178,15 +179,16 @@ function LiveCaption({ caret, text }: { caret: boolean; text: string }) {
     );
 }
 
+const VOICE_GATE_STATUS = {
+    restoring: "voice.state.starting",
+    "signed-out": "voice.failed.unauthenticated",
+    unconfigured: "voice.failed.notConfigured",
+} as const satisfies Record<Exclude<AuthGate, "signed-in">, TranslationKey>;
+
 function VoiceGateScreen({ bar, gate }: { bar: boolean; gate: Exclude<AuthGate, "signed-in"> }) {
     const router = useRouter();
     const t = useTranslation();
-    let status = t("voice.state.starting");
-    if (gate === "unconfigured") {
-        status = t("voice.failed.notConfigured");
-    } else if (gate === "signed-out") {
-        status = t("voice.failed.unauthenticated");
-    }
+    const status = t(VOICE_GATE_STATUS[gate]);
     return (
         <VoiceShell bottom={null} onClose={bar ? null : () => router.back()}>
             <OriVoice size={ORI_SIZE} state={gate === "restoring" ? "idle" : "failed"} />
