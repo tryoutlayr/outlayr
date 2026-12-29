@@ -163,6 +163,12 @@ export const features = {
         says: ["import", "bring my data from another app", "upload a file"],
         steps: [{ see: "From another app" }, { press: 'text="Bluecoins"' }, { see: "Drop the backup here" }],
     },
+    "import-churupitos": {
+        link: "/import",
+        proves: "Churupitos is an import source and its screen asks for the exported file.",
+        says: ["import from Churupitos", "bring my Churupitos data", "move from Churupitos"],
+        steps: [{ press: 'text="Churupitos"' }, { see: "Export your data first" }, { see: "Drop the file here" }],
+    },
     settings: {
         link: "/settings",
         proves: 'Settings opens on the Overview hub, the search finds Month from "month", and picking it opens the Time page.',

@@ -929,6 +929,16 @@ export const features = {
             { see: "The Transactions report, saved as a PDF" },
         ],
     },
+    "import-churupitos": {
+        link: "/import",
+        proves: "Churupitos is an import source and its intro explains how to export the JSON file.",
+        says: ["import from Churupitos", "bring my Churupitos data", "move from Churupitos"],
+        steps: [
+            { press: 'id="import-source-churupitos"' },
+            { see: "Export your data first" },
+            { see: "The file starts with churupitos and ends in .json" },
+        ],
+    },
     categories: {
         link: "/settings/categories",
         proves: "The categories list opens and its New category action opens the create sheet.",

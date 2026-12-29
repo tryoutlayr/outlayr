@@ -27,12 +27,14 @@ const MONEY_MANAGER_ACCEPT = ".mmbackup";
 const TU_CAJA_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const BLUECOINS_ACCEPT = ".fydb";
 const MONEY_PRO_ACCEPT = ".pdf,application/pdf";
+const CHURUPITOS_ACCEPT = ".json,application/json";
 
 const ACCEPT = {
     moneyManager: MONEY_MANAGER_ACCEPT,
     tuCaja: TU_CAJA_ACCEPT,
     bluecoins: BLUECOINS_ACCEPT,
     moneyPro: MONEY_PRO_ACCEPT,
+    churupitos: CHURUPITOS_ACCEPT,
 } as const satisfies Record<WebImportApp, string>;
 
 const FORMAT = {
@@ -40,12 +42,14 @@ const FORMAT = {
     tuCaja: ".xlsx",
     bluecoins: ".fydb",
     moneyPro: ".pdf",
+    churupitos: ".json",
 } as const satisfies Record<WebImportApp, string>;
 
 function useIntroCopy(app: WebImportApp) {
     const { intro } = useIntlayer("dashboard-import-app");
     return {
         bluecoins: intro.bluecoins,
+        churupitos: intro.churupitos,
         moneyManager: intro.moneyManager,
         moneyPro: intro.moneyPro,
         tuCaja: intro.tuCaja,
@@ -195,6 +199,10 @@ function useWrongCopy(app: WebImportApp, kind: AppImportReadError["kind"]): Show
     };
     const own: Partial<Record<WebImportApp, Partial<typeof shared>>> = {
         bluecoins: { notExport: { body: wrong.bluecoinsBody, title: wrong.bluecoinsTitle } },
+        churupitos: {
+            damaged: { body: wrong.churupitosBody, title: wrong.churupitosDamagedTitle },
+            notExport: { body: wrong.churupitosBody, title: wrong.churupitosTitle },
+        },
         moneyPro: {
             damaged: { body: wrong.moneyProDamagedBody, title: wrong.moneyProDamagedTitle },
             notExport: { body: wrong.moneyProBody, title: wrong.moneyProTitle },

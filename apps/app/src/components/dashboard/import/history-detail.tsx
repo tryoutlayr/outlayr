@@ -279,6 +279,7 @@ export function ForgetDialog({
 
 const READ_BY: Record<ImportSource, "readByAi" | "readByDevice" | "readByNotion"> = {
     bluecoins: "readByDevice",
+    churupitos: "readByDevice",
     csv: "readByDevice",
     moneyManager: "readByDevice",
     moneyPro: "readByDevice",
