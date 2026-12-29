@@ -155,7 +155,7 @@ const checkDates = Effect.fn("McpInstallments.checkDates")(function* checkDates(
 /** A plan only takes payments made since its purchase day, the same day create_installment_purchase starts from. */
 const checkPurchaseDay = Effect.fn("McpInstallments.checkPurchaseDay")(function* checkPurchaseDay(
     books: StandingBooks,
-    planId: string,
+    { accountId, id: planId }: Plan["view"],
     purchasedAt: number,
     { offsetAt }: LedgerClock
 ) {
@@ -167,7 +167,9 @@ const checkPurchaseDay = Effect.fn("McpInstallments.checkPurchaseDay")(function*
     const day = isoDay(purchasedAt, offsetAt(purchasedAt));
     const opens = dayStart(wallMidnight(day), offsetAt);
     const earlier = books.transfers.find(
-        (row) => (linked.has(row.localId) || row.installmentPlanId === planId) && row.date < opens
+        (row) =>
+            row.date < opens &&
+            (linked.has(row.localId) || (row.installmentPlanId === planId && row.toAccountId === accountId))
     );
     if (earlier) {
         return yield* managementError(
@@ -215,7 +217,7 @@ const checkPurchase = Effect.fn("McpInstallments.checkPurchase")(function* check
         yield* checkPrice(before, edit.amount, purchase);
     }
     if (edit.date > purchase.date) {
-        yield* checkPurchaseDay(books, before.view.id, edit.date, clock);
+        yield* checkPurchaseDay(books, before.view, edit.date, clock);
     }
 });
 
