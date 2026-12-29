@@ -583,7 +583,7 @@ function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
         return "This entry is a card fee. Edit it in the Outlayr app.";
     }
     if (row.installmentId != null) {
-        return "This entry is an installment. Edit it in the Outlayr app.";
+        return "This entry is an installment's fee. Change it with update_installment_plan instead.";
     }
     // The app splits a schedule before changing one charge, so editing the carrier here would rewrite every charge.
     if ((row.recurringType ?? 0) > 0) {
@@ -618,13 +618,13 @@ export const linkedRowRefusal = Effect.fn("McpEntries.linkedRowRefusal")(functio
         return "This entry has a card fee. Edit it in the Outlayr app.";
     }
     if (plans.some((plan) => plan.deletedAt === null)) {
-        return "This entry is paid in installments. Edit it in the Outlayr app.";
+        return "This entry is paid in installments. Use list_installments and update_installment_plan instead.";
     }
     return null;
 });
 
 // A custom or EUR reference rate is the user's choice, so a re-freeze keeps it while the currency stays.
-const keptRate = (row: TransactionsDoc, currency: string) => {
+export const keptRate = (row: TransactionsDoc, currency: string) => {
     if (currency !== row.currency) {
         return {};
     }
@@ -683,7 +683,7 @@ const editedMerchant = (
     return { look, name: moved && merchantNote(row, filed?.name).trim() === "" ? placeholder : row.note };
 };
 
-const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
+export const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
     user: { scopes: readonly string[]; userId: string },
@@ -758,10 +758,10 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     };
 });
 
-const canonicalMoved = (row: TransactionsDoc, edit: EntryEdit) =>
+export const canonicalMoved = (row: TransactionsDoc, edit: EntryEdit) =>
     edit.amount !== row.amount || edit.currency !== row.currency || edit.date !== row.date;
 
-const entryChanged = (row: TransactionsDoc, edit: EntryEdit) =>
+export const entryChanged = (row: TransactionsDoc, edit: EntryEdit) =>
     canonicalMoved(row, edit) ||
     edit.dateChanged ||
     edit.income !== row.income ||
@@ -793,7 +793,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     version,
 });
 
-const entryPatch = (
+export const entryPatch = (
     row: TransactionsDoc,
     edit: EntryEdit,
     frozen: FrozenEdit | null,

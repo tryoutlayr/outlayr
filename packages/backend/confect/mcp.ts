@@ -62,6 +62,9 @@ import {
     Installments,
     LinkedInstallmentPayment,
     LinkInstallmentPaymentInput,
+    ListInstallmentsInput,
+    UpdatedInstallmentPlan,
+    UpdateInstallmentPlanInput,
     ListCategoriesInput,
     ListGoalsInput,
     LoggedTransfer,
@@ -483,7 +486,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
                             TIMESTAMP_HELP,
                             "When `amount`, `currency`, `date` or `timestamp` changes, the USD value and exchange rate are frozen again like a new entry.",
-                            "Use update_transfer for transfers and their fees. Card fees, installments, and purchases with a card fee or an installment plan must be edited in the Outlayr app. An entry that still carries a schedule is refused: use update_schedule.",
+                            "Use update_transfer for transfers and their fees, and update_installment_plan for a purchase paid in installments and its fees. Card fees and purchases with a card fee must be edited in the Outlayr app. An entry that still carries a schedule is refused: use update_schedule.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpEntries.updateEntry, { user, ...args }),
@@ -561,9 +564,11 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                 list_installments: statesLedgerDay(
                     tool({
                         annotations: { readOnlyHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(ListInstallmentsInput)).fields,
                         description:
-                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `fee`, `paid`, `remaining` and `status`; `upfront` marks a down payment. `purchaseId` is the plan's expense entry, and `version` changes whenever the purchase or an installment's date or price does; a fee is its own entry and does not change it. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
-                        handler: (ctx, _args, user) => ctx.runQuery(internal.mcpManagement.listInstallments, { user }),
+                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Pass `includePaid` true to also list the plans already paid in full. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `fee`, `paid`, `remaining` and `status`; `upfront` marks a down payment. `purchaseId` is the plan's expense entry, and `version` is what update_installment_plan takes. `priceDifference` is what the installments add up to without fees, minus the purchase price: 0 when they match, above 0 often interest, null when the purchase is in another currency or was deleted. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
+                        handler: (ctx, args, user) =>
+                            ctx.runQuery(internal.mcpManagement.listInstallments, { ...args, user }),
                         returns: SchemaToValidator.compileSchema(Installments),
                         scope: READ,
                     })
@@ -587,6 +592,27 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             return ctx.runMutation(internal.mcpManagement.createInstallmentPurchase, { ...args, user });
                         },
                         returns: SchemaToValidator.compileSchema(CreatedInstallmentPurchase),
+                        scope: EDIT,
+                    })
+                ),
+                update_installment_plan: statesLedgerDay(
+                    tool({
+                        annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(UpdateInstallmentPlanInput)).fields,
+                        description: [
+                            "Corrects a purchase paid in installments: the due date, amount or fee of its installments, the purchase itself, or both in one call. Confirm the change with the user first. Requires ledger:read.",
+                            "`planId`, `expectedVersion` (the plan's `version`) and each `installmentId` come from list_installments; pass `includePaid` there to find a plan already paid in full. On a stale version nothing is saved: read again. Repeating a call that was already saved changes nothing.",
+                            "Pass only what changes. In `installments`, `amount` is without the fee, while list_installments shows it with the fee; `fee` is the whole late fee or interest charged on top, 0 removes it, and a new one is saved as its own expense today, named `feeName` or else after the purchase. `dueDate` is YYYY-MM-DD in the ledger's time zone.",
+                            "In `purchase`, `amount` is the price in the purchase's own currency, `categoryId` comes from list_categories, and `date` or `timestamp` is when it was bought. Its account and currency cannot change here.",
+                            "A new price never changes the installments, and new installment amounts never change the price. `priceDifference` in the result is what the installments add up to without fees minus the price: when it is not 0, or not what it was, tell the user and ask before changing the other side. It is null when the purchase is in another currency than the account: then say that the installments did not change.",
+                            "Payments stay as they are and cover the installment due first. An edit that would leave less paid toward an installment than it has now, a price below what was paid, or a purchase day after a linked payment is refused, and the error names the conflict. Moving a due date never records a payment.",
+                            "It cannot add or remove installments; the user does that in the Outlayr app. Returns the plan and the purchase as saved, with new versions.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.updateInstallmentPlan, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(UpdatedInstallmentPlan),
                         scope: EDIT,
                     })
                 ),

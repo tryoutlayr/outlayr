@@ -136,7 +136,11 @@ async function connected(...rows: PushRow[]) {
         const { accounts } = (await call("account_balances")) as { accounts: { balance: number; id: string }[] };
         return accounts.find((row) => row.id === "card")?.balance;
     };
-    return { buy, call, owed, stored, t };
+    const phone = {
+        pull: async (cursor: number) => (await authenticatedAs(t, owner).query(api.sync.pullSince, { cursor })).rows,
+        push: (row: PushRow) => authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: "phone", rows: [row] }),
+    };
+    return { buy, call, owed, phone, stored, t };
 }
 
 const NOTHING = { allocations: [], installments: [], outside: [], plans: [], transactions: [] };
@@ -289,5 +293,222 @@ describe("recording a purchase in installments", () => {
             outside: [{ amount: 100, amountUsd: 125 }],
             transactions: [{ amount: 1000, amountUsd: 1250, currency: "EUR" }],
         });
+    });
+});
+
+interface Edited {
+    plan: {
+        id: string;
+        installments: { dueDate: string; id: string; paid: number; remaining: number; status: string }[];
+        priceDifference: number | null;
+        version: number;
+    };
+    purchase: { id: string; version: number };
+}
+
+const refusal = (text: string) => ({ error: expect.stringContaining(text) });
+
+describe("correcting a purchase in installments", () => {
+    async function bought(args: Record<string, unknown> = {}, ...rows: PushRow[]) {
+        const kit = await connected(...rows);
+        const created = (await kit.buy(args)) as Edited;
+        const ids = created.plan.installments.map((row) => row.id);
+        const edit = (change: Record<string, unknown>, expectedVersion = created.plan.version) =>
+            kit.call("update_installment_plan", { expectedVersion, planId: created.plan.id, ...change });
+        const plans = async (includePaid = false) =>
+            ((await kit.call("list_installments", { includePaid })) as { plans: Edited["plan"][] }).plans;
+        return { ...kit, created, edit, ids, plans };
+    }
+
+    it("moves one unpaid due date without recording a payment, once, and refuses a stale version", async () => {
+        const { edit, ids, plans, stored } = await bought({ paidInstallments: 1 });
+        const before = await stored();
+        const move = { installments: [{ dueDate: "2027-02-28", installmentId: ids[2] }] };
+        const moved = (await edit(move)) as Edited;
+        expect(moved.plan).toMatchObject({
+            installments: [{ paid: 300 }, { paid: 0 }, { dueDate: "2027-02-28", paid: 0, status: "unpaid" }],
+            priceDifference: 0,
+        });
+        const after = await stored();
+        expect(after.installments.map((row) => row.dueDate)).toStrictEqual([
+            caracas("2026-11-15"),
+            caracas("2026-12-15"),
+            caracas("2027-02-28"),
+        ]);
+        expect({ ...after, installments: [] }).toStrictEqual({ ...before, installments: [] });
+
+        await expect(edit(move)).resolves.toStrictEqual(moved);
+        await expect(edit({ installments: [{ dueDate: "2027-03-01", installmentId: ids[2] }] })).resolves.toMatchObject(
+            refusal("changed")
+        );
+        await expect(
+            edit({ installments: [{ dueDate: "2027-02-29", installmentId: ids[2] }] }, moved.plan.version)
+        ).resolves.toMatchObject({ error: expect.any(String) });
+        await expect(stored()).resolves.toStrictEqual(after);
+        await expect(plans()).resolves.toStrictEqual([moved.plan]);
+    });
+
+    it("refuses an edit that would take money off an installment, and saves none of it", async () => {
+        const { edit, ids, stored } = await bought(
+            { paidInstallments: 1, paymentIds: ["november"] },
+            payment("november", 300, caracas("2026-11-14", "09:00:00"))
+        );
+        const before = await stored();
+        const refused = [
+            // Due before the paid one, it would take that payment.
+            { installments: [{ dueDate: "2026-11-01", installmentId: ids[2] }] },
+            { installments: [{ dueDate: "2027-03-01", installmentId: ids[0] }] },
+            { installments: [{ amount: 299.99, installmentId: ids[0] }] },
+            { installments: [{ amount: 250, installmentId: ids[1] }], purchase: { amount: 299 } },
+        ];
+        for (const change of refused) {
+            await expect(edit(change)).resolves.toMatchObject(refusal("300"));
+        }
+        await expect(edit({ purchase: { date: "2026-11-15" } })).resolves.toMatchObject(refusal("november"));
+        await expect(edit({ installments: [{ dueDate: "2026-10-14", installmentId: ids[0] }] })).resolves.toMatchObject(
+            refusal("before the purchase")
+        );
+        await expect(stored()).resolves.toStrictEqual(before);
+
+        await expect(
+            edit({ installments: [{ amount: 310, installmentId: ids[0] }], purchase: { date: "2026-11-14" } })
+        ).resolves.toMatchObject({
+            plan: { installments: [{ paid: 300, remaining: 10, status: "partial" }, {}, {}], priceDifference: 10 },
+            purchase: { date: "2026-11-14" },
+        });
+    });
+
+    it("reports a price that stopped matching and leaves the other side alone", async () => {
+        const { edit, ids, stored } = await bought();
+        const first = (await edit({ purchase: { amount: 1000.007, name: "Laptop Pro" } })) as Edited;
+        expect(first).toMatchObject({
+            plan: { priceDifference: -100.01, total: 900 },
+            purchase: { amount: 1000.01, name: "Laptop Pro" },
+        });
+        await expect(stored()).resolves.toMatchObject({
+            installments: [{ amount: 300 }, { amount: 300 }, { amount: 300 }],
+            transactions: [{ amount: 1000.01, amountUsd: 1000.01, date: caracas("2026-10-15") }],
+        });
+        await expect(
+            edit({ installments: [{ amount: 400.01, installmentId: ids[2] }] }, first.plan.version)
+        ).resolves.toMatchObject({ plan: { priceDifference: 0, total: 1000.01 } });
+    });
+
+    it("keeps one fee entry per installment and does not remove one that was paid", async () => {
+        const paidFee = await bought({
+            count: undefined,
+            every: undefined,
+            installments: [{ amount: 900, dueDate: "2026-11-15", fee: 5 }],
+            paidInstallments: 1,
+        });
+        await expect(
+            paidFee.edit({ installments: [{ fee: 0, installmentId: paidFee.ids[0] }] })
+        ).resolves.toMatchObject(refusal("905"));
+
+        const { edit, ids, owed, plans, stored } = await bought({ paidInstallments: 1 });
+        const added = (await edit({
+            feeName: "Late fee",
+            installments: [{ fee: 12.5, installmentId: ids[1] }],
+        })) as Edited;
+        expect(added.plan).toMatchObject({
+            installments: [{ paid: 300 }, { amount: 312.5, fee: 12.5, remaining: 312.5 }, {}],
+            priceDifference: 0,
+        });
+        await expect(owed()).resolves.toBe(-612.5);
+        const again = { installments: [{ fee: 12.5, installmentId: ids[1] }] };
+        await expect(edit(again)).resolves.toStrictEqual(added);
+        await expect(edit({ installments: [{ fee: 8, installmentId: ids[1] }] })).resolves.toMatchObject(
+            refusal("changed")
+        );
+
+        const lowered = (await edit(
+            { installments: [{ fee: 8, installmentId: ids[1] }] },
+            added.plan.version
+        )) as Edited;
+        const removed = (await edit(
+            { installments: [{ fee: 0, installmentId: ids[1] }] },
+            lowered.plan.version
+        )) as Edited;
+        expect(removed.plan.version).toBeGreaterThan(lowered.plan.version);
+        await expect(plans()).resolves.toStrictEqual([removed.plan]);
+        const { transactions } = await stored();
+        expect(transactions).toMatchObject([
+            { amount: 900 },
+            { amount: 8, amountUsd: 8, deletedAt: expect.any(Number), note: "Late fee" },
+        ]);
+        await expect(owed()).resolves.toBe(-600);
+    });
+
+    it("finds a paid plan only when asked, and still corrects its purchase", async () => {
+        const { edit, ids, plans } = await bought({ paidInstallments: 3 });
+        await expect(plans()).resolves.toStrictEqual([]);
+        await expect(plans(true)).resolves.toMatchObject([{ remaining: 0 }]);
+        await expect(edit({ purchase: { amount: 899 } })).resolves.toMatchObject(refusal("900"));
+        // The fee would take part of what was paid, which is still paid.
+        await expect(
+            edit({ installments: [{ fee: 50, installmentId: ids[2] }], purchase: { amount: 875 } })
+        ).resolves.toMatchObject(refusal("900"));
+        await expect(edit({ purchase: { name: "Phone" } })).resolves.toMatchObject({
+            plan: { name: "Phone", remaining: 0 },
+        });
+        await expect(edit({ installments: [{ fee: 5, installmentId: ids[0] }] })).resolves.toMatchObject(
+            refusal("changed")
+        );
+    });
+
+    it("does not compare a price in another currency, or let a split price stop adding up", async () => {
+        const { created, edit, t } = await bought();
+        await t.run(async (ctx) => {
+            const row = await ctx.db.query("transactions").first();
+            if (!row) {
+                return;
+            }
+            // The app can keep the purchase in the shop's currency, and split it between categories.
+            await ctx.db.patch(row._id, { currency: "EUR" });
+            for (const [index, amount] of [600, 300].entries()) {
+                await ctx.db.insert("transactionSplits", {
+                    amount,
+                    categoryId: `category-${index}`,
+                    deletedAt: null,
+                    deviceId: "phone",
+                    localId: `split-${index}`,
+                    seq: 1,
+                    sortOrder: index,
+                    transactionId: created.purchase.id,
+                    updatedAt: 1,
+                    userId: row.userId,
+                });
+            }
+        });
+        await expect(edit({ purchase: { name: "Desk" } })).resolves.toMatchObject({
+            plan: { priceDifference: null, total: 900 },
+            purchase: { amount: 900, currency: "EUR" },
+        });
+        const [plan] = await t.run((ctx) => ctx.db.query("transactions").collect());
+        await expect(edit({ purchase: { amount: 1100 } }, plan?.seq)).resolves.toMatchObject(refusal("split"));
+    });
+
+    it("reaches a phone, and an older edit from it cannot break up amounts changed together", async () => {
+        const { edit, ids, phone, stored } = await bought({ paidInstallments: 1 });
+        const [, second] = (await stored()).installments;
+        const read = await phone.pull(0);
+        await edit({
+            installments: [
+                { amount: 200, installmentId: ids[1] },
+                { amount: 400, installmentId: ids[2] },
+            ],
+        });
+        await phone.push({
+            deletedAt: null,
+            fields: { amount: 350, dueDate: second?.dueDate ?? 0, planId: second?.planId ?? "", sequence: 2 },
+            localId: ids[1] ?? "",
+            table: "installments",
+            // Made offline before it read the edit, on a clock that runs ahead.
+            updatedAt: Date.now() + 60_000,
+        });
+        const { installments } = await stored();
+        expect(installments.map((row) => row.amount)).toStrictEqual([300, 200, 400]);
+        const pulled = await phone.pull(Math.max(...read.map((row) => row.seq)));
+        expect(new Set(pulled.map((row) => row.localId))).toStrictEqual(new Set(ids));
     });
 });

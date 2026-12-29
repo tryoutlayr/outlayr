@@ -30,6 +30,7 @@ import { markAccountChecked } from "./mcpAccountCheckFunctions";
 import { createAccount, logTransfer, updateAccount } from "./mcpAccountFunctions";
 import { fold, MCP_DEVICE_ID } from "./mcpEntries";
 import { createGoal, listGoals, updateGoal } from "./mcpGoalFunctions";
+import { updateInstallmentPlan } from "./mcpInstallmentEdit";
 import { linkInstallmentPayment, listInstallments } from "./mcpInstallmentFunctions";
 import { createInstallmentPurchase } from "./mcpInstallmentPurchase";
 import { budgetStatusOf, setting, zoneOffset } from "./mcpLedger.impl";
@@ -474,7 +475,9 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(Layer.mergeAll(logTransfer, searchTransfers, updateTransfer)),
     Layer.provide(createBudget),
     Layer.provide(updateBudget),
-    Layer.provide(Layer.mergeAll(createInstallmentPurchase, listInstallments, linkInstallmentPayment)),
+    Layer.provide(
+        Layer.mergeAll(createInstallmentPurchase, listInstallments, linkInstallmentPayment, updateInstallmentPlan)
+    ),
     Layer.provide(listGoals),
     Layer.provide(createGoal),
     Layer.provide(updateGoal),

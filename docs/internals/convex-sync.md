@@ -352,7 +352,8 @@ era.
 
 **Editing a whole installment plan.** Changing a purchase's price, count or dates
 (`installmentsRepo.updatePurchase`, and `planRows` on the web) also writes `restoredAt`,
-on every installment the plan keeps, the paid ones included. The rows only add up
+on every installment the plan keeps, the paid ones included. So does the MCP tool
+`update_installment_plan` when one call changes several amounts, or an amount with the price. The rows only add up
 together, and row-level R2 would let an edit of one installment, made on another device
 without seeing the new plan, land among them. A new era makes the plan edit win over
 those, and over any delete made before it, as a set. A delete made after it wins, as it

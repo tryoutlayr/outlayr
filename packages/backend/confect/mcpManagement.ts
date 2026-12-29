@@ -236,6 +236,7 @@ const InstallmentPlan = Schema.Struct({
     ),
     name: Name,
     paid: Schema.Number,
+    priceDifference: Schema.NullOr(Schema.Number),
     purchaseDate: Schema.NullOr(Schema.String),
     purchaseId: Schema.NullOr(Id),
     remaining: Schema.Number,
@@ -243,6 +244,7 @@ const InstallmentPlan = Schema.Struct({
     version: Version,
 });
 const InstallmentPlans = Schema.mutable(Schema.Array(InstallmentPlan));
+export const ListInstallmentsInput = { includePaid: Schema.optional(Schema.Boolean) };
 export const Installments = Schema.Struct({
     payments: Schema.mutable(
         Schema.Array(
@@ -304,20 +306,49 @@ export const CreateInstallmentPurchaseInput = {
     timestamp: Schema.optional(Schema.String),
     upfront: Schema.optional(Schema.Number),
 };
+const InstallmentPurchase = Schema.Struct({
+    amount: Schema.Number,
+    categoryId: Schema.NullOr(Id),
+    currency: Schema.String,
+    date: Schema.String,
+    id: Id,
+    name: Name,
+    timestamp: Schema.String,
+    version: Version,
+});
 export const CreatedInstallmentPurchase = Schema.Struct({
     linked: Schema.mutable(Schema.Array(Schema.Struct({ amount: Schema.Number, paymentId: Id }))),
     paidOutside: Schema.Number,
     plan: InstallmentPlan,
-    purchase: Schema.Struct({
-        amount: Schema.Number,
-        categoryId: Schema.NullOr(Id),
-        currency: Schema.String,
-        date: Schema.String,
-        id: Id,
-        name: Name,
-        timestamp: Schema.String,
-        version: Version,
-    }),
+    purchase: InstallmentPurchase,
+});
+export const UpdateInstallmentPlanInput = {
+    expectedVersion: Version,
+    feeName: Schema.optional(Name),
+    installments: Schema.optional(
+        Schema.Array(
+            Schema.Struct({
+                amount: Schema.optional(Schema.Number),
+                dueDate: Schema.optional(Schema.String),
+                fee: Schema.optional(Schema.Number),
+                installmentId: Id,
+            })
+        )
+    ),
+    planId: Id,
+    purchase: Schema.optional(
+        Schema.Struct({
+            amount: Schema.optional(Schema.Number),
+            categoryId: Schema.optional(Id),
+            date: Schema.optional(Schema.String),
+            name: Schema.optional(Name),
+            timestamp: Schema.optional(Schema.String),
+        })
+    ),
+};
+export const UpdatedInstallmentPlan = Schema.Struct({
+    plan: InstallmentPlan,
+    purchase: Schema.NullOr(InstallmentPurchase),
 });
 
 const GoalKind = Schema.Literals(["savings", "payoff"]);

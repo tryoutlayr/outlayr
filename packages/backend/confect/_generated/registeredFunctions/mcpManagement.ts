@@ -29,6 +29,7 @@ export default {
 ["listInstallments"]: RegisteredConvexFunction.register({ ...definitions["listInstallments"], handler: forward(definitions["listInstallments"].handler) }),
 ["createInstallmentPurchase"]: RegisteredConvexFunction.register({ ...definitions["createInstallmentPurchase"], handler: forward(definitions["createInstallmentPurchase"].handler) }),
 ["linkInstallmentPayment"]: RegisteredConvexFunction.register({ ...definitions["linkInstallmentPayment"], handler: forward(definitions["linkInstallmentPayment"].handler) }),
+["updateInstallmentPlan"]: RegisteredConvexFunction.register({ ...definitions["updateInstallmentPlan"], handler: forward(definitions["updateInstallmentPlan"].handler) }),
 ["listGoals"]: RegisteredConvexFunction.register({ ...definitions["listGoals"], handler: forward(definitions["listGoals"].handler) }),
 ["createGoal"]: RegisteredConvexFunction.register({ ...definitions["createGoal"], handler: forward(definitions["createGoal"].handler) }),
 ["updateGoal"]: RegisteredConvexFunction.register({ ...definitions["updateGoal"], handler: forward(definitions["updateGoal"].handler) }),
