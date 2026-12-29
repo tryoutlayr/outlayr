@@ -115,6 +115,8 @@ export type { KindSwitchFields, LoanFields } from "./loan-field-types";
 
 type IdentitySource = "initial" | "suggested" | "user";
 
+type LoanAmountTarget = "balance" | "payment" | "principal";
+
 function formKind(person: boolean, liability: boolean): AccountKind {
     if (person) {
         return "person";
@@ -164,7 +166,7 @@ export function useAccountForm(props: AccountEditorProps) {
             ? loaded !== null && loaded.loanTermMonths !== null
             : props.liability === true && kindMode === "loan";
     const [loanStep, setLoanStep] = useState<1 | 2>(1);
-    const [loanAmountTarget, setLoanAmountTarget] = useState<"balance" | "payment" | "principal" | null>(null);
+    const [loanAmountTarget, setLoanAmountTarget] = useState<LoanAmountTarget | null>(null);
 
     const currencySheetRef = useRef<BottomSheetModal>(null);
     const balanceSheetRef = useRef<BottomSheetModal>(null);
@@ -472,7 +474,7 @@ export function useAccountForm(props: AccountEditorProps) {
         recomputeLoan({ firstDue: next, paymentDay: parts.date });
     };
 
-    const openLoanAmount = (target: "balance" | "payment" | "principal") => {
+    const openLoanAmount = (target: LoanAmountTarget) => {
         Keyboard.dismiss();
         setLoanAmountTarget(target);
         loanAmountSheetRef.current?.present();
@@ -802,14 +804,12 @@ export function useAccountForm(props: AccountEditorProps) {
                   ]);
               };
 
-    let loanAmountValue = "";
-    if (loanAmountTarget === "balance") {
-        loanAmountValue = balanceText;
-    } else if (loanAmountTarget === "payment") {
-        loanAmountValue = loanPaymentText;
-    } else if (loanAmountTarget === "principal") {
-        loanAmountValue = loanPrincipalText;
-    }
+    const loanAmountText: Record<LoanAmountTarget, string> = {
+        balance: balanceText,
+        payment: loanPaymentText,
+        principal: loanPrincipalText,
+    };
+    const loanAmountValue = loanAmountTarget === null ? "" : loanAmountText[loanAmountTarget];
 
     const loanReady = loanStep === 1 ? loanCanContinue : loanCanSave;
     const canSave = (loanActive ? loanReady : name.trim() !== "") && !isSubmitting;
