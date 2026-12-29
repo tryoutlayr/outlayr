@@ -1,8 +1,9 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { draftSchedule, upfrontOf } from "@outlayr/money/installment-draft";
+import { draftSchedule, rescheduled, upfrontOf } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
 import { startingDraft, withoutSaidAmounts, withSaidTerms } from "@outlayr/money/installment-start";
 import type { SaidTerms } from "@outlayr/money/installment-start";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { Href } from "expo-router";
@@ -116,7 +117,7 @@ export function NewInstallmentPurchase({
     const [saving, setSaving] = useState(false);
     const [touched, setTouched] = useState(false);
     const [forward, setForward] = useState(true);
-    const [purchaseDay] = useState(() => day ?? new Date());
+    const [purchaseDay, setPurchaseDay] = useState(() => day ?? new Date());
     const [contentHeight, setContentHeight] = useState<number | null>(null);
     // Set before React re-renders, so two taps inside one commit cannot both place an order.
     const placing = useRef(false);
@@ -308,6 +309,16 @@ export function NewInstallmentPurchase({
                 onName={(nextName) => {
                     setTouched(true);
                     setName(nextName);
+                }}
+                onPurchaseDay={(picked) => {
+                    setTouched(true);
+                    setPurchaseDay(picked);
+                    const bought = zonedCalendar(zone).startOfLocalDay(picked.getTime());
+                    const dues = [draft.firstDue, ...Object.values(draft.edits).map((edit) => edit.dueDate)];
+                    // Nothing is due before it is bought, so due days left behind follow the purchase again.
+                    if (dues.some((due) => due && due.getTime() < bought)) {
+                        change(rescheduled(draft, { firstDue: null }));
+                    }
                 }}
                 onSave={save}
                 onTags={(nextTags) => {

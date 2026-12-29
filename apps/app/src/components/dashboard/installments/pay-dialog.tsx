@@ -11,7 +11,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { anyPendingDraft, useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
 import { wallInstant, wallText } from "@/lib/entry-writes";
-import { freePayments } from "@/lib/installment-allocations";
+import { freePlanPayments } from "@/lib/installment-allocations";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { newTransferProblem, newTransferValues, transferAccounts } from "@/lib/transfer-create";
 
@@ -307,7 +307,7 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
             return;
         }
         if (payment) {
-            const available = freePayments(latest.books, view.id, at).find(
+            const available = freePlanPayments(latest.books, view.id, at).find(
                 (item) => item.transferId === payment.transferId
             );
             if (!available || available.free < amount) {
