@@ -87,6 +87,7 @@ export const PendingWrite = Schema.Struct({
     /** Beats `amountText` when the automation pinned one. */
     currency: Schema.optional(Schema.NullOr(Schema.String)),
     currencyHint: Schema.optional(Schema.NullOr(Schema.String)),
+    person: Schema.optional(Schema.Boolean),
     /** Epoch ms: when the intent ran, not when the app drained it. */
     date: Schema.Finite,
     /**
