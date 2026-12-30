@@ -49,24 +49,35 @@ export function EntryAdoptionGate({ children, door }: { children: ReactNode; doo
     });
     if (failed !== null) {
         return (
-            <StepFrame
-                step="first-entry"
-                action={{
-                    label: t("common.retry"),
-                    onPress: () => {
-                        clearFailed();
-                        finish();
-                    },
-                }}
-                error={failed}
-                layout="plain"
-                progress={door === "voice" ? SHORT_STEP_PROGRESS.voice : scanProgress}
-                title={t(door === "voice" ? "onboarding.voice.signInTitle" : "onboarding.scan.signInTitle")}
-            />
+            <>
+                {/* The wait below hid the scan step's header, and a route keeps the options a screen last set. */}
+                <Stack.Screen options={{ headerShown: door === "scan" }} />
+                <StepFrame
+                    step="first-entry"
+                    action={{
+                        label: t("common.retry"),
+                        onPress: () => {
+                            clearFailed();
+                            finish();
+                        },
+                    }}
+                    error={failed}
+                    layout="plain"
+                    progress={door === "voice" ? SHORT_STEP_PROGRESS.voice : scanProgress}
+                    title={t(door === "voice" ? "onboarding.voice.signInTitle" : "onboarding.scan.signInTitle")}
+                />
+            </>
         );
     }
     if (status !== "settled") {
-        return door === "voice" ? <View className="bg-fr-ground flex-1" /> : <ScanSignIn />;
+        // Only someone signed in gets here. The cover over adoption lifts before this screen hears of it, and is
+        // off while they choose between ledgers, so the sign-in step and its header would flash at them.
+        return (
+            <>
+                <Stack.Screen options={{ headerShown: false }} />
+                <View className="bg-fr-ground flex-1" />
+            </>
+        );
     }
     return children;
 }
