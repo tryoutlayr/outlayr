@@ -334,6 +334,36 @@ describe("preview_import and import_transactions", () => {
         });
     });
 
+    it("keeps an offset statement timestamp through preview, import and duplicate matching", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await seedLedger(t, { timeZone: "America/New_York" });
+        const input = {
+            amount: 5,
+            categoryId: "coffee",
+            kind: "expense",
+            rowId: "a",
+            timestamp: "2026-11-02T04:27:00Z",
+        } as const;
+        const previewed = await preview(t, owner, [input]);
+        const { row } = itemOf(previewed.ready, "a");
+        const time = { date: "2026-11-01", timestamp: "2026-11-02T04:27:00.000Z" };
+        expect(row).toMatchObject(time);
+        await importRows(t, owner, { idempotencyKey: "statement", rows: [row] });
+        const retry = await importRows(t, owner, {
+            idempotencyKey: "statement",
+            rows: [{ ...row, allowDuplicate: true, timestamp: "2026-11-01T23:27-05:00" }],
+        });
+        expect(retry.rows[0]?.status).toBe("alreadyImported");
+        await expect(transactionRows(t)).resolves.toMatchObject([
+            {
+                date: at(input.timestamp),
+                day: at("2026-11-01T04:00:00Z"),
+                month: at("2026-11-01T04:00:00Z"),
+            },
+        ]);
+        expect((await preview(t, owner, [input])).duplicates[0]?.matches).toMatchObject([time]);
+    });
+
     it("retries safely, including allowed identical rows and a deleted entry", async () => {
         const t = convexTest(schema, modules);
         const owner = await seedLedger(t);

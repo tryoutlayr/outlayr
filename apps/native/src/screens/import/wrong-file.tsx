@@ -43,6 +43,11 @@ const APP_COPY: Partial<
         damaged: ["appImport.wrongFile.damaged", "appImport.wrongFile.moneyProBody"],
         notExport: ["appImport.wrongFile.moneyProTitle", "appImport.wrongFile.moneyProBody"],
     },
+    churupitos: {
+        damaged: ["appImport.wrongFile.damaged", "appImport.wrongFile.churupitosBody"],
+        newer: ["appImport.wrongFile.churupitosNewer", "appImport.wrongFile.newerBody"],
+        notExport: ["appImport.wrongFile.churupitosTitle", "appImport.wrongFile.churupitosBody"],
+    },
 };
 
 export function AppImportWrongFile() {

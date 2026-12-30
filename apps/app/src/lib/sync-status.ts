@@ -63,11 +63,40 @@ export function recordSuperseded(lastSuperseded: number) {
     }
 }
 
+let connection: ConnectionState | undefined;
+let unwatch: (() => void) | undefined;
+const held = new Set<() => void>();
+
 function update(state: ConnectionState) {
-    publish(advanceSync(snapshot, state, Date.now()));
+    connection = state;
+    if (state.isWebSocketConnected) {
+        release();
+    }
+    publish(advanceSync(snapshot, { ...state, inflightMutations: state.inflightMutations + held.size }, Date.now()));
 }
 
+function release() {
+    for (const send of held) {
+        send();
+    }
+    held.clear();
+}
+
+/** Null while connected, so a push made as the page closes still goes out in the same tick. */
+export function reconnected(): Promise<void> | null {
+    if (connection?.isWebSocketConnected !== false) {
+        return null;
+    }
+    const back = new Promise<void>((resolve) => {
+        held.add(resolve);
+    });
+    update(connection);
+    return back;
+}
+
+/** Keeps watching once the dashboard is left: a push held there still has to wait for the connection. */
 export function watchSync(client: Pick<ConvexReactClient, "connectionState" | "subscribeToConnectionState">) {
+    unwatch?.();
     update(client.connectionState());
-    return client.subscribeToConnectionState(update);
+    unwatch = client.subscribeToConnectionState(update);
 }

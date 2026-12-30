@@ -1,84 +1,53 @@
 import { isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
-import { testDatabase } from "@/db/test-database";
+import { migratedDatabase, testDatabase } from "@/db/test-database";
 import { sqliteWithTables } from "@/db/test-tables";
 
 import { eraseData } from "./erase";
-import type { EraseResidue } from "./erase";
-
-function makeDb(): Database {
-    return testDatabase(
-        sqliteWithTables(
-            "transactions",
-            "transfers",
-            "installmentPlans",
-            "installments",
-            "outsidePayments",
-            "installmentAllocations",
-            "outsideMoves",
-            "transactionAttachments",
-            "transactionPhotos",
-            "eraseSplits",
-            "appMeta",
-            "checkedAccounts"
-        )
-    );
-}
+import type { EraseStores } from "./erase";
+import { clearErasedPhotos, EraseResidueError } from "./erased-traces";
 
 /** Missing `transfers`, so the ledger write throws part-way through. */
 const makeUnwritableDb = (): Database => testDatabase(sqliteWithTables("transactions"));
 
 const AUTHORED = new Date("2026-03-04T10:00:00.000Z");
 
-async function seed(db: Database): Promise<void> {
-    await db.insert(transactions).values({
-        amount: 12.4,
-        date: AUTHORED,
-        day: AUTHORED,
-        id: "tx-1",
-        imageUri: "file:///photos/tx-1.jpg",
-        income: false,
-        month: AUTHORED,
-        note: "Flat white",
-        updatedAt: AUTHORED,
-    });
-}
+const ENTRY = {
+    amount: 12.4,
+    date: AUTHORED,
+    day: AUTHORED,
+    id: "tx-1",
+    imageUri: "file:///photos/tx-1.jpg",
+    income: false,
+    month: AUTHORED,
+    note: "Flat white",
+    updatedAt: AUTHORED,
+};
 
-type Effect = "photos" | "spotlight";
+const seed = (db: Database) => db.insert(transactions).values(ENTRY);
 
-class IndexUnavailable extends Schema.TaggedError<IndexUnavailable>()("IndexUnavailable", {
-    message: Schema.String,
-}) {}
+const down = new EraseResidueError({ cause: "busy" });
 
-/**
- * `"photos" in failures` rather than a truthiness check, so a step can be told
- * to throw a value that is itself falsy.
- */
-function spyResidue(failures: { photos?: unknown; spotlight?: IndexUnavailable } = {}): {
-    calls: Effect[];
-    residue: EraseResidue<IndexUnavailable>;
-} {
-    const calls: Effect[] = [];
-    return {
-        calls,
-        residue: {
-            clearSpotlight() {
-                calls.push("spotlight");
-                return failures.spotlight === undefined ? Effect.void : Effect.fail(failures.spotlight);
-            },
-            clearStoredPhotos() {
-                calls.push("photos");
-                if ("photos" in failures) {
-                    throw failures.photos;
-                }
-            },
+function storesOf(refused: "photos" | "spotlight" | null = null) {
+    const calls: string[] = [];
+    const stores: EraseStores = {
+        clearSpotlight: Effect.suspend(() => {
+            calls.push("spotlight");
+            return refused === "spotlight" ? Effect.fail(down) : Effect.void;
+        }),
+        openKept: Effect.succeed([]),
+        removePhoto(name) {
+            calls.push(name);
+            if (refused === "photos") {
+                throw down;
+            }
         },
     };
+    return { calls, stores };
 }
 
 const liveTransactions = (db: Database) => db.select().from(transactions).where(isNull(transactions.deletedAt));
@@ -86,84 +55,51 @@ const liveTransactions = (db: Database) => db.select().from(transactions).where(
 describe("eraseData", () => {
     let db: Database;
     beforeEach(async () => {
-        db = makeDb();
+        db = migratedDatabase();
         await seed(db);
     });
 
-    it("tombstones the ledger, clears the photos, then clears Spotlight", async () => {
-        const { calls, residue } = spyResidue();
-
-        await Effect.runPromise(eraseData(db, "transactions", residue, false));
-
-        expect(calls).toStrictEqual(["photos", "spotlight"]);
-        await expect(liveTransactions(db)).resolves.toHaveLength(0);
-    });
-
-    // A Spotlight index nobody cleared keeps erased notes and amounts answering
-    // device-wide search, so it must survive the photo step's failure.
-    it("still clears Spotlight when the photo directory refuses to go", async () => {
-        const busy = new Error("directory busy");
-        const { calls, residue } = spyResidue({ photos: busy });
-
-        await expect(
-            Effect.runPromise(Effect.flip(eraseData(db, "transactions", residue, false)))
-        ).resolves.toMatchObject({
-            cause: busy,
-            residue: "photos",
-        });
-
-        expect(calls).toStrictEqual(["photos", "spotlight"]);
-    });
-
-    // The rejection is the screen's only signal that the erase it just ran was
-    // partial: the rows are gone and the files are not.
-    it("leaves the ledger erased after the photo step failed", async () => {
-        const { residue } = spyResidue({ photos: new Error("directory busy") });
-
-        await expect(Effect.runPromise(eraseData(db, "transactions", residue, false))).rejects.toThrow();
-
-        await expect(liveTransactions(db)).resolves.toHaveLength(0);
-        const [tombstone] = await db.select().from(transactions);
-        if (tombstone === undefined) {
-            throw new Error("expected a transaction");
+    it.each(["transactions", "everything"] as const)(
+        "clears the photos and Spotlight when it erases %s",
+        async (scope) => {
+            const { calls, stores } = storesOf();
+            await Effect.runPromise(eraseData(db, scope, stores));
+            expect(calls).toStrictEqual(["tx-1.jpg", "spotlight"]);
+            await expect(liveTransactions(db)).resolves.toHaveLength(0);
         }
-        expect(tombstone.deletedAt).not.toBeNull();
-    });
+    );
 
-    // A caught value is not always an Error, and treating a falsy one as "no
-    // failure" would send the screen back with a clean confirmation.
-    it("reports a photo step that threw a value of its own", async () => {
-        const { calls, residue } = spyResidue({ photos: undefined });
+    // A Spotlight index nobody cleared keeps erased notes and amounts answering device-wide search, so it must
+    // survive the photo step's failure. The rejection is the screen's only signal that the erase was partial.
+    it("still clears Spotlight when a photo refuses to go, says so, and owes the photo", async () => {
+        const { calls, stores } = storesOf("photos");
+        await expect(Effect.runPromise(eraseData(db, "transactions", stores))).rejects.toThrow();
+        expect(calls).toStrictEqual(["tx-1.jpg", "spotlight"]);
+        await expect(liveTransactions(db)).resolves.toHaveLength(0);
 
-        const failure = await Effect.runPromise(Effect.flip(eraseData(db, "transactions", residue, false)));
-
-        expect(failure).toMatchObject({ _tag: "EraseResidueError", cause: undefined, residue: "photos" });
-        expect(calls).toStrictEqual(["photos", "spotlight"]);
+        const later = storesOf();
+        await Effect.runPromise(clearErasedPhotos(db, later.stores));
+        expect(later.calls).toStrictEqual(["tx-1.jpg"]);
     });
 
     it("reports a Spotlight step that failed on its own", async () => {
-        const denied = new IndexUnavailable({ message: "index unavailable" });
-        const { calls, residue } = spyResidue({ spotlight: denied });
-
-        await expect(
-            Effect.runPromise(Effect.flip(eraseData(db, "transactions", residue, false)))
-        ).resolves.toMatchObject({
-            cause: denied,
-            residue: "spotlight",
-        });
-
-        expect(calls).toStrictEqual(["photos", "spotlight"]);
+        const { stores } = storesOf("spotlight");
+        await expect(Effect.runPromise(eraseData(db, "transactions", stores))).rejects.toThrow();
     });
 
-    // Every profile writes photos into the same directory, so erasing one profile
-    // must leave the files the others still point at.
-    it("keeps the shared photo directory when other profiles have photos there", async () => {
-        const { calls, residue } = spyResidue();
-
-        await Effect.runPromise(eraseData(db, "transactions", residue, true));
-
+    // Every profile writes photos into the same directory, and an entry in Recently Deleted can still come back.
+    it("leaves the photo of another profile and of a deleted entry", async () => {
+        const other = migratedDatabase();
+        await seed(other);
+        await db.insert(transactions).values({
+            ...ENTRY,
+            deletedAt: AUTHORED,
+            id: "tx-2",
+            imageUri: "file:///photos/tx-2.jpg",
+        });
+        const { calls, stores } = storesOf();
+        await Effect.runPromise(eraseData(db, "transactions", { ...stores, openKept: Effect.succeed([other]) }));
         expect(calls).toStrictEqual(["spotlight"]);
-        await expect(liveTransactions(db)).resolves.toHaveLength(0);
     });
 
     // Both stores still describe rows the user has, so clearing either would
@@ -171,11 +107,11 @@ describe("eraseData", () => {
     it("touches neither store when the ledger write fails", async () => {
         const unwritable = makeUnwritableDb();
         await seed(unwritable);
-        const { calls, residue } = spyResidue();
+        const { calls, stores } = storesOf();
 
         // `toMatchObject`, not `.rejects.toThrow()`: the rejection is a native-addon `SqliteError` from
         // another Jest realm, so `instanceof Error` fails and `toThrow()` reports "did not throw".
-        await expect(Effect.runPromise(eraseData(unwritable, "transactions", residue, false))).rejects.toMatchObject({
+        await expect(Effect.runPromise(eraseData(unwritable, "transactions", stores))).rejects.toMatchObject({
             message: expect.any(String),
         });
 

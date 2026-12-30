@@ -1,8 +1,9 @@
+import { EMPTY_RECURRING } from "@outlayr/backend/confect/lib/recurringBook";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
-import { EMPTY_RECURRING, recurringModel } from "@/lib/recurring";
+import { recurringModel } from "@/lib/recurring";
 import {
     accountRow,
     envelope,

@@ -104,8 +104,8 @@ export function unappliedStatement(
         return null;
     }
     const closeKey = localDayKey(statement.cycle.closedOn.getTime(), zone);
-    const dueOn = statement.cycle.dueOn.getTime();
-    const through = zone.timeZone === null ? dueOn : zonedCalendar(zone).nextDayStart(dueOn).getTime() - 1;
+    const billedBy = statement.cycle.scheduledDueOn.getTime();
+    const through = zone.timeZone === null ? billedBy : zonedCalendar(zone).nextDayStart(billedBy).getTime() - 1;
     const cuotas = plans
         .flatMap(({ plan, purchase, standing }): UnappliedCuota[] => {
             if (

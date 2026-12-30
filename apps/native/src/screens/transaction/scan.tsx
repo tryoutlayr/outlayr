@@ -422,12 +422,12 @@ export function ScanGateScreen({
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
-    let status = t("receipt.state.preparing");
-    if (gate === "unconfigured") {
-        status = t(failures.notConfigured);
-    } else if (gate === "signed-out") {
-        status = t(failures.unauthenticated);
-    }
+    const statusKey: Record<Exclude<AuthGate, "signed-in">, TranslatableKey> = {
+        restoring: "receipt.state.preparing",
+        "signed-out": failures.unauthenticated,
+        unconfigured: failures.notConfigured,
+    };
+    const status = t(statusKey[gate]);
     return (
         <ScanShell bottom={null} onClose={() => router.back()}>
             <ReceiptFrame
@@ -627,6 +627,39 @@ export function ScanFlowScreen({ limitFallback, onNeedsForm, onSaved }: ScanFlow
         label: t("receipt.action.library"),
         onPress: chooseFromLibrary,
     };
+    const failedActions = (reason: ScanFailure, photo: ScanPhoto | null) => {
+        if (reason === "notEntitled" && !entitled) {
+            return {
+                primary: limitFallback ?? {
+                    label: t("pro.action.see"),
+                    onPress: () => router.push(paywallHref("captures")),
+                },
+                secondary: null,
+            };
+        }
+        if (reason === "notEntitled") {
+            return {
+                primary: photo === null ? cameraAction : { label: t("receipt.action.retry"), onPress: retry },
+                secondary: libraryAction,
+            };
+        }
+        if (reason === "denied") {
+            return {
+                primary: { label: t("receipt.action.settings"), onPress: () => runFlow(openAppSettings) },
+                secondary: libraryAction,
+            };
+        }
+        if (reason === "noCamera") {
+            return { primary: libraryAction, secondary: null };
+        }
+        if (photo !== null && RETRYABLE.has(reason)) {
+            return {
+                primary: { label: t("receipt.action.retry"), onPress: retry },
+                secondary: libraryAction,
+            };
+        }
+        return { primary: cameraAction, secondary: libraryAction };
+    };
 
     let screen: React.ReactElement;
     // The photo is already taken: it stays here, dimmed, and nothing is read until the person says yes.
@@ -699,28 +732,7 @@ export function ScanFlowScreen({ limitFallback, onNeedsForm, onSaved }: ScanFlow
             </ScanShell>
         );
     } else if (phase.kind === "failed") {
-        let primary: BarAction | null = libraryAction;
-        let secondary: BarAction | null = null;
-        if (phase.reason === "notEntitled" && !entitled) {
-            primary = limitFallback ?? {
-                label: t("pro.action.see"),
-                onPress: () => router.push(paywallHref("captures")),
-            };
-        } else if (phase.reason === "notEntitled") {
-            primary = phase.photo === null ? cameraAction : { label: t("receipt.action.retry"), onPress: retry };
-            secondary = libraryAction;
-        } else if (phase.reason === "denied") {
-            primary = { label: t("receipt.action.settings"), onPress: () => runFlow(openAppSettings) };
-            secondary = libraryAction;
-        } else if (phase.reason === "noCamera") {
-            primary = libraryAction;
-        } else if (phase.photo !== null && RETRYABLE.has(phase.reason)) {
-            primary = { label: t("receipt.action.retry"), onPress: retry };
-            secondary = libraryAction;
-        } else {
-            primary = cameraAction;
-            secondary = libraryAction;
-        }
+        const { primary, secondary } = failedActions(phase.reason, phase.photo);
         screen = (
             <ScanShell
                 bottom={<BottomBar primary={primary} secondary={secondary} />}

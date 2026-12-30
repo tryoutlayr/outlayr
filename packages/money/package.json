@@ -6,6 +6,7 @@
     "exports": {
         "./accent": "./src/accent.ts",
         "./account-balance": "./src/account-balance.ts",
+        "./added-by": "./src/added-by.ts",
         "./archive": "./src/archive.ts",
         "./account-kind": "./src/account-kind.ts",
         "./account-overview": "./src/account-overview.ts",
@@ -44,6 +45,7 @@
         "./installment-books": "./src/installment-books.ts",
         "./installment-draft": "./src/installment-draft.ts",
         "./installment-edit": "./src/installment-edit.ts",
+        "./installment-purchase": "./src/installment-purchase.ts",
         "./installment-start": "./src/installment-start.ts",
         "./installment-terms": "./src/installment-terms.ts",
         "./installments": "./src/installments.ts",
@@ -72,6 +74,7 @@
         "./recurrence": "./src/recurrence.ts",
         "./round": "./src/round.ts",
         "./savings-goal": "./src/savings-goal.ts",
+        "./schedule": "./src/schedule.ts",
         "./scaled-int": "./src/scaled-int.ts",
         "./split": "./src/split.ts",
         "./stripe-units": "./src/stripe-units.ts",

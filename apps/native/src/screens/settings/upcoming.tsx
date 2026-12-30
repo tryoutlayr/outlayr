@@ -18,6 +18,7 @@ import { DuePaymentRow } from "@/components/due-payment-row";
 import { EmptyState, useMark } from "@/components/empty-state";
 import { LinkRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
 import { MonoLabel } from "@/components/mono-label";
+import { dueHref } from "@/components/ori/ori-today";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
@@ -235,11 +236,7 @@ export function Upcoming() {
     const time = reminderTime(settings.get("notificationOption"), custom);
 
     const openDue = (due: DuePayment) => {
-        if (due.kind === "cuota") {
-            router.push({ params: { planId: due.planId }, pathname: "/installments/[planId]" });
-            return;
-        }
-        router.push({ params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" });
+        router.push(dueHref(due));
     };
 
     const announce = (index: number) => {

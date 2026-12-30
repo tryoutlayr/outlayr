@@ -56,12 +56,12 @@ const aiConsent = {
             "pt-PT": "Pesquisa na web",
         }),
         "aiConsent.lookupSends": t({
-            en: "The AI provider may search the web for a merchant's name",
-            de: "Der KI-Anbieter kann im Web nach dem Namen eines Händlers suchen",
-            es: "El proveedor de IA puede buscar en la web el nombre de un comercio",
-            fr: "Le fournisseur d'IA peut rechercher le nom d'un commerçant sur le web",
-            pt: "O provedor de IA pode buscar na web o nome de um estabelecimento",
-            "pt-PT": "O fornecedor de IA pode pesquisar na web o nome de um estabelecimento",
+            en: "The AI provider may search the web for the name of a merchant or of the company an account is with",
+            de: "Der KI-Anbieter kann im Web nach dem Namen eines Händlers oder des Unternehmens, bei dem ein Konto ist, suchen",
+            es: "El proveedor de IA puede buscar en la web el nombre de un comercio o de la empresa de una cuenta",
+            fr: "Le fournisseur d'IA peut rechercher le nom d'un commerçant ou de l'entreprise d'un compte sur le web",
+            pt: "O provedor de IA pode buscar na web o nome de um estabelecimento ou da empresa de uma conta",
+            "pt-PT": "O fornecedor de IA pode pesquisar na web o nome de um estabelecimento ou da empresa de uma conta",
         }),
         "aiConsent.notifications": t({
             en: "Bank notifications",
@@ -250,13 +250,13 @@ const aiConsent = {
             pt: "Sim, falar",
         }),
         "aiConsent.voice.lead": t({
-            en: "What you say, type or send in a photo goes to a third-party AI that works out what you want to do. We don't keep your audio or photos.",
-            de: "Was du sagst, schreibst oder als Foto schickst, geht an eine externe KI, die erkennt, was du tun möchtest. Audio und Fotos behalten wir nicht.",
-            es: "Lo que digas, escribas o mandes en una foto pasa por una IA externa que entiende qué quieres hacer. No guardamos tu audio ni tus fotos.",
-            fr: "Ce que vous dites, écrivez ou envoyez en photo passe par une IA externe qui comprend ce que vous voulez faire. Nous ne conservons ni votre audio ni vos photos.",
-            pt: "O que você disser, escrever ou enviar em foto passa por uma IA externa que entende o que você quer fazer. Não guardamos seu áudio nem suas fotos.",
+            en: "What you say, type or send in a photo goes to a third-party AI that works out what you want to do. We don't keep your audio or photos. Chats with Ori are saved until you delete them. Without an account, each chat is deleted 90 days after its last message.",
+            de: "Was du sagst, schreibst oder als Foto schickst, geht an eine externe KI, die erkennt, was du tun möchtest. Audio und Fotos behalten wir nicht. Chats mit Ori werden gespeichert, bis du sie löschst. Ohne Konto wird jeder Chat 90 Tage nach seiner letzten Nachricht gelöscht.",
+            es: "Lo que digas, escribas o mandes en una foto pasa por una IA externa que entiende qué quieres hacer. No guardamos tu audio ni tus fotos. Los chats con Ori se guardan hasta que los elimines. Sin cuenta, cada chat se elimina 90 días después de su último mensaje.",
+            fr: "Ce que vous dites, écrivez ou envoyez en photo passe par une IA externe qui comprend ce que vous voulez faire. Nous ne conservons ni votre audio ni vos photos. Les conversations avec Ori sont conservées jusqu'à ce que vous les supprimiez. Sans compte, chaque conversation est supprimée 90 jours après son dernier message.",
+            pt: "O que você disser, escrever ou enviar em foto passa por uma IA externa que entende o que você quer fazer. Não guardamos seu áudio nem suas fotos. As conversas com a Ori ficam salvas até você apagá-las. Sem conta, cada conversa é apagada 90 dias depois da última mensagem.",
             "pt-PT":
-                "O que disser, escrever ou enviar em foto passa por uma IA externa que percebe o que quer fazer. Não guardamos o seu áudio nem as suas fotos.",
+                "O que disser, escrever ou enviar em foto passa por uma IA externa que percebe o que quer fazer. Não guardamos o seu áudio nem as suas fotos. As conversas com a Ori ficam guardadas até as apagar. Sem conta, cada conversa é apagada 90 dias depois da última mensagem.",
         }),
         "aiConsent.voice.title": t({
             en: "Talk to Ori?",

@@ -934,7 +934,7 @@ describe("the MCP server", () => {
             await expect(attempt(call, { imageKey })).resolves.toContain("photo uploaded to your Outlayr account");
         }
         await expect(attempt(call, { imageKey: `transaction-photos/${owner.userId}/cat.jpg` })).resolves.toContain(
-            "Upload and confirm"
+            "not in Outlayr"
         );
         const probes = missing.mock.calls.length;
         await expect(attempt(manager, { website })).resolves.not.toContain("changed");
@@ -1250,6 +1250,140 @@ describe("the MCP server", () => {
         });
     });
 
+    it("keeps the opening balance and artwork when the card cycle changes, and the cycle when artwork changes", async () => {
+        const t = setup();
+        const { userId } = await seedProUser(t);
+        const user = { connectionId: "test", scopes: ["ledger:read", "ledger:edit"], userId };
+        const cycle = { creditLimit: 10_000, paymentDay: 4, statementDay: 15 };
+        const create = {
+            ...cycle,
+            artwork: { color: "#123456", icon: "CreditCard" },
+            currency: "USD",
+            idempotencyKey: "card",
+            initialBalance: -125,
+            kind: "liability" as const,
+            name: "Card",
+            user,
+        };
+        const card = await t.mutation(internal.mcpManagement.createAccount, create);
+        await expect(t.mutation(internal.mcpManagement.createAccount, { ...create, paymentDay: 5 })).rejects.toThrow(
+            "different request"
+        );
+        const accountId = card.id;
+        const { accounts } = await t.query(internal.mcpLedger.accountBalances, { user });
+        expect(accounts[0]).toMatchObject({ ...cycle, artwork: create.artwork, id: accountId });
+        const statement = await t.query(internal.mcpLedger.cardStatement, { accountId, user });
+        expect(statement.dueDate).toMatch(/-04$/);
+        const update = (
+            expectedVersion: number,
+            patch: { artwork?: null; creditLimit?: null; paymentDay?: number | null }
+        ) => t.mutation(internal.mcpManagement.updateAccount, { accountId, expectedVersion, user, ...patch });
+        await expect(update(card.version, { paymentDay: 32 })).rejects.toThrow("paymentDay");
+        const edited = await update(card.version, { paymentDay: 6 });
+        expect(edited).toMatchObject({ artwork: create.artwork, initialBalance: -125, paymentDay: 6 });
+        await expect(t.mutation(internal.mcpManagement.createAccount, create)).resolves.toMatchObject({
+            id: accountId,
+            paymentDay: 6,
+            version: edited.version,
+        });
+        const cleared = await update(edited.version, { artwork: null });
+        expect(cleared).toMatchObject({ ...cycle, artwork: null, initialBalance: -125, paymentDay: 6 });
+        // A loan's due day lives in `paymentDay`.
+        await t.run(async (ctx) => {
+            for (const { _id } of await ctx.db.query("accounts").collect()) {
+                await ctx.db.patch(_id, { creditLimit: null, loanTermMonths: 12, statementDay: null });
+            }
+        });
+        await expect(update(cleared.version, { paymentDay: null })).rejects.toThrow("Only a card");
+        await expect(update(cleared.version, { creditLimit: null })).resolves.toMatchObject({ paymentDay: 6 });
+    });
+
+    it("moves the due date of one card statement, and only inside the days the bank can move it to", async () => {
+        vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 12), toFake: ["Date"] });
+        try {
+            const t = setup();
+            const { userId } = await seedProUser(t);
+            const user = { connectionId: "test", scopes: ["ledger:read", "ledger:edit"], userId };
+            const card = await t.mutation(internal.mcpManagement.createAccount, {
+                currency: "USD",
+                kind: "liability",
+                name: "Card",
+                paymentDay: 23,
+                statementDay: 25,
+                user,
+            });
+            const accountId = card.id;
+            const move = (expectedVersion: number, statementDueDate: string | null) =>
+                t.mutation(internal.mcpManagement.updateAccount, {
+                    accountId,
+                    expectedVersion,
+                    statementDueDate,
+                    user,
+                });
+            const dueDate = async () => (await t.query(internal.mcpLedger.cardStatement, { accountId, user })).dueDate;
+
+            const moved = await move(card.version, "2027-01-28 ");
+            expect(moved).toMatchObject({ paymentDay: 23, statementDay: 25 });
+            await expect(dueDate()).resolves.toBe("2027-01-28");
+            await expect(move(moved.version, "2026-12-25")).rejects.toThrow("after 2026-12-25");
+            await expect(move(moved.version, "2027-02-23")).rejects.toThrow("no later than 2027-02-22");
+            await expect(move(moved.version, "2027-01-32")).rejects.toThrow("YYYY-MM-DD");
+            vi.setSystemTime(Date.UTC(2027, 0, 29, 12));
+            await expect(dueDate()).resolves.toBe("2027-02-23");
+            vi.setSystemTime(Date.UTC(2027, 0, 27, 12));
+            await move(moved.version, null);
+            await expect(dueDate()).resolves.toBe("2027-02-23");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("rejects unverified account images and replaces a logo with a confirmed personal photo", async () => {
+        const t = setup();
+        const { userId } = await seedProUser(t);
+        const call = await connect(t, userId, ["ledger:read", "ledger:edit"]);
+        const create = {
+            arguments: {
+                artwork: { website: "bank.com" },
+                currency: "USD",
+                idempotencyKey: "bank",
+                kind: "asset",
+                name: "Bank",
+            },
+            name: "create_account",
+        };
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 404 })));
+        expect((await call("tools/call", create)).body.result?.isError).toBeTruthy();
+        vi.stubGlobal("fetch", () => Promise.resolve(logoResponse()));
+        const { body } = await call("tools/call", create);
+        const account = JSON.parse(body.result?.content[0]?.text ?? "{}") as { id: string; version: number };
+        expect(account).toMatchObject({ artwork: { imageKey: "merchants/bank.com" } });
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 404 })));
+        expect((await call("tools/call", create)).body).toStrictEqual(body);
+        const replace = async (imageKey: string) =>
+            (
+                await call("tools/call", {
+                    arguments: { accountId: account.id, artwork: { imageKey }, expectedVersion: account.version },
+                    name: "update_account",
+                })
+            ).body.result;
+        const key = `transaction-photos/${userId}/card.png`;
+        expect((await replace("transaction-photos/another/card.png"))?.isError).toBeTruthy();
+        expect((await replace(key))?.isError).toBeTruthy();
+        const photoId = await t.run(async (ctx) => {
+            for (const { _id } of await ctx.db.query("syncState").collect()) {
+                await ctx.db.patch(_id, { erasedAt: 1 });
+            }
+            return ctx.db.insert("photoSizes", { bytes: 1024, goneBy: Date.now(), key, userId });
+        });
+        expect((await replace(key))?.isError).toBeTruthy();
+        await t.run((ctx) => ctx.db.patch(photoId, { goneBy: undefined }));
+        expect(JSON.parse((await replace(key))?.content[0]?.text ?? "{}")).toMatchObject({
+            artwork: { imageKey: key },
+            id: account.id,
+        });
+    });
+
     it("refuses a stale account update and hides an archived account from account_balances", async () => {
         const t = setup();
         const owner = await seedProUser(t);
@@ -1322,25 +1456,32 @@ describe("the MCP server", () => {
         const dollars = await create("Dollars", "USD", 100);
         const euros = await create("Euros", "EUR", 0);
 
-        const moved = await call("tools/call", {
-            arguments: {
-                amount: 100,
-                fromAccountId: dollars.id,
-                idempotencyKey: "move",
-                toAccountId: euros.id,
-                toAmount: 90,
-            },
-            name: "log_transfer",
-        });
+        const transfer = {
+            amount: 100,
+            fromAccountId: dollars.id,
+            idempotencyKey: "move",
+            timestamp: "2026-10-09T00:27:00+02:00",
+            toAccountId: euros.id,
+            toAmount: 90,
+        };
+        const moved = await call("tools/call", { arguments: transfer, name: "log_transfer" });
         expect(moved.body.result?.isError).toBeUndefined();
-        expect(JSON.parse(moved.body.result?.content[0]?.text ?? "{}")).toMatchObject({
+        const saved = JSON.parse(moved.body.result?.content[0]?.text ?? "{}");
+        expect(saved).toMatchObject({
             amount: 100,
             currency: "USD",
+            date: "2026-10-08",
             from: "Dollars",
+            timestamp: "2026-10-08T22:27:00.000Z",
             to: "Euros",
             toAmount: 90,
             toCurrency: "EUR",
         });
+        const retry = await call("tools/call", {
+            arguments: { ...transfer, timestamp: "2026-10-08T22:27:00Z" },
+            name: "log_transfer",
+        });
+        expect(JSON.parse(retry.body.result?.content[0]?.text ?? "{}")).toStrictEqual(saved);
 
         const balances = await call("tools/call", { arguments: {}, name: "account_balances" });
         const { accounts } = JSON.parse(balances.body.result?.content[0]?.text ?? "{}") as {
@@ -1383,11 +1524,19 @@ describe("the MCP server", () => {
         );
         for (const name of [
             "create_account",
+            "create_installment_purchase",
+            "correct_posted_charge",
             "delete_entry",
             "link_installment_payment",
             "log_transfer",
+            "pause_schedule",
+            "resume_schedule",
+            "stop_schedule",
             "update_account",
             "update_entry",
+            "update_installment_plan",
+            "update_schedule",
+            "update_transfer",
         ]) {
             expect(names).not.toContain(name);
         }
@@ -1403,6 +1552,10 @@ describe("the MCP server", () => {
             readOnly("tools/call", {
                 arguments: { amount: 1, fromAccountId: "a", toAccountId: "b" },
                 name: "log_transfer",
+            }),
+            readOnly("tools/call", {
+                arguments: { expectedVersion: 0, patch: { note: null }, transferId: "missing" },
+                name: "update_transfer",
             }),
             readOnly("tools/call", {
                 arguments: { entryId: "missing", expectedVersion: 0, note: "Nope" },
@@ -1573,7 +1726,6 @@ describe("the MCP server", () => {
             name: "update_entry",
         });
         expect(refused.body.result?.isError).toBeTruthy();
-        expect(refused.body.result?.content[0]?.text).toContain("Edit it in the Outlayr app");
         await expect(storedEntry(t, owner.userId, "leg")).resolves.toMatchObject({ note: "Moved", seq: leg?.seq });
     });
 

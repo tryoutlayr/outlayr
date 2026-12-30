@@ -16,25 +16,33 @@ export function personalizedBandCopy(
 ): BandCopyChoice {
     const { daily, monthly } = figures;
     const hasAmount = daily !== null && monthly !== null;
-    if (goal === "spendLess") {
-        return hasAmount
-            ? {
-                  heading: "pro.v2.personal.spendLess.amountTitle",
-                  headingParams: { monthly },
-                  sub: "pro.v2.personal.spendLess.sub",
-                  subParams: { daily },
-              }
-            : { heading: "pro.v2.personal.spendLess.title", sub: "pro.v2.personal.spendLess.subPlain" };
+    switch (goal) {
+        case "spendLess": {
+            return hasAmount
+                ? {
+                      heading: "pro.v2.personal.spendLess.amountTitle",
+                      headingParams: { monthly },
+                      sub: "pro.v2.personal.spendLess.sub",
+                      subParams: { daily },
+                  }
+                : { heading: "pro.v2.personal.spendLess.title", sub: "pro.v2.personal.spendLess.subPlain" };
+        }
+        case "save": {
+            return hasAmount
+                ? { heading: "pro.v2.personal.save.title", sub: "pro.v2.personal.save.sub", subParams: { daily } }
+                : { heading: "pro.v2.personal.save.title", sub: "pro.v2.personal.save.subPlain" };
+        }
+        case "payDebt": {
+            return { heading: "pro.v2.personal.payDebt.title", sub: "pro.v2.personal.payDebt.sub" };
+        }
+        case "track": {
+            return { heading: "pro.v2.personal.track.title", sub: "pro.v2.personal.track.sub" };
+        }
+        default: {
+            const unhandled: never = goal;
+            return unhandled;
+        }
     }
-    if (goal === "save") {
-        return hasAmount
-            ? { heading: "pro.v2.personal.save.title", sub: "pro.v2.personal.save.sub", subParams: { daily } }
-            : { heading: "pro.v2.personal.save.title", sub: "pro.v2.personal.save.subPlain" };
-    }
-    if (goal === "payDebt") {
-        return { heading: "pro.v2.personal.payDebt.title", sub: "pro.v2.personal.payDebt.sub" };
-    }
-    return { heading: "pro.v2.personal.track.title", sub: "pro.v2.personal.track.sub" };
 }
 
 export interface KeepRowTitle {

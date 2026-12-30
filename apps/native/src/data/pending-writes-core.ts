@@ -36,6 +36,7 @@ import type { SpendDb } from "./budget-spent";
 import { tombstone } from "./deletion-plan";
 import { queueEnrichment } from "./enrichment-queue-core";
 import { captureEntrySaved, usualCardFee } from "./entry-filed-core";
+import { capturedAt, isErasedCapture } from "./erased-traces";
 import { inboundEntryId } from "./inbound-entry-id";
 import { readPlans } from "./installments-core";
 import { ledgerZoneOf } from "./ledger-zone";
@@ -536,8 +537,10 @@ type Filed = Extract<PendingWriteDecision, { kind: "file" | "merge" | "settle" }
 const createEntry = Effect.fn("PendingWrites.createEntry")(function* createEntry(
     db: Database,
     write: PendingWrite,
-    { account, autolog, categoryId, currency, logoCandidate, lookup, note }: Extract<Filed, { kind: "file" }>
+    { account, autolog, categoryId, currency, logoCandidate, lookup, note }: Extract<Filed, { kind: "file" }>,
+    now: Date
 ) {
+    const captured = capturedAt(write);
     const fee = yield* attemptSync("read", () =>
         usualCardFee(db, { account, categoryId, currency, income: write.income, merchant: note })
     );
@@ -554,7 +557,12 @@ const createEntry = Effect.fn("PendingWrites.createEntry")(function* createEntry
             income: write.income,
             note,
         },
-        { id: write.captureId ?? inboundEntryId(write.id) ?? undefined, logoCandidate }
+        {
+            id: write.captureId ?? inboundEntryId(write.id) ?? undefined,
+            logoCandidate,
+            writtenAt:
+                captured === null ? undefined : DateTime.toDate(DateTime.makeUnsafe(Math.min(captured, now.getTime()))),
+        }
     );
     if (lookup) {
         yield* queueEnrichment(db, id);
@@ -577,7 +585,7 @@ const filedRow = Effect.fn("PendingWrites.filedRow")(function* filedRow(
     if (decision.kind === "settle") {
         return yield* settleOccurrence(db, write, decision.occurrence, now);
     }
-    return yield* createEntry(db, write, decision);
+    return yield* createEntry(db, write, decision, now);
 });
 
 const fileDecision = Effect.fn("PendingWrites.fileDecision")(function* fileDecision(
@@ -718,6 +726,100 @@ function readQueued(queued: PendingWrite, reads: NotificationReads | undefined) 
     return { amountText: debt.amountText, debt, write };
 }
 
+interface Filings {
+    readonly ledger: LedgerEntry[];
+    readonly usage: Batch["usage"];
+}
+
+interface ApplyOptions {
+    readonly captured?: ReadonlySet<string>;
+    readonly knownAccess?: AutologAccess;
+    readonly now: Date;
+    readonly reads?: NotificationReads;
+}
+
+/** Runs in one write with its look at the last erase, which can commit between any two and must not get a row back. */
+const applyInTransaction = Effect.fn("PendingWrites.applyInTransaction")(function* applyInTransaction(
+    db: Database,
+    queued: PendingWrite,
+    before: Filings,
+    { captured, knownAccess, now, reads }: ApplyOptions
+) {
+    const nothing = { ...before, applied: 0, filed: null };
+    if (isDismissedPurchase(queued) || (yield* isErasedCapture(db, queued))) {
+        return nothing;
+    }
+    const at = now.getTime();
+    const { ledger, usage } = before;
+    const { amountText, debt, write } = readQueued(queued, reads);
+    if (queued.text && !queued.textRead) {
+        yield* rememberNotification(db, { amountText, at: queued.date, text: queued.text }, WALLET_DEDUPE_WINDOW_MS);
+    }
+    if (!write) {
+        return debt ? { ...nothing, ledger: yield* draftDebt(db, queued, debt, ledger, now) } : nothing;
+    }
+    if (yield* filedElsewhere(db, write)) {
+        return nothing;
+    }
+    const access = knownAccess ?? (yield* readAutologAccess(db));
+    const decision = yield* decide(db, write, { access, captured, ledger, repayment: debt, usage }, now);
+    if (decision.kind === "draft") {
+        return { ...nothing, ledger: yield* draftDebt(db, queued, decision.debt, ledger, now) };
+    }
+    if (decision.kind === "paid") {
+        return { ...nothing, applied: 1, ledger: decision.ledger };
+    }
+    if (isDismissedPurchase(queued)) {
+        return nothing;
+    }
+    if (decision.kind === "duplicate") {
+        if (!decision.relink) {
+            return nothing;
+        }
+        const entry = {
+            at,
+            date: write.date,
+            id: write.id,
+            key: decision.filing?.key ?? null,
+            source: decision.filing?.source,
+            txId: decision.txId,
+            ...(write.reversal && { reversal: true }),
+        };
+        const relinked = remember(ledger, entry, at);
+        yield* Meta.set(db, "pendingWriteLedger", relinked);
+        return { ...nothing, ledger: relinked };
+    }
+    if (decision.kind === "drop") {
+        // Dropping beats inventing a category the user never made.
+        yield* Effect.logWarning("[outlayr] dropped a queued entry with no category");
+        return nothing;
+    }
+    if (decision.kind === "hold") {
+        // One purchase's authorization and settlement can share a claim; the person decides on it once.
+        if (settlesHeldPurchase(write, yield* readAutologWaiting(db))) {
+            return nothing;
+        }
+        const held = write.text ? { ...write, textRead: true } : write;
+        return { ...nothing, usage: yield* holdAutologWrite(db, usage, held, at) };
+    }
+    if (decision.kind === "reverse") {
+        return { ...nothing, ledger: yield* reverseDecision(db, write, decision, ledger, now) };
+    }
+    const after = yield* fileDecision(db, write, decision, before, now);
+    if (decision.kind === "merge" && decision.attach !== null) {
+        const { attach, txId } = decision;
+        const opened = yield* attemptSync("account", () => getAccountById(db, attach));
+        if (opened) {
+            yield* transactionsRepo.attachAccount(db, txId, opened, now);
+        }
+    }
+    return {
+        ...after,
+        applied: 1,
+        filed: decision.kind === "file" ? { autolog: decision.autolog, id: write.id, income: write.income } : null,
+    };
+});
+
 // Each pending write is recorded against its row in the same SQLite transaction as the insert, which collapses the
 // queue's at-least-once delivery to exactly once.
 export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(function* applyPendingWrites(
@@ -732,96 +834,26 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
         return NOTHING_DRAINED;
     }
     rememberDismissedPurchases(jobs);
-    const at = now.getTime();
-    let ledger = yield* readLedger(db);
+    let batch: Filings = {
+        ledger: yield* readLedger(db),
+        usage: yield* readAutologUsage(db, now.getTime()),
+    };
     let applied = 0;
     let autologged = 0;
-    let usage = yield* readAutologUsage(db, at);
 
     // Exactly-once depends on this pending write seeing the ledger row the previous one's SQLite transaction
     // committed, so they must land one at a time.
     for (const queued of jobs) {
-        if (isDismissedPurchase(queued)) {
-            continue;
+        const options = { captured, knownAccess, now, reads };
+        const done = yield* transaction(db, applyInTransaction(db, queued, batch, options), writeError);
+        batch = { ledger: done.ledger, usage: done.usage };
+        applied += done.applied;
+        if (done.filed !== null) {
+            const { autolog, id, income } = done.filed;
+            filedFresh.set(id, { date: queued.date, key: queued.dedupeKey?.trim() });
+            captureEntrySaved({ income, mode: "create", source: autolog });
+            autologged += autologExpenseCount(autolog, income);
         }
-        const { amountText, debt, write } = readQueued(queued, reads);
-        if (queued.text && !queued.textRead) {
-            yield* rememberNotification(
-                db,
-                { amountText, at: queued.date, text: queued.text },
-                WALLET_DEDUPE_WINDOW_MS
-            );
-        }
-        if (!write) {
-            if (debt) {
-                ledger = yield* draftDebt(db, queued, debt, ledger, now);
-            }
-            continue;
-        }
-        if (yield* filedElsewhere(db, write)) {
-            continue;
-        }
-        const access = knownAccess ?? (yield* readAutologAccess(db));
-        const decision = yield* decide(db, write, { access, captured, ledger, repayment: debt, usage }, now);
-        if (decision.kind === "draft") {
-            ledger = yield* draftDebt(db, queued, decision.debt, ledger, now);
-            continue;
-        }
-        if (decision.kind === "paid") {
-            ({ ledger } = decision);
-            applied += 1;
-            continue;
-        }
-        if (isDismissedPurchase(queued)) {
-            continue;
-        }
-        if (decision.kind === "duplicate") {
-            if (decision.relink) {
-                const entry = {
-                    at,
-                    date: write.date,
-                    id: write.id,
-                    key: decision.filing?.key ?? null,
-                    source: decision.filing?.source,
-                    txId: decision.txId,
-                    ...(write.reversal && { reversal: true }),
-                };
-                ledger = remember(ledger, entry, at);
-                yield* Meta.set(db, "pendingWriteLedger", ledger);
-            }
-            continue;
-        }
-        if (decision.kind === "drop") {
-            // Dropping beats inventing a category the user never made.
-            yield* Effect.logWarning("[outlayr] dropped a queued entry with no category");
-            continue;
-        }
-        if (decision.kind === "hold") {
-            // One purchase's authorization and settlement can share a claim; the person decides on it once.
-            if (!settlesHeldPurchase(write, yield* readAutologWaiting(db))) {
-                const held = write.text ? { ...write, textRead: true } : write;
-                usage = yield* holdAutologWrite(db, usage, held, at);
-            }
-            continue;
-        }
-        if (decision.kind === "reverse") {
-            ledger = yield* reverseDecision(db, write, decision, ledger, now);
-            continue;
-        }
-        ({ ledger, usage } = yield* fileDecision(db, write, decision, { ledger, usage }, now));
-        if (decision.kind === "file") {
-            filedFresh.set(write.id, { date: queued.date, key: queued.dedupeKey?.trim() });
-            captureEntrySaved({ income: write.income, mode: "create", source: decision.autolog });
-            autologged += autologExpenseCount(decision.autolog, write.income);
-        }
-        if (decision.kind === "merge" && decision.attach !== null) {
-            const { attach, txId } = decision;
-            const opened = yield* attemptSync("account", () => getAccountById(db, attach));
-            if (opened) {
-                yield* transactionsRepo.attachAccount(db, txId, opened, now);
-            }
-        }
-        applied += 1;
     }
 
     return { applied, autologged } satisfies DrainResult;
@@ -1038,19 +1070,33 @@ type DrainFailure = Effect.Error<ReturnType<typeof runDrain>>;
 
 // A settle chunk commits its filings before dropping its holds: a crash in that gap leaves held ids the ledger already
 // has, and a retry would file them again once they aged out of it.
+/** In one write with its read, or it puts back what an erase dropped between them. Answers the ones left. */
+const dropWaiting = Effect.fn("PendingWrites.dropWaiting")(function* dropWaiting(
+    db: Database,
+    isDone: (write: PendingWrite) => boolean
+) {
+    return yield* transaction(
+        db,
+        Effect.gen(function* drop() {
+            const waiting = yield* readAutologWaiting(db);
+            const kept = waiting.filter((write) => !isDone(write));
+            if (kept.length < waiting.length) {
+                yield* writeAutologWaiting(db, kept);
+            }
+            return kept;
+        }),
+        writeError
+    );
+});
+
 const reconcileHeldCaptures = Effect.fn("PendingWrites.reconcileHeldCaptures")(function* reconcileHeldCaptures(
     db: Database
 ) {
-    const waiting = yield* readAutologWaiting(db);
-    if (waiting.length === 0) {
-        return waiting;
+    if ((yield* readAutologWaiting(db)).length === 0) {
+        return [];
     }
     const filed = new Set((yield* readLedger(db)).map((entry) => entry.id));
-    const kept = waiting.filter((write) => !filed.has(write.id));
-    if (kept.length < waiting.length) {
-        yield* writeAutologWaiting(db, kept);
-    }
-    return kept;
+    return yield* dropWaiting(db, (write) => filed.has(write.id));
 });
 
 function settlesHeldPurchase(job: PendingWrite, waiting: readonly PendingWrite[]): boolean {
@@ -1184,10 +1230,7 @@ export const settleHeldCaptures = Effect.fn("PendingWrites.settleHeldCaptures")(
             applied += filed.applied;
             autologged += filed.autologged;
             const ids = new Set(chunk.map((write) => write.id));
-            yield* writeAutologWaiting(
-                db,
-                (yield* readAutologWaiting(db)).filter((write) => !ids.has(write.id))
-            );
+            yield* dropWaiting(db, (write) => ids.has(write.id));
         }
         if (!stopped && (yield* readAutologAccess(db)) === "open") {
             const waitingNow = yield* readAutologWaiting(db);
@@ -1201,10 +1244,7 @@ export const settleHeldCaptures = Effect.fn("PendingWrites.settleHeldCaptures")(
                     restoreDismissedPurchase(key, write.date);
                 }
             }
-            yield* writeAutologWaiting(
-                db,
-                waitingNow.filter((write) => !shown.has(write.id))
-            );
+            yield* dropWaiting(db, (write) => shown.has(write.id));
         }
         if (applied > 0) {
             yield* Meta.set(db, "reviewPending", true);

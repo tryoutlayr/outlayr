@@ -103,7 +103,7 @@ export const recordOutsideMove = Effect.fn("Debts.recordOutsideMove")(function* 
 ) {
     const { date, person } = input;
     const amount = comesFromPerson(input.verb) ? -input.amount : input.amount;
-    const id = newId();
+    const id = newId("outsideMoves");
     const amountUsd = yield* frozenUsdAmount(db, amount, person.currency, date);
     const now = yield* DateTime.nowAsDate;
     yield* Effect.tryPromise({

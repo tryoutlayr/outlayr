@@ -8,7 +8,11 @@ import { migratedDatabase, storeMetaText, transactionalDatabase } from "@/db/tes
 
 import { CorruptMetaError, Meta } from "./app-meta-core";
 import { META_NAMES } from "./app-meta-registry";
+import { drainOutbox } from "./sync-engine-core";
+import type { PushFn } from "./sync-engine-core";
 import {
+    enableSyncForAccount,
+    endSync,
     enqueueAllForSync,
     getOrCreateDeviceId,
     getSyncCursor,
@@ -102,15 +106,34 @@ describe("the sync gate", () => {
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
     });
 
-    it("empties the queue when it is turned back off", async () => {
-        await Effect.runPromise(setSyncEnabled(db, true));
-        await addTransaction(db, "t1");
+    it("keeps what waits when it is turned off, and sends none of it until it is back on", async () => {
+        const sent: string[] = [];
+        const push: PushFn = ({ rows }) =>
+            Effect.sync(() => {
+                sent.push(...rows.map((row) => row.localId));
+                return { accepted: rows.length, nextSeq: 1, skipped: 0 };
+            });
+        await Effect.runPromise(enableSyncForAccount(db, "ana"));
+        await Effect.runPromise(Meta.set(db, "ledgerAdoption", "ana"));
+        await addTransaction(db, "before");
 
         await Effect.runPromise(setSyncEnabled(db, false));
+        await addTransaction(db, "while-off");
+        await Effect.runPromise(drainOutbox(db, push));
+        expect(sent).toStrictEqual([]);
 
-        await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await Effect.runPromise(drainOutbox(db, push));
+        expect(sent).toStrictEqual(["before", "while-off"]);
+    });
 
-        await addTransaction(db, "t2");
+    it("leaves nothing waiting for an account that is deleted", async () => {
+        await Effect.runPromise(enableSyncForAccount(db, "ana"));
+        await Effect.runPromise(Meta.set(db, "ledgerAdoption", "ana"));
+        await addTransaction(db, "before");
+
+        await Effect.runPromise(endSync(db));
+        await addTransaction(db, "after");
 
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
     });

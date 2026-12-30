@@ -79,7 +79,7 @@ export function InstallmentsScreen() {
 
     return (
         <ToolList>
-            <InstallmentSection debts={debts} showWhenEmpty />
+            <InstallmentSection debts={debts} />
         </ToolList>
     );
 }

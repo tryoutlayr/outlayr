@@ -18,7 +18,8 @@ export const MIN_TEXT_CHARS = 200;
 export const MIN_PAGE_TEXT_CHARS = 20;
 const MAX_STATEMENT_CHARS = 400_000;
 const CHUNK_CHARS = 12_000;
-const HEADER_CHARS = 800;
+/** Reaches a period or currency printed under the address and notices, without repeating a whole page of rows. */
+const HEADER_CHARS = 2000;
 const MAX_ROWS = 2000;
 const MAX_LABEL_LENGTH = 120;
 const CHUNK_CONCURRENCY = 4;
@@ -230,7 +231,8 @@ function buildPrompt(context: StatementContext): string {
         `date: YYYY-MM-DD. Take a missing year from the statement period. Today is ${context.today} and no transaction is later than today.${context.regionCode === undefined ? "" : ` When day and month order is ambiguous, follow the statement's own dates and the region ${context.regionCode}.`}`,
         "label: the merchant or counterparty as printed, without card numbers, reference numbers or dates.",
         "amount: a decimal number. Negative for money leaving the account (purchases, withdrawals, fees, transfers out), positive for money coming in (deposits, refunds, a payment received on a card). Spacing keeps the page's columns: when debits and credits have separate columns, read the direction from the column an amount sits under, and check it against any running balance.",
-        "currency: the ISO 4217 code when the statement prints one, otherwise null. The stablecoins Tether and USD Coin use USDT and USDC.",
+        "currency: the ISO 4217 code of that amount, read from the code, symbol or currency name printed beside it, heading its column or stated for the account. A statement can hold several currencies, one per column or section. Only when nothing printed says which currency a shared symbol or name such as $ or pesos means, use the country of the bank. Use null if the statement does not settle it. Never convert. The stablecoins Tether and USD Coin use USDT and USDC.",
+        "When a purchase shows both its original foreign amount and the amount charged to the account, return the charged amount and its currency.",
         "Check that every amount appears on its transaction line. Keep repeated purchases when the statement shows them separately.",
     ].join("\n");
 }

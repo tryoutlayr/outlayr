@@ -45,6 +45,7 @@ import type { VoiceQuestion } from "./lib/voiceQuestion";
 import { normalizeGuide, normalizeOpen } from "./lib/voiceSetupSteps";
 import { StepOutput } from "./lib/voiceStep";
 import type { EntryStepOutput } from "./lib/voiceStep";
+import { MAX_STREAM_CREDITS } from "./lib/voiceThreads";
 import type { CaptureAttempt } from "./receiptScan.spec";
 import { isPro } from "./revenuecat";
 import spec from "./voiceEntry.spec";
@@ -68,9 +69,6 @@ export const CONTEXT_TURNS = 12;
 // The privacy backstop for a thread whose `endThread` never ran, measured from its last turn rather than its opening.
 export const THREAD_TTL_MS = 60 * 60 * 1000;
 export const ENDED_THREAD_GRACE_MS = TRANSCRIBE_TIMEOUT_MS + PARSE_TIMEOUT_MS + 5000;
-
-// Bound the number of unused stream credits one thread can hold.
-export const MAX_STREAM_CREDITS = 20;
 
 export const PROPOSE_DRAFT_TOOL = "proposeDraft";
 
@@ -283,7 +281,7 @@ function mentionsCurrency(sentence: string, code?: string): boolean {
 }
 
 /** A new transaction inside a plan, held to the same checks as one said alone. */
-function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceDraft | null {
+export function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceDraft | null {
     return step.kind === "entry"
         ? null
         : normalizeDraft(
@@ -292,12 +290,12 @@ function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceDraft | 
           );
 }
 
-/** Without the brand, which the model may leave out or word another way when it repeats a step. */
+/** Without the brand or company, which the model may leave out or word another way when it repeats a step. */
 function asSaid(step: PlanStep): PlanStep {
     if (step.do !== "account") {
         return step;
     }
-    const { brand: _, ...said } = step;
+    const { brand: _brand, company: _company, ...said } = step;
     return said;
 }
 
@@ -414,7 +412,7 @@ export function partialDraft(
     return proposed.draft === null ? null : proposed;
 }
 
-interface EarlierTurn {
+export interface EarlierTurn {
     asked?: VoiceQuestion | undefined;
     planned?: readonly PlanStep[] | undefined;
     previous: { draft: VoiceDraft; said: string } | null;
@@ -634,6 +632,8 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         readonly after?: number | undefined;
         readonly card?: number | undefined;
         readonly context: string;
+        /** The words go to a chat, where the reply that is stored settles the capture. This turn never does. */
+        readonly inChat?: boolean | undefined;
         readonly mode: "preview" | "final" | "paid";
         readonly captureAttemptId?: string | undefined;
         readonly said: string;
@@ -653,8 +653,9 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     if (mode !== "paid" && credit === null) {
         return null;
     }
-    const captureAttemptId = turn.captureAttemptId ?? credit?.attemptId;
-    const previews = credit?.previews ?? 0;
+    const { attemptId, previews = 0 } = credit ?? {};
+    const reserved = turn.captureAttemptId ?? attemptId;
+    const captureAttemptId = turn.inChat ? undefined : reserved;
     const takeId = turn.takeId ?? (previews > 0 ? credit?._id : undefined);
     const existing =
         takeId === undefined
@@ -688,7 +689,8 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         if (!provisional) {
             yield* commitPreview(ctx, existing, said, captureAttemptId);
         }
-        return { attempt: existing.attempt ?? 0, order: existing.order, previous: null, reuse, turnId: existing._id };
+        const { _id: turnId, order } = existing;
+        return { attempt: existing.attempt ?? 0, order, previous: null, reserved, reuse, turnId };
     }
     const attempt = (existing?.attempt ?? 0) + 1;
     const order = existing?.order ?? (yield* nextOrder(db, thread._id));
@@ -698,22 +700,7 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         yield* Effect.promise(() => db.replace(existing._id, data));
     }
     const turnId = existing?._id ?? (yield* Effect.promise(() => db.insert("voiceTurns", data)));
-    return { attempt, order, ...earlier, reuse: false, turnId };
-});
-
-export const clearStreamCredits = Effect.fn("VoiceEntry.clearStreamCredits")(function* clearStreamCredits(
-    db: MutationCtx["db"],
-    threadId: string
-) {
-    const credits = yield* Effect.promise(() =>
-        db
-            .query("voiceStreamCredits")
-            .withIndex("by_threadId", (q) => q.eq("threadId", threadId))
-            .take(MAX_STREAM_CREDITS)
-    );
-    for (const credit of credits) {
-        yield* Effect.promise(() => db.delete(credit._id));
-    }
+    return { attempt, order, ...earlier, reserved, reuse: false, turnId };
 });
 
 /** One request reuses its capture for the stream, the words and a few retries. Past this it counts again. */
@@ -798,45 +785,6 @@ export const reserveVoice = Effect.fn("VoiceEntry.reserveVoice")(function* reser
     const { runMutation } = yield* MutationRunner;
     yield* checkCaptureId(attempt.captureId);
     yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { ...attempt, dictate }));
-});
-
-export const forgetCaptures = Effect.fn("VoiceEntry.forgetCaptures")(function* forgetCaptures(
-    db: MutationCtx["db"],
-    userId: string
-) {
-    const captures = yield* Effect.promise(() =>
-        db
-            .query("voiceCaptures")
-            .withIndex("by_userId_and_captureId", (q) => q.eq("userId", userId))
-            .take(DELETE_BATCH)
-    );
-    for (const capture of captures) {
-        yield* Effect.promise(() => db.delete(capture._id));
-    }
-    return captures.length < DELETE_BATCH;
-});
-
-export const DELETE_BATCH = 200;
-
-export const deleteThreadBatch = Effect.fn("VoiceEntry.deleteThreadBatch")(function* deleteThreadBatch(
-    db: MutationCtx["db"],
-    threadId: Id<"voiceThreads">
-) {
-    const turns = yield* Effect.promise(() =>
-        db
-            .query("voiceTurns")
-            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId))
-            .take(DELETE_BATCH)
-    );
-    for (const turn of turns) {
-        yield* Effect.promise(() => db.delete(turn._id));
-    }
-    if (turns.length === DELETE_BATCH) {
-        return false;
-    }
-    yield* Effect.promise(() => db.delete(threadId));
-    yield* clearStreamCredits(db, threadId);
-    return true;
 });
 
 export const TURNS_SHOWN = 40;

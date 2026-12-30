@@ -11,6 +11,7 @@ import { limitsQuery, planQuery, referralsQuery } from "@/lib/account-state";
 import { LedgerSettingsContext, metaFlag, useMeta } from "@/lib/ledger-settings";
 import { productNewsQuery } from "@/lib/product-news";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
+import type { SyncStatus } from "@/lib/sync-status";
 
 import type { ABOUT_TABS } from "./about/tabs";
 import type { DATA_TABS } from "./data/tabs";
@@ -179,12 +180,12 @@ export function useSettingsRegistry() {
     const personal = useMatch({ from: "/_account/_app", select: (match) => !match.loaderData?.profileId });
     const renewing = held?.state === "renews" && held.store === "stripe";
     const { currency } = settings;
-    let syncLabel: string = syncCopy.syncing.value;
-    if (sync.status === "upToDate") {
-        syncLabel = syncCopy.on.value;
-    } else if (sync.status === "failed") {
-        syncLabel = syncCopy.failed.value;
-    }
+    const syncLabels: Record<SyncStatus, string> = {
+        failed: syncCopy.failed.value,
+        syncing: syncCopy.syncing.value,
+        upToDate: syncCopy.on.value,
+    };
+    const syncLabel = syncLabels[sync.status];
     const sectionHint = (id: SectionId): string | undefined => {
         if (id === "currency") {
             return currency;

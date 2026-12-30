@@ -21,6 +21,7 @@ import { useIntlayer } from "react-intlayer";
 import { bankOverviewQuery, limitsQuery } from "@/lib/account-state";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
+import type { SyncStatus } from "@/lib/sync-status";
 
 export const SECTION_IDS = [
     "profile",
@@ -120,13 +121,12 @@ export function useSettingsLive() {
     if (relink > 0) {
         hints.connections = { label: needsSignIn(relink), tone: "warn" };
     }
-    if (sync.status === "upToDate") {
-        hints.sync = { label: syncCopy.on, tone: "muted" };
-    } else if (sync.status === "failed") {
-        hints.sync = { label: syncCopy.failed, tone: "muted" };
-    } else {
-        hints.sync = { label: syncCopy.syncing, tone: "muted" };
-    }
+    const syncLabels: Record<SyncStatus, ReactNode> = {
+        failed: syncCopy.failed,
+        syncing: syncCopy.syncing,
+        upToDate: syncCopy.on,
+    };
+    hints.sync = { label: syncLabels[sync.status], tone: "muted" };
     if (limits !== undefined && limits !== null) {
         hints.plan = {
             label: limits.pro ? copy.usage.pro : copy.usage.free,

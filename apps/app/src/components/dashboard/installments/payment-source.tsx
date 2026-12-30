@@ -1,5 +1,6 @@
 import BanIcon from "@hugeicons/core-free-icons/BanIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { FreePayment } from "@outlayr/money/installment-books";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { useIntlayer } from "react-intlayer";
@@ -11,8 +12,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectSeparator } from "@/components/ui/select";
-import { freePayments } from "@/lib/installment-allocations";
-import type { FreePayment } from "@/lib/installment-allocations";
+import { freePlanPayments } from "@/lib/installment-allocations";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { transferAccounts } from "@/lib/transfer-create";
 
@@ -25,7 +25,7 @@ export function useSources(view: PlanView) {
     const { ledger, overview } = useDashboard();
     const open = new Set(transferAccounts(ledger.books).map((row) => row.localId));
     const sources = accountRows(ledger, overview).filter((row) => open.has(row.id) && row.id !== view.account.id);
-    return { sources, payments: freePayments(ledger.books, view.id, ledger.now) };
+    return { sources, payments: freePlanPayments(ledger.books, view.id, ledger.now) };
 }
 
 const tile = (look: AccountRow["look"] | null) =>

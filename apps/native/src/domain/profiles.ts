@@ -17,6 +17,9 @@ export function databaseNameFor(profileId: string | undefined): string {
     return `outlayr-${profileId}.db`;
 }
 
+/** The other way around. Personal's file, and any that is no ledger, has none. */
+export const profileIdOf = (fileName: string) => parseProfileId(/^outlayr-(.+)\.db$/.exec(fileName)?.[1] ?? null);
+
 export function profileArgs(profileId: string | undefined): { profileId?: string } {
     return profileId === undefined ? {} : { profileId };
 }

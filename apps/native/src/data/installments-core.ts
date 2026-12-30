@@ -8,6 +8,7 @@ import { editedPlan, followedTotal, planLayout } from "@outlayr/money/installmen
 import type { EditedPlan, PlanEditProblem, PlanLayout } from "@outlayr/money/installment-edit";
 import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
+import { uuidV5 } from "@outlayr/money/uuid5";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
@@ -42,6 +43,12 @@ import { restoreStamp } from "./sync-engine-core";
 import { getTransactionById, transactionsRepo } from "./transactions-core";
 import type { CreateOptions, TransactionInput } from "./transactions-core";
 import { stageTransfer } from "./transfers-core";
+
+// Never change: orders already saved hold ids built from it.
+const UPFRONT_NAMESPACE = "f1a3ee47-55db-43c4-9c6e-82bb60e9a5ab";
+
+/** Tells the upfront payment an order was saved with from the payments made on it later. */
+export const upfrontTransferId = (planId: string): string => uuidV5(planId, UPFRONT_NAMESPACE);
 
 const toMinorUnits = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
 
@@ -283,13 +290,13 @@ const outsideRows = (
     now: Date
 ) =>
     Effect.all(
-        payments.map(({ amount, date }) =>
+        payments.map(({ amount, date }, index) =>
             frozenUsdAmount(db, amount, currency, date).pipe(
                 Effect.map((amountUsd) => ({
                     amount,
                     amountUsd,
                     date,
-                    id: newId(),
+                    id: newId(`outsidePayments:${index}`),
                     planId,
                     updatedAt: now,
                 }))
@@ -403,7 +410,7 @@ export const installmentsRepo = {
         const [current, ...extra] = yield* read("add-fee", () => liveFees(db, input.installmentId));
         const now = yield* DateTime.nowAsDate;
         const date = input.date ?? current?.date ?? now;
-        const id = current?.id ?? newId();
+        const id = current?.id ?? newId(`installmentFees:${input.installmentId}`);
         yield* transaction(
             db,
             Effect.gen(function* write() {
@@ -482,13 +489,11 @@ export const installmentsRepo = {
                 return yield* new InstallmentsError({ operation: "create-order", reason: "empty-schedule" });
             }
             const calendar = zonedCalendar(zone);
-            const planId = newId();
+            const planId = newId("installmentPlans");
             const now = yield* DateTime.nowAsDate;
             const upfrontRow = schedule.find((row) => row.sequence === 0);
             const paidOutside =
-                "draft" in input
-                    ? paidBeforeCount(input.draft, schedule, now, zone)
-                    : (input.installmentsPaidOutside ?? 0);
+                "draft" in input ? paidBeforeCount(input.draft, schedule) : (input.installmentsPaidOutside ?? 0);
             const cuotas = schedule.filter((row) => row.sequence > 0).sort((a, b) => a.sequence - b.sequence);
             if (!(Number.isInteger(paidOutside) && paidOutside >= 0 && paidOutside <= cuotas.length)) {
                 return yield* new InstallmentsError({ operation: "create-order", reason: "bad-paid-outside" });
@@ -521,7 +526,8 @@ export const installmentsRepo = {
                               amount: upfrontRow.amount,
                               date: purchase.date,
                               source: input.upfront,
-                          })
+                          }),
+                          upfrontTransferId(planId)
                       )
                     : null;
 
@@ -541,7 +547,7 @@ export const installmentsRepo = {
                             schedule.map((row) => ({
                                 amount: row.amount,
                                 dueDate: calendar.startOfDay(row.dueDate),
-                                id: newId(),
+                                id: newId(`installments:${row.sequence}`),
                                 planId,
                                 sequence: row.sequence,
                                 updatedAt: now,

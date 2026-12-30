@@ -1,5 +1,5 @@
 import type { Document } from "@confect/server";
-import { ERASED_DATE } from "@outlayr/money/erase";
+import { ERASED_DATE, ERASED_BY } from "@outlayr/money/erase";
 import {
     FREE_ACCOUNTS,
     FREE_BUDGETS,
@@ -12,6 +12,7 @@ import { utcDayStart } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { ConvexError } from "convex/values";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { isNumber } from "effect/Predicate";
@@ -20,24 +21,57 @@ import type { MutationCtx as ConvexMutationCtx, QueryCtx as ConvexQueryCtx } fro
 import type { Docs, TransactionsDoc } from "./_generated/docs";
 import type { Id } from "./_generated/id";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
-import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx } from "./_generated/services";
+import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import accountsTable from "./_generated/tables/accounts";
 import appMetaTable from "./_generated/tables/appMeta";
 import budgetsTable from "./_generated/tables/budgets";
 import convertedPaymentsTable from "./_generated/tables/convertedPayments";
+import profileMembersTable from "./_generated/tables/profileMembers";
 import profilesTable from "./_generated/tables/profiles";
 import syncStateTable from "./_generated/tables/syncState";
 import transactionsTable from "./_generated/tables/transactions";
+import dataErasureSpec from "./dataErasure.spec";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { compactRows, expandRows } from "./lib/compactSync";
 import { dieAsConvexError } from "./lib/convexError";
 import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh } from "./lib/ledgerCells";
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
+import {
+    blankPush,
+    blankRow,
+    broughtSince,
+    echoesBlank,
+    erasureOf,
+    everShared,
+    isBlank,
+    isOwed,
+    letIn,
+    madeFrom,
+    noteClock,
+    noteErasedDevices,
+    outrank,
+    overErased,
+    refusedByErasure,
+    skewOf,
+    syncStateOf,
+} from "./lib/ledgerErasure";
+import type { Erasure } from "./lib/ledgerErasure";
 import { exchangeRatesFor } from "./lib/ledgerRates";
 import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
+import { authorOfNew, handedTo, memberDeletes } from "./lib/memberDelete";
+import type { HandedBackChange } from "./lib/memberDelete";
+import {
+    eraseInstant,
+    isErasedAt,
+    isLaterBudgetErase,
+    servedToMember,
+    storedFromMember,
+    withEra,
+} from "./lib/memberErase";
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
 import { dieNotProfileMember, endSharing, isReferenced, resolveLedger } from "./lib/profileLedger";
+import { refsTo } from "./lib/refsTo";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { compareVersions, era } from "./lib/syncOrder";
 import { SYNCED_TABLE_HANDLES } from "./lib/syncTableHandles";
@@ -62,6 +96,8 @@ import {
 } from "./sync";
 import type { FreeLimitKind, PushRow, SyncedDoc } from "./sync";
 import spec from "./sync.spec";
+
+const refs = refsTo({ dataErasure: dataErasureSpec });
 
 const findExisting = Effect.fn("Sync.findExisting")(function* findExisting(userId: string, row: PushRow) {
     const reader = yield* DatabaseReader;
@@ -92,13 +128,13 @@ const moneyTables = new Set<string>(MONEY_TABLES);
 function createdByFor(
     written: { deletedAt: number | null; date: number },
     existing: SyncedDoc | null,
-    accountId: string
+    author: string
 ): string | null {
     if (written.deletedAt !== null && written.date === ERASED_DATE.getTime()) {
         return null;
     }
     if (existing === null) {
-        return accountId;
+        return author;
     }
     return "createdBy" in existing ? (existing.createdBy ?? null) : null;
 }
@@ -145,7 +181,14 @@ const cellInstants = (row: PushRow, existing: SyncedDoc | null) =>
 const upsert = Effect.fn("Sync.upsert")(function* upsert(
     row: PushRow,
     existing: SyncedDoc | null,
-    stamp: { accountId: string; userId: string; deviceId: string; seq: number }
+    stamp: {
+        /** Who added a row this creates. */
+        author: string;
+        userId: string;
+        deviceId: string;
+        seq: number;
+        since?: ReturnType<typeof letIn>;
+    }
 ) {
     if (row.table === "appMeta") {
         const writer = yield* DatabaseWriter;
@@ -153,9 +196,11 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
             deviceId: stamp.deviceId,
             key: row.localId,
             seq: stamp.seq,
+            sinceErase: stamp.since?.sinceErase,
             updatedAt: row.updatedAt,
             userId: stamp.userId,
             value: row.fields.value,
+            writtenAt: stamp.since?.writtenAt,
         };
         // SAFETY: `existing` was looked up by `row.table`, which this case matched against "appMeta".
         yield* existing
@@ -170,8 +215,10 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
         localId: row.localId,
         restoredAt: row.restoredAt ?? null,
         seq: stamp.seq,
+        sinceErase: stamp.since?.sinceErase,
         updatedAt: row.updatedAt,
         userId: stamp.userId,
+        writtenAt: stamp.since?.writtenAt,
     };
 
     const { fields, table } = row;
@@ -184,7 +231,7 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
             return yield* writeRow("transactions", existing, {
                 ...envelope,
                 ...fields,
-                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.accountId),
+                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.author),
             });
         }
         case "budgets": {
@@ -218,7 +265,7 @@ const upsert = Effect.fn("Sync.upsert")(function* upsert(
             return yield* writeRow("transfers", existing, {
                 ...envelope,
                 ...fields,
-                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.accountId),
+                createdBy: createdByFor({ date: fields.date, deletedAt: row.deletedAt }, existing, stamp.author),
             });
         }
         case "installmentPlans": {
@@ -280,9 +327,11 @@ const withoutForeignPhoto = Effect.fn("Sync.withoutForeignPhoto")(function* with
 });
 
 interface PushArgs {
+    readonly broughtAt?: number;
     readonly deviceId: string;
     readonly profileId?: string;
     readonly rows: readonly PushRow[];
+    readonly sentAt?: number;
 }
 
 const FREE_LIMITS = {
@@ -352,11 +401,9 @@ const guardFreeLimits = Effect.fn("Sync.guardFreeLimits")(function* guardFreeLim
 // A loser that read the winner before writing (a clock behind it) never reads it again, so a winner that outranks
 // it outright takes a fresh seq. A tie is left alone: in-place repairs tie, and a device re-reads its own kept tie
 // (writePulledRows), so handing a tie back would only trade the repair back and forth.
-function pushVerdict(
-    row: PushRow,
-    existing: SyncedDoc | null,
-    candidate: Parameters<typeof incomingWins>[0]
-): "accept" | "skip" | { winner: SyncedDoc; newer: boolean } {
+type Verdict = "accept" | "skip" | { winner: SyncedDoc; newer: boolean; change?: HandedBackChange };
+
+function pushVerdict(row: PushRow, existing: SyncedDoc | null, candidate: Parameters<typeof incomingWins>[0]): Verdict {
     if (existing === null) {
         return "accept";
     }
@@ -375,13 +422,180 @@ function pushVerdict(
     return compareVersions(stored, candidate) > 0 ? { winner: existing, newer: true } : "skip";
 }
 
+const watchErase = (member: Docs["profileMembers"] | null) => ({
+    /** Whether this push has already handed part of an erase back. */
+    handedBack: false,
+    member,
+    refused: member?.refusedErase,
+});
+
+// Erasing a shared ledger is its owner's call, so a member's erase hands the stored rows back. It is skipped, never an
+// error: a batch that fails stays queued and stops that phone's sync.
+function shareVerdict(
+    verdict: Verdict,
+    erase: ReturnType<typeof watchErase>,
+    { existing, pushed, row, seq }: { existing: SyncedDoc | null; pushed: PushRow; row: PushRow; seq: number }
+): Verdict {
+    if (erase.member === null) {
+        return verdict;
+    }
+    const at = eraseInstant(row);
+    // The owner's own erase, sent back by a member's phone, matches the stored tombstone.
+    if (at !== null && at !== erase.refused?.at && at !== (existing && versioned(existing).deletedAt)) {
+        erase.refused = { created: 0, eras: [], seq: 0, ...erase.refused, at };
+    }
+    const { refused } = erase;
+    if (verdict !== "accept" || refused === undefined) {
+        return verdict;
+    }
+    if (!isErasedAt(row, refused.at) && !(erase.handedBack && isLaterBudgetErase(row, refused.at))) {
+        return verdict;
+    }
+    erase.handedBack = true;
+    // Never stored: another phone may still send its own copy of the row, as two phones log one recurring charge.
+    if (existing === null) {
+        return "skip";
+    }
+    erase.refused = {
+        at: refused.at,
+        created: Math.max(refused.created, existing._creationTime),
+        eras: withEra(refused.eras, era(pushed) + 1),
+        seq,
+    };
+    return { newer: false, winner: existing };
+}
+
+const saveRefusedErase = Effect.fn("Sync.saveRefusedErase")(function* saveRefusedErase({
+    member,
+    refused,
+}: ReturnType<typeof watchErase>) {
+    if (member !== null && refused !== member.refusedErase) {
+        yield* (yield* DatabaseWriter).table(profileMembersTable).patch(member._id, { refusedErase: refused });
+    }
+});
+
 const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
     table: SyncedTable,
-    winner: SyncedDoc,
+    { change, winner }: Exclude<Verdict, string>,
     seq: number
 ) {
-    yield* (yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table])).patch(winner._id, { seq });
+    yield* (yield* writeUnion<SyncedHandle>(SYNCED_TABLE_HANDLES[table])).patch(winner._id, { ...change, seq });
     return "date" in winner && moneyTables.has(table) ? [winner.date] : [];
+});
+
+// A profile the server first hears of after an erase was already covered by it, unless it is shared.
+const erasureFor = Effect.fn("Sync.erasureFor")(function* erasureFor(
+    accountId: string,
+    ledger: { readonly joined: boolean; readonly key: string },
+    profileId: string | undefined
+) {
+    const state = yield* syncStateOf(ledger.key);
+    const own = state === null ? null : erasureOf(state);
+    if (own !== null || profileId === undefined || ledger.joined) {
+        return own;
+    }
+    const personal = yield* syncStateOf(accountId);
+    return personal === null || personal.erasedAt === undefined || (yield* everShared(profileId))
+        ? null
+        : { at: personal.erasedAt, clocks: undefined };
+});
+
+// A refused row's photo may have arrived with it, after the erase went through the others.
+const dropPhotoOf = Effect.fn("Sync.dropPhotoOf")(function* dropPhotoOf(accountId: string, row: PushRow) {
+    const key = "imageKey" in row.fields ? row.fields.imageKey : null;
+    if (key !== null && ownsPhotoKey(accountId, key)) {
+        const scheduler = yield* Scheduler;
+        yield* scheduler.runAfter(Duration.zero, refs.internal.dataErasure.releasePhotos, {
+            keys: [key],
+            userId: accountId,
+        });
+    }
+});
+
+const BUDGET_TABLES = new Set<SyncedTable>([
+    "transactions",
+    "transactionSplits",
+    "budgets",
+    "mainBudget",
+    "categories",
+]);
+
+/**
+ * Lets a row through, or keeps it out when it was there before the person erased everything. A row is always weighed
+ * against what the erase leaves of it, so it takes the stored one first if it has not come to it yet.
+ */
+const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
+    accountId: string,
+    ledger: { readonly joined: boolean; readonly key: string },
+    args: PushArgs,
+    counter: Effect.Success<ReturnType<typeof seqCounter>>,
+    now: number
+) {
+    const { deviceId, sentAt } = args;
+    const { erasedDevices } = counter;
+    const erasure = yield* erasureFor(accountId, ledger, args.profileId);
+    const skew = sentAt === undefined ? skewOf(counter.clocks, deviceId) : now - sentAt;
+    /** A phone that had not heard goes on charging the schedules it still has, each time as a new entry. */
+    const isMadeFromErased = Effect.fn("Sync.isMadeFromErased")(function* isMadeFromErased(
+        held: Erasure,
+        row: PushRow
+    ) {
+        let source = madeFrom(row, args.rows);
+        // Bounded, for two rows that name each other.
+        for (let left = args.rows.length; source !== null && left > 0; left -= 1) {
+            const stored = yield* findExisting(ledger.key, source);
+            if (stored !== null) {
+                return isBlank(stored) || isOwed(held, stored);
+            }
+            source = madeFrom(source, args.rows);
+        }
+        return false;
+    });
+    return {
+        admit: Effect.fn("Sync.admit")(function* admit(row: PushRow, seq: number) {
+            const isShared = row.table === "profiles" && (yield* everShared(row.localId));
+            if (erasure === null || isShared) {
+                return { moved: [], row, seq };
+            }
+            const { at } = erasure;
+            const moved: number[] = [];
+            let next = seq;
+            let existing = yield* findExisting(ledger.key, row);
+            if (existing !== null && isOwed(erasure, existing)) {
+                yield* noteErasedDevices(ledger.key, new Set([existing.deviceId]));
+                yield* blankRow(row.table, existing, { at, seq: next });
+                moved.push(...cellInstants(row, existing));
+                next += 1;
+                existing = yield* findExisting(ledger.key, row);
+            }
+            if (echoesBlank(row, existing)) {
+                return { moved, row: null, seq: next };
+            }
+            const brought = broughtSince(at, args, { erasedDevices, skew }, row, existing);
+            const isRefused =
+                refusedByErasure(at, row, existing, { brought, skew }) ||
+                (existing === null && !brought && (yield* isMadeFromErased(erasure, row)));
+            if (!isRefused) {
+                const since = letIn(erasure, row, {
+                    broughtAt: brought ? args.broughtAt : undefined,
+                    now,
+                    skew,
+                });
+                return { moved, row: overErased(row, existing, { at, now }), seq: next, since };
+            }
+            yield* existing === null
+                ? upsert(blankPush(row, at), null, {
+                      author: accountId,
+                      deviceId: ERASED_BY,
+                      seq: next,
+                      userId: ledger.key,
+                  })
+                : outrank(existing, row, { erasure, now, seq: next });
+            yield* dropPhotoOf(accountId, row);
+            return { moved: [...moved, ...cellInstants(row, existing)], row: null, seq: next + 1 };
+        }),
+        noteClock: sentAt === undefined ? Effect.void : noteClock(ledger.key, deviceId, skew),
+    };
 });
 
 const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationCtx, accountId: string, args: PushArgs) {
@@ -404,6 +618,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     const before = capped ? yield* freeLimitCounts(userId) : null;
     const now = yield* Clock.currentTimeMillis;
     const counter = yield* seqCounter(userId);
+    const gate = yield* erasureGate(accountId, ledger, args, counter, now);
     let { nextSeq } = counter;
     let accepted = 0;
     let skipped = 0;
@@ -414,35 +629,45 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     const movedCells: number[] = [];
     const reEmittedWinners = new Set<string>();
     const reEmittedConverted = new Map<string, number>();
+    const erase = watchErase(ledger.member);
+    const deletes = yield* memberDeletes(ledger, args.rows, (row) => findExisting(userId, row));
 
     // Rows are applied in order: `seq` is handed out one per accepted row, and two rows for the same localId
     // in one batch require the second lookup to observe the first row's upsert.
-    for (const pushed of args.rows) {
-        const row = yield* withoutForeignPhoto(accountId, userId, pushed);
+    for (const sent of args.rows) {
+        const admitted = yield* gate.admit(sent, nextSeq);
+        movedCells.push(...admitted.moved);
+        nextSeq = admitted.seq;
+        if (admitted.row === null) {
+            skipped += 1;
+            continue;
+        }
+        const pushed = yield* withoutForeignPhoto(accountId, userId, admitted.row);
         // Before every other rule: a converted original belongs to the server, so no payload (live, edit or
         // tombstone) may overwrite or lift it. The stored tombstone is re-emitted once per batch, even when
         // the payload would have lost, because the pushing device's cursor has to see it again.
-        if (row.table === "transactions") {
-            const transferId = yield* convertedTransfer(userId, row.localId);
+        if (pushed.table === "transactions") {
+            const transferId = yield* convertedTransfer(userId, pushed.localId);
             if (transferId !== null) {
                 const stored = yield* (yield* DatabaseReader)
                     .table(transactionsTable)
-                    .get("by_user_and_localId", userId, row.localId)
+                    .get("by_user_and_localId", userId, pushed.localId)
                     .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
                 if (stored !== null) {
                     // A repeat in the same batch keeps its seq but may still lift the era.
-                    const seq = reEmittedConverted.get(row.localId) ?? nextSeq;
-                    yield* reEmitConvertedTombstone(stored, transferId, row, { now, seq });
+                    const seq = reEmittedConverted.get(pushed.localId) ?? nextSeq;
+                    yield* reEmitConvertedTombstone(stored, transferId, pushed, { now, seq });
                     if (seq === nextSeq) {
                         nextSeq += 1;
-                        reEmittedConverted.set(row.localId, seq);
+                        reEmittedConverted.set(pushed.localId, seq);
                     }
                 }
                 skipped += 1;
                 continue;
             }
         }
-        const existing = yield* findExisting(userId, row);
+        const existing = yield* findExisting(userId, pushed);
+        const row = storedFromMember(pushed, existing, ledger.member);
         const candidate = {
             deletedAt: row.deletedAt,
             deviceId: args.deviceId,
@@ -450,7 +675,14 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
             updatedAt: row.updatedAt,
             valuation: "amountUsd" in row.fields ? valuationOf(row.fields) : undefined,
         };
-        const verdict = pushVerdict(row, existing, candidate);
+        const shared = shareVerdict(pushVerdict(row, existing, candidate), erase, {
+            existing,
+            pushed,
+            row,
+            seq: nextSeq,
+        });
+        const verdict =
+            shared === "accept" ? yield* deletes.weigh(row, existing, { sent: pushed, seq: nextSeq }) : shared;
         if (verdict !== "accept") {
             if (verdict !== "skip") {
                 if (verdict.newer) {
@@ -460,7 +692,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
                 }
                 const key = `${row.table}:${row.localId}`;
                 if (!reEmittedWinners.has(key)) {
-                    movedCells.push(...(yield* reEmitWinner(row.table, verdict.winner, nextSeq)));
+                    movedCells.push(...(yield* reEmitWinner(row.table, verdict, nextSeq)));
                     nextSeq += 1;
                     reEmittedWinners.add(key);
                 }
@@ -470,21 +702,16 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
         }
 
         yield* upsert(row, existing, {
-            accountId,
+            author: yield* authorOfNew(ledger, accountId, { existing, row }, args.rows),
             deviceId: args.deviceId,
             seq: nextSeq,
+            since: admitted.since,
             userId,
         });
         movedCells.push(...cellInstants(row, existing));
         nextSeq += 1;
         accepted += 1;
-        if (
-            row.table === "transactions" ||
-            row.table === "transactionSplits" ||
-            row.table === "budgets" ||
-            row.table === "mainBudget" ||
-            row.table === "categories"
-        ) {
+        if (BUDGET_TABLES.has(row.table)) {
             budgetTouched = true;
         }
         if (row.table === "profiles" && row.deletedAt !== null && args.profileId === undefined) {
@@ -505,9 +732,17 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     }
 
     yield* guardFreeLimits(userId, before);
+    yield* saveRefusedErase(erase);
+    const back = yield* deletes.bringBack(nextSeq);
+    movedCells.push(...back.moved);
+    nextSeq = back.seq;
+    yield* deletes.save();
 
     const changesMapping = args.rows.some((row) => row.table === "accounts" || row.table === "installmentPlans");
     yield* counter.advanceTo(nextSeq, changesMapping ? undefined : movedCells);
+    if (nextSeq > counter.nextSeq) {
+        yield* gate.noteClock;
+    }
     yield* scheduleCellRefresh(userId, counter.cells, movedCells);
     if (loggedEntry) {
         yield* noteLoggedDay(accountId);
@@ -545,15 +780,16 @@ const push = FunctionImpl.make(
     )
 );
 
-// A dead session answers null, so the device keeps its queue instead of reading the refusal as an accepted push.
+// A dead session answers null, and so does one of another account than the rows are from, so the device keeps its queue
+// instead of reading the refusal as an accepted push.
 const pushV2 = FunctionImpl.make(
     spec,
     "pushV2",
     Effect.fn("Sync.pushV2")(
-        function* pushV2(args) {
+        function* pushV2({ accountId: sender, ...args }) {
             const ctx = yield* MutationCtx;
             const accountId = yield* optionalUserId(ctx);
-            if (accountId === null) {
+            if (accountId === null || (sender !== undefined && sender !== accountId)) {
                 return null;
             }
             return yield* pushFor(ctx, accountId, args);
@@ -594,7 +830,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
                         ...(isNumber(date) && { date }),
                         ...(isNumber(recurringType) && { recurringType }),
                     });
-                return { held, row };
+                return { created: 0, handedBack: undefined, held, row };
             });
     }
     // Replicated columns already use their stored representation. toWire still selects the public fields.
@@ -616,6 +852,8 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
     });
     // The predicate needs the stored doc's date, so it is decided here rather than on the wire row.
     return docs.map((doc) => ({
+        created: doc._creationTime,
+        handedBack: "handedBack" in doc ? doc.handedBack : undefined,
         held: seeded !== undefined && heldBySeed(seeded, table, doc),
         row: toWire(table, doc),
     }));
@@ -643,6 +881,7 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
         yield* requirePro(ctx, ledger.ownerId);
     }
     const userId = ledger.key;
+    const refused = ledger.member?.refusedErase;
     const limit = Math.min(Math.max(Math.trunc(args.limit ?? PULL_PAGE_LIMIT), 1), PULL_PAGE_MAX);
     const tables: readonly SyncedTable[] = args.tables ?? SYNCED_TABLES;
 
@@ -670,7 +909,7 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
             ? snapshotPage(snapshot.packed, args.seeded)
             : null;
     const projected = snapshot && !direct ? expandRows(snapshot.packed) : null;
-    const rows: { held: boolean; row: ReturnType<typeof toWire> }[] = [];
+    const rows: Effect.Success<ReturnType<typeof readSeqRange>> = [];
     let after = args.cursor;
     let span = limit;
     // The verified head bounds every table, even when returning ordinary rows.
@@ -698,7 +937,19 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
                 cursor: Math.max(last?.seq ?? args.cursor, direct?.cursor ?? args.cursor),
                 ...(direct && { blocks: direct.blocks }),
                 hasMore: merged.length >= need,
-                rows: rows.flatMap((entry) => (entry.held ? [] : [entry.row])),
+                rows: rows.flatMap((entry) => {
+                    if (entry.held) {
+                        return [];
+                    }
+                    const row = refused ? servedToMember(entry, refused, args.cursor) : entry.row;
+                    return [
+                        handedTo(
+                            row,
+                            entry.handedBack?.find((one) => one.memberId === accountId),
+                            args.cursor
+                        ),
+                    ];
+                }),
             };
         }
         // An empty range is the head of the log or a wide gap; the unbounded read answers either.
@@ -727,6 +978,26 @@ const pullSince = FunctionImpl.make(
     )
 );
 
+/**
+ * When the erase that took this profile was, or one it can be older than: until its row gets here only the phone knows
+ * when it was made. Nothing for one that is or was shared, or whose row says it stays.
+ */
+const profileErasedAt = Effect.fn("Sync.profileErasedAt")(function* profileErasedAt(
+    accountId: string,
+    profileId: string
+) {
+    const erasedAt = (yield* syncStateOf(accountId))?.erasedAt;
+    if (erasedAt === undefined) {
+        return;
+    }
+    const row = yield* (yield* DatabaseReader)
+        .table(profilesTable)
+        .get("by_user_and_localId", accountId, profileId)
+        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    const isKept = row === null ? yield* everShared(profileId) : row.deletedAt === null || row.name !== "";
+    return isKept ? undefined : erasedAt;
+});
+
 // A dead session answers null, never an empty page a device would read as having nothing left to pull.
 const pullSinceV2 = FunctionImpl.make(
     spec,
@@ -739,7 +1010,16 @@ const pullSinceV2 = FunctionImpl.make(
                 return null;
             }
             const page = yield* pullSinceFor(ctx, accountId, { ...args, useStateHead: true });
-            return { cursor: page.cursor, hasMore: page.hasMore, ...compactRows(page.rows, args.compact, page.blocks) };
+            const erasedAt =
+                args.profileId === undefined
+                    ? (yield* syncStateOf(accountId))?.erasedAt
+                    : yield* profileErasedAt(accountId, args.profileId);
+            return {
+                cursor: page.cursor,
+                hasMore: page.hasMore,
+                ...compactRows(page.rows, args.compact, page.blocks),
+                ...(erasedAt !== undefined && { erasedAt }),
+            };
         },
         Effect.catchTags({
             NotProfileMember: dieNotProfileMember,

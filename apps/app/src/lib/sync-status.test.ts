@@ -1,5 +1,6 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
+import { sendRows } from "./ledger-write";
 import { advanceSync, INITIAL_SYNC, readSync, recordSuperseded, watchSync } from "./sync-status";
 
 const state = (over: Partial<Parameters<typeof advanceSync>[1]>) =>
@@ -29,15 +30,33 @@ test("reconnecting the watcher keeps the last push result and offline sync time"
         connectionState: () => state({ isWebSocketConnected: false }),
         subscribeToConnectionState: () => () => undefined,
     };
-    const stop = watchSync({ ...client, connectionState: () => state({}) });
+    watchSync({ ...client, connectionState: () => state({}) });
     recordSuperseded(2);
-    stop();
-    const offline = watchSync(client);
+    watchSync(client);
     const { lastSyncedAt } = readSync();
-    offline();
-    const again = watchSync(client);
+    watchSync(client);
     expect(lastSyncedAt).not.toBeNull();
     expect(readSync()).toMatchObject({ lastSuperseded: 2, lastSyncedAt });
-    again();
     recordSuperseded(0);
+});
+
+test("a push made offline tells the time it went out, not the time it was made", async () => {
+    vi.useFakeTimers({ now: 1000 });
+    let hear: (next: ReturnType<typeof state>) => void = () => undefined;
+    watchSync({
+        connectionState: () => state({ isWebSocketConnected: false }),
+        subscribeToConnectionState: (listener) => {
+            hear = listener;
+            return () => undefined;
+        },
+    });
+    const mutation = vi.fn(() => Promise.resolve({ accepted: 0, nextSeq: 1, skipped: 0, superseded: 0 }));
+    const sent = sendRows({ mutation }, { deviceId: "web-1", rows: [] });
+    expect(readSync().waiting).toBe(1);
+    vi.setSystemTime(3_600_000);
+    hear(state({}));
+    await sent;
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), { deviceId: "web-1", rows: [], sentAt: 3_600_000 });
+    expect(readSync().waiting).toBe(0);
+    vi.useRealTimers();
 });

@@ -24,11 +24,12 @@ import type { ReportWords } from "./words";
 
 const SHOWN_MERCHANTS = 4;
 
-const transactionTypeOf = (measure: Report["measure"]) => {
-    if (measure === "income") {
-        return "income";
-    }
-    return measure === "net" ? "all" : "expenses";
+const TRANSACTION_TYPE: Record<Report["measure"], "all" | "expenses" | "income"> = {
+    average: "expenses",
+    count: "expenses",
+    income: "income",
+    net: "all",
+    spending: "expenses",
 };
 
 function scopeSearchOf({
@@ -102,7 +103,7 @@ function scopeSearchOf({
         category,
         merchants,
         tags,
-        type: transactionTypeOf(report.measure),
+        type: TRANSACTION_TYPE[report.measure],
     });
 }
 

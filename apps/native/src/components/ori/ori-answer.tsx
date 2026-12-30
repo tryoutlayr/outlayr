@@ -20,7 +20,7 @@ import type { OriMeasureRow, OriMeasureSubject, OriUnknownName } from "@/domain/
 import {
     LARGEST_TITLE_FONT_SCALE,
     useAccessibilityTextSize,
-    useCappedLineHeight,
+    useTitleLineHeight,
 } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -111,7 +111,7 @@ function Answer({
         AccessibilityInfo.announceForAccessibility(next);
         return undefined;
     });
-    const lineHeight = useCappedLineHeight(27, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(27);
     return (
         <View className="gap-4">
             <Text

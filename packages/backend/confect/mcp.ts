@@ -47,22 +47,29 @@ import {
 import type { MerchantArtworkPage } from "./mcpManagement";
 import {
     Account,
+    AccountCheck,
     Categories,
     Category,
     CreateAccountInput,
     CreateBudgetInput,
     CreateCategoryInput,
     CreateGoalInput,
+    CreateInstallmentPurchaseInput,
     CreatedAccount,
+    CreatedInstallmentPurchase,
     Goals,
     Goal,
     Installments,
     LinkedInstallmentPayment,
     LinkInstallmentPaymentInput,
+    ListInstallmentsInput,
+    UpdatedInstallmentPlan,
+    UpdateInstallmentPlanInput,
     ListCategoriesInput,
     ListGoalsInput,
     LoggedTransfer,
     LogTransferInput,
+    MarkAccountCheckedInput,
     MerchantRule,
     MerchantRules,
     RemovedMerchantRule,
@@ -70,6 +77,10 @@ import {
     Merchants,
     SavedBudget,
     SearchMerchantsInput,
+    SearchTransfersInput,
+    Transfer,
+    Transfers,
+    UpdateTransferInput,
     SetMerchantRuleInput,
     UpdateAccountInput,
     UpdateBudgetInput,
@@ -78,7 +89,11 @@ import {
     UpdateMerchantArtworkInput,
     UpdatedMerchantArtwork,
 } from "./mcpManagement";
+import { photoTools } from "./mcpPhotos";
+import { scheduleTools } from "./mcpScheduleTools";
 
+const TIMESTAMP_HELP =
+    "For an exact time, pass `timestamp` in ISO 8601 with Z or an offset, for example 2026-10-08T12:35:00-04:00 (up to milliseconds). Results use UTC. If supplied, `date` must match the timestamp's ledger day.";
 const READ = "ledger:read";
 const WRITE = "ledger:write";
 const MANAGE = "ledger:manage";
@@ -86,6 +101,16 @@ const EDIT = "ledger:edit";
 const GOALS = "ledger:goals:read";
 const SERVER = { name: "com.tryoutlayr/ledger", version: "0.1.0" };
 const Whoami = Schema.Struct({ email: Schema.String });
+
+const ACCOUNT_OPTIONS =
+    "Set artwork with an optional color (#RRGGBB) and at most one icon, emoji, website domain for a logo, or imageKey from upload_photo, create_photo_upload_link or a logo already in the ledger. Only cards (liabilities other than loans) take a positive creditLimit in the account currency and a billing cycle of statementDay and paymentDay (1–31).";
+
+async function checkLogo(website: string | undefined) {
+    const domain = website === undefined ? null : normalizeDomain(website);
+    if (domain !== null && !(await runEdge(logoExists(domain)))) {
+        throw new ConvexError(`Outlayr could not find a logo for ${domain}.`);
+    }
+}
 
 function requireScopes(user: { scopes: string[] }, ...scopes: string[]) {
     if (!scopes.every((scope) => user.scopes.includes(scope))) {
@@ -107,14 +132,14 @@ class AccountMcpServer extends McpServer {
 export const mcp: McpServer = new AccountMcpServer(components.mcp, {
     consentUrl: runEdgeSync(mcpConsentUrl),
     instructions:
-        "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",
+        "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries, change repeating schedules, or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",
     name: SERVER.name,
     scopes: {
-        [READ]: "See your email address and read your accounts, balances, categories, budgets, installments and entries",
+        [READ]: "See your email address and read your accounts, balances, categories, budgets, installments, transfers and entries",
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add transfers, link payments to installments, and create, rename or archive accounts",
+        [EDIT]: "Change or delete your entries, change, pause or stop repeating ones, add or edit transfers, add purchases in installments, link payments to installments, upload photos for merchants and accounts, and create, edit or archive accounts, including card settings and balance checks",
     },
     title: "Outlayr ledger",
     warnings: false,
@@ -126,7 +151,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "Every account's balance today, as on Outlayr's Accounts screen: in the account's own currency and in the user's main currency, with its kind and what the user owns, owes and is worth in total. A kind is `asset`, `liability`, or `person`: someone the user lent to or borrowed from, positive when they owe the user and negative when the user owes them, so it counts as owned or owed by its sign. People are listed here though the Accounts screen leaves them out. Entries and transfers dated later than now are not counted. `exact` is false when a rate was missing and part of a figure stayed at face value. Pass an account's `version` as `expectedVersion` to update_account.",
+                            "Every account's balance today, as on Outlayr's Accounts screen: in the account's own currency and in the user's main currency, with its kind, artwork, credit limit, statement and payment days, when it was last checked, and what the user owns, owes and is worth in total. A kind is `asset`, `liability`, or `person`: someone the user lent to or borrowed from, positive when they owe the user and negative when the user owes them, so it counts as owned or owed by its sign. People are listed here though the Accounts screen leaves them out. Entries and transfers dated later than now are not counted. `exact` is false when a rate was missing and part of a figure stayed at face value. Pass an account's `version` as `expectedVersion` to update_account. `checkedAt` is when the user last confirmed the balance against the bank, in UTC, and `balanceAtCheck` is what the ledger holds today for that moment, in the account's own currency; both are null when it was never checked. An entry logged later with an earlier date moves `balanceAtCheck`, so a figure that no longer matches the bank points to one.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.accountBalances, { user }),
                         returns: SchemaToValidator.compileSchema(AccountBalances),
                         scope: READ,
@@ -137,7 +162,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(CardStatementInput)).fields,
                         description:
-                            "The last closed statement of one card, worked out by Outlayr from the user's ledger. It is not the bank's figure: say so when you quote it. Use the `id` of a `liability` account from account_balances. The statement covers `periodStart` to `periodEnd`, both inclusive, and is due on `dueDate`. `statementAmount` is what it asked for when it closed, without installments due after `dueDate`. `remainingDue` is the figure on Outlayr's card view: that amount less payments, refunds and other money in since then, with installments as they stand today. Purchases after `periodEnd` belong to the next statement; account_balances has the current balance. Amounts are in the card's `currency`, stated positive, and null when the account was opened after `periodEnd`. `exact` is false when a rate was missing, so a figure may be off. Fails when the account is not a card, or has no statement day and payment day in Outlayr.",
+                            "The last closed statement of one card, worked out by Outlayr from the user's ledger. It is not the bank's figure: say so when you quote it. Use the `id` of a `liability` account from account_balances. The statement covers `periodStart` to `periodEnd`, both inclusive, and is due on `dueDate`: the card's payment day, or the date the user or update_account set for this one statement. `statementAmount` is what it asked for when it closed, without installments due after the card's payment day. `remainingDue` is the figure on Outlayr's card view: that amount less payments, refunds and other money in since then, with installments as they stand today. Purchases after `periodEnd` belong to the next statement; account_balances has the current balance. Amounts are in the card's `currency`, stated positive, and null when the account was opened after `periodEnd`. `exact` is false when a rate was missing, so a figure may be off. Fails when the account is not a card, or has no statement day and payment day in Outlayr.",
                         handler: (ctx, args, user) => ctx.runQuery(internal.mcpLedger.cardStatement, { ...args, user }),
                         returns: SchemaToValidator.compileSchema(CardStatement),
                         scope: READ,
@@ -146,21 +171,49 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                 create_account: tool({
                     annotations: { destructiveHint: false, idempotentHint: true },
                     args: SchemaToValidator.compileSchema(Schema.Struct(CreateAccountInput)).fields,
-                    description:
-                        "Create an asset or liability account. `currency` is an ISO 4217 code, or USDT or USDC. `initialBalance` is the opening balance in that currency, default 0, and may be negative for an overdraft. A live account with the same name, any case, is refused. Reuse idempotencyKey on retry; a key stays matched to its request.",
-                    handler: (ctx, args, user) =>
-                        ctx.runMutation(internal.mcpManagement.createAccount, { ...args, user }),
+                    description: `Create an asset or liability account. \`currency\` is an ISO 4217 code, or USDT or USDC. \`initialBalance\` is the opening balance in that currency, default 0, and may be negative for an overdraft. A live account with the same name, any case, is refused. Reuse idempotencyKey on retry; a key stays matched to its request for 30 days. ${
+                        ACCOUNT_OPTIONS
+                    }`,
+                    handler: async (ctx, args, user) => {
+                        // A temporary logo failure must not reject a retry of an already saved account.
+                        const domain =
+                            args.artwork?.website === undefined ? null : normalizeDomain(args.artwork.website);
+                        const logoVerified = domain !== null && (await runEdge(logoExists(domain)));
+                        return ctx.runMutation(internal.mcpManagement.createAccount, { ...args, logoVerified, user });
+                    },
                     returns: SchemaToValidator.compileSchema(CreatedAccount),
                     scope: EDIT,
                 }),
                 update_account: tool({
                     annotations: { openWorldHint: false },
                     args: SchemaToValidator.compileSchema(Schema.Struct(UpdateAccountInput)).fields,
-                    description:
-                        "Rename an account or archive and restore it without changing its ID. Use accountId and expectedVersion from account_balances. `archived` true hides it from accounts and balances; false restores it. Person accounts cannot be changed here.",
-                    handler: (ctx, args, user) =>
-                        ctx.runMutation(internal.mcpManagement.updateAccount, { ...args, user }),
+                    description: `Edit an account, archive it or restore it without changing its ID. Use accountId and expectedVersion from account_balances. \`archived\` true hides it from accounts and balances; false restores it. Person accounts cannot be changed here. Omit fields to keep them. Supplying artwork replaces the whole design. Pass null to clear artwork, creditLimit or both cycle days. When the bank moves the due date of a card's last statement, set \`statementDueDate\` (YYYY-MM-DD) and leave paymentDay alone: later statements stay on paymentDay. Null goes back to it. card_statement shows the result. ${
+                        ACCOUNT_OPTIONS
+                    }`,
+                    handler: async (ctx, args, user) => {
+                        await checkLogo(args.artwork?.website);
+                        return ctx.runMutation(internal.mcpManagement.updateAccount, { ...args, user });
+                    },
                     returns: SchemaToValidator.compileSchema(Account),
+                    scope: EDIT,
+                }),
+                mark_account_checked: tool({
+                    annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+                    args: SchemaToValidator.compileSchema(Schema.Struct(MarkAccountCheckedInput)).fields,
+                    description: [
+                        "Marks an account as checked now, after the user compared its balance with the bank. It creates no entry and moves no money. Requires ledger:read.",
+                        "`accountId` comes from account_balances. Person accounts and archived accounts cannot be checked.",
+                        "`balance` is the balance the bank shows now, in the account's currency and signed as account_balances shows it: what a card owes is negative. Take it from the user or their statement, never from account_balances.",
+                        "When it equals the ledger, `checked` is true and `checkedAt` is the time of the check.",
+                        "Otherwise nothing is saved, `checked` is false, and `difference` is `balance` minus `ledgerBalance`. Tell the user and help them find the missing or wrong entry; never add an entry just to close the gap.",
+                        "`exact` is false when a rate was missing, so `ledgerBalance` may be off.",
+                        "Reuse idempotencyKey on retry so the time does not move, and use a new one for each new check; a key stays matched to its request for 30 days.",
+                    ].join(" "),
+                    handler: (ctx, args, user) => {
+                        requireScopes(user, READ);
+                        return ctx.runMutation(internal.mcpManagement.markAccountChecked, { ...args, user });
+                    },
+                    returns: SchemaToValidator.compileSchema(AccountCheck),
                     scope: EDIT,
                 }),
                 budget_status: statesLedgerDay(
@@ -313,27 +366,25 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     annotations: { idempotentHint: true, openWorldHint: false },
                     args: SchemaToValidator.compileSchema(Schema.Struct(SetMerchantRuleInput)).fields,
                     description:
-                        "Set a rule that renames a matching statement description and suggests a category on future log_entry calls. Supply the categoryId from list_categories. Optional currency narrows the match. Optional icon and imageKey set artwork for future entries. imageKey must identify a confirmed photo in your Outlayr account. Omit artwork to keep it or pass null to clear it. Repeating the descriptor and currency updates that rule. Existing entries keep their saved fields; update_merchant_artwork changes their image.",
+                        "Set a rule that renames a matching statement description and suggests a category on future log_entry calls. Supply the categoryId from list_categories. Optional currency narrows the match. Optional icon and imageKey set artwork for future entries. imageKey comes from upload_photo or create_photo_upload_link. Omit artwork to keep it or pass null to clear it. Repeating the descriptor and currency updates that rule. Existing entries keep their saved fields; update_merchant_artwork changes their image.",
                     handler: (ctx, args, user) =>
                         ctx.runMutation(internal.mcpManagement.setMerchantRule, { ...args, user }),
                     returns: SchemaToValidator.compileSchema(MerchantRule),
                     scope: MANAGE,
                 }),
+                ...photoTools(EDIT, () => mcp.siteUrl),
                 update_merchant_artwork: tool({
                     annotations: { idempotentHint: true, openWorldHint: false },
                     args: SchemaToValidator.compileSchema(Schema.Struct(UpdateMerchantArtworkInput)).fields,
                     description: [
                         "Changes the image on every existing entry of one merchant, past and upcoming. Notes, categories and merchant rules stay as they are. New entries do not pick the image up on their own, except the next charges of a repeating entry; use set_merchant_rule for those.",
                         "`descriptor` is the merchant as it appears on the entries; case, accents, spacing and punctuation are ignored. When search_merchants lists several `descriptors` for a merchant, call this once for each that differs beyond those.",
-                        "Provide one of `website`, the merchant's domain such as starbucks.com, to use its logo, or `imageKey`, one search_merchants shows for any merchant or a confirmed photo in your Outlayr account.",
+                        "Provide one of `website`, the merchant's domain such as starbucks.com, to use its logo, or `imageKey`, one search_merchants shows for any merchant, or one from upload_photo or create_photo_upload_link.",
                         "Optional `currency` narrows the match to entries in that currency.",
                         "Transfers and card fees are left out. Returns how many entries `changed`, and how many matching entries `kept` an icon, emoji or color someone chose.",
                     ].join(" "),
                     handler: async (ctx, args, user) => {
-                        const domain = args.website === undefined ? null : normalizeDomain(args.website);
-                        if (domain !== null && !(await runEdge(logoExists(domain)))) {
-                            throw new ConvexError(`Outlayr could not find a logo for ${domain}.`);
-                        }
+                        await checkLogo(args.website);
                         let changed = 0;
                         let kept = 0;
                         let cursor: string | null = null;
@@ -363,13 +414,14 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`categoryId` accepts a stable ID from list_categories and takes precedence over the category name.",
                             "`category` is one of the user's category names for that kind, any case. Omitted, Outlayr uses a matching merchant rule or files it where the same note went last time. A wrong or missing category fails and lists the names.",
                             "`merchantId` is an `id` from search_merchants: the entry takes that merchant's name and artwork. To file under a merchant the user already has, pass it instead of `note`; passing both is refused.",
-                            "`note` is the merchant or a short description.",
+                            "`note` is the merchant or a short description. Pass null when there is no merchant: the entry reads back with an empty `note` and a null `merchant.name`, and the app titles it with its category.",
                             "`details` is an optional separate note about this purchase, shown as Note in the app.",
-                            "`date` is YYYY-MM-DD in the user's time zone, default now.",
+                            "`date` is YYYY-MM-DD in the ledger's time zone. Today or omitted defaults to now, other days to local noon.",
+                            TIMESTAMP_HELP,
                             "`account` is an account name, optional.",
                             "`repeat` makes it recurring: `every` is day, week, month or year, optional `interval` is how many of those between charges (1 to 365, default 1), and optional `until` is the last YYYY-MM-DD, which cannot be before the entry's date. It then appears in upcoming_charges.",
                             "`tags` is up to 10 tag names; a name that does not exist is created.",
-                            "`idempotencyKey` is any unique string for this entry: send the same one on a retry so it is not logged twice. A retry with a different amount, currency, kind or repeat is refused.",
+                            "`idempotencyKey` is any unique string for this entry: send the same one on a retry so it is not logged twice. A retry with a different amount, currency, kind, repeat or explicit timestamp is refused.",
                             "`id` and `version` identify the saved entry for the update and delete tools.",
                         ].join(" "),
                         handler: (ctx, args, user) => ctx.runMutation(internal.mcpEntries.logEntry, { user, ...args }),
@@ -383,7 +435,8 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         args: SchemaToValidator.compileSchema(Schema.Struct(PreviewImportInput)).fields,
                         description: [
                             "Checks a batch of up to 100 statement rows before anything is written. Preview first, show the user the ready rows, the likely duplicates with their matches, and the unresolved rows with their problems, and import only what the user approves.",
-                            "`rows` is 1 to 100 rows; split a longer statement into batches and import each before previewing the next. Each row has a unique `rowId` of 1 to 200 characters, `kind`, positive `amount`, and required `date` (YYYY-MM-DD in the user's time zone); optional `currency` defaults to the user's main currency, then USD, and optional `note` is the statement description.",
+                            "`rows` is 1 to 100 rows; split a longer statement into batches and import each before previewing the next. Each row has a unique `rowId` of 1 to 200 characters, `kind`, positive `amount`, and a ledger `date` (YYYY-MM-DD) or `timestamp`; optional `currency` defaults to the user's main currency, then USD, and optional `note` is the statement description.",
+                            TIMESTAMP_HELP,
                             "`account` or `accountId` as a name or stable ID; null or omitted means no account. IDs win over names.",
                             "`category` or `categoryId` as a name or stable ID; IDs win over names. Omitted, Outlayr infers from a merchant rule, then where the same note was last filed. Pass `category: null` (or `categoryId: null`) to leave a category blank and never infer one. An unresolved row with no match is listed instead of guessed.",
                             "Leave out transfers between the user's own accounts; use log_transfer for those.",
@@ -428,11 +481,12 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`categoryId` accepts a stable ID from list_categories; null clears it, and a category of the wrong kind for the entry is refused.",
                             "`accountId` accepts a stable ID from account_balances; null clears it.",
                             "`merchantId` is an `id` from search_merchants: the entry takes that merchant's name and artwork and keeps its category unless you pass `categoryId`. Passing it with `note` is refused.",
-                            "`note` renames the merchant or short description and keeps the artwork; an empty note falls back to the category name.",
+                            "`note` renames the merchant or short description and keeps the artwork. Null or an empty note clears the merchant with its artwork, and the app titles the entry with its category. Omit it to keep the merchant.",
                             "`details` is the separate note about this purchase, shown as Note in the app; null clears it.",
-                            "`date` is YYYY-MM-DD in the user's time zone.",
-                            "When `amount`, `currency` or `date` changes, the USD value and exchange rate are frozen again like a new entry.",
-                            "Transfer legs, card fees, installments, purchases with a card fee or an installment plan, and repeating entries must be edited in the Outlayr app.",
+                            "`date` is YYYY-MM-DD in the ledger's time zone. Repeating the same day keeps the original time.",
+                            TIMESTAMP_HELP,
+                            "When `amount`, `currency`, `date` or `timestamp` changes, the USD value and exchange rate are frozen again like a new entry.",
+                            "Use update_transfer for transfers and their fees, and update_installment_plan for a purchase paid in installments and its fees. Card fees and purchases with a card fee must be edited in the Outlayr app. An entry that still carries a schedule is refused, so an edit here never changes one: use correct_posted_charge for that one charge or update_schedule for the ones to come.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpEntries.updateEntry, { user, ...args }),
@@ -447,7 +501,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         "Deletes one entry from the signed-in user's Outlayr ledger, as if they had deleted it in the app. Confirm with the user before deleting; this cannot be undone from here.",
                         "`entryId` and `expectedVersion` come from recent_transactions or search_transactions. A stale version fails with a message to read the entry again.",
                         "Deletion also removes the rows that go with the entry, as the app's delete does: a linked transfer with its entries and card fees, or an installment purchase's plan, installments, outside payments and allocations. Already-deleted rows are skipped.",
-                        "A repeating entry is refused; the user stops or changes its schedule in the Outlayr app.",
+                        "An entry that still carries a repeating schedule is refused, since deleting it would end the schedule: use stop_schedule, or correct_posted_charge if only that charge is wrong.",
                         "Returns `deleted: true` and the number of rows removed in each table.",
                     ].join(" "),
                     handler: (ctx, args, user) => ctx.runMutation(internal.mcpEntries.deleteEntry, { user, ...args }),
@@ -463,9 +517,10 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "`fromAccountId` and `toAccountId` come from account_balances; they must differ and neither may be archived or deleted.",
                             "`amount` is positive and in the from account's currency.",
                             "`toAmount` is the amount that arrives in the to account's currency, required when the currencies differ; with one currency omit it or repeat `amount`.",
-                            "`date` is YYYY-MM-DD in the user's time zone, default now.",
+                            "`date` is YYYY-MM-DD in the ledger's time zone. Today or omitted defaults to now, other days to local noon.",
+                            TIMESTAMP_HELP,
                             "`note` is optional.",
-                            "`idempotencyKey` is any unique string for this transfer: send the same one on a retry so it is not logged twice.",
+                            "`idempotencyKey` is any unique string for this transfer: send the same one on a retry so it is not logged twice. A different explicit timestamp is refused.",
                         ].join(" "),
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpManagement.logTransfer, { ...args, user }),
@@ -473,14 +528,92 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         scope: EDIT,
                     })
                 ),
+                search_transfers: statesLedgerDay(
+                    tool({
+                        annotations: { readOnlyHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(SearchTransfersInput)).fields,
+                        description: [
+                            "List transfers newest first, once per movement. Neither leg is income or spending. Fees are expenses already included in entries. Allocations show stored links to installment plans.",
+                            "Filter by fromAccountId, toAccountId, query (case-insensitive note text), from and to (inclusive ledger days YYYY-MM-DD), or minAmount and maxAmount (sent amount). Returns the ledger date and exact UTC timestamp.",
+                            "Limit counts transfers examined (1 to 100, default 50). Even an empty page can have a nextCursor. Pass it as cursor with the same filters until null.",
+                        ].join(" "),
+                        handler: (ctx, args, user) =>
+                            ctx.runQuery(internal.mcpManagement.searchTransfers, { ...args, user }),
+                        returns: SchemaToValidator.compileSchema(Transfers),
+                        scope: READ,
+                    })
+                ),
+                update_transfer: statesLedgerDay(
+                    tool({
+                        annotations: { openWorldHint: false },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(UpdateTransferInput)).fields,
+                        description: [
+                            "Edit one transfer in place. Use its id and version from search_transfers as transferId and expectedVersion. Requires ledger:read. On a stale version, read again.",
+                            "Pass only changed fields in patch. Use null to clear note, sourceFee or destinationFee. Fees are positive amounts in the respective account currencies, separate from the two legs.",
+                            "amount is sent and toAmount arrives. In one currency, a new amount also moves a toAmount that was equal to it, unless you pass toAmount too. toAmount alone changes only what arrived. Supply amounts for changed currencies. Use fromAccountId and toAccountId from account_balances.",
+                            "date is YYYY-MM-DD in the ledger zone. Repeating the same day keeps the time. Set timestamp with ISO 8601 Z or an explicit offset to change the instant. If both are given their ledger days must agree. Split transfers take their time from the original expense.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.updateTransfer, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(Transfer),
+                        scope: EDIT,
+                    })
+                ),
                 list_installments: statesLedgerDay(
                     tool({
                         annotations: { readOnlyHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(ListInstallmentsInput)).fields,
                         description:
-                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `paid`, `remaining` and `status`; `upfront` marks a down payment. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
-                        handler: (ctx, _args, user) => ctx.runQuery(internal.mcpManagement.listInstallments, { user }),
+                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Pass `includePaid` true to also list the plans already paid in full. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `fee`, `paid`, `remaining` and `status`; `upfront` marks a down payment. `purchaseId` is the plan's expense entry, and `version` is what update_installment_plan takes. `priceDifference` is what the installments add up to without fees, minus the purchase price: 0 when they match, above 0 often interest, null when the purchase is in another currency or was deleted. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
+                        handler: (ctx, args, user) =>
+                            ctx.runQuery(internal.mcpManagement.listInstallments, { ...args, user }),
                         returns: SchemaToValidator.compileSchema(Installments),
                         scope: READ,
+                    })
+                ),
+                create_installment_purchase: statesLedgerDay(
+                    tool({
+                        annotations: { destructiveHint: false, idempotentHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(CreateInstallmentPurchaseInput)).fields,
+                        description: [
+                            "Records a new purchase paid in installments: one expense for the whole price on the day it was bought, and one plan with its due dates. Never log the installments as separate expenses, and never use this for a purchase already in the ledger. Requires ledger:read.",
+                            "`accountId` is the `liability` account it is owed on, from account_balances. `amount` is the full price without fees, and `currency` must be that account's. `name` is the merchant or item. `categoryId` comes from list_categories; without it the purchase has no category. `date` is the day it was bought as YYYY-MM-DD, default today; for the exact time pass `timestamp` in ISO 8601 with Z or an offset.",
+                            "For equal installments pass `count` (1 to 48) and `every`: `weekly`, `days14`, `days15`, `firstAndSixteenth`, `fifteenthAndLast` or `monthly`. `firstDueDate` defaults to one interval after the purchase, and the last installment takes the rounding. When the provider's dates or amounts differ, pass `installments` instead, each with its `dueDate`, `amount` and any `fee` charged on top.",
+                            "`upfront` is a down payment made with the purchase, and counts as paid. The upfront payment and the installments must add up to `amount`. Each fee is saved as its own expense, named `feeName` or else `name`.",
+                            "`paidInstallments` is how many installments, from the first due, the user says are already paid: 0 when none. Never infer it from the dates; one past due stays owed.",
+                            "What was paid is saved as paid outside the ledger, unless `paymentIds` names transfers to the account that are already recorded. Those are linked, not counted again. If something was paid, the account has unclaimed payments since the purchase and you leave `paymentIds` out, nothing is saved and the error lists them: ask the user, then pass the ones to link or an empty list.",
+                            "Reuse idempotencyKey on retry so it is not saved twice; a key stays matched to its request for 30 days.",
+                            "Returns the purchase and the plan with their IDs and versions, what was linked, and what counts as paid outside.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.createInstallmentPurchase, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(CreatedInstallmentPurchase),
+                        scope: EDIT,
+                    })
+                ),
+                update_installment_plan: statesLedgerDay(
+                    tool({
+                        annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(UpdateInstallmentPlanInput)).fields,
+                        description: [
+                            "Corrects a purchase paid in installments: the due date, amount or fee of its installments, the purchase itself, or both in one call. Confirm the change with the user first. Requires ledger:read.",
+                            "`planId`, `expectedVersion` (the plan's `version`) and each `installmentId` come from list_installments; pass `includePaid` there to find a plan already paid in full. On a stale version nothing is saved: read again. Repeating a call that was already saved changes nothing.",
+                            "Pass only what changes. In `installments`, `amount` is without the fee, while list_installments shows it with the fee; `fee` is the whole late fee or interest charged on top, 0 removes it, and a new one is saved as its own expense today, named `feeName` or else after the purchase. `dueDate` is YYYY-MM-DD in the ledger's time zone.",
+                            "In `purchase`, `amount` is the price in the purchase's own currency, `categoryId` comes from list_categories, and `date` or `timestamp` is when it was bought. Its account and currency cannot change here.",
+                            "A new price never changes the installments, and new installment amounts never change the price. `priceDifference` in the result is what the installments add up to without fees minus the price: when it is not 0, or not what it was, tell the user and ask before changing the other side. It is null when the purchase is in another currency than the account: then tell the user the two totals cannot be compared.",
+                            "Payments stay as they are and cover the installment due first. An edit that would leave less paid toward an installment than it has now, a price below what was paid, or a purchase day after a linked payment is refused, and the error names the conflict. Moving a due date never records a payment.",
+                            "It cannot add or remove installments; the user does that in the Outlayr app. Returns the plan and the purchase as saved, with new versions.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.updateInstallmentPlan, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(UpdatedInstallmentPlan),
+                        scope: EDIT,
                     })
                 ),
                 link_installment_payment: statesLedgerDay(
@@ -509,7 +642,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(RecentTransactionsInput)).fields,
                         description:
-                            "The signed-in user's most recent Outlayr entries, newest first: date, amount, currency, category, note, and whether each is an expense or income. `id` and `version` identify the entry for the update and delete tools. Reads what the user's devices last synced; scheduled entries that have not happened yet are in upcoming_charges instead. `limit` defaults to 20, at most 50.",
+                            "The signed-in user's most recent Outlayr entries, newest first: ledger `date`, UTC `timestamp`, amount, currency, category, note (empty when there is no merchant), and whether each is an expense or income. `id` and `version` identify the entry for the update and delete tools. Reads what the user's devices last synced; scheduled entries that have not happened yet are in upcoming_charges instead. `limit` defaults to 20, at most 50.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.recentTransactions, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(RecentTransactions),
@@ -532,7 +665,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(SearchTransactionsInput)).fields,
                         description:
-                            "Search the signed-in user's entries, newest first, with their IDs, versions and tags. `query` matches the note, ignoring case. `categoryId` includes that category and its subcategories. `accountId` and `kind` narrow to one account or to expense or income. `tag` narrows to entries carrying that tag name, ignoring case. `from` and `to` are YYYY-MM-DD in the user's time zone and inclusive. `minAmount` and `maxAmount` compare the absolute amount in the entry's own currency. `limit` is 1 to 200, default 50, and counts the rows examined per page, so a page can return fewer entries than that or none. Pass `nextCursor` as `cursor` and follow it until it is null.",
+                            "Search the signed-in user's entries, newest first, with their ledger `date`, UTC `timestamp`, IDs, versions and tags. `query` matches the note, ignoring case; an entry with no merchant returns an empty note and matches its category name. `categoryId` includes that category and its subcategories. `accountId` and `kind` narrow to one account or to expense or income. `tag` narrows to entries carrying that tag name, ignoring case. `from` and `to` are YYYY-MM-DD in the user's time zone and inclusive. `minAmount` and `maxAmount` compare the absolute amount in the entry's own currency. `limit` is 1 to 200, default 50, and counts the rows examined per page, so a page can return fewer entries than that or none. Pass `nextCursor` as `cursor` and follow it until it is null.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.searchTransactions, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(SearchTransactions),
@@ -574,11 +707,12 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         scope: READ,
                     })
                 ),
+                ...scheduleTools({ edit: EDIT, read: READ }, requireScopes),
                 upcoming_charges: statesLedgerDay(
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "The user's recurring and future-dated entries, soonest first, as on Outlayr's Upcoming list: the date each next lands, its amount and currency, category, note, cadence and end date. `monthlyCost` is what the recurring expenses cost per month, per currency, converted into the main currency where a rate allows.",
+                            "The user's recurring and future-dated entries, soonest first, as on Outlayr's Upcoming list: the date each next lands, its amount and currency, category, note (empty when there is no merchant), cadence, end date and, for a repeating one, the `scheduleId` that the schedule tools take. `monthlyCost` is what the recurring expenses cost per month, per currency, converted into the main currency where a rate allows.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.upcomingCharges, { user }),
                         returns: SchemaToValidator.compileSchema(UpcomingCharges),
                         scope: READ,

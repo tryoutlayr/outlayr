@@ -19,6 +19,7 @@ import { useProfiles } from "@/data/profiles";
 import { newId } from "@/domain/ids";
 import { useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
+import { useAuthSession } from "@/lib/auth-session";
 import { posthog } from "@/lib/posthog";
 import { useHaptics } from "@/lib/use-haptics";
 import { runAtomCommand, SILENT } from "@/state/atom-command";
@@ -36,6 +37,7 @@ export function useProfileForm(mode: ProfileEditorMode) {
     const haptics = useHaptics();
     const globalCurrency = useGlobalCurrency(db);
     const profiles = useProfiles();
+    const { accountId } = useAuthSession();
 
     useIdentityDraftScope();
     const { draft, setDraft } = useIdentityDraft();
@@ -92,7 +94,7 @@ export function useProfileForm(mode: ProfileEditorMode) {
                 ? await runAtomCommand(
                       registry,
                       createProfileCommand,
-                      { ...input, currency, from: db, id: createdId },
+                      { ...input, accountId, currency, from: db, id: createdId },
                       SILENT
                   )
                 : await runAtomCommand(registry, saveProfileCommand, { ...input, id: loaded.id }, SILENT);

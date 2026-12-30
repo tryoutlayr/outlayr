@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { components } from "../../convex/_generated/api";
 import type { MutationCtx } from "../../convex/_generated/server";
+import { eraseOriStreams } from "../oriStreamLog";
 import { COPY_BATCH } from "../sharedReports";
 import { removePlanCheck } from "./analyticsSharing";
 import { componentProvider, storageSetup } from "./storageSetup";
@@ -37,6 +38,10 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
     ctx: MutationCtx,
     userId: string
 ) {
+    const streams = yield* eraseOriStreams(ctx, userId);
+    if (!streams.done || streams.removed > 0) {
+        return { done: false, removed: streams.removed };
+    }
     for (const table of [
         "analyticsChoices",
         "planChecks",
@@ -51,6 +56,7 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         "bankEntries",
         "merchantRules",
         "mcpCreateRequests",
+        "mcpPhotoLinks",
         "featureRequests",
     ] as const) {
         const queued = yield* Effect.promise(() =>
@@ -378,8 +384,8 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
     return { done: true, removed: mailRemoved };
 });
 
-/** Only for an account being erased or already gone. */
-export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(ctx: MutationCtx, key: string) {
+/** A photo of before the storage component. False when this is not one. */
+export const dropMapped = Effect.fn("Account.dropMapped")(function* dropMapped(ctx: MutationCtx, key: string) {
     const mapping = yield* Effect.promise(() =>
         ctx.db
             .query("photoObjects")
@@ -389,6 +395,13 @@ export const releaseObject = Effect.fn("Account.releaseObject")(function* releas
     if (mapping) {
         yield* Effect.promise(() => ctx.db.delete(mapping._id));
         yield* Effect.promise(() => ctx.storage.delete(mapping.storageId));
+    }
+    return mapping !== null;
+});
+
+/** Only for a photo nothing live names, or an account being erased. */
+export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(ctx: MutationCtx, key: string) {
+    if (yield* dropMapped(ctx, key)) {
         return;
     }
     const setup = yield* storageSetup;

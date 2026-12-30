@@ -62,6 +62,14 @@ const minorOf = (amount: number, currency: string) => Math.round(amount * 10 ** 
 const sumMinor = (rows: readonly Standing[], currency: string) =>
     rows.reduce((sum, { row }) => sum + minorOf(row.amount, currency), 0);
 
+/** What was paid of the price itself. A payment covers an installment's late fee before its amount. */
+export const paidPrincipal = (rows: readonly Standing[], currency: string) =>
+    rows.reduce(
+        (sum, { covered, row }) => sum + Math.max(minorOf(covered, currency) - minorOf(row.fee, currency), 0),
+        0
+    ) /
+    10 ** decimalsFor(currency);
+
 /** Numbers a schedule as its reader counts it: a deleted installment leaves a gap in the stored sequences. */
 export function numbered<Row extends ScheduledInstallment>(rows: readonly Row[]): Row[] {
     let position = 0;
@@ -203,11 +211,7 @@ export function editedPlan(
     const kept = standing.filter(({ row, status }) => row.sequence === 0 || status === "paid");
     const pending = standing.filter((each) => !kept.includes(each));
     const paidCount = kept.filter(({ row }) => row.sequence > 0).length;
-    // A payment covers an installment's late fee before its amount, as deleting the pending ones reads it.
-    const partlyPaid = pending.reduce(
-        (sum, { covered, row }) => sum + Math.max(minorOf(covered, currency) - minorOf(row.fee, currency), 0),
-        0
-    );
+    const partlyPaid = minorOf(paidPrincipal(pending, currency), currency);
 
     const rest = minorOf(edit.price, currency) - sumMinor(kept, currency);
     if (rest < partlyPaid) {

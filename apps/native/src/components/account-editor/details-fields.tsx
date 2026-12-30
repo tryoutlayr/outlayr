@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 
-import { DateDialog } from "@/components/material/outlined-date-field";
+import { DateDialog, OutlinedDateField } from "@/components/material/outlined-date-field";
 import { OutlinedDropdownField } from "@/components/material/outlined-dropdown-field";
 import { OutlinedSelectField, OutlinedTextField } from "@/components/material/outlined-field";
 import { SwitchRow } from "@/components/material/switch-row";
@@ -20,7 +20,7 @@ import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 import { LoanFieldsGroup } from "./loan-fields";
-import type { AccountFields, CardFields, YieldFields } from "./use-account-form";
+import type { AccountFields, CardFields, StatementDueFields, YieldFields } from "./use-account-form";
 
 const SIGN_TARGET = 48;
 const PRESSED_ALPHA = 0.1;
@@ -181,7 +181,39 @@ function CardFieldsGroup({ card }: { card: CardFields }) {
                 options={dayOptions}
                 value={card.paymentDay === null ? UNSET : String(card.paymentDay)}
             />
+            {card.statementDue ? <StatementDueField due={card.statementDue} /> : null}
         </>
+    );
+}
+
+function StatementDueField({ due }: { due: StatementDueFields }) {
+    const zone = useLedgerZone(useDatabase());
+    return (
+        <OutlinedDateField
+            label={due.label}
+            onChange={due.onChange}
+            range={due.range}
+            trailing={due.moved ? <ClearButton label={due.clearLabel} onPress={due.onClear} /> : null}
+            value={due.date}
+            zone={zone}
+        />
+    );
+}
+
+function ClearButton({ label, onPress }: { label: string; onPress: () => void }) {
+    const m3 = useMaterialColors();
+    return (
+        <Pressable
+            accessibilityLabel={label}
+            accessibilityRole="button"
+            android_ripple={{ borderless: true, color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
+            className="items-center justify-center"
+            hitSlop={8}
+            onPress={onPress}
+            style={{ height: SIGN_TARGET, width: SIGN_TARGET }}
+        >
+            <HugeiconsIcon color={m3.onSurfaceVariant} icon={Cancel01Icon} size={20} strokeWidth={2} />
+        </Pressable>
     );
 }
 
@@ -220,17 +252,7 @@ function YieldFieldsGroup({ fields }: { fields: YieldFields }) {
                 onPress={() => setOpen(true)}
                 trailing={
                     notSet ? null : (
-                        <Pressable
-                            accessibilityLabel={t("accounts.yield.clearMaturity")}
-                            accessibilityRole="button"
-                            android_ripple={{ borderless: true, color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
-                            className="items-center justify-center"
-                            hitSlop={8}
-                            onPress={fields.onMaturityClear}
-                            style={{ height: SIGN_TARGET, width: SIGN_TARGET }}
-                        >
-                            <HugeiconsIcon color={m3.onSurfaceVariant} icon={Cancel01Icon} size={20} strokeWidth={2} />
-                        </Pressable>
+                        <ClearButton label={t("accounts.yield.clearMaturity")} onPress={fields.onMaturityClear} />
                     )
                 }
                 value={

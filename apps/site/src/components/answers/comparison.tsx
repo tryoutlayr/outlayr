@@ -5,13 +5,23 @@ import { Icon } from "@/components/icon";
 import type { AnswerPage } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
 import { longDate } from "@/lib/site";
+import type { TieredLink } from "@/lib/tiered-links";
 
 import { Article, CompareTable, DELAYS, FactList, Linked, Questions } from "./article";
 
-export function Comparison({ cards, page }: { cards: readonly AnswerItem[]; page: AnswerPage<"compare"> }) {
+export function Comparison({
+    cards,
+    links,
+    page,
+}: {
+    cards: readonly AnswerItem[];
+    links: readonly TieredLink[];
+    page: AnswerPage<"compare">;
+}) {
     const { labels } = useCopy("answers");
     const { locale } = useLocale();
     const { checked, exportsChecked, crosslink } = page;
+    const path = `/compare/${page.slug}`;
     const sides = [
         { items: page.fit.outlayr, name: "Outlayr", tone: "text-tint" },
         { items: page.fit.rival, name: page.rival, tone: "text-muted" },
@@ -28,12 +38,13 @@ export function Comparison({ cards, page }: { cards: readonly AnswerItem[]; page
                     </p>
                     {crosslink ? (
                         <p className="text-muted mt-4 max-w-[680px] delay-200" data-reveal>
-                            <Linked text={crosslink} />
+                            <Linked page={path} text={crosslink} />
                         </p>
                     ) : null}
                 </>
             }
             lead={page.lead}
+            links={links}
             sections={[
                 {
                     body: (
@@ -103,7 +114,7 @@ export function Comparison({ cards, page }: { cards: readonly AnswerItem[]; page
                 {
                     body: (
                         <>
-                            <FactList facts={page.moving} />
+                            <FactList facts={page.moving} page={path} />
                             <p className="text-muted mt-4 text-sm">
                                 {labels.exportsChecked({ date: longDate(exportsChecked, LANGUAGES[locale].date) })}
                             </p>

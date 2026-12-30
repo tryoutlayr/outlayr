@@ -1,6 +1,8 @@
 import Archive02Icon from "@hugeicons/core-free-icons/Archive02Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import { toAccountKind } from "@outlayr/money/account-kind";
+import { movedDue, statementCycle } from "@outlayr/money/card-statement";
+import type { StatementCycle } from "@outlayr/money/card-statement";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { decimalsFor } from "@outlayr/money/currency";
 import { blocksSavedCurrency, fillsFullCap, freeLimitUsage, fullAccountCaps } from "@outlayr/money/free-limits";
@@ -18,6 +20,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { DialogFrame } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
@@ -26,6 +29,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProLocked } from "@/lib/account-state";
 import { createdAccount, editedAccount } from "@/lib/account-writes";
+import { addDays } from "@/lib/ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { logoUrl, photoSrc } from "@/lib/photo-src";
@@ -191,6 +195,29 @@ function DayField({ label, onChange, value }: { label: ReactNode; onChange: (day
     );
 }
 
+/** The real due day of the statement in `cycle`. Clearing it goes back to the payment day. */
+function StatementDueField({ cycle, onChange }: { cycle: StatementCycle; onChange: (day: string | null) => void }) {
+    const { flows } = useIntlayer("dashboard-accounts");
+    const id = useId();
+    const shared = {
+        labelledBy: id,
+        max: cycle.latestDueOn,
+        min: addDays(cycle.closedOn, 1),
+        rail: false,
+        value: cycle.dueOn,
+    };
+    return (
+        <Field className="gap-1.5">
+            <FieldLabel id={id}>{flows.thisStatementDue}</FieldLabel>
+            {cycle.dueOn === cycle.scheduledDueOn ? (
+                <DateField {...shared} onValue={onChange} />
+            ) : (
+                <DateField {...shared} onValue={onChange} optional />
+            )}
+        </Field>
+    );
+}
+
 function startValues(account: Account | null, type: AccountType, balance: number, mainCurrency: string) {
     const currency = account?.currency ?? mainCurrency;
     const liability = account ? toAccountKind(account.kind) === "liability" : type === "card";
@@ -205,6 +232,7 @@ function startValues(account: Account | null, type: AccountType, balance: number
         negative: balance < 0 || (balance === 0 && liability),
         paymentDay: account?.paymentDay ?? DEFAULT_PAYMENT,
         statementDay: account?.statementDay ?? DEFAULT_STATEMENT,
+        statementDue: account?.statementDue ?? null,
         type,
     };
 }
@@ -219,9 +247,12 @@ function accountDraft(
         name: string;
         paymentDay: number;
         statementDay: number;
+        statementDue: string | null;
     },
-    limit: number
+    limit: number,
+    today: string
 ) {
+    const cycle = statementCycle(value.statementDay, value.paymentDay, today, value.statementDue);
     return {
         creditLimit: value.liability && limit > 0 ? limit : null,
         currency: value.currency,
@@ -234,6 +265,7 @@ function accountDraft(
         name: value.name.trim(),
         paymentDay: value.liability ? value.paymentDay : null,
         statementDay: value.liability ? value.statementDay : null,
+        statementDue: value.liability && cycle.dueOn !== cycle.scheduledDueOn ? value.statementDue : null,
     };
 }
 
@@ -361,7 +393,7 @@ export function AccountForm({
             } else {
                 balance = value.negative && magnitude !== 0 ? -magnitude : magnitude;
             }
-            const draft = accountDraft(value, value.limit ?? 0);
+            const draft = accountDraft(value, value.limit ?? 0, ledger.today);
             const { books, opening } = committer.current();
             if (account && opening !== null && value.currency !== account.currency) {
                 return;
@@ -633,6 +665,30 @@ export function AccountForm({
                                 )}
                             </form.Field>
                         </div>
+                        {account && account.loanTermMonths == null ? (
+                            <form.Subscribe
+                                selector={({ values }) =>
+                                    statementCycle(
+                                        values.statementDay,
+                                        values.paymentDay,
+                                        ledger.today,
+                                        values.statementDue
+                                    )
+                                }
+                            >
+                                {(cycle) => (
+                                    <StatementDueField
+                                        cycle={cycle}
+                                        onChange={(day) =>
+                                            form.setFieldValue(
+                                                "statementDue",
+                                                day === null ? null : movedDue(cycle.closedOn, day)
+                                            )
+                                        }
+                                    />
+                                )}
+                            </form.Subscribe>
+                        ) : null}
                     </>
                 ) : null}
                 {account ? <EditActions accountId={account.localId} onSwitch={onSwitch} /> : null}

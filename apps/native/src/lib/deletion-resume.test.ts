@@ -3,6 +3,10 @@ import * as Effect from "effect/Effect";
 import { deleteItemAsync, getItemAsync, setItemAsync } from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { Meta } from "@/data/app-meta-core";
+import { openProfileRegistry } from "@/data/profile-registry";
+import { migratedDatabase } from "@/db/test-database";
+
 import { recoverDeletionSecret, resumePersistedCloudDeletion } from "./deletion-resume";
 import { layer } from "./secure-storage";
 
@@ -25,6 +29,7 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     cloudQuery: vi.fn<typeof import("@/lib/convex").cloudQuery>(),
     convex: {},
 }));
+vi.mock("@/lib/active-profile", () => ({ activeProfileId: () => undefined, readProfileSwitch: () => [] }));
 vi.mock("@/lib/posthog", () => ({ posthog: null, resetAnalyticsIdentity: vi.fn() }));
 vi.mock("@/lib/provider-revocation", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/provider-revocation")>()),
@@ -73,6 +78,7 @@ describe("account confirmation", () => {
             ...rotated,
             provider: "google",
             providerSubject: "subject",
+            userId: "user",
         });
         vi.mocked(getItemAsync).mockResolvedValue(stored ?? null);
         mockedConvex.cloudQuery
@@ -138,6 +144,25 @@ describe("resumePersistedCloudDeletion", () => {
 
         expect(mockRevokeGoogleProviderSubject).not.toHaveBeenCalled();
         expect(calledMutations()).toContainEqual(["accountDeletion:recordCredentialOnly", { resumeSecret: "secret" }]);
+    });
+
+    it("notes whose deletion completed, before it forgets there was one", async () => {
+        const phone = migratedDatabase();
+        await Effect.runPromise(openProfileRegistry(phone));
+        vi.mocked(getItemAsync).mockResolvedValue(
+            JSON.stringify({
+                provider: "password",
+                providerSubject: "ana@example.com",
+                receiptChallenge: "challenge",
+                resumeSecret: "secret",
+                userId: "ana",
+            })
+        );
+        vi.mocked(deleteItemAsync).mockRejectedValueOnce(new Error("the app closed"));
+
+        await Effect.runPromise(run().pipe(Effect.exit));
+
+        await expect(Effect.runPromise(Meta.get(phone, "deletedAccounts"))).resolves.toStrictEqual(["ana"]);
     });
 
     it("fails closed when a cloud marker has no usable resume secret", async () => {

@@ -53,7 +53,7 @@ const decodeSeed = Schema.decodeUnknownOption(
         every: Schema.Literals(EVERY_ORDER),
         fees: Schema.mutable(Schema.Array(Schema.Struct({ amount: seedMoney, sequence: wholeNumber }))),
         firstDue: Schema.NullOr(seedDate),
-        paidBefore: Schema.NullOr(wholeNumber),
+        paidBefore: wholeNumber,
         upfront: Schema.Union([
             Schema.Struct({
                 amount: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThan(AMOUNT_CEILING)),
@@ -67,7 +67,7 @@ const decodeSeed = Schema.decodeUnknownOption(
     }).check(
         Schema.makeFilter(
             ({ count, edits, fees, paidBefore }) =>
-                (paidBefore ?? 0) <= count &&
+                paidBefore <= count &&
                 fees.every((fee) => fee.sequence <= count) &&
                 Object.keys(edits).every((sequence) => Number(sequence) <= count)
         )
@@ -266,7 +266,7 @@ export function scannedStanding(
     if (schedule === null) {
         return null;
     }
-    const paid = paidBeforeCount(order.draft, schedule, today, zone);
+    const paid = paidBeforeCount(order.draft, schedule);
     const open = schedule.filter((row) => row.sequence > paid);
     const [next] = open;
     return {

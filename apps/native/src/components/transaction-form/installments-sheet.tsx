@@ -83,9 +83,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                     className="flex-row items-center gap-3 active:opacity-60"
                                     onPress={() => openPad("upfront", upfront)}
                                 >
-                                    <Text className="text-body text-foreground flex-1">
-                                        {t("installments.paidNow")}
-                                    </Text>
+                                    <Text className="text-body text-foreground flex-1">{form.upfrontLabel}</Text>
                                     <Text className="text-body text-muted tabular-nums">{money(upfront)}</Text>
                                 </Pressable>
                                 <View className="flex-row gap-1.5 pt-2">

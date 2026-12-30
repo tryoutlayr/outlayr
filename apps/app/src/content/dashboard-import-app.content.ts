@@ -68,6 +68,14 @@ const CATEGORIES = text("Categories", "Kategorien", "Categorías", "Catégories"
     ko: "카테고리",
 });
 
+const MONTHLY_BUDGETS = text(
+    "Monthly budgets",
+    "Monatliche Budgets",
+    "Presupuestos mensuales",
+    "Budgets mensuels",
+    "Orçamentos mensais",
+    { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
+);
 const CURRENCIES_AND_RATES = text(
     "Currencies and rates",
     "Währungen und Kurse",
@@ -329,14 +337,7 @@ const dashboardImportApp = {
                     ENTRIES_AND_TRANSFERS,
                     ACCOUNTS_AND_BALANCES,
                     CATEGORIES,
-                    text(
-                        "Monthly budgets",
-                        "Monatliche Budgets",
-                        "Presupuestos mensuales",
-                        "Budgets mensuels",
-                        "Orçamentos mensais",
-                        { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
-                    ),
+                    MONTHLY_BUDGETS,
                     CURRENCIES_AND_RATES,
                 ],
             },
@@ -601,6 +602,98 @@ const dashboardImportApp = {
                     }),
                 ],
             },
+            churupitos: {
+                title: text(
+                    "Export your data first",
+                    "Exportiere zuerst deine Daten",
+                    "Primero exporta tus datos",
+                    "Exportez d'abord vos données",
+                    "Primeiro exporte seus dados",
+                    {
+                        it: "Esporta prima i tuoi dati",
+                        nl: "Exporteer eerst je gegevens",
+                        ja: "先にデータをエクスポートしてください",
+                        ko: "먼저 데이터를 내보내세요",
+                    }
+                ),
+                choose: CHOOSE_FILE,
+                drop: text(
+                    "Drop the file here",
+                    "Lege die Datei hier ab",
+                    "Suelta el archivo aquí",
+                    "Déposez le fichier ici",
+                    "Solte o arquivo aqui",
+                    {
+                        it: "Trascina qui il file",
+                        nl: "Zet het bestand hier neer",
+                        ja: "ファイルをここにドロップ",
+                        ko: "파일을 여기에 놓으세요",
+                    }
+                ),
+                release: text(
+                    "Release to read the file",
+                    "Loslassen, um die Datei zu lesen",
+                    "Suelta para leer el archivo",
+                    "Relâchez pour lire le fichier",
+                    "Solte para ler o arquivo",
+                    {
+                        it: "Rilascia per leggere il file",
+                        nl: "Laat los om het bestand te lezen",
+                        ja: "離してファイルを読み取る",
+                        ko: "놓으면 파일을 읽어요",
+                    }
+                ),
+                steps: [
+                    text(
+                        "In Churupitos, open Perfil.",
+                        "Öffne in Churupitos den Punkt Perfil.",
+                        "En Churupitos, abre Perfil.",
+                        "Dans Churupitos, ouvrez Perfil.",
+                        "No Churupitos, abra Perfil.",
+                        {
+                            it: "In Churupitos, apri Perfil.",
+                            nl: "Open in Churupitos Perfil.",
+                            ja: "ChurupitosでPerfilを開きます。",
+                            ko: "Churupitos에서 Perfil을 엽니다.",
+                        }
+                    ),
+                    text(
+                        "Tap Exportar mis datos.",
+                        "Tippe auf Exportar mis datos.",
+                        "Toca Exportar mis datos.",
+                        "Touchez Exportar mis datos.",
+                        "Toque em Exportar mis datos.",
+                        {
+                            it: "Tocca Exportar mis datos.",
+                            nl: "Tik op Exportar mis datos.",
+                            ja: "Exportar mis datosをタップします。",
+                            ko: "Exportar mis datos를 누르세요.",
+                        }
+                    ),
+                    text(
+                        "Save the file on this computer.",
+                        "Speichere die Datei auf diesem Computer.",
+                        "Guarda el archivo en esta computadora.",
+                        "Enregistrez le fichier sur cet ordinateur.",
+                        "Salve o arquivo neste computador.",
+                        {
+                            "es-ES": "Guarda el archivo en este ordenador.",
+                            it: "Salva il file su questo computer.",
+                            nl: "Sla het bestand op deze computer op.",
+                            ja: "ファイルをこのコンピューターに保存します。",
+                            ko: "파일을 이 컴퓨터에 저장하세요.",
+                            "pt-PT": "Guarde o ficheiro neste computador.",
+                        }
+                    ),
+                ],
+                items: [
+                    ENTRIES_AND_TRANSFERS,
+                    ACCOUNTS_AND_BALANCES,
+                    CATEGORIES,
+                    MONTHLY_BUDGETS,
+                    CURRENCIES_AND_RATES,
+                ],
+            },
         },
         reading: {
             title: text(
@@ -746,6 +839,34 @@ const dashboardImportApp = {
                     nl: "Dit is geen Money Pro-rapport",
                     ja: "これはMoney Proのレポートではありません",
                     ko: "Money Pro 보고서가 아니에요",
+                }
+            ),
+            churupitosTitle: text(
+                "This isn't a Churupitos export",
+                "Das ist kein Churupitos-Export",
+                "Esto no es un archivo de Churupitos",
+                "Ce n'est pas un export Churupitos",
+                "Isto não é uma exportação do Churupitos",
+                {
+                    it: "Questo non è un export di Churupitos",
+                    nl: "Dit is geen Churupitos-export",
+                    ja: "これはChurupitosのエクスポートではありません",
+                    ko: "Churupitos 내보내기 파일이 아니에요",
+                    "pt-PT": "Isto não é uma exportação do Churupitos",
+                }
+            ),
+            churupitosBody: text(
+                "Use the .json file from Exportar mis datos.",
+                "Verwende die .json-Datei aus Exportar mis datos.",
+                "Usa el archivo .json de Exportar mis datos.",
+                "Utilisez le fichier .json d'Exportar mis datos.",
+                "Use o arquivo .json de Exportar mis datos.",
+                {
+                    it: "Usa il file .json di Exportar mis datos.",
+                    nl: "Gebruik het .json-bestand uit Exportar mis datos.",
+                    ja: "Exportar mis datosの.jsonファイルを使ってください。",
+                    ko: "Exportar mis datos의 .json 파일을 사용하세요.",
+                    "pt-PT": "Use o ficheiro .json de Exportar mis datos.",
                 }
             ),
             moneyProBody: text(
@@ -905,6 +1026,19 @@ const dashboardImportApp = {
                     nl: "Exporteer Transacties als PDF in Money Pro.",
                     ja: "Money Proで取引をPDFとしてエクスポートしてください。",
                     ko: "Money Pro에서 거래 내역을 PDF로 내보내세요.",
+                }
+            ),
+            churupitosDamagedTitle: text(
+                "This export can't be read",
+                "Dieser Export kann nicht gelesen werden",
+                "Esta exportación no se puede leer",
+                "Cet export est illisible",
+                "Não é possível ler esta exportação",
+                {
+                    it: "Impossibile leggere questa esportazione",
+                    nl: "Deze export kan niet worden gelezen",
+                    ja: "このエクスポートは読み取れません",
+                    ko: "이 내보내기 파일을 읽을 수 없어요",
                 }
             ),
         },

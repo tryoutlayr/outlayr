@@ -3,8 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Account } from "@/data/accounts-core";
 import { installmentsByAccount } from "@/data/debts-due";
 import type { PlanWithStanding } from "@/data/installments-core";
+import { debtsOverview } from "@/domain/debts";
 
-import { openInstallments, withoutInstallmentApps } from "./installment-rows";
+import { openInstallments, withoutEmptyInstallmentApps } from "./installment-rows";
 
 function account(id: string, name: string, kind: Account["kind"] = "liability") {
     return { id, kind, name } as Account;
@@ -74,16 +75,28 @@ describe("the open installments on the Accounts tab", () => {
         expect(rows[0]?.account.name).toBe("Affirm");
     });
 
-    it("drops an installment app once it has open plans or nothing left, while a balance with no plan stays", () => {
-        const installments = installmentsByAccount([plan("open", "cashea", "2026-03-10")]);
+    it("keeps an app with open plans even at zero and hides one at zero with no plan", () => {
+        const installments = installmentsByAccount([
+            plan("open", "cashea", "2026-03-10"),
+            plan("affirm-open", "affirm", "2026-03-12"),
+        ]);
+        const owing = (id: string, name: string, balance: number, kind: "liability" | "person" = "liability") => ({
+            account: account(id, name, kind),
+            balance,
+            exact: true,
+            id,
+            kind,
+        });
         const rows = [
-            { account: account("cashea", "Cashea"), amount: -50_000 },
-            { account: account("krece", "Krece"), amount: -12_000 },
-            { account: account("lysto", "Lysto"), amount: 0 },
-            { account: account("visa", "Visa"), amount: -3000 },
-            { account: account("ana", "Ana", "person"), amount: -1000 },
+            owing("cashea", "Cashea", -50_000),
+            owing("krece", "Krece", -12_000),
+            owing("affirm", "Affirm", 0),
+            owing("lysto", "Lysto", 0),
+            owing("visa", "Visa", -3000),
+            owing("ana", "Ana", -1000, "person"),
         ];
-        const listed = withoutInstallmentApps(rows, installments);
-        expect(listed.map((row) => row.account.id)).toStrictEqual(["krece", "visa", "ana"]);
+        const debts = debtsOverview(rows, "USD");
+        const listed = withoutEmptyInstallmentApps(debts.youOwe, installments);
+        expect(listed.map((row) => row.account.id)).toStrictEqual(["cashea", "krece", "visa", "ana", "affirm"]);
     });
 });

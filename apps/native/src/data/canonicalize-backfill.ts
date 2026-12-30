@@ -56,6 +56,10 @@ const statedCurrency = Effect.fn("CanonicalizeBackfill.statedCurrency")(function
     return (yield* Meta.get(db, "currencyChosen")) ? stored : null;
 });
 
+// An erased row names no currency, and stamping it would queue the whole erased ledger for a push.
+const unstamped = (table: typeof transactions | typeof budgets | typeof mainBudget) =>
+    and(isNull(table.currency), isNull(table.deletedAt));
+
 // Stamps only a currency the user stated: the stamp is irreversible, and a stamped USD row freezes at rate 1 unchecked.
 export const stampLedgerCurrency = Effect.fn("CanonicalizeBackfill.stampLedgerCurrency")(function* stampLedgerCurrency(
     db: SpendDb
@@ -71,12 +75,12 @@ export const stampLedgerCurrency = Effect.fn("CanonicalizeBackfill.stampLedgerCu
     // no I/O while letting the two halves of that pair interleave.
     for (const table of [transactions, budgets, mainBudget] as const) {
         const pending = yield* query("stampCurrency", () =>
-            db.select({ id: table.id }).from(table).where(isNull(table.currency))
+            db.select({ id: table.id }).from(table).where(unstamped(table))
         );
         if (pending.length === 0) {
             continue;
         }
-        yield* query("stampCurrency", () => db.update(table).set({ currency: display }).where(isNull(table.currency)));
+        yield* query("stampCurrency", () => db.update(table).set({ currency: display }).where(unstamped(table)));
         stamped += pending.length;
     }
 

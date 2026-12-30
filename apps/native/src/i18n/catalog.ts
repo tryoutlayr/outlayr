@@ -29,6 +29,8 @@ type LogTips = typeof import("@/content/log-tips.content").default;
 type Loans = typeof import("@/content/loans.content").default;
 type AppImport = typeof import("@/content/app-import.content").default;
 type Onboarding = typeof import("@/content/onboarding.content").default;
+type OriChat = typeof import("@/content/ori-chat.content").default;
+type OriChats = typeof import("@/content/ori-chats.content").default;
 type OriGuides = typeof import("@/content/ori-guides.content").default;
 type OriToday = typeof import("@/content/ori-today.content").default;
 type Payday = typeof import("@/content/payday.content").default;
@@ -85,6 +87,8 @@ export const DICTIONARY_KEYS = [
     "loans",
     "app-import",
     "onboarding",
+    "ori-chat",
+    "ori-chats",
     "ori-guides",
     "ori-today",
     "payday",
@@ -141,6 +145,8 @@ type Content =
     | Loans["content"]
     | AppImport["content"]
     | Onboarding["content"]
+    | OriChat["content"]
+    | OriChats["content"]
     | OriGuides["content"]
     | OriToday["content"]
     | Payday["content"]

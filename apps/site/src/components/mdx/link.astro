@@ -4,11 +4,18 @@ import { sanitizeHref } from "emdash";
 
 import { contentHref } from "@/lib/content-href";
 import { useLocale } from "@/lib/copy";
+import { anchorFor, internalPath, leadsDown } from "@/lib/tiered-links";
 
 const href = sanitizeHref(Astro.props.node.markDef.href);
 const { locale } = useLocale();
+const page = internalPath(Astro.url.pathname) ?? "/";
+const words = await Astro.slots.render("default");
 ---
 
-<a href={contentHref(href.startsWith("/") ? pathWithoutLocale(href) : href, locale)}>
-    <slot />
-</a>
+{leadsDown(page, href) ? (
+    <Fragment set:html={words} />
+) : (
+    <a href={contentHref(href.startsWith("/") ? pathWithoutLocale(href) : href, locale)}>
+        <Fragment set:html={anchorFor(page, words, locale) ?? words} />
+    </a>
+)}

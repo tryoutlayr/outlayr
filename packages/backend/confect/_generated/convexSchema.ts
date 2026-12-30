@@ -22,10 +22,12 @@ import captureOperationsTable from "./tables/captureOperations";
 import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
+import dataErasuresTable from "./tables/dataErasures";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
 import exchangeRatesTable from "./tables/exchangeRates";
 import featureRequestsTable from "./tables/featureRequests";
 import groundedSpendTable from "./tables/groundedSpend";
+import guestLinksTable from "./tables/guestLinks";
 import inboundWritesTable from "./tables/inboundWrites";
 import installmentAllocationsTable from "./tables/installmentAllocations";
 import installmentPlansTable from "./tables/installmentPlans";
@@ -35,9 +37,18 @@ import ledgerWindowsTable from "./tables/ledgerWindows";
 import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
+import mcpPhotoLinksTable from "./tables/mcpPhotoLinks";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
+import oriChatChangesTable from "./tables/oriChatChanges";
+import oriChatDrainsTable from "./tables/oriChatDrains";
+import oriChatRowsTable from "./tables/oriChatRows";
+import oriChatRunsTable from "./tables/oriChatRuns";
+import oriChatsTable from "./tables/oriChats";
+import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamErasuresTable from "./tables/oriStreamErasures";
+import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
@@ -104,10 +115,12 @@ export default defineSchema_({
   captureReservations: Table_.tableDefinition(captureReservationsTable),
   categories: Table_.tableDefinition(categoriesTable),
   convertedPayments: Table_.tableDefinition(convertedPaymentsTable),
+  dataErasures: Table_.tableDefinition(dataErasuresTable),
   enrichmentJobs: Table_.tableDefinition(enrichmentJobsTable),
   exchangeRates: Table_.tableDefinition(exchangeRatesTable),
   featureRequests: Table_.tableDefinition(featureRequestsTable),
   groundedSpend: Table_.tableDefinition(groundedSpendTable),
+  guestLinks: Table_.tableDefinition(guestLinksTable),
   inboundWrites: Table_.tableDefinition(inboundWritesTable),
   installmentAllocations: Table_.tableDefinition(installmentAllocationsTable),
   installmentPlans: Table_.tableDefinition(installmentPlansTable),
@@ -117,9 +130,18 @@ export default defineSchema_({
   mailState: Table_.tableDefinition(mailStateTable),
   mainBudget: Table_.tableDefinition(mainBudgetTable),
   mcpCreateRequests: Table_.tableDefinition(mcpCreateRequestsTable),
+  mcpPhotoLinks: Table_.tableDefinition(mcpPhotoLinksTable),
   merchantKnowledge: Table_.tableDefinition(merchantKnowledgeTable),
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),
+  oriChatChanges: Table_.tableDefinition(oriChatChangesTable),
+  oriChatDrains: Table_.tableDefinition(oriChatDrainsTable),
+  oriChatRows: Table_.tableDefinition(oriChatRowsTable),
+  oriChatRuns: Table_.tableDefinition(oriChatRunsTable),
+  oriChats: Table_.tableDefinition(oriChatsTable),
+  oriStreamChunks: Table_.tableDefinition(oriStreamChunksTable),
+  oriStreamErasures: Table_.tableDefinition(oriStreamErasuresTable),
+  oriStreamRuns: Table_.tableDefinition(oriStreamRunsTable),
   outboundEmails: Table_.tableDefinition(outboundEmailsTable),
   outsideMoves: Table_.tableDefinition(outsideMovesTable),
   outsidePayments: Table_.tableDefinition(outsidePaymentsTable),

@@ -11,6 +11,7 @@ type ImportRoute =
     | "/import/money-manager"
     | "/import/tu-caja"
     | "/import/bluecoins"
+    | "/import/churupitos"
     | "/import/money-pro";
 
 let waiting: HandOff | null = null;
@@ -32,6 +33,8 @@ const PDF = /\.pdf$/i;
 const XLSX = /\.xlsx$/i;
 // Bluecoins' backup is a plain SQLite database, so only the extension can route it.
 const BLUECOINS = /\.fydb$/i;
+// Churupitos is the only source that exports JSON.
+const CHURUPITOS = /\.json$/i;
 // Money Pro reports share the .pdf extension with bank statements, so the name or the selected source tells them apart.
 const MONEY_PRO = /^Money Pro\b.*\.pdf$/i;
 
@@ -41,6 +44,9 @@ export function routeOf(file: File, source: ImportSource | null = null): ImportR
     }
     if (BLUECOINS.test(file.name)) {
         return "/import/bluecoins";
+    }
+    if (CHURUPITOS.test(file.name)) {
+        return "/import/churupitos";
     }
     if (MONEY_PRO.test(file.name) || (source === "moneyPro" && kindOf(file) === "pdf")) {
         return "/import/money-pro";

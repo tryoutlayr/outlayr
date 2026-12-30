@@ -12,6 +12,7 @@ describe("transactionRowActions", () => {
             date: at(2025, 5, 15),
             future: false,
             now: NOW,
+            others: false,
             recurringType: RECURRING_TYPE.monthly,
         });
 
@@ -24,6 +25,7 @@ describe("transactionRowActions", () => {
             date: at(2025, 5, 15),
             future: true,
             now: NOW,
+            others: false,
             recurringType: RECURRING_TYPE.monthly,
         });
 
@@ -37,6 +39,7 @@ describe("transactionRowActions", () => {
             date: at(2025, 7, 15),
             future: true,
             now: NOW,
+            others: false,
             recurringType: RECURRING_TYPE.monthly,
         });
 

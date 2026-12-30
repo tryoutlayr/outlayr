@@ -78,18 +78,76 @@ export function effectiveAllocations(books: AllocationBooks) {
     );
 }
 
+export interface FreePayment {
+    date: number;
+    /** What no allocation has claimed, in the account's currency. */
+    free: number;
+    fromAccountId: string;
+    toAmount: number;
+    transferId: string;
+}
+
+/** Live, untagged transfers into a card between two instants that still have money no plan claimed, newest first. */
+export function freePayments(
+    books: AllocationBooks,
+    accountId: string,
+    { since, until }: { since: number; until: number }
+): FreePayment[] {
+    const account = live(books.accounts).find((row) => row.localId === accountId);
+    if (!account) {
+        return [];
+    }
+    const { freeByTransfer } = effectiveAllocations(books);
+    return live(books.transfers)
+        .flatMap((row): FreePayment[] => {
+            const free = freeByTransfer.get(row.localId) ?? 0;
+            const eligible =
+                (row.installmentPlanId ?? null) === null &&
+                row.toAccountId === account.localId &&
+                row.toCurrency === account.currency &&
+                row.date >= since &&
+                row.date <= until &&
+                free > 0;
+            return eligible
+                ? [
+                      {
+                          date: row.date,
+                          free,
+                          fromAccountId: row.fromAccountId,
+                          toAmount: row.toAmount,
+                          transferId: row.localId,
+                      },
+                  ]
+                : [];
+        })
+        .sort((a, b) => b.date - a.date || a.transferId.localeCompare(b.transferId, "en"));
+}
+
 export interface PlanBooks<Entry extends PlanEntry = PlanEntry> extends AllocationBooks {
     installments: readonly (Stored & { amount: number; dueDate: number; planId: string; sequence: number })[];
     outsidePayments: readonly (Stored & { amount: number; date: number; planId: string })[];
     transactions: readonly Entry[];
 }
 
+/** The live charges that count as an installment's fee: the ones on the plan's own account, in its currency. */
+export const feesOf = <Entry extends PlanEntry>(
+    entries: readonly Entry[],
+    { accountId, currency, installmentId }: { accountId: string; currency: string; installmentId: string }
+) =>
+    live(entries).filter(
+        (row) =>
+            row.installmentId === installmentId &&
+            !row.income &&
+            row.accountId === accountId &&
+            row.currency === currency
+    );
+
 /** Every live plan with what is left, in native's reading: only transfers still arriving on its account pay it. */
 export function planStandings<Entry extends PlanEntry>(books: PlanBooks<Entry>, now: number) {
     const accounts = new Map(live(books.accounts).map((row) => [row.localId, row]));
     const entries = live(books.transactions);
     const purchases = new Map(entries.map((row) => [row.localId, row]));
-    const feeEntries = entries.filter((row) => (row.installmentId ?? null) !== null && !row.income);
+    const feeEntries = entries.filter((row) => (row.installmentId ?? null) !== null);
     const allocated = effectiveAllocations(books).paidByPlan;
     return live(books.installmentPlans).flatMap((plan) => {
         const account = accounts.get(plan.accountId);
@@ -101,14 +159,11 @@ export function planStandings<Entry extends PlanEntry>(books: PlanBooks<Entry>, 
             .map((row) => ({
                 amount: row.amount,
                 dueDate: new Date(row.dueDate),
-                fee: feeEntries
-                    .filter(
-                        (each) =>
-                            each.installmentId === row.localId &&
-                            each.accountId === plan.accountId &&
-                            each.currency === account.currency
-                    )
-                    .reduce((sum, each) => sum + each.amount, 0),
+                fee: feesOf(feeEntries, {
+                    accountId: plan.accountId,
+                    currency: account.currency,
+                    installmentId: row.localId,
+                }).reduce((sum, each) => sum + each.amount, 0),
                 id: row.localId,
                 sequence: row.sequence,
             }));

@@ -98,12 +98,82 @@ describe("retiring a guest", () => {
             {
                 distinct_id: "outlayr-backend",
                 event: "guest_retirement_stuck",
-                properties: { $process_person_profile: false, analytics: false, customer: false },
+                properties: { $process_person_profile: false, analytics: false, customer: false, data: true },
             },
         ]);
         const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
         expect(scheduled.filter(({ name }) => name.includes("retire")).map(({ args }) => args[0])).toStrictEqual([
             { attempt: 20, guestId: guest.userId },
         ]);
+    });
+
+    it("a retirement that dies is started again, once, and its link stays until both copies are gone", async () => {
+        vi.useFakeTimers();
+        let gone = false;
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: URL) => {
+                if (!gone) {
+                    return Response.json({}, { status: 500 });
+                }
+                return String(input).includes("revenuecat")
+                    ? Response.json({}, { status: 404 })
+                    : Response.json({ deletion_errors: [] }, { status: 200 });
+            })
+        );
+        const { guest, t } = await guestWithPro();
+        const account = await seedAuthUser(t);
+        const links = () => t.run(({ db }) => db.query("guestLinks").collect());
+        const waiting = () =>
+            t.run(async ({ db }) =>
+                (await db.system.query("_scheduled_functions").collect()).filter(
+                    ({ name, state }) => name === "guests:retire" && state.kind === "pending"
+                )
+            );
+        const daily = async () => {
+            await t.mutation(internal.guests.resumeLinks, {});
+            await t.finishInProgressScheduledFunctions();
+        };
+        await t.mutation(internal.guests.link, { accountId: account.userId, guestId: guest.userId });
+
+        await daily();
+        await expect(waiting()).resolves.toHaveLength(1);
+
+        const [job] = await waiting();
+        // As when the server went down with the action running.
+        await t.run(async ({ scheduler }) => {
+            if (job !== undefined) {
+                await scheduler.cancel(job._id);
+            }
+        });
+        vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+        await t.mutation(internal.guests.forget, { guestId: guest.userId });
+        await expect(links()).resolves.toHaveLength(1);
+
+        gone = true;
+        await daily();
+        await daily();
+        await expect(waiting()).resolves.toHaveLength(1);
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await expect(waiting()).resolves.toHaveLength(0);
+        await expect(links()).resolves.toStrictEqual([]);
+    });
+
+    it("a guest already being retired when links arrived goes on daily until it is done", async () => {
+        vi.useFakeTimers();
+        const answers = [500, 500, 404];
+        const fetchMock = vi.fn(async (input: URL) =>
+            String(input).includes("revenuecat")
+                ? Response.json({}, { status: answers.shift() ?? 404 })
+                : Response.json({ deletion_errors: [] }, { status: 200 })
+        );
+        vi.stubGlobal("fetch", fetchMock);
+        const { guest, t } = await guestWithPro();
+
+        await t.action(internal.guests.retire, { attempt: 25, guestId: guest.userId });
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+        expect(answers).toStrictEqual([]);
+        await expect(t.run((ctx) => runEdge(isPro(ctx, guest.userId)))).resolves.toBeFalsy();
     });
 });

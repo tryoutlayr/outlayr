@@ -8,6 +8,7 @@ import { SettingsAction } from "@/components/settings/settings-action";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
+import { ownsActiveLedger } from "@/data/profile-registry";
 import { useTranslation } from "@/i18n/context";
 import { archiveRowCount, parseArchive } from "@/lib/archive";
 import type { ArchiveDocument } from "@/lib/archive";
@@ -25,6 +26,7 @@ export function RestoreData() {
     const router = useRouter();
     const t = useTranslation();
     const inDetailPane = useInDetailPane();
+    const owned = ownsActiveLedger();
     const [restoring, setRestoring] = useState<number | null>(null);
     const restoreArchive = useAtomAction(
         restoreFromArchiveCommand,
@@ -94,14 +96,16 @@ export function RestoreData() {
         <SettingsScreen>
             <View className="gap-1 pt-6">
                 <MonoLabel>{t("settings.restore.eyebrow")}</MonoLabel>
-                <Text className="text-muted text-subtitle pb-4 leading-snug">{t("settings.restore.intro")}</Text>
+                <Text className="text-muted text-subtitle pb-4 leading-snug">
+                    {t(owned ? "settings.restore.intro" : "settings.data.ownerOnly")}
+                </Text>
             </View>
 
             <View className="pt-2">
                 <SettingsAction
                     busy={restoring !== null}
                     busyLabel={t("settings.restore.restoring", { count: restoring ?? 0 })}
-                    disabled={restoring !== null}
+                    disabled={!owned || restoring !== null}
                     label={t("settings.restore.action")}
                     onPress={() => restore(undefined)}
                 />

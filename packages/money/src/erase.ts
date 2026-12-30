@@ -87,3 +87,43 @@ export const TOMBSTONED_MAIN_BUDGET = {
     startDate: null,
     type: 0,
 } as const;
+
+/**
+ * The only synced settings an erase leaves: how the app looks and counts. It lists what stays, because the web keeps
+ * rules, paused charges and merchant names in settings no phone declares, and one nobody listed must go.
+ */
+const KEPT_SETTINGS: ReadonlySet<string> = new Set([
+    "accentColor",
+    "accountsByHand",
+    "aiEnrichment",
+    "animatedCharts",
+    "budgetViewStyle",
+    "categorySuggestions",
+    "confetti",
+    "currency",
+    "currencyChosen",
+    "firstDayOfMonth",
+    "firstWeekday",
+    "groundedLookup",
+    "haptics",
+    "hideAmounts",
+    "homeTimeZone",
+    "incomeTracking",
+    "insightsMeasure",
+    "insightsTimeFrame",
+    "installmentsByMonth",
+    "logInsightsTimeFrame",
+    "logInsightsType",
+    "logViewLineGraph",
+    "showCents",
+    "showUpcoming",
+    "showUpcomingSoon",
+    "swapTimeLabel",
+    "timeZone",
+    "use24HourClock",
+]);
+
+export const isErasedSetting = (key: string) => !KEPT_SETTINGS.has(key);
+
+/** The device id of a tombstone the server left in place of an erased row. No device has it. */
+export const ERASED_BY = "erased";

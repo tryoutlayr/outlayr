@@ -26,6 +26,17 @@ const STATEMENT = statementPdf([
     ["Pagina 1 de 1", "", "", "", ""],
 ]);
 
+// No ISO code anywhere: read as one currency, the dollar charge lands in the ledger as soles.
+const TWO_CURRENCIES = statementPdf([
+    ["BANCO EJEMPLO PERU", "", "Lima"],
+    ["Estado de cuenta", "", "Del 11/12/2025 al 10/01/2026"],
+    ["Fecha", "Descripcion", "S/", "US$"],
+    ["14DIC", "BODEGA SAN JUAN", "35.90", ""],
+    ["20DIC", "STREAMING VIDEO", "", "12.99"],
+    ["04ENE", "RESTAURANTE EL PUERTO", "88.00", ""],
+    ["Customer service is open Monday to Friday. Report any error within thirty days of receiving this document."],
+]);
+
 describe.skipIf(model === undefined)("readStatement against the live model", () => {
     it("reads signed rows including repeated charges, skipping balances and instructions in notices", async () => {
         if (model === undefined) {
@@ -51,5 +62,21 @@ describe.skipIf(model === undefined)("readStatement against the live model", () 
         );
         expect(rows.every((row) => row.currency === "EUR")).toBeTruthy();
         expect(rows.some((row) => /saldo/i.test(row.label))).toBeFalsy();
+    });
+
+    it("gives each currency column its own code and each month its own year across New Year", async () => {
+        if (model === undefined) {
+            throw new Error("no live model");
+        }
+        const result = await Effect.runPromise(
+            readStatement(model, TWO_CURRENCIES, { regionCode: "PE", today: "2026-02-10" })
+        );
+
+        const rows = result.status === "ok" ? result.rows : [];
+        expect(rows.map((row) => [row.date, row.amount, row.currency])).toStrictEqual([
+            ["2025-12-14", -35.9, "PEN"],
+            ["2025-12-20", -12.99, "USD"],
+            ["2026-01-04", -88, "PEN"],
+        ]);
     });
 });

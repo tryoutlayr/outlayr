@@ -14,6 +14,20 @@ export interface Feature {
     readonly proves: string;
 }
 
+// The date picker names days by date, so a feature that picks one derives it from the run day (drive runs in UTC).
+const dayAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+const utcDay = (days: number) =>
+    dayAgo(days).toLocaleDateString("en-US", {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+        year: days === 0 ? undefined : "numeric",
+    });
+const monthsAgo = (days: number) => {
+    const [now, then] = [dayAgo(0), dayAgo(days)];
+    return (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth();
+};
+
 export const features = {
     navigation: {
         link: "/",
@@ -74,6 +88,12 @@ export const features = {
         proves: "Accounts lists each account with its balance and opens net worth.",
         says: ["accounts", "my balances", "what I have in each account"],
         steps: [{ see: "Checking" }, { press: 'text="Net worth"' }, { see: "Monthly change" }],
+    },
+    statementDue: {
+        link: "/accounts",
+        proves: "Editing a card shows when its last statement is due, and the bank's own date can be set there.",
+        says: ["this statement's due date", "the bank moved my due date", "card payment date for one month"],
+        steps: [{ press: 'text="Visa Platinum"' }, { press: 'text="Edit account"' }, { see: "This statement due" }],
     },
     currency: {
         link: "/settings/currency",
@@ -139,6 +159,35 @@ export const features = {
             { see: "Ends Dec 15" },
         ],
     },
+    "installment-backdated": {
+        link: "/installments",
+        proves: "A purchase dated in the past counts nothing as paid until Already paid says so, and then takes the payment already recorded on the card instead of writing a second one.",
+        says: ["add an old purchase in installments", "backdated installment purchase", "payments already recorded"],
+        steps: [
+            { see: "MacBook Air" },
+            { press: 'text="New purchase"' },
+            { see: "Purchase date" },
+            // The total takes focus when the dialog opens.
+            { type: "300" },
+            { press: 'text="For"' },
+            { type: "Sneakers" },
+            { press: 'label="Account"' },
+            { press: 'label="Cashea USD"' },
+            { press: 'label="3"' },
+            { press: 'label="14 days"' },
+            { press: 'label="Month"' },
+            // An untouched purchase date is named by today. Typing would append to it, so the day is picked below.
+            { press: `label="${utcDay(0)}"` },
+            ...Array.from({ length: monthsAgo(50) }, () => ({ press: 'label="Previous month"' }) as const),
+            { press: `label="${utcDay(50)}"` },
+            { press: 'label="None"' },
+            { press: 'label="1"' },
+            { see: "Payments already recorded" },
+            { press: 'text="Save"' },
+            { press: 'text="Sneakers"' },
+            { see: "$100.00 paid" },
+        ],
+    },
     goals: {
         link: "/goals",
         proves: "Goals lists each goal against its account balance, and a row opens its finish date and history beside the list.",
@@ -162,6 +211,12 @@ export const features = {
         proves: "Import offers files and other apps, and opening Bluecoins asks for its backup.",
         says: ["import", "bring my data from another app", "upload a file"],
         steps: [{ see: "From another app" }, { press: 'text="Bluecoins"' }, { see: "Drop the backup here" }],
+    },
+    "import-churupitos": {
+        link: "/import",
+        proves: "Churupitos is an import source and its screen asks for the exported file.",
+        says: ["import from Churupitos", "bring my Churupitos data", "move from Churupitos"],
+        steps: [{ press: 'text="Churupitos"' }, { see: "Export your data first" }, { see: "Drop the file here" }],
     },
     settings: {
         link: "/settings",
@@ -224,6 +279,19 @@ export const features = {
             { see: "Continue with Pro + Banking" },
             { press: 'label="Yearly"' },
             { see: "Renews yearly at" },
+        ],
+    },
+    eraseEverything: {
+        link: "/settings/data",
+        proves: "From Personal, Erase offers everything the person has, and its dialog says what goes, what stays and asks for the word.",
+        says: ["erase everything", "delete all my data", "start over"],
+        steps: [
+            { press: 'label="Erase"' },
+            { press: `text="Everything"` },
+            { press: 'label="Erase everything"' },
+            { see: "Erase everything?" },
+            { see: "your other profiles and your chats with Ori" },
+            { see: "shared profiles are kept" },
         ],
     },
     paywall: {

@@ -16,6 +16,19 @@ const dashboardPurchase = {
             ja: "先に金額を入力してください",
             ko: "먼저 금액을 마저 입력하세요",
         }),
+        alreadyPaid: t({
+            en: "Already paid",
+            de: "Bereits bezahlt",
+            es: "Ya pagadas",
+            "es-ES": "Ya pagados",
+            fr: "Déjà payées",
+            pt: "Já pagas",
+            "pt-PT": "Já pagas",
+            it: "Già pagate",
+            nl: "Al betaald",
+            ja: "支払い済み",
+            ko: "이미 납부함",
+        }),
         appsIn: insert(
             t({
                 en: "Apps in {{region}}",
@@ -220,6 +233,19 @@ const dashboardPurchase = {
                 ko: "{{count}}회 더 · {{amount}}",
             })
         ),
+        nonePaid: t({
+            en: "None",
+            de: "Keine",
+            es: "Ninguna",
+            "es-ES": "Ninguno",
+            fr: "Aucune",
+            pt: "Nenhuma",
+            "pt-PT": "Nenhuma",
+            it: "Nessuna",
+            nl: "Geen",
+            ja: "なし",
+            ko: "없음",
+        }),
         numberOfInstallments: t({
             en: "Number of installments",
             de: "Anzahl der Raten",
@@ -246,6 +272,19 @@ const dashboardPurchase = {
             ja: "支払い",
             ko: "결제",
         }),
+        payments: t({
+            en: "Payments already recorded",
+            de: "Bereits erfasste Zahlungen",
+            es: "Pagos ya registrados",
+            "es-ES": "Pagos ya registrados",
+            fr: "Paiements déjà enregistrés",
+            pt: "Pagamentos já registrados",
+            "pt-PT": "Pagamentos já registados",
+            it: "Pagamenti già registrati",
+            nl: "Al geregistreerde betalingen",
+            ja: "記録済みの支払い",
+            ko: "이미 기록한 결제",
+        }),
         planBelow: insert(
             t({
                 en: "Plan total · {{amount}} below price",
@@ -261,6 +300,19 @@ const dashboardPurchase = {
                 ko: "플랜 합계 · 가격보다 {{amount}} 적음",
             })
         ),
+        purchaseDate: t({
+            en: "Purchase date",
+            de: "Kaufdatum",
+            es: "Fecha de compra",
+            "es-ES": "Fecha de compra",
+            fr: "Date d'achat",
+            pt: "Data da compra",
+            "pt-PT": "Data da compra",
+            it: "Data di acquisto",
+            nl: "Aankoopdatum",
+            ja: "購入日",
+            ko: "구매일",
+        }),
     },
     key: "dashboard-purchase",
 } satisfies Dictionary;

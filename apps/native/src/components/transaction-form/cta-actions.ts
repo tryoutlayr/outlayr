@@ -17,6 +17,7 @@ export interface TransactionFormCtaAction {
 
 // Its own module so `cta.tsx` and `cta.android.tsx` export the same names; only the iOS bar draws from it.
 export function transactionFormCtaActions({
+    deleteBlocked = false,
     deleteLabel,
     deleteTint,
     onDelete,
@@ -38,11 +39,11 @@ export function transactionFormCtaActions({
     if (onDelete) {
         actions.push({
             accessibilityLabel: deleteLabel ?? "",
-            disabled: false,
+            disabled: deleteBlocked,
             icon: "delete",
             key: "delete",
             onPress: onDelete,
-            tintColor: deleteTint,
+            tintColor: deleteBlocked ? undefined : deleteTint,
         });
     }
     if (save) {

@@ -7,56 +7,61 @@ import { MonoLabel } from "@/components/mono-label";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
-import type { EraseResidue, EraseScope } from "@/data/erase";
+import type { EraseScope } from "@/data/erase";
+import { ownsActiveLedger } from "@/data/profile-registry";
 import { useTransactionCount } from "@/data/transactions";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
+import { activeProfileId } from "@/lib/active-profile";
+import { useAuthSession } from "@/lib/auth-session";
+import { residueStores } from "@/lib/erase-residue";
 import { notifyFailure } from "@/lib/notify";
-import { clearStoredPhotos } from "@/lib/photo-storage";
-import { clearSpotlight } from "@/lib/spotlight";
 import { useInDetailPane } from "@/navigation/list-detail";
 import { SILENT } from "@/state/atom-command";
-import { eraseDataCommand } from "@/state/lifecycle-commands";
+import { eraseDataCommand, eraseEverythingCommand } from "@/state/lifecycle-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
-const RESIDUE: EraseResidue = { clearSpotlight, clearStoredPhotos };
+function footerOf(owned: boolean, inPersonal: boolean): TranslationKey {
+    if (!owned) {
+        return "settings.data.ownerOnly";
+    }
+    return inPersonal ? "settings.erase.footer" : "settings.erase.profileFooter";
+}
 
 export function EraseData() {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
+    const { accountId, billingId } = useAuthSession();
     const inDetailPane = useInDetailPane();
     const count = useTransactionCount(db);
-    const eraseData = useAtomAction(
-        eraseDataCommand,
-        {
-            onFailure: (cause) => {
-                console.error("Erase failed", Cause.squash(cause));
-                notifyFailure({
-                    body: t("settings.erase.failedBody"),
-                    title: t("settings.erase.failedTitle"),
-                });
-            },
-            onSuccess: () => {
-                // A detail pane has no screen to pop: it stays, with the counts it now shows.
-                if (!inDetailPane) {
-                    router.back();
-                }
-            },
+    const owned = ownsActiveLedger();
+    const inPersonal = activeProfileId() === undefined;
+    const outcome = {
+        onFailure: (cause: Cause.Cause<unknown>) => {
+            console.error("Erase failed", Cause.squash(cause));
+            notifyFailure({
+                body: t("settings.erase.failedBody"),
+                title: t("settings.erase.failedTitle"),
+            });
         },
-        SILENT
-    );
+        onSuccess: () => {
+            // A detail pane has no screen to pop: it stays, with the counts it now shows.
+            if (!inDetailPane) {
+                router.back();
+            }
+        },
+    };
+    const eraseData = useAtomAction(eraseDataCommand, outcome, SILENT);
+    const eraseEverything = useAtomAction(eraseEverythingCommand, outcome, SILENT);
 
-    const confirm = (scope: EraseScope, title: TranslationKey, message: TranslationKey) => {
+    const confirm = (erase: () => void, title: TranslationKey, message: TranslationKey) => {
         Alert.alert(t(title), t(message), [
             { style: "cancel", text: t("common.cancel") },
-            {
-                onPress: () => eraseData({ db, residue: RESIDUE, scope }),
-                style: "destructive",
-                text: t("settings.erase.action"),
-            },
+            { onPress: erase, style: "destructive", text: t("settings.erase.action") },
         ]);
     };
+    const eraseScope = (scope: EraseScope) => () => eraseData({ db, scope, stores: residueStores(db) });
 
     return (
         <SettingsScreen>
@@ -68,33 +73,55 @@ export function EraseData() {
                 </Text>
             </View>
 
-            <SettingsSection footer={t("settings.erase.footer")} title={t("settings.erase.section")}>
+            <SettingsSection footer={t(footerOf(owned, inPersonal))} title={t("settings.erase.section")}>
                 <LinkRow
-                    destructive
+                    destructive={owned}
                     icon="Delete02"
                     noChevron
-                    onPress={() =>
-                        confirm(
-                            "transactions",
-                            "settings.erase.confirmTransactionsTitle",
-                            "settings.erase.confirmTransactionsBody"
-                        )
+                    onPress={
+                        owned
+                            ? () =>
+                                  confirm(
+                                      eraseScope("transactions"),
+                                      "settings.erase.confirmTransactionsTitle",
+                                      "settings.erase.confirmTransactionsBody"
+                                  )
+                            : undefined
                     }
                     title={t("settings.erase.transactionsOnly")}
                 />
-                <LinkRow
-                    destructive
-                    icon="Delete02"
-                    noChevron
-                    onPress={() =>
-                        confirm(
-                            "everything",
-                            "settings.erase.confirmEverythingTitle",
-                            "settings.erase.confirmEverythingBody"
-                        )
-                    }
-                    title={t("settings.erase.transactionsAndBudgets")}
-                />
+                {inPersonal ? (
+                    <LinkRow
+                        destructive
+                        icon="Delete02"
+                        noChevron
+                        onPress={() =>
+                            confirm(
+                                () => eraseEverything({ accountId, billingId, db, stores: residueStores(db) }),
+                                "settings.erase.confirmEverythingTitle",
+                                "settings.erase.confirmEverythingBody"
+                            )
+                        }
+                        title={t("settings.erase.everything")}
+                    />
+                ) : (
+                    <LinkRow
+                        destructive={owned}
+                        icon="Delete02"
+                        noChevron
+                        onPress={
+                            owned
+                                ? () =>
+                                      confirm(
+                                          eraseScope("everything"),
+                                          "settings.erase.confirmBudgetsTitle",
+                                          "settings.erase.confirmBudgetsBody"
+                                      )
+                                : undefined
+                        }
+                        title={t("settings.erase.transactionsAndBudgets")}
+                    />
+                )}
             </SettingsSection>
         </SettingsScreen>
     );

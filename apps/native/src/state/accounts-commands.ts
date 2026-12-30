@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import { openingForBalance } from "@/data/accounts";
 import { AccountsError, accountsRepo } from "@/data/accounts-core";
 import type { Account, AccountInput } from "@/data/accounts-core";
+import { enterChange } from "@/data/ori-changes-core";
+import type { OriChange } from "@/data/ori-changes-core";
 import { transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
@@ -15,6 +17,7 @@ import { rearmInstallmentReminders } from "@/state/surfaces-commands";
 
 import { createRuntimeCommand, tapFailure } from "./atom-command";
 import { logged } from "./entry-save";
+import { sendOutcomesSoon } from "./ori-outcomes";
 
 const accountsCommand = <W, A, E>(label: string, execute: (input: W) => Effect.Effect<A, E>) =>
     createRuntimeCommand(appRuntime, { execute, label: `accounts:${label}` });
@@ -72,6 +75,8 @@ export const createAccountCommand = accountsCommand("create", ({ balance, db, dr
 );
 
 interface TransferSave {
+    /** The change of an Ori chat this saves, which is then never entered twice. */
+    change?: OriChange;
     db: Database;
     id: string | null;
     input: TransferInput;
@@ -81,12 +86,18 @@ interface TransferSave {
 
 export const saveTransferCommand = accountsCommand(
     "save-transfer",
-    Effect.fn("Accounts.saveTransfer")(function* saveTransfer({ db, id, input, notice, source }: TransferSave) {
+    Effect.fn("Accounts.saveTransfer")(function* saveTransfer({ change, db, id, input, notice, source }: TransferSave) {
         const mode = id == null ? "create" : "edit";
-        const savedId =
+        const { already, id: savedId } =
             id == null
-                ? yield* transfersRepo.create(db, input)
-                : yield* transfersRepo.update(db, id, input).pipe(Effect.as(id));
+                ? yield* enterChange(db, change, transfersRepo.create(db, input))
+                : yield* transfersRepo.update(db, id, input).pipe(Effect.as({ already: false, id }));
+        if (change !== undefined) {
+            yield* sendOutcomesSoon(db);
+        }
+        if (already) {
+            return { already, id: savedId };
+        }
         yield* logged("Failed to finish the transfer save")(
             Effect.sync(() => {
                 if (mode === "create") {
@@ -103,7 +114,7 @@ export const saveTransferCommand = accountsCommand(
                 });
             })
         );
-        return savedId;
+        return { already, id: savedId };
     })
 );
 

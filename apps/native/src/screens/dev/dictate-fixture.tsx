@@ -1,5 +1,5 @@
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSharedValue, withSequence, withTiming } from "react-native-reanimated";
@@ -13,7 +13,12 @@ import { useMirror, useTimers } from "@/lib/lifecycle";
 
 const WORDS = "That was cash too. And twelve for the taxi, that one with Zelle".split(" ");
 
-export function DictateFixture() {
+/** Its own route, so it opens in the same modal card as `transactions/dictate`. */
+export function DevDictate() {
+    return __DEV__ ? <DictateFixture /> : <Redirect href="/" />;
+}
+
+function DictateFixture() {
     const router = useRouter();
     const [listening, setListening] = useState(true);
     const [word, setWord] = useState(0);

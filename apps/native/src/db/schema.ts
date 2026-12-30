@@ -74,6 +74,8 @@ export const accounts = sqliteTable(
         paymentDay: integer("paymentDay"),
         sortOrder: integer("sortOrder").notNull().default(0),
         statementDay: integer("statementDay"),
+        /** A `movedDue` of `@outlayr/money/card-statement`: the day the bank set for one statement. */
+        statementDue: text("statementDue"),
         updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
     },
     (table) => [index("accounts_deletedAt_idx").on(table.deletedAt)]
@@ -600,4 +602,22 @@ export const exchangeRates = sqliteTable(
         source: text("source").notNull(),
     },
     (table) => [primaryKey({ columns: [table.quote, table.rateType, table.date] })]
+);
+
+/**
+ * What became of each change Ori proposed, until the server has it. Never replicated. The user is part of the key, so
+ * one person's reports are never sent as another's.
+ */
+export const oriOutcomes = sqliteTable(
+    "oriOutcomes",
+    {
+        changeId: text("changeId").notNull(),
+        outcome: text("outcome", { enum: ["dropped", "saved", "undone"] }).notNull(),
+        recordedAt: integer("recordedAt", { mode: "timestamp_ms" }).notNull(),
+        rowIds: text("rowIds", { mode: "json" }).$type<string[]>().notNull(),
+        sent: integer("sent", { mode: "boolean" }).notNull().default(false),
+        threadId: text("threadId").notNull(),
+        userId: text("userId").notNull(),
+    },
+    (table) => [primaryKey({ columns: [table.userId, table.threadId, table.changeId] })]
 );

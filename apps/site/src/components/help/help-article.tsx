@@ -3,8 +3,17 @@ import { Article, DELAYS, Prose, Questions } from "@/components/answers/article"
 import type { ArticleSection } from "@/components/answers/article";
 import type { AnswerPage } from "@/lib/answers";
 import { useCopy } from "@/lib/copy";
+import type { TieredLink } from "@/lib/tiered-links";
 
-export function HelpArticle({ cards, page }: { cards: readonly AnswerItem[]; page: AnswerPage<"help"> }) {
+export function HelpArticle({
+    cards,
+    links,
+    page,
+}: {
+    cards: readonly AnswerItem[];
+    links: readonly TieredLink[];
+    page: AnswerPage<"help">;
+}) {
     const { labels } = useCopy("answers");
     const sections: ArticleSection[] = page.steps.map((group) => ({
         body: (
@@ -27,7 +36,11 @@ export function HelpArticle({ cards, page }: { cards: readonly AnswerItem[]; pag
         title: group.title,
     }));
     for (const section of page.more) {
-        sections.push({ body: <Prose paragraphs={section.body} />, id: section.id, title: section.title });
+        sections.push({
+            body: <Prose page={`/help/${page.slug}`} paragraphs={section.body} />,
+            id: section.id,
+            title: section.title,
+        });
     }
     if (page.faq.length > 0) {
         sections.push({ body: <Questions items={page.faq} />, id: "questions", title: labels.questions });
@@ -38,6 +51,7 @@ export function HelpArticle({ cards, page }: { cards: readonly AnswerItem[]; pag
             dated={{ day: page.updated, label: "updatedOn" }}
             hub="/help"
             lead={page.lead}
+            links={links}
             sections={sections}
             title={page.title}
         />

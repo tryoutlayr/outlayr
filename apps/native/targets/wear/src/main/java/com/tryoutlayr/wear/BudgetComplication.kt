@@ -17,24 +17,26 @@ class BudgetComplication : ComplicationDataSourceService() {
     val budget = snapshot?.takeIf { it.current(now) }?.budget
     val today = snapshot?.today(now, pending)
     val value = budget?.getString("remaining") ?: today?.spent ?: "Outlayr"
-    // Short text holds about seven characters: a budget shows its percent, a long total drops its cents.
-    val short = budget?.getString("percent")
-      ?: snapshot?.takeIf { value.length > 7 }?.let { value.substringBefore(it.money.decimal) }
-      ?: value
+    // Watch faces cut text past about seven characters, so a long amount drops its cents.
+    val cents = snapshot?.money?.run { value.length - minorUnits - decimal.length }?.takeIf {
+      value.length > 7 && value.startsWith(snapshot.money.decimal, it)
+    }
+    val text = value.take(cents ?: value.length)
+    val short = budget?.getString("percent") ?: text
     val fraction = budget?.getDouble("spentFraction")?.toFloat() ?: 0f
-    listener.onComplicationData(data(request.complicationType, value, short, fraction))
+    listener.onComplicationData(data(request.complicationType, value, text, short, fraction))
   }
 
-  override fun getPreviewData(type: ComplicationType) = data(type, "$42", "60%", 0.6f)
+  override fun getPreviewData(type: ComplicationType) = data(type, "$42", "$42", "60%", 0.6f)
 
-  private fun data(type: ComplicationType, value: String, short: String, fraction: Float): ComplicationData {
+  private fun data(type: ComplicationType, value: String, amount: String, short: String, fraction: Float): ComplicationData {
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-    val text = PlainComplicationText.Builder(value).build()
+    val description = PlainComplicationText.Builder(value).build()
     return if (type == ComplicationType.RANGED_VALUE) {
-      RangedValueComplicationData.Builder(fraction.coerceIn(0f, 1f), 0f, 1f, text)
-        .setText(text).setTapAction(open).build()
+      RangedValueComplicationData.Builder(fraction.coerceIn(0f, 1f), 0f, 1f, description)
+        .setText(PlainComplicationText.Builder(amount).build()).setTapAction(open).build()
     } else {
-      ShortTextComplicationData.Builder(PlainComplicationText.Builder(short).build(), text).setTapAction(open).build()
+      ShortTextComplicationData.Builder(PlainComplicationText.Builder(short).build(), description).setTapAction(open).build()
     }
   }
 }

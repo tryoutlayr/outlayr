@@ -169,6 +169,8 @@ describe("useLogOverviewIn", () => {
         initialBalanceDate: JUNE_1,
         initialBalanceUsd: initialBalance,
         kind: "asset",
+        paymentDay: null,
+        statementDay: null,
     });
 
     it("drops an account inside its undo window, cells and all", async () => {

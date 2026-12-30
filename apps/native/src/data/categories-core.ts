@@ -76,6 +76,33 @@ export {
 } from "@outlayr/money/category-rules";
 export type { SuggestedCategoryPreset } from "@outlayr/money/category-rules";
 
+export const seededRows = (language: Language, at: Date) =>
+    (["expense", "income"] as const).flatMap((namespace) => {
+        const pool = SUGGESTED_CATEGORY_PRESETS[namespace];
+        return SEEDED_CATEGORY_NAMES[namespace].map((name, order) => {
+            const preset = pool.find((candidate) => candidate.name === name);
+            if (preset == null) {
+                throw new Error(
+                    `Seeded category "${name}" has no ${namespace} preset to draw its icon and color from.`
+                );
+            }
+            return {
+                color: preset.color,
+                dateCreated: at,
+                deletedAt: null,
+                emoji: null,
+                icon: preset.icon,
+                id: seededCategoryId(preset.name, namespace === "income"),
+                income: namespace === "income",
+                name: translateIn(language, PRESET_LABELS[name]),
+                parentId: null,
+                preset: name,
+                sortOrder: order,
+                updatedAt: at,
+            };
+        });
+    });
+
 // Inspects the table, not the `firstLaunch` marker: `bootstrap.ts` writes that after this returns, so a crash between
 // them would seed a second full set.
 export const seedCategories = Effect.fn("Categories.seedCategories")(function* seedCategories(
@@ -87,32 +114,7 @@ export const seedCategories = Effect.fn("Categories.seedCategories")(function* s
         return;
     }
 
-    const now = yield* DateTime.nowAsDate;
-    const rows = (["expense", "income"] as const).flatMap((namespace) => {
-        const pool = SUGGESTED_CATEGORY_PRESETS[namespace];
-        return SEEDED_CATEGORY_NAMES[namespace].map((name, order) => {
-            const preset = pool.find((candidate) => candidate.name === name);
-            if (preset == null) {
-                throw new Error(
-                    `Seeded category "${name}" has no ${namespace} preset to draw its icon and color from.`
-                );
-            }
-            return {
-                color: preset.color,
-                dateCreated: now,
-                deletedAt: null,
-                emoji: null,
-                icon: preset.icon,
-                id: seededCategoryId(preset.name, namespace === "income"),
-                income: namespace === "income",
-                name: translateIn(language, PRESET_LABELS[name]),
-                parentId: null,
-                preset: name,
-                sortOrder: order,
-                updatedAt: now,
-            };
-        });
-    });
+    const rows = seededRows(language, yield* DateTime.nowAsDate);
     yield* query("seed", () => db.insert(categories).values(rows));
 });
 
@@ -126,8 +128,7 @@ export interface PresetLabelUpdate {
 export function presetLabelUpdates(
     rows: readonly LabelledRow[],
     language: Language,
-    previous: Language | null,
-    now: Date
+    previous: Language | null
 ): PresetLabelUpdate[] {
     const seeded = new Map<string, CategoryPreset>(
         (["expense", "income"] as const).flatMap((namespace) =>
@@ -150,8 +151,10 @@ export function presetLabelUpdates(
         const customName = row.customName || (stored == null && current !== capitalizeCategoryName(preset));
         if (!customName && current != null && current !== capitalizeCategoryName(target) && sources.includes(current)) {
             const pristine = row.dateCreated?.getTime() === row.updatedAt.getTime();
+            // One step newer than the row it translates, so it never beats an edit another device has yet to send.
+            const next = DateTime.toDate(DateTime.makeUnsafe(row.updatedAt.getTime() + 1));
             return [
-                { id: row.id, set: { name: target, preset, updatedAt: now, ...(pristine && { dateCreated: now }) } },
+                { id: row.id, set: { name: target, preset, updatedAt: next, ...(pristine && { dateCreated: next }) } },
             ];
         }
         return row.preset === preset && row.customName === customName
@@ -177,7 +180,8 @@ export const localizePresetCategories = Effect.fn("Categories.localizePresetCate
                 .from(categories)
                 .where(isNull(categories.deletedAt))
         );
-        const updates = presetLabelUpdates(rows, language, languageFromTag(stored), yield* DateTime.nowAsDate);
+        const versions = new Map(rows.map((row) => [row.id, row.updatedAt]));
+        const updates = presetLabelUpdates(rows, language, languageFromTag(stored));
         if (updates.length === 0 && stored === language) {
             return;
         }
@@ -185,8 +189,16 @@ export const localizePresetCategories = Effect.fn("Categories.localizePresetCate
             db,
             Effect.gen(function* write() {
                 for (const update of updates) {
+                    const version = versions.get(update.id);
+                    if (version === undefined) {
+                        continue;
+                    }
                     yield* query("localize", () =>
-                        db.update(categories).set(update.set).where(eq(categories.id, update.id))
+                        db
+                            .update(categories)
+                            .set(update.set)
+                            // A rename made since the read above stays.
+                            .where(and(eq(categories.id, update.id), eq(categories.updatedAt, version)))
                     );
                 }
                 yield* Meta.set(db, "categoryLanguage", language);

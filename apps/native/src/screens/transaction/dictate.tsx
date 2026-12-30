@@ -8,7 +8,7 @@ import { Alert, View } from "react-native";
 import { LimitToast } from "@/components/limit-toast";
 import { ModalClose } from "@/components/modal-close";
 import { DictateView } from "@/components/ori/dictate-view";
-import { FAILURE_KEY } from "@/components/ori/ori-screen-view";
+import { FAILURE_KEY } from "@/components/ori/failure-wording";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";

@@ -10,6 +10,8 @@ export interface TransactionRowActionContext {
     date: Date;
     future: boolean;
     now: Date;
+    /** Someone else added it, and only they or the owner may delete it. */
+    others: boolean;
     recurringType: number;
 }
 
@@ -24,12 +26,13 @@ export function transactionRowActions({
     date,
     future,
     now,
+    others,
 }: TransactionRowActionContext): TransactionRowActions {
     const live = recurringType > RECURRING_TYPE.none;
     return {
         // A live carrier past its date stands in Upcoming for an unwritten charge: deleting it there would end the
         // subscription, so Stop Recurring takes over.
-        canDelete: !(future && live && date.getTime() < now.getTime()),
+        canDelete: !others && !(future && live && date.getTime() < now.getTime()),
         canLogAgain: !future,
         canStopRecurring: live,
     };

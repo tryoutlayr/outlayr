@@ -5,7 +5,7 @@ import type { InstallmentInterval, ScheduledInstallment } from "./installments";
 import { computeAmountUSD } from "./rates";
 import type { EntryRateType } from "./rates";
 import { convertFromUsd } from "./round";
-import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
+import { DEVICE_ZONE } from "./zoned-calendar";
 import type { LedgerZone } from "./zoned-calendar";
 
 export const EVERY_OPTIONS = {
@@ -36,8 +36,8 @@ export interface InstallmentDraft {
     edits: Readonly<Record<number, { amount?: number; dueDate?: Date }>>;
     every: EveryOption;
     firstDue: Date | null;
-    /** Cuotas 1..k paid before Outlayr; null while it is the ones already due. */
-    paidBefore: number | null;
+    /** Cuotas 1..k someone confirmed were paid. One past its due day stays owed until then. */
+    paidBefore: number;
     upfront: { amount: number } | { share: number };
     upfrontAccountId: string | null;
 }
@@ -52,7 +52,7 @@ export function newInstallmentDraft(upfrontAccountId: string | null): Installmen
         edits: {},
         every: "days14",
         firstDue: null,
-        paidBefore: null,
+        paidBefore: 0,
         upfront: { share: UPFRONT_SHARES[0] },
         upfrontAccountId,
     };
@@ -126,22 +126,14 @@ export function draftSchedule(
 }
 
 export function rescheduled(draft: InstallmentDraft, change: Partial<InstallmentDraft>): InstallmentDraft {
-    return { ...draft, ...change, edits: {}, paidBefore: null };
+    return { ...draft, ...change, edits: {} };
 }
 
 export function paidBeforeCount(
-    draft: InstallmentDraft,
-    schedule: readonly ScheduledInstallment[],
-    today: Date,
-    zone: LedgerZone = DEVICE_ZONE
+    draft: Pick<InstallmentDraft, "paidBefore">,
+    schedule: readonly ScheduledInstallment[]
 ): number {
-    const cuotas = schedule.filter((row) => row.sequence > 0);
-    if (draft.paidBefore !== null) {
-        return Math.min(draft.paidBefore, cuotas.length);
-    }
-    const startOfToday = zonedCalendar(zone).startOfLocalDay(today.getTime());
-    const firstNotDue = cuotas.findIndex((row) => row.dueDate.getTime() >= startOfToday);
-    return firstNotDue === -1 ? cuotas.length : firstNotDue;
+    return Math.min(draft.paidBefore, schedule.filter((row) => row.sequence > 0).length);
 }
 
 export function overPrice(schedule: readonly ScheduledInstallment[], price: number, currency: string): number {

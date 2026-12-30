@@ -49,7 +49,7 @@ import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { useDatePickerLocale } from "@/screens/budgets/components/compact-date-picker";
 
 import { LoanSection } from "./loan-section";
-import type { AccountFields, CardFields, YieldFields } from "./use-account-form";
+import type { AccountFields, CardFields, StatementDueFields, YieldFields } from "./use-account-form";
 
 const SIGN_FONT = font({
     design: "rounded",
@@ -303,6 +303,53 @@ function CardRows({ card, hairline, mutedColor, tintColor }: CardRowsProps) {
                 tintColor={tintColor}
                 value={card.paymentDay}
             />
+
+            <Divider modifiers={hairline} />
+
+            {card.statementDue ? (
+                <StatementDueRow due={card.statementDue} hairline={hairline} mutedColor={mutedColor} />
+            ) : null}
+        </>
+    );
+}
+
+function StatementDueRow({
+    due,
+    hairline,
+    mutedColor,
+}: {
+    due: StatementDueFields;
+    hairline: ViewModifier[];
+    mutedColor: string;
+}) {
+    const dateLocale = useDatePickerLocale();
+    const zone = useLedgerZone(useDatabase());
+    return (
+        <>
+            <HStack modifiers={ROW} spacing={10}>
+                <SwiftText modifiers={[BODY, rowLabel]}>{due.label}</SwiftText>
+                <Spacer />
+                <ZonedDatePicker
+                    zone={zone}
+                    displayedComponents={["date"]}
+                    modifiers={[datePickerStyle("compact"), labelsHidden(), dateLocale, accessibilityLabel(due.label)]}
+                    onDateChange={due.onChange}
+                    range={due.range}
+                    selection={due.date}
+                />
+                {due.moved ? (
+                    <Image
+                        color={mutedColor}
+                        modifiers={[
+                            hitArea(outline.rectangle()),
+                            onTapGesture(due.onClear),
+                            accessibilityLabel(due.clearLabel),
+                            accessibilityAddTraits(["isButton"]),
+                        ]}
+                        systemName="xmark.circle.fill"
+                    />
+                ) : null}
+            </HStack>
 
             <Divider modifiers={hairline} />
         </>

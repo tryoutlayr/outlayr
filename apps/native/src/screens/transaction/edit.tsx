@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/screen-header";
 import { TransactionForm } from "@/components/transaction-form";
 import type { TransactionFormDraft } from "@/components/transaction-form";
 import { useDatabase } from "@/contexts/local-data-context";
+import { useTakesOthers } from "@/data/entry-ownership";
 import { useLiveRead } from "@/data/live-query";
 import { getTransactionById } from "@/data/transactions-core";
 import type { Transaction } from "@/data/transactions-core";
@@ -94,6 +95,7 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
         snapshot: () => readDraft.current?.() ?? null,
     });
     const t = useTranslation();
+    const deleteBlocked = useTakesOthers(db)("row", initial.id);
     const { requestDelete } = useDeferredDelete("row");
     const { awake, height, rest, sheet } = useRestingSheet(t("common.edit"));
 
@@ -112,6 +114,7 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
             <RestingSheetFrame height={height}>
                 <TransactionForm
                     db={db}
+                    deleteBlocked={deleteBlocked}
                     draftRef={readDraft}
                     initial={initial}
                     live={live}
