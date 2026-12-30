@@ -41,13 +41,13 @@ Clínica El Ávila, Mercantil Seguros, Seguros Caracas, La Previsora, Banesco Se
 
 // The search finds another business's site for these, so their entries were corrected by hand.
 const CORRECTED = new Set([
+    "3 hermanos|mxn",
     "aeropostal|usd",
     "aeropostal|ves",
     "cruz verde|cop",
     "flexi|mxn",
     "venezolana|usd",
     "venezolana|ves",
-    "zapaterias 3 hermanos|mxn",
 ]);
 
 const Index = Schema.Struct({
