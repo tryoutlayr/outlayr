@@ -29,6 +29,8 @@ export const NotificationRead = Schema.Struct({
     debt: Schema.NullOr(DebtRead).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
     kind: NotificationKind,
     merchant: Schema.NullOr(Schema.String),
+    // The model answers null when nobody is named.
+    person: Schema.optional(Schema.NullOr(Schema.Boolean)),
 });
 
 export type NotificationRead = typeof NotificationRead.Type;

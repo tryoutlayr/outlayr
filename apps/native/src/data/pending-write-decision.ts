@@ -170,6 +170,7 @@ export function readNotification(queued: PendingWrite, reads: NotificationReads 
         currencyHint: parsed.currencyHint,
         income: parsed.income || (!parsed.reversal && queued.income),
         note: parsed.merchant ?? "",
+        person: parsed.person,
         reversal: parsed.reversal,
     };
 }
@@ -500,9 +501,11 @@ function reverseOrDrop(
 function filingCategory(write: PendingWrite, facts: PendingWriteFacts) {
     const { fallback, known, lookups } = facts.category;
     const captured = write.captureId != null && facts.captured?.has(write.captureId) === true;
-    const lookup = known == null && !captured && lookups && isMatchableKey(merchantKey(write.note));
-    const categoryId = known ?? (lookup || captured ? null : fallback);
-    return { captured, categoryId, lookup };
+    // Someone's name says nothing about the purchase, and a web search must never see it.
+    const person = write.person === true;
+    const lookup = known == null && !captured && !person && lookups && isMatchableKey(merchantKey(write.note));
+    const uncategorized = lookup || captured || person;
+    return { categoryId: known ?? (uncategorized ? null : fallback), lookup, uncategorized };
 }
 
 export function decidePendingWrite(
@@ -539,8 +542,8 @@ export function decidePendingWrite(
     if (loan) {
         return { filing, fromAccountId: loan.fromAccountId, kind: "loan", loanId: loan.loanId };
     }
-    const { captured, categoryId, lookup } = filingCategory(write, facts);
-    if (categoryId == null && !lookup && !captured) {
+    const { categoryId, lookup, uncategorized } = filingCategory(write, facts);
+    if (categoryId == null && !uncategorized) {
         return { kind: "drop" };
     }
     if (twin) {
@@ -557,7 +560,7 @@ export function decidePendingWrite(
               currency,
               filing,
               kind: "file",
-              logoCandidate: note === write.note,
+              logoCandidate: note === write.note && write.person !== true,
               lookup,
               note,
           };
