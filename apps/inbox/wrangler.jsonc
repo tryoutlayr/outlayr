@@ -12,7 +12,7 @@
         "CONVEX_SITE_URL": "https://edge.tryoutlayr.com",
         "INBOX_DOMAIN": "inbox.tryoutlayr.com",
         "WORKER_NAME": "outlayr-inbox",
-        // The zone of tryoutlayr.com. While it is empty no rule can be created or deleted.
-        "ZONE_ID": "",
+        // The zone of tryoutlayr.com. Without it no rule can be created or deleted.
+        "ZONE_ID": "49fe927b944dae71660101ddbc010b4e",
     },
 }
