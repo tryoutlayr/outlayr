@@ -524,7 +524,7 @@ const dropAccountRecords = Effect.fn("DataErasure.dropAccountRecords")(function*
             return false;
         }
     }
-    for (const table of ["bankEmailMessages", "emailEntries"] as const) {
+    for (const table of ["bankEmailMessages", "bankEmailSenders", "emailEntries"] as const) {
         const rows = yield* takePage<{ _id: Id<typeof table> }>(
             db
                 .query(table)
