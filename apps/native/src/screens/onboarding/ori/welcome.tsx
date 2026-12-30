@@ -12,6 +12,7 @@ import { OriScene, SCENE_ASPECT } from "@/components/ori-step/ori-scene";
 import { Text } from "@/components/text";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
+import { useReopening } from "@/state/onboarding-reopen";
 
 const COLUMN_MAX_WIDTH = 560;
 const ORI_MAX_HEIGHT = 380;
@@ -28,6 +29,7 @@ interface OriWelcomeProps {
 export function OriWelcome({ action, example, links }: OriWelcomeProps) {
     const t = useTranslation();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const focused = useIsFocused();
     const largeText = useAccessibilityTextSize();
     const { height } = useWindowDimensions();
@@ -43,7 +45,7 @@ export function OriWelcome({ action, example, links }: OriWelcomeProps) {
             >
                 <View className="w-full grow self-center px-6" style={{ maxWidth: COLUMN_MAX_WIDTH }}>
                     <MarkedTitle className="pr-6" title={t("onboarding.ori.welcome.title")} tone="brand" />
-                    <Animated.View entering={riseEntering(1, reduced)}>
+                    <Animated.View entering={riseEntering(1, reduced, reopening)}>
                         <Text className="text-body text-fr-on-brand pt-3">{t("onboarding.welcome.body")}</Text>
                     </Animated.View>
                     <View className="grow items-center justify-end pt-6" style={{ marginBottom: -SINK }}>

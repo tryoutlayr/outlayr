@@ -3,6 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { ScreenPane } from "@/navigation/screen-frame";
+import { useReopening } from "@/state/onboarding-reopen";
 
 import { dockEntering, riseEntering } from "./first-run-motion";
 import {
@@ -52,6 +53,7 @@ export function FirstRunWide({
     ...rest
 }: FirstRunProps) {
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const { height, width } = useWindowDimensions();
     // Halving a portrait iPad leaves two phone-narrow columns under a tall empty band, so it gets one column.
     const split = width > height;
@@ -59,7 +61,7 @@ export function FirstRunWide({
     const cover = rest.layout === "cover";
 
     const dock = (
-        <Animated.View entering={dockEntering(reduced, cover)}>
+        <Animated.View entering={dockEntering(reduced, cover, reopening)}>
             {action ? <InkButton action={action} /> : null}
             <Footer footerHidden={footerHidden} footnote={footnote} links={links} skip={skip} />
         </Animated.View>
@@ -68,7 +70,7 @@ export function FirstRunWide({
         <>
             <Animated.View
                 className="flex-1 justify-center"
-                entering={staggered ? undefined : riseEntering(2, reduced)}
+                entering={staggered ? undefined : riseEntering(2, reduced, reopening)}
             >
                 {rest.children}
             </Animated.View>
@@ -101,10 +103,11 @@ function Split({
     step,
     title,
 }: Parts & { roomy: boolean }) {
+    const reopening = useReopening();
     const cover = layout === "cover";
     const head =
         title === undefined ? null : (
-            <Animated.View className="gap-2" entering={riseEntering(ori === undefined ? 0 : 1, reduced)}>
+            <Animated.View className="gap-2" entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}>
                 <Title className={WIDE_TITLE_CLASS} title={title} />
                 {body === undefined ? null : <Text className="text-fr-muted text-subtitle leading-snug">{body}</Text>}
             </Animated.View>
@@ -151,12 +154,14 @@ function Split({
                         style={styles.column}
                     >
                         {asideShown ? (
-                            <Animated.View entering={riseEntering(0, reduced)}>{aside}</Animated.View>
+                            <Animated.View entering={riseEntering(0, reduced, reopening)}>{aside}</Animated.View>
                         ) : (
                             <>
                                 {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
                                 {cover && coverLine !== undefined ? (
-                                    <Animated.View entering={riseEntering(ori === undefined ? 0 : 1, reduced)}>
+                                    <Animated.View
+                                        entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}
+                                    >
                                         {coverLine}
                                     </Animated.View>
                                 ) : null}
@@ -172,14 +177,20 @@ function Split({
 }
 
 function Stack({ body, children, coverLine, dock, layout, ori, oriSize, progress, reduced, step, title }: Parts) {
+    const reopening = useReopening();
     const oriView = ori === undefined ? null : <Ori {...ori} size={oriSize} />;
     const lineView =
         coverLine === undefined ? null : (
-            <Animated.View entering={riseEntering(ori === undefined ? 0 : 1, reduced)}>{coverLine}</Animated.View>
+            <Animated.View entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}>
+                {coverLine}
+            </Animated.View>
         );
     const head =
         title === undefined ? null : (
-            <Animated.View className="items-center gap-3" entering={riseEntering(ori === undefined ? 0 : 1, reduced)}>
+            <Animated.View
+                className="items-center gap-3"
+                entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}
+            >
                 <Title className={STACK_TITLE_CLASS} title={title} />
                 {body === undefined ? null : (
                     <View style={styles.stackBody}>

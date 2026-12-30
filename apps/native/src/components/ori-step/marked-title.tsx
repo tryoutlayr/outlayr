@@ -9,6 +9,7 @@ import Animated, {
 
 import { parseMarkedTitle } from "@/domain/marked-title";
 import { useOnMount } from "@/lib/lifecycle";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 
 import type { FirstRunTone } from "../first-run-parts";
@@ -36,9 +37,10 @@ interface MarkedTitleProps {
 export function MarkedTitle({ className, compact = false, title, tone }: MarkedTitleProps) {
     const reduced = useReducedMotion();
     const { after, before, marked } = parseMarkedTitle(title);
-    const draw = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const draw = useSharedValue(reduced || reopened ? 1 : 0);
     useOnMount(() => {
-        if (!reduced) {
+        if (!reduced && !reopened) {
             draw.set(withDelay(DRAW_DELAY_MS, withTiming(1, { duration: DRAW_MS, easing: EASE_OUT })));
         }
     });

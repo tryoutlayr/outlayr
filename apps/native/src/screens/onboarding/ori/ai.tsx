@@ -10,6 +10,7 @@ import { cn } from "@/components/tw";
 import { oriProgress } from "@/domain/onboarding-steps";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
+import { useReopening } from "@/state/onboarding-reopen";
 
 const POINTS = [
     { body: "onboarding.ori.ai.fills.body", title: "onboarding.ori.ai.fills.title" },
@@ -24,6 +25,7 @@ export function OriAi() {
     const router = useRouter();
     const t = useTranslation();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     return (
         <OriStep
             action={{ label: t("common.continue"), onPress: () => router.push("/onboarding/first-entry") }}
@@ -44,7 +46,7 @@ export function OriAi() {
                     {POINTS.map(({ body, title }, index) => (
                         <Animated.View
                             className={cn("gap-0.5 py-3.5", index > 0 && "border-t border-black/10")}
-                            entering={riseEntering(4 + index * 2, reduced)}
+                            entering={riseEntering(4 + index * 2, reduced, reopening)}
                             key={title}
                         >
                             <Text className="font-sans-semibold text-body text-fr-brand-ink">{t(title)}</Text>

@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useCSSVariable } from "uniwind";
 
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 
 import { cn } from "./tw";
@@ -14,12 +15,13 @@ const CHECK_MS = 150;
 /** The goal's radio and the money step's checkbox share one mark, so selection reads the same on both. */
 export function FirstRunCheck({ checked, variant }: { checked: boolean; variant: "radio" | "checkbox" }) {
     const reduced = useReducedMotion();
-    const shown = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const shown = useSharedValue(reduced || (reopened && checked) ? 1 : 0);
     // SAFETY: declared in global.css for both schemes, so it always resolves.
     const [ground] = useCSSVariable(["--color-fr-ground"]) as [string];
 
     useOnMount(() => {
-        if (checked && !reduced) {
+        if (checked && !reduced && !reopened) {
             shown.set(withTiming(1, { duration: CHECK_MS, easing: EASE_OUT }));
         }
     });

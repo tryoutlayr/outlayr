@@ -23,6 +23,7 @@ import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { setMoneyGoalCommand } from "@/state/onboarding-commands";
+import { useReopening } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 import { EASE_OUT } from "@/theme/motion";
 
@@ -144,6 +145,7 @@ export function OnboardingGoal() {
     const t = useTranslation();
     const haptics = useHaptics();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const stored = useMeta(db, "moneyGoal");
     const { edit } = useLocalSearchParams<{ edit?: string }>();
     const editing = edit === "1";
@@ -184,7 +186,7 @@ export function OnboardingGoal() {
                         const selected = picked === goal.value;
                         return (
                             <Animated.View
-                                entering={riseEntering(2 + index, reduced)}
+                                entering={riseEntering(2 + index, reduced, reopening)}
                                 key={goal.value}
                                 layout={reduced ? undefined : ROW_MOVE}
                             >
@@ -200,7 +202,7 @@ export function OnboardingGoal() {
                                     <View className="flex-1">
                                         <Text className="text-body text-fr-ink">{t(goal.label)}</Text>
                                         {selected ? (
-                                            <Animated.View entering={ANSWER_RISE}>
+                                            <Animated.View entering={reopening ? undefined : ANSWER_RISE}>
                                                 <Text className="text-footnote text-fr-muted pt-0.5 leading-snug">
                                                     {t(goal.answer)}
                                                 </Text>

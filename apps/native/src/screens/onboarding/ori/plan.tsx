@@ -28,6 +28,7 @@ import { useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { saveOnboardingPlanCommand } from "@/state/onboarding-commands";
+import { useReopened, useReopening } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
@@ -71,11 +72,12 @@ interface PlanSlotProps {
 function PlanSlot({ card, onPress, shown, wide }: PlanSlotProps) {
     const t = useTranslation();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     return (
         <View className="min-h-23" style={{ width: wide ? "100%" : "48.4%" }}>
             <View className="border-fr-on-brand absolute inset-0 rounded-[18px] border-2 border-dashed opacity-45" />
             {shown ? (
-                <Animated.View className="grow" entering={reduced ? undefined : CARD_IN}>
+                <Animated.View className="grow" entering={reduced || reopening ? undefined : CARD_IN}>
                     <Pressable
                         accessibilityLabel={
                             card.href === null
@@ -176,8 +178,10 @@ export function OriPlan() {
     const amount = monthIn(picks, useGlobalCurrency(db));
     const cards = usePlanCards(amount);
     const { clearFailed, failed, finish } = useFinishOnboarding();
-    const [filled, setFilled] = useState(reduced ? cards.length : 0);
-    const [ready, setReady] = useState(reduced);
+    // A plan the relaunch put back is the one the person already watched being built.
+    const built = useReopened() || reduced;
+    const [filled, setFilled] = useState(0);
+    const [ready, setReady] = useState(built);
     const [busy, setBusy] = useState(false);
     const [saveFailed, setSaveFailed] = useState(false);
     const saving = useRef(false);
@@ -185,12 +189,11 @@ export function OriPlan() {
 
     const settle = () => {
         timers.clear();
-        setFilled(cards.length);
         setReady(true);
         haptics("success");
     };
     useOnMount(() => {
-        if (reduced) {
+        if (built) {
             return;
         }
         for (const index of cards.keys()) {
@@ -296,7 +299,8 @@ export function OriPlan() {
                                         router.push(card.href);
                                     }
                                 }}
-                                shown={index < filled}
+                                // Once built, every card shows: an edit from here can add one.
+                                shown={ready || index < filled}
                                 wide={largeText}
                             />
                         ))}

@@ -4,6 +4,7 @@ import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useWideScreen } from "@/navigation/screen-frame";
+import { useReopening } from "@/state/onboarding-reopen";
 
 import { dockEntering, riseEntering } from "./first-run-motion";
 import type { FirstRunOri, FirstRunProps } from "./first-run-parts";
@@ -72,6 +73,7 @@ function Head({
     reduced: boolean;
     title: string;
 }) {
+    const reopening = useReopening();
     const titleOrder = ori === undefined ? 0 : 1;
 
     if (layout === "cover") {
@@ -79,14 +81,14 @@ function Head({
             <>
                 {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
                 {coverLine === undefined ? null : (
-                    <Animated.View entering={riseEntering(titleOrder, reduced)} className="pt-1">
+                    <Animated.View entering={riseEntering(titleOrder, reduced, reopening)} className="pt-1">
                         {coverLine}
                     </Animated.View>
                 )}
-                <Animated.View className="items-center gap-2" entering={riseEntering(titleOrder, reduced)}>
+                <Animated.View className="items-center gap-2" entering={riseEntering(titleOrder, reduced, reopening)}>
                     <Title className={COVER_TITLE_CLASS} leading={COVER_TITLE_LEADING} title={title} />
                     {body === undefined ? null : (
-                        <Animated.View entering={riseEntering(titleOrder + 1, reduced)}>
+                        <Animated.View entering={riseEntering(titleOrder + 1, reduced, reopening)}>
                             <View className="max-w-72">
                                 <Body body={body} />
                             </View>
@@ -102,12 +104,12 @@ function Head({
             <View className="gap-2">
                 <View className="flex-row items-center gap-4">
                     {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
-                    <Animated.View className="flex-1" entering={riseEntering(titleOrder, reduced)}>
+                    <Animated.View className="flex-1" entering={riseEntering(titleOrder, reduced, reopening)}>
                         <Title className={STEP_TITLE_LEFT_CLASS} leading={STEP_TITLE_LEADING} title={title} />
                     </Animated.View>
                 </View>
                 {body === undefined ? null : (
-                    <Animated.View entering={riseEntering(titleOrder + 1, reduced)}>
+                    <Animated.View entering={riseEntering(titleOrder + 1, reduced, reopening)}>
                         <Body body={body} centered={false} />
                     </Animated.View>
                 )}
@@ -119,7 +121,10 @@ function Head({
         return (
             <View className="items-center gap-3">
                 {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
-                <Animated.View className="w-full items-center gap-2" entering={riseEntering(titleOrder, reduced)}>
+                <Animated.View
+                    className="w-full items-center gap-2"
+                    entering={riseEntering(titleOrder, reduced, reopening)}
+                >
                     <Title className={STEP_TITLE_CLASS} leading={STEP_TITLE_LEADING} title={title} />
                     {body === undefined ? null : (
                         <View className="max-w-80">
@@ -132,7 +137,7 @@ function Head({
     }
 
     return (
-        <Animated.View className="items-center gap-2" entering={riseEntering(0, reduced)}>
+        <Animated.View className="items-center gap-2" entering={riseEntering(0, reduced, reopening)}>
             <Title className={STEP_TITLE_CLASS} leading={STEP_TITLE_LEADING} title={title} />
             {body === undefined ? null : (
                 <View className="max-w-80">
@@ -172,6 +177,7 @@ function FirstRunPhone({
     largeText,
 }: FirstRunProps & { largeText: boolean }) {
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const { height } = useWindowDimensions();
     const short = height < SHORT_SCREEN_HEIGHT;
     const compact = Platform.OS === "android" && short;
@@ -191,10 +197,10 @@ function FirstRunPhone({
                 title={title}
             />
         );
-    const enter = staggered ? undefined : riseEntering(2, reduced);
+    const enter = staggered ? undefined : riseEntering(2, reduced, reopening);
 
     const dock = (
-        <Animated.View entering={dockEntering(reduced, layout === "cover")}>
+        <Animated.View entering={dockEntering(reduced, layout === "cover", reopening)}>
             {action ? <InkButton action={action} /> : null}
             <Footer footerHidden={footerHidden} footnote={footnote} links={links} skip={skip} />
         </Animated.View>
@@ -205,7 +211,7 @@ function FirstRunPhone({
             <View className="flex-1 items-center justify-center">
                 {head}
                 {children ? (
-                    <Animated.View className="pt-4" entering={riseEntering(3, reduced)}>
+                    <Animated.View className="pt-4" entering={riseEntering(3, reduced, reopening)}>
                         {children}
                     </Animated.View>
                 ) : null}

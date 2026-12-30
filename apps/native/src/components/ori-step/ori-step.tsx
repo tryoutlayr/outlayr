@@ -10,6 +10,7 @@ import { useCSSVariable } from "uniwind";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useOnMount } from "@/lib/lifecycle";
+import { useReopened, useReopening } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -28,10 +29,11 @@ let barShown = 0;
 
 function ProgressBar({ tone, value }: { tone: FirstRunTone; value: number }) {
     const reduced = useReducedMotion();
-    const fill = useSharedValue(reduced ? value : barShown);
+    const reopened = useReopened();
+    const fill = useSharedValue(reduced || reopened ? value : barShown);
     useOnMount(() => {
         barShown = value;
-        if (!reduced) {
+        if (!reduced && !reopened) {
             fill.set(withTiming(value, { duration: BAR_MS, easing: EASE_OUT }));
         }
     });
@@ -99,6 +101,7 @@ export function OriStep({
     tone = "ground",
 }: OriStepProps) {
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const dark = useIsDark();
     const focused = useIsFocused();
     const largeText = useAccessibilityTextSize();
@@ -111,7 +114,7 @@ export function OriStep({
             <View className={cn("gap-2", compact ? "pt-2 pb-4" : "pt-4 pb-6")}>
                 <MarkedTitle compact={compact} key={title} title={title} tone={tone} />
                 {body === undefined ? null : (
-                    <Animated.View entering={riseEntering(1, reduced)}>
+                    <Animated.View entering={riseEntering(1, reduced, reopening)}>
                         <Text className={cn("text-body leading-snug", brand ? "text-fr-on-brand" : "text-fr-muted")}>
                             {body}
                         </Text>
@@ -120,7 +123,7 @@ export function OriStep({
             </View>
         );
     const step = (
-        <Animated.View className="flex-1" entering={staggered ? undefined : riseEntering(2, reduced)}>
+        <Animated.View className="flex-1" entering={staggered ? undefined : riseEntering(2, reduced, reopening)}>
             {children}
         </Animated.View>
     );
@@ -132,7 +135,7 @@ export function OriStep({
                     aria-hidden={actionHidden}
                     className={cn(actionHidden && "pointer-events-none opacity-0")}
                     // Only a button that was held back arrives; elsewhere it is there from the first frame.
-                    entering={actionHidden === false ? riseEntering(0, reduced) : undefined}
+                    entering={actionHidden === false ? riseEntering(0, reduced, reopening) : undefined}
                     key={actionHidden ? "held" : "shown"}
                 >
                     <InkButton action={action} tone={tone} />

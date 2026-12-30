@@ -25,6 +25,7 @@ import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
 import { trackOnboarding } from "@/lib/onboarding-events";
+import { useReopened, useReopening } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 
 import { LiveReceipt } from "./live-receipt";
@@ -40,6 +41,7 @@ export function OnboardingSpend() {
     const t = useTranslation();
     const { language } = useLanguage();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const currency = useGlobalCurrency(db);
     const { height } = useWindowDimensions();
     const {
@@ -64,9 +66,10 @@ export function OnboardingSpend() {
     const symbol = symbolPrefix(currencySymbol(currency));
     const roomForPerDay = height >= SHORT_SCREEN_HEIGHT;
 
-    const draw = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const draw = useSharedValue(reduced || reopened ? 1 : 0);
     useOnMount(() => {
-        if (!reduced) {
+        if (!reduced && !reopened) {
             draw.set(withTiming(1, { duration: RULE_MS, easing: EASE_OUT }));
         }
     });
@@ -128,7 +131,7 @@ export function OnboardingSpend() {
                             {amount > 0 ? (
                                 <Animated.View
                                     className="flex-row items-center justify-center gap-2"
-                                    entering={riseEntering(0, reduced)}
+                                    entering={riseEntering(0, reduced, reopening)}
                                     exiting={FadeOut.duration(FADE_MS)}
                                 >
                                     <UnlessAside>

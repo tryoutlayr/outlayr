@@ -9,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { currencySymbol, symbolPrefix } from "@/domain/money";
+import { useReopened, useReopening } from "@/state/onboarding-reopen";
 import { useColors } from "@/theme/use-colors";
 
 import { FlowAmount } from "../amount-text";
@@ -45,12 +46,13 @@ interface SentenceValueProps {
 // that re-measures the whole SwiftUI form.
 function SentenceRule({ bottom, color }: { bottom: number; color: string }) {
     const reduced = useReducedMotion();
-    const draw = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const draw = useSharedValue(reduced || reopened ? 1 : 0);
 
     useAnimatedReaction(
         () => reduced,
-        (isReduced) => {
-            if (isReduced) {
+        (isReduced, previous) => {
+            if (isReduced || (reopened && previous === null)) {
                 draw.set(1);
                 return;
             }
@@ -88,6 +90,7 @@ export function SentenceValue({
     const ruleBottom = ruleBottomProp ?? sentenceRuleBottom;
     const colors = useColors();
     const shakeStyle = useSentenceShake(shake);
+    const reopening = useReopening();
     const identity = swapKey ?? value;
 
     const tone = () => {
@@ -101,7 +104,11 @@ export function SentenceValue({
     };
 
     const fact = (
-        <Animated.View className="flex-row items-baseline gap-1.5" entering={valueEntering()} key={identity}>
+        <Animated.View
+            className="flex-row items-baseline gap-1.5"
+            entering={reopening ? undefined : valueEntering()}
+            key={identity}
+        >
             {children}
             {figure ? (
                 <FlowAmount
