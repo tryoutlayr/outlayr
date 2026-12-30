@@ -15,6 +15,9 @@ import { useAtomAction } from "@/state/use-atom-action";
 const isArm = Schema.is(OnboardingArm);
 const TESTING_BUILD = __DEV__ || channel === "preview";
 
+/** Dev and preview builds take `?arm=` so a device replay can reach any arm without the live flags. */
+export const forcedArm = (forced?: string): OnboardingArm | null => (TESTING_BUILD && isArm(forced) ? forced : null);
+
 /**
  * The first-run entry decides the arm once and stores it, so a relaunch mid-flow keeps the same screens.
  * Null while the first launch waits for its flags.
@@ -25,8 +28,7 @@ export function useChosenOnboardingArm(forced?: string): OnboardingArm | null {
     const [unsaved, setUnsaved] = useState(false);
     // The later screens read the stored arm, so an arm that can't be stored runs the current flow, which needs none.
     const save = useAtomAction(setOnboardingArmCommand, { onFailure: () => setUnsaved(true) }, SILENT);
-    // Dev and preview builds take `?arm=` so a device replay can reach any arm without the live flags.
-    const override = TESTING_BUILD && isArm(forced) ? forced : null;
+    const override = forcedArm(forced);
     // Once per link: an earlier entry still on the stack holds its own `?arm=`, and two that both insist never settle.
     useMirror([override], () => {
         if (override !== null) {

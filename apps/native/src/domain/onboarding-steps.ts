@@ -31,6 +31,8 @@ type ReceiptArm = Exclude<OnboardingArm, "ori">;
 export interface AfterSpendInput {
     arm: ReceiptArm;
     amount: number | null;
+    /** What the amount was typed in. It rides along because a reopened plan has no other way to tell. */
+    currency: string;
 }
 
 const AFTER_SPEND = {
@@ -38,7 +40,7 @@ const AFTER_SPEND = {
     short: "/onboarding/plan",
 } as const satisfies Record<ReceiptArm, Href>;
 
-export function nextAfterSpend({ amount, arm }: AfterSpendInput): Href {
-    const params = amount === null || amount <= 0 ? {} : { amount: String(amount) };
+export function nextAfterSpend({ amount, arm, currency }: AfterSpendInput): Href {
+    const params = amount === null || amount <= 0 ? {} : { amount: String(amount), currency };
     return { params, pathname: AFTER_SPEND[arm] };
 }

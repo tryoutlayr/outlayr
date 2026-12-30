@@ -75,7 +75,9 @@ export function useAnalyticsChoices() {
 export function OnboardingAnalytics() {
     const router = useRouter();
     const t = useTranslation();
-    const { amount } = useLocalSearchParams<{ amount?: string }>();
+    // Passed on whole: the plan needs the amount together with the currency it was typed in.
+    const typed = useLocalSearchParams<{ amount?: string; currency?: string }>();
+    const { amount } = typed;
     const answering = useRef(false);
     const { footnote, save, toggles } = useAnalyticsChoices();
     const answer = async () => {
@@ -86,7 +88,7 @@ export function OnboardingAnalytics() {
         const saved = await save();
         answering.current = false;
         if (saved) {
-            router.push({ params: amount === undefined ? {} : { amount }, pathname: "/onboarding/plan" });
+            router.push({ params: typed, pathname: "/onboarding/plan" });
         }
     };
 

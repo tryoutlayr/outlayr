@@ -113,11 +113,15 @@ export function OnboardingPlan() {
     const dark = useIsDark();
     const { fontScale, height } = useWindowDimensions();
     const { use24Hour } = useDisplaySettings().state;
-    const { amount: rawAmount, currency: retypedIn } = useLocalSearchParams<{ amount?: string; currency?: string }>();
+    const { amount: rawAmount, currency: paramCurrency } = useLocalSearchParams<{
+        amount?: string;
+        currency?: string;
+    }>();
     const currency = useGlobalCurrency(db);
-    const [typedIn] = useState(currency);
-    // A figure typed in one currency says nothing in another, so editing the currency asks for it again.
-    const amount = (retypedIn ?? typedIn) === currency ? numpadToNumber(rawAmount ?? "") : 0;
+    const [openedIn] = useState(currency);
+    // A figure typed in one currency says nothing in another, so editing the currency asks for it again. The param
+    // comes first: a plan reopened after a relaunch mounts in the edited currency.
+    const amount = (paramCurrency ?? openedIn) === currency ? numpadToNumber(rawAmount ?? "") : 0;
     const hasAmount = amount > 0;
     const daily = useDailySpend(db, amount);
     const zone = useLedgerZone(db);

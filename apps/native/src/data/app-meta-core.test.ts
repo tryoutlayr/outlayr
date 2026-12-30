@@ -186,6 +186,7 @@ const STORED_TODAY = {
     ],
     numberEntryType: ["1"],
     onboardingArm: ["short", "current", "ori"],
+    onboardingPath: ['[{"name":"onboarding/goal","params":{}},{"name":"onboarding/plan","params":{"amount":"1800"}}]'],
     onboardingPicks: ['{"month":{"amount":1800,"currency":"USD"},"priorities":["cat-1","cat-2"],"reminder":true}'],
     onboardingComplete: ["true"],
     onboardingGateMigrated: ["true"],

@@ -70,7 +70,7 @@ export function OnboardingSpend() {
             });
             return;
         }
-        router.push(nextAfterSpend({ amount: typed, arm: short ? "short" : "current" }));
+        router.push(nextAfterSpend({ amount: typed, arm: short ? "short" : "current", currency }));
     };
 
     return (
