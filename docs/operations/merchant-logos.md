@@ -30,6 +30,8 @@ cd packages/backend
 CONVEX_SELF_HOSTED_URL=... CONVEX_SELF_HOSTED_ADMIN_KEY=... FIRECRAWL_API_KEY=... vpx scripts/seed-merchants.ts --write --limit 20
 ```
 
+Look at every new logo afterwards. The first fill passed all automatic checks and still saved a government shop whose site served a gambling logo, and an airline under a clothing brand's site. Replace a bad logo as below. Correct a wrong site with `merchantKnowledge:record`, then add the shop to `CORRECTED` in the script.
+
 ## Replacing a logo
 
 A lookup never overwrites an object, so a logo placed by hand stays. Overwrite it, then purge `https://logos.tryoutlayr.com/merchants/<domain>` from the Cloudflare cache so people get it before the 30 days run out:

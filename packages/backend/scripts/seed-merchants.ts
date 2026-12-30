@@ -39,6 +39,17 @@ Tecniciencia Libros, Librería Nacho, Sambil, Tolón, Parque Cerro Verde, El Rec
 Clínica El Ávila, Mercantil Seguros, Seguros Caracas, La Previsora, Banesco Seguros, Mapfre, Oceánica de Seguros, Farmacia Meditotal, Vepagos, Toyota, Chery
 `;
 
+// The search finds another business's site for these, so their entries were corrected by hand.
+const CORRECTED = new Set([
+    "3 hermanos|mxn",
+    "aeropostal|usd",
+    "aeropostal|ves",
+    "cruz verde|cop",
+    "flexi|mxn",
+    "venezolana|usd",
+    "venezolana|ves",
+]);
+
 const Index = Schema.Struct({
     nsi: Schema.Record(
         Schema.String,
@@ -115,7 +126,7 @@ const wanted = new Map(
     COUNTRY_CODES.flatMap((country) =>
         COUNTRIES[country].currencies.flatMap((currency) =>
             brands[country]
-                .filter((name) => merchantKey(name).length > 1)
+                .filter((name) => merchantKey(name).length > 1 && !CORRECTED.has(knowledgeKey(name, currency)))
                 .map((name) => {
                     const key = knowledgeKey(name, currency);
                     return [key, { country, currency, key, name }] as const;
