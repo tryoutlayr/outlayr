@@ -311,9 +311,12 @@ const askForSite = Effect.fn("GroundedLookup.askForSite")(function* askForSite(
     return { answerSite, domain, merchantName, output, result };
 });
 
+const compactName = (name: string | null) => merchantKey(name ?? "").replaceAll(" ", "");
+
 function sameBusiness(asked: string | null, found: string | null): boolean {
-    const [a, b] = [asked, found].map((name) => merchantKey(name ?? "").replaceAll(" ", ""));
-    return Boolean(a && b) && (a.includes(b) || b.includes(a));
+    const a = compactName(asked);
+    const b = compactName(found);
+    return a !== "" && b !== "" && (a.includes(b) || b.includes(a));
 }
 
 export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(function* runGroundedLookupCall(
