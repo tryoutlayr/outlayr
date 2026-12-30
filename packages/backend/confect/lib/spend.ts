@@ -9,7 +9,7 @@ import { numberOverride } from "./config";
 
 /** $10 per 1,000 Claude web searches: https://platform.claude.com/docs/en/about-claude/pricing. */
 const DEFAULT_SEARCH_PRICE_MICROS = 10_000;
-/** About 1.5 credits per 5-result query at $0.99 per 1,000 credits on Firecrawl Standard: https://www.firecrawl.dev/pricing. */
+/** 2 credits per 10-result query at $0.99 per 1,000 credits on Firecrawl Standard: https://www.firecrawl.dev/pricing. */
 const FIRECRAWL_SEARCH_PRICE_MICROS = 2000;
 /** $0.10 per 1M input tokens on `claude-haiku-5-5`, for prompts up to 100k tokens. */
 const DEFAULT_INPUT_PRICE_MICROS_PER_TOKEN = 0.1;
@@ -17,7 +17,9 @@ const DEFAULT_INPUT_PRICE_MICROS_PER_TOKEN = 0.1;
 const DEFAULT_OUTPUT_PRICE_MICROS_PER_TOKEN = 0.5;
 export const DEFAULT_BUDGET_CEILING_MICROS = 200_000_000;
 const BUDGET_PERIOD_MS = 30 * DAY;
-export const WORST_CASE_SEARCH_CALLS = 2;
+export const SEARCHES_PER_LOOK = 2;
+/** A lookup that names a business without searching for it looks a second time. */
+const WORST_CASE_LOOKS = 2;
 /** Backs the pessimistic pre-charge. Search results bill as input: one-search lookups measured 14k to 17.5k tokens. */
 const ESTIMATED_INPUT_TOKENS = 18_000;
 const ESTIMATED_OUTPUT_TOKENS = 420;
@@ -58,9 +60,10 @@ export const budgetConfig = Effect.fn("Spend.budgetConfig")(function* budgetConf
 
 export const estimateMicros = Effect.fn("Spend.estimateMicros")(function* estimateMicros() {
     return (
-        WORST_CASE_SEARCH_CALLS * (yield* searchPriceMicros) +
-        ESTIMATED_INPUT_TOKENS * (yield* inputPriceMicrosPerToken) +
-        ESTIMATED_OUTPUT_TOKENS * (yield* outputPriceMicrosPerToken)
+        WORST_CASE_LOOKS *
+        (SEARCHES_PER_LOOK * (yield* searchPriceMicros) +
+            ESTIMATED_INPUT_TOKENS * (yield* inputPriceMicrosPerToken) +
+            ESTIMATED_OUTPUT_TOKENS * (yield* outputPriceMicrosPerToken))
     );
 });
 
