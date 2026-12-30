@@ -3,7 +3,7 @@ import { generateObject } from "@outlayr/ai/generate";
 import type { TextModel } from "@outlayr/ai/model";
 import { isPickableCurrency } from "@outlayr/money/currency";
 import { MERCHANT_CATALOG } from "@outlayr/money/merchant-catalog";
-import { descriptorKey, isMatchableKey, knowledgeKey, merchantKey } from "@outlayr/money/merchant-key";
+import { descriptorKey, isMatchableKey, knowledgeKey, knowledgeKeys, merchantKey } from "@outlayr/money/merchant-key";
 import { buildPatternIndex } from "@outlayr/money/pattern-index";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -402,6 +402,19 @@ export const tagsForHit = Effect.fn("Enrichment.tagsForHit")(function* tagsForHi
         })
     );
     return answer.tags;
+});
+
+/** A note's web answer is filed under the business alone, so the name the model read in the note finds that site. */
+export const withSharedSite = Effect.fn("Enrichment.withSharedSite")(function* withSharedSite<
+    A extends Pick<Suggestion, "domain" | "merchantName">,
+>(ctx: Pick<ActionCtx, "runQuery">, answer: A, currency: string | undefined): Effect.fn.Return<A> {
+    if (answer.domain !== null || answer.merchantName === null) {
+        return answer;
+    }
+    const keys = knowledgeKeys(answer.merchantName, currency);
+    const now = yield* Clock.currentTimeMillis;
+    const known = yield* Effect.promise(() => ctx.runQuery(internal.merchantKnowledge.lookup, { keys, now }));
+    return known?.source === "web" ? { ...answer, domain: known.domain } : answer;
 });
 
 export function needsGroundedLookup(result: Pick<Suggestion, "categoryName" | "domain">): boolean {

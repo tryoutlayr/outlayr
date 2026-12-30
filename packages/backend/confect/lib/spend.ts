@@ -9,7 +9,7 @@ import { numberOverride } from "./config";
 
 /** $10 per 1,000 Claude web searches: https://platform.claude.com/docs/en/about-claude/pricing. */
 const DEFAULT_SEARCH_PRICE_MICROS = 10_000;
-/** 2 credits per 10-result query at $0.99 per 1,000 credits on Firecrawl Standard: https://www.firecrawl.dev/pricing. */
+/** 2 credits per query of up to 10 results, at $0.99 per 1,000 credits on Firecrawl Standard: https://www.firecrawl.dev/pricing. */
 const FIRECRAWL_SEARCH_PRICE_MICROS = 2000;
 /** $0.10 per 1M input tokens on `claude-haiku-5-5`, for prompts up to 100k tokens. */
 const DEFAULT_INPUT_PRICE_MICROS_PER_TOKEN = 0.1;

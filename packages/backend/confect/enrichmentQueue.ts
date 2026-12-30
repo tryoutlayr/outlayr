@@ -15,7 +15,14 @@ import { internalAction, internalMutation } from "../convex/_generated/server";
 import type { ActionCtx, MutationCtx } from "../convex/_generated/server";
 import type { EnrichmentJobsDoc } from "./_generated/docs";
 import type { Id } from "./_generated/id";
-import { applyToTree, BACKGROUND_REQUEST_TIMEOUT_MS, rateLimiter, runSuggest, tagsForHit } from "./enrichment";
+import {
+    applyToTree,
+    BACKGROUND_REQUEST_TIMEOUT_MS,
+    rateLimiter,
+    runSuggest,
+    tagsForHit,
+    withSharedSite,
+} from "./enrichment";
 import { groundedAnswer, groundedCharge } from "./groundedLookup";
 import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
@@ -168,7 +175,8 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
             ? null
             : yield* suggest(second).pipe(Effect.catchTags({ ModelCallError: () => Effect.succeed(null) }));
     const final = retry ?? firstTry;
-    return yield* share(ctx, row, final.answer, final.modelId);
+    const shared = yield* share(ctx, row, final.answer, final.modelId);
+    return yield* withSharedSite(ctx, shared, row.currency);
 });
 
 const workJob: (ctx: ActionCtx, jobId: Id<"enrichmentJobs">) => Effect.Effect<null> = Effect.fn("EnrichmentQueue.work")(

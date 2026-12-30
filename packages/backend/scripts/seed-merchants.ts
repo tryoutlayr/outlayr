@@ -58,7 +58,7 @@ const decodeIndex = Schema.decodeUnknownSync(Index);
 const decodeCredits = Schema.decodeUnknownSync(
     Schema.Struct({ data: Schema.Struct({ remainingCredits: Schema.Number }) })
 );
-const decodeRows = Schema.decodeUnknownSync(Schema.Array(Schema.Unknown));
+const decodeRows = Schema.decodeUnknownSync(Schema.Array(Schema.NullOr(Schema.Struct({ source: Schema.String }))));
 
 const required = (name: string) => {
     const value = process.env[name];
@@ -128,32 +128,38 @@ if (!process.argv.includes("--write")) {
 }
 
 const firecrawlKey = required("FIRECRAWL_API_KEY");
+// Without both, the Convex CLI would quietly write to whichever deployment this checkout is linked to.
+required("CONVEX_SELF_HOSTED_ADMIN_KEY");
+console.log(`Writing to ${required("CONVEX_SELF_HOSTED_URL")}`);
 /** What people's own lookups need until the plan renews. */
 const reserve = option("reserve", 10_000);
 const limit = option("limit", wanted.size);
 
 // Linux caps one command-line argument at 128 KB.
 const KNOWN_BATCH = 200;
+const CREDIT_CHECK_EVERY = 25;
+/** Four searches at 2 credits each. */
+const MAX_CREDITS_PER_SHOP = 8;
 const known = async (shops: readonly { currency: string; name: string }[]): Promise<boolean[]> => {
     if (shops.length === 0) {
         return [];
     }
     const keyLists = shops.slice(0, KNOWN_BATCH).map(({ currency, name }) => knowledgeKeys(name, currency));
     const rows = decodeRows(await convex("merchantKnowledge:lookupMany", { keyLists, now: Date.now() }));
-    return [...rows.map((row) => row !== null), ...(await known(shops.slice(KNOWN_BATCH)))];
+    return [...rows.map((row) => row?.source === "web"), ...(await known(shops.slice(KNOWN_BATCH)))];
 };
 
 const all = [...wanted.values()];
 const live = await known(all);
 const missing = all.filter((_, index) => !live[index]).slice(0, limit);
-console.log(`${all.length - missing.length} already saved or over the limit, ${missing.length} to look up`);
+console.log(`${live.filter(Boolean).length} already saved, ${missing.length} to look up`);
 
 const started: Promise<unknown>[] = [];
 for (const [index, { country, currency, key, name }] of missing.entries()) {
-    if (index % 25 === 0) {
+    if (index % CREDIT_CHECK_EVERY === 0) {
         const left = await creditsLeft(firecrawlKey);
-        if (left < reserve) {
-            console.log(`Stopped at ${index}: ${left} credits left, under the reserve of ${reserve}`);
+        if (left - CREDIT_CHECK_EVERY * MAX_CREDITS_PER_SHOP < reserve) {
+            console.log(`Stopped at ${index}: ${left} credits left, too close to the reserve of ${reserve}`);
             break;
         }
         console.log(`${index}/${missing.length}, ${left} credits left`);

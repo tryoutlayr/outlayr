@@ -321,6 +321,38 @@ describe("shared answers", () => {
         expect(later).toMatchObject({ domain: "airbnb.com", merchantName: "Airbnb", source: "model" });
     });
 
+    it("gives a private note the site filed under its business", async () => {
+        const t = setup();
+        await t.mutation(internal.merchantKnowledge.record, {
+            categoryName: "Travel",
+            domain: "care4bag.gr",
+            emoji: null,
+            keys: ["care4bag|eur"],
+            merchantName: "Care4Bag",
+            modelId: "test",
+            parentCategoryName: null,
+            resolvedAt: Date.now(),
+            source: "web",
+            tags: [],
+        });
+        const fast = fastModel({
+            brand: "Care4Bag",
+            categoryName: "Travel",
+            domain: null,
+            domainConfidence: "low",
+            isNewCategory: false,
+            tags: [],
+        });
+
+        const answer = await t.action((ctx) =>
+            Effect.runPromise(resolveJob(ctx, queuedRow({ name: "Care4Bag con Pedro" }), { fast }))
+        );
+
+        expect(answer).toMatchObject({ domain: "care4bag.gr" });
+        const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+        expect(rows.map(({ key }) => key)).toStrictEqual(["care4bag|eur"]);
+    });
+
     it("categorizes a person's transfer without publishing the name", async () => {
         const t = setup();
         const payload = {

@@ -311,6 +311,11 @@ const askForSite = Effect.fn("GroundedLookup.askForSite")(function* askForSite(
     return { answerSite, domain, merchantName, output, result };
 });
 
+function sameBusiness(asked: string | null, found: string | null): boolean {
+    const [a, b] = [asked, found].map((name) => merchantKey(name ?? "").replaceAll(" ", ""));
+    return Boolean(a && b) && (a.includes(b) || b.includes(a));
+}
+
 export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(function* runGroundedLookupCall(
     model: TextModel,
     args: GroundedRunArgs,
@@ -322,14 +327,16 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     const { merchantName, output } = first;
     // The model often names a brand it knows without searching, which proves no site. Only that name goes out again,
     // never the rest of what the person wrote. A second look after a real search found nothing more in tests.
-    const second =
+    const retried =
         forAccount || merchantName === null || first.result.searches > 0
             ? null
             : yield* askForSite(model, { ...args, name: merchantName }, canonicalCategories, check, true).pipe(
                   Effect.catchTags({ GroundedLookupError: () => Effect.succeed(null) })
               );
-    const { answerSite, domain } = second ?? first;
-    const looks = second === null ? [first.result] : [first.result, second.result];
+    // The category is the first look's, so a site the second found for another business is no answer.
+    const { answerSite, domain } =
+        retried !== null && sameBusiness(merchantName, retried.merchantName) ? retried : first;
+    const looks = retried === null ? [first.result] : [first.result, retried.result];
     const searchCalls = looks.reduce((total, { searches }) => total + searches, 0);
     const categoryName = sanitizeCategoryName(output.categoryName);
     const emoji = sanitizeEmoji(output.emoji ?? null);
@@ -342,8 +349,11 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
         // The shared list only takes a merchant's site once its logo was seen.
         domain: forAccount ? answerSite : domain,
         emoji,
-        // Other people's lookups read this key, so a private note is filed under the business alone.
-        key: output.privateWords && merchantName !== null ? knowledgeKey(merchantName, args.currency) : args.key,
+        // Other people's lookups read this key, so only a name the model called free of private words is one.
+        key:
+            output.privateWords !== false && merchantName !== null
+                ? knowledgeKey(merchantName, args.currency)
+                : args.key,
         merchantName,
         parentCategoryName: null,
         tags,
