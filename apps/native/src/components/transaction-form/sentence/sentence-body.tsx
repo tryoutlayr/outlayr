@@ -65,6 +65,7 @@ interface SentenceBodyProps {
     rate?: TransactionRateClause;
     rest?: { addAccessibilityLabel: string; addLabel: string; onWake: () => void };
     size?: SentenceSize;
+    tightTop?: boolean;
     verbs: readonly SentenceVerb[];
     when: string;
     whenDefault?: boolean;
@@ -110,6 +111,7 @@ export function TransactionSentenceBody({
     rate,
     rest,
     size,
+    tightTop = false,
     verbs,
     when,
     whenDefault,
@@ -137,9 +139,11 @@ export function TransactionSentenceBody({
                   },
               ];
 
+    const phoneTop = tightTop ? "pt-2" : "pt-8";
+
     return (
         <View
-            className={column ? "pt-1" : "pt-8"}
+            className={column ? "pt-1" : phoneTop}
             onLayout={(event) => onLayout?.(event.nativeEvent.layout.height)}
             style={{ width: contentWidth }}
         >

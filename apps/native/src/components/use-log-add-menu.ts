@@ -126,12 +126,7 @@ export function useLogAddMenu(): LogAddMenu {
     };
 }
 
-export function useKeypadMenu(expand: () => void): ActionMenuItem[] {
+export function useEntryMenu(): ActionMenuItem[] {
     const { rows, more } = useLogAddMenu();
-    const t = useTranslation();
-    return [
-        { icon: "square.and.pencil", id: "transaction", label: t("log.add.fullForm"), onPress: expand },
-        ...rows.filter(({ id }) => id !== "transaction" && id !== "voice" && id !== "scan"),
-        ...more.rows,
-    ];
+    return [...rows.filter(({ id }) => id !== "transaction" && id !== "voice" && id !== "scan"), ...more.rows];
 }

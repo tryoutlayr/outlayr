@@ -13,7 +13,7 @@ import { posthog } from "@/lib/posthog";
 import { useCapturePool } from "./use-capture-pool";
 import { useVoiceAvailability } from "./use-ori-availability";
 
-const KEYPAD = "/transactions/keypad";
+const CREATE = "/transactions/create";
 
 type StartRow = "type" | "dictate" | "scan" | "auto_log" | "import";
 
@@ -33,7 +33,7 @@ export function useEntryActions(place: "log" | "insights") {
         type: {
             icon: PencilEdit01Icon,
             label: t("log.start.type"),
-            onPress: open("type", place === "log" ? { pathname: KEYPAD, params: { startRow: "log" } } : KEYPAD),
+            onPress: open("type", place === "log" ? { pathname: CREATE, params: { startRow: "log" } } : CREATE),
             testID: "entry-type",
         },
         dictate: canCapture
