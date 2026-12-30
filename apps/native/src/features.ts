@@ -7,7 +7,9 @@ export type Step =
     | { readonly fill: readonly [Selector, string] }
     | { readonly see: string }
     | { readonly scroll: "down" | "up" }
-    | { readonly back: true };
+    | { readonly back: true }
+    /** Closes the app and opens it cold, then waits for this text: the bundle loads again before anything shows. */
+    | { readonly relaunch: string };
 
 export interface Feature {
     readonly says: readonly string[];
@@ -118,6 +120,26 @@ export const features = {
             { press: 'label="5"' },
             { press: 'label="0"' },
             { see: "Continue" },
+        ],
+    },
+    "onboarding-reopen": {
+        link: "/onboarding?arm=current",
+        proves: "Closing the app on the spend step and opening it again shows the spend step, with no taps.",
+        says: ["reopen onboarding where I left it", "closing the app during onboarding", "onboarding after a relaunch"],
+        steps: [
+            // The link opens above whatever an earlier run left, and steps above a second welcome screen are
+            // never saved. It also clears the saved steps, so a cold start shows the welcome screen alone.
+            { relaunch: "Get started" },
+            { press: 'label="Get started"' },
+            { see: "What should Outlayr help with?" },
+            { press: 'label="See where my money goes"' },
+            { press: 'label="Continue"' },
+            { see: "Where do you keep your money?" },
+            { press: 'label="Continue"' },
+            { see: "What did you last pay for?" },
+            { press: 'label="Later"' },
+            { see: "Roughly what goes out in a month?" },
+            { relaunch: "Roughly what goes out in a month?" },
         ],
     },
     "onboarding-pro": {
