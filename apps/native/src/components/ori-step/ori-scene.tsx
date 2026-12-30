@@ -18,6 +18,7 @@ import peek from "@/assets/images/ori/peek.webp";
 import subscriptions from "@/assets/images/ori/subscriptions.webp";
 import welcome from "@/assets/images/ori/welcome.webp";
 import { useOnMount } from "@/lib/lifecycle";
+import { useReopened } from "@/state/onboarding-reopen";
 import { SPRING } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -49,7 +50,8 @@ export function OriScene({
     width: number;
 }) {
     const reduced = useReducedMotion();
-    const enter = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const enter = useSharedValue(reduced || reopened ? 1 : 0);
     useOnMount(() => {
         enter.set(withDelay(delay, withSpring(1, SPRING.settle)));
     });
@@ -70,7 +72,8 @@ const HOLD = { aspect: 840 / 791, edgeX: 0.848, edgeY: 0.732 } as const;
 
 function usePopUp(from: number) {
     const reduced = useReducedMotion();
-    const enter = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const enter = useSharedValue(reduced || reopened ? 1 : 0);
     useOnMount(() => {
         enter.set(withSpring(1, SPRING.settle));
     });

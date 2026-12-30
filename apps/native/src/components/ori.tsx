@@ -19,6 +19,7 @@ import proud from "@/assets/images/ori/proud.webp";
 import thinking from "@/assets/images/ori/thinking.webp";
 import waveCover from "@/assets/images/ori/wave-cover.webp";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT, SPRING } from "@/theme/motion";
 
 import { FADE_MS, HOP } from "./first-run-motion";
@@ -76,7 +77,8 @@ function PoseImage({ pose, size }: { pose: OriPose; size: number }) {
 
 export function Ori({ drop = false, hop = 0, onPress, pose, size, wave = false }: OriProps) {
     const reduced = useReducedMotion();
-    const enter = useSharedValue(reduced ? 1 : 0);
+    const reopened = useReopened();
+    const enter = useSharedValue(reduced || reopened ? 1 : 0);
     const hopY = useSharedValue(0);
     const rotate = useSharedValue(0);
     const fade = useSharedValue(1);
@@ -91,7 +93,7 @@ export function Ori({ drop = false, hop = 0, onPress, pose, size, wave = false }
                 ? withTiming(1, { duration: FADE_MS })
                 : withDelay(drop ? DROP_DELAY_MS : 0, withSpring(1, SPRING.settle))
         );
-        if (wave && !reduced) {
+        if (wave && !reduced && !reopened) {
             rotate.set(
                 withDelay(
                     WAVE_DELAY_MS,

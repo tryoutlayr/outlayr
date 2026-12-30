@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useWideScreen } from "@/navigation/screen-frame";
+import { useReopened } from "@/state/onboarding-reopen";
 
 import { dockEntering, riseEntering } from "./first-run-motion";
 import type { FirstRunOri, FirstRunProps } from "./first-run-parts";
@@ -146,11 +147,13 @@ function Head({
 export function FirstRun(props: FirstRunProps) {
     const largeText = useAccessibilityTextSize();
     const wide = useWideScreen();
-    // Large text keeps the phone layout: its rows and type need the full width.
-    if (wide && !largeText) {
-        return <FirstRunWide {...props} />;
-    }
-    return <FirstRunPhone {...props} largeText={largeText} />;
+    const reopened = useReopened();
+    return (
+        <LayoutAnimationConfig skipEntering={reopened}>
+            {/* Large text keeps the phone layout: its rows and type need the full width. */}
+            {wide && !largeText ? <FirstRunWide {...props} /> : <FirstRunPhone {...props} largeText={largeText} />}
+        </LayoutAnimationConfig>
+    );
 }
 
 function FirstRunPhone({

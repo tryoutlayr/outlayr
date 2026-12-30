@@ -17,6 +17,7 @@ import { useCSSVariable } from "uniwind";
 
 import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -71,14 +72,15 @@ const SMILE_LENGTH = smileLength();
 /** The step's arc sits in the OS header, beside its own back button. */
 export function SmileProgress({ value }: { value: number }) {
     const reduced = useReducedMotion();
+    const reopened = useReopened();
     const target = Math.min(Math.max(value, 0), 1);
     // SAFETY: both are declared in global.css for both schemes, so they always resolve.
     const [rule, vermilion] = useCSSVariable(["--color-fr-rule", "--color-fr-vermilion"]) as [string, string];
-    const draw = useSharedValue(reduced ? target : Math.min(smileShown, target));
+    const draw = useSharedValue(reduced || reopened ? target : Math.min(smileShown, target));
 
     useOnMount(() => {
         smileShown = target;
-        if (!reduced) {
+        if (!reduced && !reopened) {
             draw.set(withTiming(target, { duration: SMILE_MS, easing: SMILE_EASE }));
         }
     });

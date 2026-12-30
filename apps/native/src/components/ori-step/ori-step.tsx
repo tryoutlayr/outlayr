@@ -4,12 +4,19 @@ import { Stack, useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, {
+    LayoutAnimationConfig,
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withTiming,
+} from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useOnMount } from "@/lib/lifecycle";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -28,10 +35,11 @@ let barShown = 0;
 
 function ProgressBar({ tone, value }: { tone: FirstRunTone; value: number }) {
     const reduced = useReducedMotion();
-    const fill = useSharedValue(reduced ? value : barShown);
+    const reopened = useReopened();
+    const fill = useSharedValue(reduced || reopened ? value : barShown);
     useOnMount(() => {
         barShown = value;
-        if (!reduced) {
+        if (!reduced && !reopened) {
             fill.set(withTiming(value, { duration: BAR_MS, easing: EASE_OUT }));
         }
     });
@@ -99,6 +107,7 @@ export function OriStep({
     tone = "ground",
 }: OriStepProps) {
     const reduced = useReducedMotion();
+    const reopened = useReopened();
     const dark = useIsDark();
     const focused = useIsFocused();
     const largeText = useAccessibilityTextSize();
@@ -151,23 +160,25 @@ export function OriStep({
                 style={{ maxWidth: COLUMN_MAX_WIDTH }}
             >
                 {progress === undefined ? null : <StepHeader progress={progress} tone={tone} />}
-                {largeText ? (
-                    <ScrollView
-                        alwaysBounceVertical={false}
-                        className="-mx-6 flex-1"
-                        contentContainerClassName="grow px-6"
-                    >
-                        {head}
-                        {step}
-                        {dock}
-                    </ScrollView>
-                ) : (
-                    <>
-                        {head}
-                        {step}
-                        {dock}
-                    </>
-                )}
+                <LayoutAnimationConfig skipEntering={reopened}>
+                    {largeText ? (
+                        <ScrollView
+                            alwaysBounceVertical={false}
+                            className="-mx-6 flex-1"
+                            contentContainerClassName="grow px-6"
+                        >
+                            {head}
+                            {step}
+                            {dock}
+                        </ScrollView>
+                    ) : (
+                        <>
+                            {head}
+                            {step}
+                            {dock}
+                        </>
+                    )}
+                </LayoutAnimationConfig>
             </View>
         </View>
     );

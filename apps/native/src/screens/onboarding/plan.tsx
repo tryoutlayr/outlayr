@@ -40,6 +40,7 @@ import { useMirror, useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { askForReminderCommand, saveOnboardingPlanCommand } from "@/state/onboarding-commands";
+import { useReopened } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useAtomCommand } from "@/state/use-atom-command";
 import { EASE_OUT, SPRING } from "@/theme/motion";
@@ -137,19 +138,22 @@ export function OnboardingPlan() {
     const [busy, setBusy] = useState(false);
     const [saveFailed, setSaveFailed] = useState(false);
     const [hop, setHop] = useState(0);
-    const [revealed, setRevealed] = useState(reduced);
+    // A plan the relaunch put back is the receipt the person already watched print: no print, hop or haptic.
+    const reopened = useReopened();
+    const printed = reduced || reopened;
+    const [revealed, setRevealed] = useState(printed);
     const saving = useRef(false);
-    const settled = useRef(false);
+    const settled = useRef(reopened);
     const scroll = useRef<ScrollViewInstance>(null);
     const timers = useTimers();
     const askReminder = useAtomCommand(askForReminderCommand);
 
-    const print = useSharedValue(reduced ? 1 : 0);
-    const slotScale = useSharedValue(reduced ? 1 : 0.6);
+    const print = useSharedValue(printed ? 1 : 0);
+    const slotScale = useSharedValue(printed ? 1 : 0.6);
     const tear = useSharedValue(0);
 
     useOnMount(() => {
-        if (reduced) {
+        if (printed) {
             return;
         }
         slotScale.set(withTiming(1, { duration: SLOT_MS, easing: EASE_OUT }));
@@ -180,7 +184,7 @@ export function OnboardingPlan() {
         if (!shown) {
             return undefined;
         }
-        return timers.frame(() => scroll.current?.scrollToEnd({ animated: !reduced }));
+        return timers.frame(() => scroll.current?.scrollToEnd({ animated: !printed }));
     });
     useOnChange([failed], ([message]) => {
         if (message) {
