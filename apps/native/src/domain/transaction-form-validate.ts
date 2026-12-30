@@ -13,14 +13,12 @@ export const TRANSACTION_FORM_ERROR = {
 
 export interface TransactionFormCategoryValues {
     readonly category: unknown;
-    readonly categoryDeferred?: boolean;
-    /** The keypad can save uncategorized when this direction has no choices yet. */
-    readonly keypadCategoryCount?: number;
     readonly pendingCategory: unknown;
 }
 
 export interface TransactionFormValidationValues extends TransactionFormCategoryValues {
     readonly amount: string;
+    readonly categoryDeferred?: boolean;
     readonly currency: string;
     readonly exchangeRate: number | null;
     readonly exchangeRateType: EntryRateType | null;
@@ -33,12 +31,7 @@ export interface TransactionFormFieldErrors {
 }
 
 export function isMissingCategory(value: TransactionFormCategoryValues): boolean {
-    return (
-        value.category == null &&
-        value.pendingCategory == null &&
-        value.categoryDeferred !== true &&
-        value.keypadCategoryCount !== 0
-    );
+    return value.category == null && value.pendingCategory == null;
 }
 
 export function transactionFormErrors(
@@ -48,7 +41,7 @@ export function transactionFormErrors(
     if (numpadToNumber(value.amount) <= 0) {
         fields.amount = TRANSACTION_FORM_ERROR.amountRequired;
     }
-    if (isMissingCategory(value)) {
+    if (isMissingCategory(value) && value.categoryDeferred !== true) {
         fields.category = TRANSACTION_FORM_ERROR.categoryRequired;
     }
     if (!isUsdValued(value.currency)) {

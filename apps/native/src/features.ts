@@ -235,7 +235,7 @@ export const features = {
     },
     "add-expense": {
         link: "/",
-        proves: "Tap + on the Log, type an amount on the keypad, choose Groceries and save the expense.",
+        proves: "Tap + on the Log, type an amount, pick Groceries and add the expense.",
         says: ["log an expense", "add a transaction", "record what I spent"],
         steps: [
             { press: 'label="Add a transaction"' },
@@ -243,10 +243,10 @@ export const features = {
             { press: 'label="2" role="button"' },
             { press: 'label="5" role="button"' },
             { press: 'label="0" role="button"' },
-            { press: 'label="Category" role="button"' },
+            { press: 'label="Category" role="button" || label="Category, a category" role="button"' },
             { see: "Groceries" },
             { press: 'label="Groceries" role="button"' },
-            { press: 'label="Save expense" role="button" || label="Save first expense" role="button"' },
+            { press: 'label="Add Transaction"' },
             { see: "Groceries" },
         ],
     },
@@ -481,8 +481,8 @@ export const features = {
     },
     "ori-from-add": {
         link: "/",
-        proves: "Ask Ori on the keypad opens Ori without listening and still offers to log it by hand.",
-        says: ["Ask Ori from the keypad", "add an expense by hand from Ori"],
+        proves: "Ask Ori on a new entry opens Ori without listening and still offers to log it by hand.",
+        says: ["Ask Ori from a new entry", "add an expense by hand from Ori"],
         steps: [
             { press: 'label="Add a transaction"' },
             { press: 'label="Ask Ori" role="button"' },
@@ -589,7 +589,7 @@ export const features = {
         link: "/",
         proves: "An empty Log opens the regular entry form from Type an amount.",
         says: ["the empty log", "first entry from the log", "type an amount"],
-        steps: [{ see: "Add your first expense" }, { press: 'id="entry-type"' }, { see: "Full form" }],
+        steps: [{ see: "Add your first expense" }, { press: 'id="entry-type"' }, { see: "Next" }],
     },
     "log-empty-dictate": {
         link: "/",
@@ -613,7 +613,7 @@ export const features = {
         link: "/insights",
         proves: "A ledger without entries can add an expense directly from Insights.",
         says: ["empty insights", "no expenses logged"],
-        steps: [{ see: "No expenses logged" }, { press: 'id="entry-type"' }, { see: "Full form" }],
+        steps: [{ see: "No expenses logged" }, { press: 'id="entry-type"' }, { see: "Next" }],
     },
     "insights-income-only": {
         link: "/insights",

@@ -42,13 +42,6 @@ const log = {
             pt: "De dólares para bolívares ou vice-versa",
             "pt-PT": "De dólares para bolívares ou vice-versa",
         }),
-        "log.add.fullForm": t({
-            en: "Full form",
-            de: "Ganzes Formular",
-            es: "Formulario completo",
-            fr: "Formulaire complet",
-            pt: "Formulário completo",
-        }),
         "log.add.holdHint": t({
             en: "Hold to dictate an entry",
             de: "Zum Diktieren gedrückt halten",
@@ -111,22 +104,6 @@ const log = {
             fr: "Ticket",
             pt: "Recibo",
             "pt-PT": "Talão",
-        }),
-        "log.add.saveFirst": t({
-            en: "Save first expense",
-            de: "Erste Ausgabe speichern",
-            es: "Guardar primer gasto",
-            fr: "Enregistrer la première dépense",
-            pt: "Salvar primeira despesa",
-            "pt-PT": "Guardar primeira despesa",
-        }),
-        "log.add.saveIncome": t({
-            en: "Save income",
-            de: "Einnahme speichern",
-            es: "Guardar ingreso",
-            fr: "Enregistrer le revenu",
-            pt: "Salvar receita",
-            "pt-PT": "Guardar receita",
         }),
         "log.add.scan": t({
             en: "Scan a receipt",

@@ -49,7 +49,7 @@ import { numpadToNumber } from "@/domain/numpad";
 import type { PeopleSplitDraft } from "@/domain/people-split";
 import type { LogAgainDraft } from "@/domain/transaction-actions";
 import { ctaKey, transactionWhenLabel, whenIsToday } from "@/domain/transaction-form-labels";
-import { isMissingCategory, transactionFormErrors } from "@/domain/transaction-form-validate";
+import { transactionFormErrors } from "@/domain/transaction-form-validate";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useCanExchange } from "@/hooks/use-can-exchange";
@@ -81,9 +81,9 @@ import { ThinkingOrb } from "../thinking-orb/thinking-orb";
 import { TransactionFormAmountPad } from "./amount-pad";
 import { AttachmentStrip } from "./attachment-strip";
 import { TransactionFormCta } from "./cta";
+import { EntryActions } from "./entry-actions";
 import { formEntry } from "./entry-draft";
 import { saveEntry } from "./entry-flows";
-import { EntryKeypad } from "./entry-keypad";
 import { entryRateOf } from "./entry-rate";
 import { entryUpdates } from "./entry-updates";
 import { FormScroll, FormScrollItem, FormScrollStageTarget } from "./form-scroll";
@@ -182,8 +182,8 @@ type TransactionFormProps = TransactionFormShared &
         | {
               copyOf?: LogAgainDraft;
               fromEmptyLog?: boolean;
-              keypad?: { expand: () => void; expanded: boolean };
               mode: "create";
+              offersCapture?: boolean;
               seed?: TransactionSeed;
           }
         | { initial: Transaction; live: Transaction | null; mode: "edit"; versionRef: RefObject<number | null> }
@@ -225,8 +225,6 @@ export function TransactionForm(props: TransactionFormProps) {
     } = props;
     const { copyOf, initial: opened, seed } = entrySources(props);
     const change = useSeededChange(seed?.ori);
-    const keypad = props.mode === "create" ? props.keypad : undefined;
-    const compact = keypad !== undefined && !keypad.expanded;
     const [initial, setInitial] = useState(opened);
     const loanLink = useLoanLink(db, mode === "edit" ? (initial ?? opened ?? null) : null, onHandOff);
     const resting = rest !== undefined;
@@ -249,6 +247,11 @@ export function TransactionForm(props: TransactionFormProps) {
     // Swift's `.padding(.horizontal, 20)` content box, narrowed to the pad layout's left column.
     const contentWidth = padColumns ? padLeftWidth(screenWidth) : screenWidth - 40;
     const phoneSize = windowHeight < SHORT_WINDOW && !largeText ? "compact" : "default";
+    const snugCapture = phoneSize === "compact" && !wide;
+    const captureRow =
+        props.mode === "create" && props.offersCapture === true ? (
+            <EntryActions compact={snugCapture} width={contentWidth} />
+        ) : null;
     // The smaller pad leaves the currency to the sentence, which then always has to name it.
     const compactPad = Platform.OS === "android" && phoneSize === "compact" && !wide;
     const currencyListHeight = Math.round(screenHeight * CURRENCY_LIST_FRACTION);
@@ -274,15 +277,10 @@ export function TransactionForm(props: TransactionFormProps) {
         () => restore?.values ?? initialFormValues({ zone, copyOf, db, globalCurrency, initial, nameSeed, seed })
     );
 
-    const categoryOptions = (merchant: string) => ({
-        categoryDeferred: lookup.queueable(merchant),
-        keypadCategoryCount: keypad === undefined ? undefined : categoriesForNamespace.length,
-    });
-
     const formErrorsOf = (value: TransactionFormValues) =>
         transactionFormErrors({
             ...value,
-            ...categoryOptions(value.merchant),
+            categoryDeferred: lookup.queueable(value.merchant),
             currency: value.txCurrency ?? globalCurrency,
             exchangeRate: entryRateOf(value.rateEntry, value.txCurrency ?? globalCurrency),
         });
@@ -435,7 +433,6 @@ export function TransactionForm(props: TransactionFormProps) {
             } else if (fields.category !== undefined) {
                 enterStep("category");
             } else if (fields.exchangeRate !== undefined) {
-                keypad?.expand();
                 enterStep("rateCustom");
             }
         },
@@ -520,7 +517,7 @@ export function TransactionForm(props: TransactionFormProps) {
         !stageInline && (stageStep === "date" || stageStep === "endDate") && dateOutgrowsStage(windowHeight, insets);
     const stagePart = stageFills ? "fill" : null;
     // The wide form's stage already lists every category.
-    const browsing = browse && isCategoryStep(stageStep) && !(wide && !compact);
+    const browsing = browse && isCategoryStep(stageStep) && !wide;
     const browseFills = browsing && !stageInline;
     const stageRoom = stageFills ? "flex-1" : undefined;
     const rise = useStageRise(browseFills, BROWSE_TOP);
@@ -622,7 +619,7 @@ export function TransactionForm(props: TransactionFormProps) {
         fee,
         feeCategoryId,
         form,
-        frequentCategoryIds: wide && !compact ? undefined : frequentCategoryIds,
+        frequentCategoryIds: wide ? undefined : frequentCategoryIds,
         income,
         initial,
         mode,
@@ -692,7 +689,7 @@ export function TransactionForm(props: TransactionFormProps) {
         tags: tags.picks,
         turn: stageTurn,
     });
-    const installmentPrice = useSelector(form.store, (s) => (compact ? 0 : numpadToNumber(s.values.amount)));
+    const installmentPrice = useSelector(form.store, (s) => numpadToNumber(s.values.amount));
     const [accountDeclined, setAccountDeclined] = useState(
         () => restore?.accountDeclined ?? (initial != null && initial.accountId == null)
     );
@@ -721,7 +718,7 @@ export function TransactionForm(props: TransactionFormProps) {
             body: body || undefined,
             onActionPress: () => router.push("/transactions/create"),
             stamp: t(value.isSubscription ? "transaction.toast.subscriptionAdded" : "transaction.toast.added"),
-            title: merchant || categoryName || t("budgets.plan.uncategorized"),
+            title: merchant || categoryName,
             tone: {
                 identity: resolveTransactionIdentity({
                     categoryColor: chosen?.color ?? null,
@@ -840,7 +837,7 @@ export function TransactionForm(props: TransactionFormProps) {
     // Off while saving: the live read would otherwise match the row this form just wrote.
     const duplicateHint = useDuplicateHint({
         db,
-        enabled: !compact && mode === "create" && copyOf === undefined && !submitting,
+        enabled: mode === "create" && copyOf === undefined && !submitting,
         form,
         ledgerCurrency: globalCurrency,
         mine: (total) => peopleSplit.mine(total),
@@ -919,12 +916,12 @@ export function TransactionForm(props: TransactionFormProps) {
             accountDeclined ||
             (allAccounts.length === 0 && !seed?.accountUnresolved && !installmentsNarrowed),
         amount: amountNumber > 0,
-        category: !isMissingCategory({ category: chosen, pendingCategory: null, ...categoryOptions(merchant) }),
+        category: chosen !== null || lookup.queueable(merchant),
         merchant: merchant.trim() !== "",
     });
 
     const advance = (step: StageStep, amountNumber: number, merchant: string) => {
-        const next = compact ? "amount" : advanceFrom(answersFor(amountNumber, merchant), step);
+        const next = advanceFrom(answersFor(amountNumber, merchant), step);
         goStage(next, next !== "amount");
     };
 
@@ -1024,14 +1021,13 @@ export function TransactionForm(props: TransactionFormProps) {
     };
 
     const accountStep = (amountNumber: number, merchant: string): StageStepContent => {
-        const apps =
-            income || compact ? null : (
-                <StepAccountInstallments
-                    accounts={allAccounts}
-                    onPick={(picked) => pickAccount(picked, amountNumber, merchant)}
-                    searchable={installmentsNarrowed}
-                />
-            );
+        const apps = income ? null : (
+            <StepAccountInstallments
+                accounts={allAccounts}
+                onPick={(picked) => pickAccount(picked, amountNumber, merchant)}
+                searchable={installmentsNarrowed}
+            />
+        );
         return {
             body:
                 installmentsNarrowed && liabilities.length === 0 ? (
@@ -1085,7 +1081,7 @@ export function TransactionForm(props: TransactionFormProps) {
                                 advance("category", amountNumber, merchant);
                             }}
                             selectedId={category?.id ?? null}
-                            wide={wide && !compact}
+                            wide={wide}
                         />
                     ),
                     title: t("transaction.field.category"),
@@ -1234,50 +1230,7 @@ export function TransactionForm(props: TransactionFormProps) {
         lookup.unfoundMerchant(s.values.merchant) ? s.values.merchant.trim() : null
     );
     const offeredMerchant = offeredWebsiteMerchant(showCoach, identity, unfoundMerchant);
-    if (compact) {
-        return (
-            <SubscribeFields
-                selector={(s) => ({ amount: s.values.amount, merchant: s.values.merchant })}
-                store={form.store}
-            >
-                {({ amount, merchant }) => (
-                    <EntryKeypad
-                        account={displayAccount?.name}
-                        accountTile={displayAccountTile}
-                        amount={amount}
-                        busy={submitting}
-                        category={categorySlot.label}
-                        categoryTile={categorySlot.tile}
-                        code={currency}
-                        failure={saveFailure}
-                        flags={flags}
-                        income={income}
-                        minorUnits={minorUnits}
-                        onAmountChange={handleAmountChange}
-                        onBrowse={() => {
-                            setBrowse(true);
-                            keypad.expand();
-                        }}
-                        onExpand={() => {
-                            leaveTo("amount");
-                            keypad.expand();
-                        }}
-                        onKindChange={() => handleTypeChange(income ? "expense" : "income")}
-                        onPick={(step) => (step === stageStep ? leaveTo("amount") : enterStep(step))}
-                        onSave={() => pressSubmit(form)}
-                        picker={
-                            stageStep === "account" || stageStep === "category"
-                                ? stageStepContent(stageStep, numpadToNumber(amount), merchant).body
-                                : null
-                        }
-                        step={stageStep}
-                    />
-                )}
-            </SubscribeFields>
-        );
-    }
-    const sheetTitle = mode === "edit" ? t("common.edit") : t("transaction.new.title");
-    const sheet = mode === "edit" || keypad !== undefined;
+    const sheet = mode === "edit";
     const websiteOffer =
         offeredMerchant === null ? undefined : (
             <Pressable
@@ -1375,6 +1328,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 categoryTile={categorySlot.tile}
                 column={padColumns}
                 contentWidth={contentWidth}
+                tightTop={captureRow !== null && snugCapture}
                 activeSlot={resting ? null : STEP_SLOTS[stageStep]}
                 onLayout={rest?.onHeight}
                 feeLine={move.selection === null ? cardFee.line(amountNumber) : undefined}
@@ -1437,7 +1391,7 @@ export function TransactionForm(props: TransactionFormProps) {
                             lookupLabel={t("transaction.cta.lookup")}
                             onDelete={onDelete}
                             onLookup={mode === "edit" ? lookUpMerchant : undefined}
-                            sheet={sheet ? { title: resting ? undefined : sheetTitle } : undefined}
+                            sheet={sheet ? { title: resting ? undefined : t("common.edit") } : undefined}
                             save={{
                                 blockedTint: colors.subtle,
                                 busy,
@@ -1479,6 +1433,7 @@ export function TransactionForm(props: TransactionFormProps) {
                             );
                             const sentence = (
                                 <View className="gap-4">
+                                    {captureRow}
                                     <InlineFailure message={saveFailure} />
                                     {sentenceBody(amount, merchantSeed, padColumns ? "default" : "wide")}
                                     {attachments.length > 0 && !resting ? (
@@ -1609,6 +1564,7 @@ export function TransactionForm(props: TransactionFormProps) {
                             followsStage={stageInline}
                             sheet={sheet}
                         >
+                            {captureRow === null ? null : <FormScrollItem>{captureRow}</FormScrollItem>}
                             <SubscribeFields
                                 selector={(s) => ({ amount: s.values.amount, merchantSeed: s.values.merchantSeed })}
                                 store={form.store}

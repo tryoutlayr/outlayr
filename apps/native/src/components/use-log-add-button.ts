@@ -12,7 +12,7 @@ export function useLogAddButton() {
     const router = useRouter();
     const haptics = useHaptics();
     const canDictate = useVoiceAvailability();
-    const keypad = () => router.push("/transactions/keypad");
+    const open = () => router.push("/transactions/create");
     const dictate = () => {
         haptics("selection");
         router.push(DICTATE);
@@ -26,7 +26,7 @@ export function useLogAddButton() {
                 dictate();
             }
         },
-        onLongPress: canDictate ? dictate : keypad,
-        onPress: keypad,
+        onLongPress: canDictate ? dictate : open,
+        onPress: open,
     };
 }

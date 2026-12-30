@@ -47,9 +47,9 @@ const step = (key: TranslatableKey, labels?: GuideStep["labels"]): GuideStep => 
 
 const tap = (item: TranslatableKey) => step("guide.step.tap", { item });
 
-const keypad = step("guide.step.keypad", { tab: "nav.tab.log" });
+const tapAdd = step("guide.step.keypad", { tab: "nav.tab.log" });
 
-const more = (item: TranslatableKey) => [keypad, tap("log.add.keypadMore"), tap(item)];
+const more = (item: TranslatableKey) => [tapAdd, tap("log.add.keypadMore"), tap(item)];
 
 const inSettings = (item: TranslatableKey) => step("guide.step.settings", { item, tab: "nav.tab.runway" });
 
@@ -190,7 +190,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
               },
     expense: () => ({
         open: LOG,
-        steps: [keypad, step("guide.step.expense"), tap("log.firstExpense.save")],
+        steps: [tapAdd, step("guide.step.expense"), tap("transaction.cta.add")],
         tell: tells("voice.hint.fallback", "guide.start.expense"),
     }),
     export: () => ({
@@ -219,12 +219,12 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     income: () => ({
         open: LOG,
         steps: [
-            keypad,
+            tapAdd,
             step("guide.step.income", {
-                received: "common.income",
-                spent: "common.expense",
+                received: "transaction.sentence.kind.income",
+                spent: "transaction.sentence.kind.expense",
             }),
-            tap("log.add.saveIncome"),
+            tap("transaction.cta.add"),
         ],
         tell: tells("voice.examples.income", "guide.start.income"),
     }),
@@ -268,7 +268,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     receipt: () => ({
         open: LOG,
         steps: [
-            keypad,
+            tapAdd,
             tap("log.add.receipt"),
             step("guide.step.receiptPhoto"),
             step("guide.step.receiptCheck", { item: "receipt.action.save" }),
@@ -278,7 +278,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     recurring: () => ({
         open: LOG,
         steps: [
-            ...more("log.add.fullForm"),
+            tapAdd,
             step("guide.step.recurring", { item: "transaction.sentence.add.repeat" }),
             tap("transaction.cta.addSubscription"),
         ],

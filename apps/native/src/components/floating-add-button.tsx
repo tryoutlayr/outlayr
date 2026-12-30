@@ -136,7 +136,7 @@ export function FloatingAddButton() {
     const docked = useGlassTabBar();
     const insets = useSafeAreaInsets();
     const add = useLogAddButton();
-    useAddMenu(docked ? "keypad" : null);
+    useAddMenu(docked ? "entry" : null);
     if (docked) {
         return null;
     }
@@ -173,10 +173,10 @@ export function DockedAddButton() {
         transform: [{ translateY: barCollapse.get() * DOCKED_LIFT + parked.get() }],
     }));
 
-    const own = menu === "keypad" || menu === "log" ? null : menu;
+    const own = menu === "entry" || menu === "log" ? null : menu;
     const rows = own?.sections.flatMap((section) => section.rows) ?? [];
     const only = rows.length === 1 ? rows[0] : undefined;
-    const direct = menu === "keypad" ? add : only && { accessibilityLabel: only.label, onPress: only.onPress };
+    const direct = menu === "entry" ? add : only && { accessibilityLabel: only.label, onPress: only.onPress };
 
     return (
         <Animated.View
@@ -194,7 +194,7 @@ export function DockedAddButton() {
                 }}
             >
                 <AddTrigger label={own?.label ?? t("log.add.menu")}>
-                    {menu === "keypad" ? <Button label={add.accessibilityLabel} onPress={add.onPress} /> : null}
+                    {menu === "entry" ? <Button label={add.accessibilityLabel} onPress={add.onPress} /> : null}
                     {menu === "log" ? <LogRows /> : null}
                     {own === null ? null : <SectionRows sections={own.sections} />}
                 </AddTrigger>

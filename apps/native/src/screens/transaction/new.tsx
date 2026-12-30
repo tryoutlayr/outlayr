@@ -34,6 +34,7 @@ export function NewTransaction({
             : undefined;
     });
     const seed = entrySeed(params);
+    const blank = from === undefined && Object.values(params).every((value) => value === undefined);
 
     // Old "buy in installments" links predate the guided order; a plain entry would lose the plan.
     if (seed.installments === true && seed.installmentDraft === undefined) {
@@ -60,6 +61,7 @@ export function NewTransaction({
                 fromEmptyLog={startRow === "log"}
                 db={db}
                 mode="create"
+                offersCapture={blank}
                 onDirtyChange={setDirty}
                 onDone={leave}
                 onHandOff={handOff}
