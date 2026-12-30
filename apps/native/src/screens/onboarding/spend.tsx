@@ -42,9 +42,19 @@ export function OnboardingSpend() {
     const reduced = useReducedMotion();
     const currency = useGlobalCurrency(db);
     const { height } = useWindowDimensions();
-    const { amount: rawAmount, edit } = useLocalSearchParams<{ amount?: string; edit?: string }>();
+    const {
+        amount: rawAmount,
+        currency: typedIn,
+        edit,
+    } = useLocalSearchParams<{ amount?: string; currency?: string; edit?: string }>();
     const editing = edit === "1";
-    const [value, setValue] = useState(() => numberToNumpad(numpadToNumber(rawAmount ?? ""), minorUnitsFor(currency)));
+    // A relaunch mounts this step from its params, in whatever the currency is by then.
+    const [value, setValue] = useState(() =>
+        numberToNumpad(
+            numpadToNumber((typedIn ?? currency) === currency ? (rawAmount ?? "") : ""),
+            minorUnitsFor(currency)
+        )
+    );
     // A figure typed in the old currency must not come back here after the plan changes it.
     useOnChange([currency], () => {
         setValue("");
@@ -70,6 +80,9 @@ export function OnboardingSpend() {
             });
             return;
         }
+        // The steps saved for a relaunch hold each route's params, and the figure is otherwise only in state here.
+        const said = typed !== null && typed > 0;
+        router.setParams({ amount: said ? String(typed) : undefined, currency: said ? currency : undefined });
         router.push(nextAfterSpend({ amount: typed, arm: short ? "short" : "current", currency }));
     };
 
