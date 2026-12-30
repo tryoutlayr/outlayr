@@ -162,8 +162,8 @@ interface LedgerRowProps {
     selected: boolean;
 }
 
-const askedOf = (list: LedgerListModel, id: string) => {
-    const question = list.questions.byRow.get(id);
+const askedOf = (list: LedgerListModel, id: string, reviewing: boolean) => {
+    const question = reviewing ? list.questions.byRow.get(id) : undefined;
     return question ? <QuestionMeta bank={question.bank} held={list.questions.isHeld(id)} /> : null;
 };
 
@@ -203,7 +203,7 @@ function LedgerRow({
     const local = localOf(transfer, row, raw, ledger, money);
     const fixed = planned || list.questions.isHeld(row.id);
     const mark = markOf(transfer, standsAlone, name, raw, list, row);
-    const asked = hideReview ? askedOf(list, row.id) : null;
+    const asked = askedOf(list, row.id, hideReview);
     return (
         <div
             className={cn(
