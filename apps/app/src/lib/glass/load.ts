@@ -1,7 +1,5 @@
 import { setSpringClock } from "../spring";
 
-// Chrome and Edge have frozen while linking shaders on Windows 10 (upstream #182).
-const WINDOWS_ENABLED = false;
 // Eight floating views took 18.4 ms per scroll frame at 4x CPU. Four left room to paint.
 const MAX_VIEWS = 4;
 const MARKER = "outlayr:glass-compiling";
@@ -16,6 +14,15 @@ const resting = new WeakSet<HTMLElement>();
 const mounted = new Map<HTMLElement, NonNullable<ReturnType<Mount>>>();
 let loading: Promise<void> | undefined;
 let mount: Mount | undefined;
+
+/**
+ * Chrome and Edge have frozen linking the shaders on Windows 10 (upstream #182). On Linux, Chrome compiles them in the
+ * process that draws every window, and on Mesa the first glass stopped them all for over 20 s. A user agent that names
+ * Android says Linux too and stays on.
+ */
+export function glassFreezes(agent: string) {
+    return /Windows/iu.test(agent) || (/Linux/iu.test(agent) && !/Android/iu.test(agent));
+}
 
 export function repaintGlass(element: HTMLElement, speed = 0) {
     mounted.get(element)?.move(speed);
@@ -100,11 +107,7 @@ async function load() {
             clearMarker();
             return;
         }
-        if (
-            !WINDOWS_ENABLED &&
-            /Windows/i.test(navigator.userAgent) &&
-            localStorage.getItem("outlayr:glass-force") !== "1"
-        ) {
+        if (glassFreezes(navigator.userAgent) && localStorage.getItem("outlayr:glass-force") !== "1") {
             return;
         }
         await afterPaint();
