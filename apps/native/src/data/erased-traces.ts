@@ -35,6 +35,7 @@ const TRACES = [
     "moneyManagerImport",
     "notificationDebts",
     "notificationTexts",
+    "onboardingPath",
     "onboardingPicks",
     "onboardingWaitingAccounts",
     "oriTodayDismissed",

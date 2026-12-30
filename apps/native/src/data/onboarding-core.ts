@@ -24,6 +24,8 @@ export const finishOnboarding = Effect.fn("Onboarding.finishOnboarding")(functio
 ) {
     const already = yield* Meta.get(db, "onboardingComplete");
     yield* Meta.set(db, "onboardingComplete", true);
+    // A first run that starts again later, after an erase or on another account, must open on its welcome screen.
+    yield* Meta.remove(db, ["onboardingPath"]);
     if (!already) {
         if (via === "flow" && (yield* Meta.get(db, "shareAnalytics").pipe(Effect.orElseSucceed(() => false)))) {
             yield* Effect.sync(enrollShortcut);

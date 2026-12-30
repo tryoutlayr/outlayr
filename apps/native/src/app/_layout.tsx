@@ -73,6 +73,7 @@ import { screenFrameLayout } from "@/navigation/screen-frame";
 import { useStackChrome } from "@/navigation/stack-chrome";
 import { ProTutorialOpener } from "@/screens/pro-tutorial/pro-tutorial-opener";
 import { appAtomRegistry } from "@/state/atom-registry";
+import { onboardingReopeningAtom } from "@/state/onboarding-reopen";
 import { BODY_FONTS } from "@/theme/body-fonts";
 import { useAccent } from "@/theme/use-accent";
 import { useApplyThemePreference } from "@/theme/use-theme-preference";
@@ -251,6 +252,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                             <AppLockGate>
                                 <AuthCover>
                                     <RootStack />
+                                    <OnboardingReopenCover />
                                     <Analytics />
                                     <UpdateSheet />
                                     <PolicyNoticeSheet />
@@ -302,6 +304,11 @@ function RouteGate({
     }
 
     return children;
+}
+
+// The stack shows the step under the reopened one for a moment while it is rebuilt.
+function OnboardingReopenCover() {
+    return useAtomValue(onboardingReopeningAtom) ? <View className="bg-fr-ground absolute inset-0" /> : null;
 }
 
 function AccountOffer({ db, ready }: { db: Database; ready: boolean }) {

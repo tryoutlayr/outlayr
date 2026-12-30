@@ -10,6 +10,7 @@ import type { Database } from "@/db/client";
 import type { MoneyGoal } from "@/domain/money-goal";
 import type { AccountPick } from "@/domain/onboarding-accounts";
 import type { OnboardingArm } from "@/domain/onboarding-arm";
+import type { OnboardingPath } from "@/domain/onboarding-path";
 import type { OnboardingPicks } from "@/domain/onboarding-picks";
 import { armChosenReminder, askForReminder, settleChosenReminder } from "@/lib/chosen-reminder";
 import { trackOnboarding } from "@/lib/onboarding-events";
@@ -144,6 +145,16 @@ export const setOnboardingArmCommand = createRuntimeCommand(appRuntime, {
         yield* Meta.set(input.db, "onboardingArm", input.arm);
     }),
     label: "onboarding:set-arm",
+});
+
+export const setOnboardingPathCommand = createRuntimeCommand(appRuntime, {
+    execute: Effect.fn("Onboarding.setOnboardingPath")(function* setOnboardingPath(input: {
+        db: Database;
+        path: OnboardingPath;
+    }) {
+        yield* Meta.set(input.db, "onboardingPath", input.path);
+    }),
+    label: "onboarding:set-path",
 });
 
 export const setOnboardingPicksCommand = createRuntimeCommand(appRuntime, {

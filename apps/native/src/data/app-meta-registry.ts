@@ -30,6 +30,7 @@ import { DEFAULT_CURRENCY } from "@/domain/money";
 import { MoneyGoal } from "@/domain/money-goal";
 import { AccountPick } from "@/domain/onboarding-accounts";
 import { OnboardingArm } from "@/domain/onboarding-arm";
+import { OnboardingPath } from "@/domain/onboarding-path";
 import { NO_PICKS, OnboardingPicks } from "@/domain/onboarding-picks";
 import { SyncLimit } from "@/domain/sync-limit";
 import { firstLocale } from "@/i18n/device-language";
@@ -219,6 +220,8 @@ const BOOKKEEPING = defineMeta({
     // `firstLaunch` cannot stand in: bootstrap writes it before any screen exists.
     // Unset for installs that finished the first run before the experiment, so its extras never reach them.
     onboardingArm: { default: null, schema: OnboardingArm, scope: "device" },
+    // The steps open above the welcome screen. A relaunch and the remount after a sign-in both rebuild them.
+    onboardingPath: { default: [], schema: Schema.fromJsonString(OnboardingPath), scope: "device" },
     // Answers only the Ori first run asks for, kept so a relaunch or an edit from the plan finds them.
     onboardingPicks: { default: NO_PICKS, schema: Schema.fromJsonString(OnboardingPicks), scope: "device" },
     proTutorialDue: { default: false, schema: BoolText, scope: "device" },
