@@ -12,6 +12,7 @@ import {
     budgetDetail,
     budgetsOverview,
     limitPreview,
+    limitTargets,
     linePace,
     overallDetail,
     planLeftOf,
@@ -380,6 +381,25 @@ describe("limitPreview", () => {
     it("gives no verdict over windows that spent nothing", () => {
         const yearly = limitPreview(ledger, "food", { amount: 120, startDay: null, type: BUDGET_TYPE.year });
         expect(yearly).toMatchObject({ closed: 4, over: null });
+    });
+});
+
+describe("limitTargets", () => {
+    // A new account could set no limit: only a category that already held an expense could take one.
+    it("offers an expense category before anything is spent on it", () => {
+        const fresh = prepareLedger(
+            ledgerBooks({
+                appMeta: [{ key: "timeZone", value: "UTC" }],
+                categories: [
+                    category("rent"),
+                    category("water", "rent"),
+                    categoryRow({ income: true, localId: "salary" }),
+                    categoryRow({ deletedAt: 1, localId: "gone" }),
+                ],
+            }),
+            NOW
+        );
+        expect([...limitTargets(fresh).keys()]).toStrictEqual(["rent"]);
     });
 });
 

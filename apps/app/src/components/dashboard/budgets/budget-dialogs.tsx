@@ -31,7 +31,7 @@ import { useProLocked } from "@/lib/account-state";
 import { createdBudget, deletedBudget, editedBudget, windowAnchorDay } from "@/lib/budget-writes";
 import type { Budget, BudgetDraft, MainBudget } from "@/lib/budget-writes";
 import { standingAt } from "@/lib/dashboard-series";
-import { UNCATEGORIZED_ID, startOfDay } from "@/lib/dashboard-series-ledger";
+import { startOfDay } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodKeyOf, periodOf } from "@/lib/dashboard-series-period";
 import { ledgerBooks } from "@/lib/ledger-db";
@@ -45,7 +45,7 @@ import type { Cadence } from "./cadence";
 import { MoneyInput } from "./dialogs/money-input";
 import { BudgetShell, DeleteShell } from "./dialogs/shell";
 import type { BudgetFlow } from "./flow-context";
-import { budgetOf, budgetsOverview, limitPreview } from "./model";
+import { budgetOf, budgetsOverview, limitPreview, limitTargets } from "./model";
 import type { LimitPreview } from "./model";
 import { PlanDialogs } from "./plan-dialogs";
 
@@ -314,10 +314,7 @@ interface Choice {
 function scannedChoices(ledger: Ledger) {
     const overview = budgetsOverview(ledger, monthNow(ledger));
     const spent = new Map(overview.open.map((line) => [line.categoryId, line.spent]));
-    const spentOn = new Set(ledger.parts.filter((row) => !row.income).map((row) => row.topId));
-    const targets = new Map([...[...ledger.categories].filter(([id]) => spentOn.has(id)), ...ledger.budgetTargets]);
-    targets.delete(UNCATEGORIZED_ID);
-    return [...targets.values()].map((target) => ({
+    return [...limitTargets(ledger).values()].map((target) => ({
         spent: spent.get(target.id) ?? 0,
         taken: budgetOf(ledger, target.id) !== null,
         target,
@@ -621,8 +618,7 @@ function useLimitForm(mode: LimitMode) {
     const subject = overall ? null : categoryId;
     const chosen = overall || categoryId !== null;
     const preview = chosen ? limitPreview(ledger, subject, { amount, startDay: stored ? startDay : null, type }) : null;
-    const target =
-        categoryId === null ? undefined : (ledger.budgetTargets.get(categoryId) ?? ledger.categories.get(categoryId));
+    const target = categoryId === null ? undefined : limitTargets(ledger).get(categoryId);
     const color = target?.color ?? "var(--color-app-muted)";
     const draft: BudgetDraft = { amount, name, rollover, startDay: stored ? startDay : null, type };
     const dirty = stored !== null && isDirty(ledger, stored, draft, storedDay);

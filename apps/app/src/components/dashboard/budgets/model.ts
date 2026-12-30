@@ -5,8 +5,16 @@ import type { Budget, BudgetDraft, MainBudget } from "@/lib/budget-writes";
 import { windowAnchorDay } from "@/lib/budget-writes";
 import { periodInstant, standingAt } from "@/lib/dashboard-series";
 import type { CategoryBudget } from "@/lib/dashboard-series";
-import { endOfDay, foldParts, round, startOfDay, UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
-import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
+import {
+    endOfDay,
+    foldParts,
+    NEUTRAL_COLOR,
+    round,
+    startOfDay,
+    UNCATEGORIZED_ID,
+    UNCATEGORIZED_NAME,
+} from "@/lib/dashboard-series-ledger";
+import type { Ledger, LedgerCategory, LedgerRow } from "@/lib/dashboard-series-ledger";
 import { daysFrom, periodKeyOf, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { addDays, daysBetween } from "@/lib/ledger";
@@ -176,6 +184,25 @@ export const liveMainBudget = (ledger: Ledger) => ledger.books.mainBudget.find((
 /** Oldest first wins, as `categoryBudgets` reads it: a second row on one category is a sync leftover. */
 export function budgetOf(ledger: Ledger, categoryId: string) {
     return liveBudgets(ledger).find((row) => row.categoryId === categoryId) ?? null;
+}
+
+/** Every category a new limit could take: each expense category, spent on or not, and whatever holds a limit. */
+export function limitTargets(ledger: Ledger): ReadonlyMap<string, LedgerCategory> {
+    const expenseCategories = ledger.books.categories.filter(
+        (row) => row.deletedAt === null && row.parentId === null && !row.income
+    );
+    const spentOn = new Set(ledger.parts.filter((row) => !row.income).map((row) => row.topId));
+    const targets = new Map<string, LedgerCategory>([
+        ...expenseCategories.map((row): [string, LedgerCategory] => [
+            row.localId,
+            { color: row.color ?? NEUTRAL_COLOR, id: row.localId, name: row.name ?? UNCATEGORIZED_NAME },
+        ]),
+        // Budgets opens this dialog from any category with spending, so each of those stays a choice.
+        ...[...ledger.categories].filter(([id]) => spentOn.has(id)),
+        ...ledger.budgetTargets,
+    ]);
+    targets.delete(UNCATEGORIZED_ID);
+    return targets;
 }
 
 const lastDay = (ledger: Ledger, period: Pick<Period, "to">) => (period.to < ledger.today ? period.to : ledger.today);
