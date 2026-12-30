@@ -9,7 +9,11 @@ import { features } from "../src/features";
 import type { Feature, Step } from "../src/features";
 
 const SCHEME = "outlayr://";
+const APP_ID = "com.tryoutlayr.app";
 const SEE_TIMEOUT_MS = 15_000;
+// A dev client can sit on its server list for 13 seconds, then loads the whole bundle again.
+const RELAUNCH_TIMEOUT_MS = 90_000;
+const REPLAY_BUDGET_MS = 60_000;
 const THREE_BUTTON_NAV = "com.android.internal.systemui.navbar.threebutton";
 
 const decodeSessions = Schema.decodeUnknownSync(
@@ -43,6 +47,9 @@ const toLine = (step: Step) => {
     }
     if ("scroll" in step) {
         return `scroll ${step.scroll}`;
+    }
+    if ("relaunch" in step) {
+        return `open ${APP_ID} --relaunch\nwait text ${quote(step.relaunch)} ${RELAUNCH_TIMEOUT_MS}`;
     }
     return "back";
 };
@@ -94,9 +101,12 @@ const out = join(tmpdir(), "outlayr-verify", id);
 mkdirSync(out, { recursive: true });
 const script = join(out, `${id}.ad`);
 const proof = join(out, `${id}.png`);
-writeFileSync(script, toScript(features[id]));
+const feature: Feature = features[id];
+writeFileSync(script, toScript(feature));
+// Replay stops after a minute unless told otherwise, and one cold start can take that long.
+const budget = REPLAY_BUDGET_MS + feature.steps.filter((step) => "relaunch" in step).length * RELAUNCH_TIMEOUT_MS;
 
 switchToThreeButtonNav();
-agentDevice(["replay", script]);
+agentDevice(["replay", script, "--timeout", String(budget)]);
 agentDevice(["screenshot", proof]);
-console.log(`${features[id].proves}\nproof: ${proof}\nscript: ${script}`);
+console.log(`${feature.proves}\nproof: ${proof}\nscript: ${script}`);
