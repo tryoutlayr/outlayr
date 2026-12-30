@@ -722,6 +722,23 @@ describe("the name and category a pending write is filed under", () => {
         expect(decidePendingWrite(refund, facts())).toMatchObject({ categoryId: null, kind: "file", lookup: true });
     });
 
+    it("keeps the name of a person who was paid out of every lookup", () => {
+        const queued = walletWrite("a", {
+            amount: 0,
+            amountText: null,
+            note: "",
+            text: "Pago móvil enviado a Leon Blanco por Bs. 850,00",
+        });
+        const read = { amount: 850, currency: "VES", debt: null, kind: "purchase", merchant: "Leon Blanco" } as const;
+        const decided = (person: boolean) => {
+            const write = readNotification(queued, new Map([["a", { ...read, person }]]));
+            return write && decidePendingWrite(write, facts());
+        };
+
+        expect(decided(true)).toMatchObject({ categoryId: null, kind: "file", logoCandidate: false, lookup: false });
+        expect(decided(false)).toMatchObject({ kind: "file", logoCandidate: true, lookup: true });
+    });
+
     it("drops a pending write with no category to file it under", () => {
         const none = facts({ category: { fallback: null, known: null, lookups: false } });
 

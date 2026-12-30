@@ -110,6 +110,11 @@ describe("readNotification", () => {
         });
     });
 
+    it("still says a person was paid when their name is unusable", () => {
+        const read = { amount: 40, currency: null, debt: null, kind: "purchase", merchant: " ", person: true } as const;
+        expect(cleanRead(read, "Pago móvil a Rosa Blanca por 40")).toMatchObject({ merchant: null, person: true });
+    });
+
     it("keeps a clean read and normalizes the currency code", async () => {
         const model = mockModel(
             JSON.stringify({ amount: 22.99, currency: "usd", kind: "purchase", merchant: " SiteGround " })
