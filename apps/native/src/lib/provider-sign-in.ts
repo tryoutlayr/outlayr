@@ -1,5 +1,6 @@
-import type * as Cause from "effect/Cause";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -121,20 +122,20 @@ export const completeAppleSignIn = Effect.fn("ProviderSignIn.completeApple")(fun
     }).pipe(
         Effect.tapError(() =>
             Effect.gen(function* cleanup() {
-                if (client.signOut) {
-                    yield* Effect.tryPromise({
-                        catch: (cause) => new ProviderSignInError({ cause, operation: "cleanup" }),
-                        try: () => client.signOut(),
-                    });
-                }
-                activation.reject();
+                // A sign-out the network drops must still let go: nothing else ends the hold `begin` started.
+                yield* Effect.tryPromise({
+                    catch: (cause) => new ProviderSignInError({ cause, operation: "cleanup" }),
+                    try: async () => client.signOut?.(),
+                }).pipe(Effect.ensuring(Effect.sync(activation.reject)));
                 if (onFailure) {
                     yield* Effect.suspend(onFailure).pipe(
                         Effect.mapError((cause) => new ProviderSignInError({ cause, operation: "cleanup" }))
                     );
                 }
             })
-        )
+        ),
+        // The cleanup above lets go after a failure it can name. A defect or an interruption skips it.
+        Effect.onError((cause) => (Cause.hasFails(cause) ? Effect.void : Effect.sync(activation.reject)))
     );
 });
 
@@ -179,6 +180,10 @@ export const signInWithProvider = Effect.fn("ProviderSignIn.start")(function* si
         .getCredential()
         .pipe(Effect.mapError((error) => new ProviderSignInError({ cause: error.cause, operation: "credential" })));
     if (idToken) {
-        return yield* completeGoogleSignIn(client, idToken);
+        // Held like Apple's account, so a sheet can leave the screen before the account remounts the app.
+        activation.begin();
+        return yield* completeGoogleSignIn(client, idToken).pipe(
+            Effect.onExit((exit) => Effect.sync(Exit.isSuccess(exit) ? activation.activate : activation.reject))
+        );
     }
 });

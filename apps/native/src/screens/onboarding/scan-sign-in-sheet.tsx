@@ -6,10 +6,12 @@ import { ProviderSignInButtons } from "@/components/account/provider-sign-in-but
 import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useTranslation } from "@/i18n/context";
+import { useOnMount } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
 import { holdEntryForSignIn, useEntrySignIn } from "./scan-sign-in";
 import type { AuthClient, EntryDoor } from "./scan-sign-in";
+import { useSheetLeave } from "./sheet-leave";
 
 export function EntrySignInSheet({
     client,
@@ -27,8 +29,14 @@ export function EntrySignInSheet({
     const t = useTranslation();
     const colors = useColors();
     const sheetInsets = useSheetInsets();
+    const leave = useSheetLeave();
     return (
-        <BottomSheet native nativeBackground={colors.background} onOpenChange={onOpenChange} open={open}>
+        <BottomSheet
+            native
+            nativeBackground={colors.background}
+            onOpenChange={onOpenChange}
+            open={open && !leave.leaving}
+        >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
                 <BottomSheet.Content size="auto">
                     <View className="gap-1">
@@ -40,7 +48,7 @@ export function EntrySignInSheet({
                         </Text>
                     </View>
                     <View className="gap-3 pt-5">
-                        {client ? <EntryProviders client={client} door={door} /> : null}
+                        {client ? <EntryProviders client={client} door={door} leave={leave} /> : null}
                         <Pressable accessibilityRole="button" className="active:opacity-60" onPress={onType}>
                             <Text className="font-sans-medium text-muted text-subtitle pt-1 text-center">
                                 {t(door === "voice" ? "onboarding.voice.type" : "onboarding.firstEntry.type")}
@@ -53,8 +61,17 @@ export function EntrySignInSheet({
     );
 }
 
-function EntryProviders({ client, door }: { client: AuthClient; door: EntryDoor }) {
-    const { restoring, signIn } = useEntrySignIn(client);
+function EntryProviders({
+    client,
+    door,
+    leave,
+}: {
+    client: AuthClient;
+    door: EntryDoor;
+    leave: ReturnType<typeof useSheetLeave>;
+}) {
+    const { restoring, signIn } = useEntrySignIn(client, leave.onActivate);
+    useOnMount(leave.present);
     const start: typeof signIn.start = (request) => {
         holdEntryForSignIn(door);
         signIn.start(request);

@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { isSignInCancellation } from "@/domain/account";
@@ -9,6 +10,7 @@ import {
     googleProviderSubject,
     signInWithProvider,
 } from "./provider-sign-in";
+import type { Activation } from "./provider-sign-in";
 import { layer } from "./secure-storage";
 
 vi.mock("@react-native-async-storage/async-storage", async () => {
@@ -113,6 +115,103 @@ describe("apple-credential-captures-code", () => {
         expect(activation.activate).not.toHaveBeenCalled();
         expect(restoreLocal).toHaveBeenCalledOnce();
         expect(mockSetItemAsync).not.toHaveBeenCalled();
+    });
+});
+
+describe("account hold", () => {
+    const token = "header.eyJzdWIiOiJnb29nbGUtc3ViamVjdCJ9.signature";
+    const signedIn = async () => ({ data: { user: { id: "better-auth-user" } }, error: null });
+    const withGoogle = (social: () => Promise<unknown>, activation: Activation, credential: string | null = token) =>
+        signInWithProvider({
+            activation,
+            client: { signIn: { social } } as never,
+            request: { getCredential: () => Effect.succeed(credential), provider: "google" },
+        }).pipe(Effect.provide(layer));
+
+    it("holds a Google account from before the server call until the sign-in is certain", async () => {
+        const order: string[] = [];
+        const activation = {
+            activate: vi.fn(() => {
+                order.push("activate");
+            }),
+            begin: vi.fn(() => {
+                order.push("begin");
+            }),
+            reject: vi.fn(),
+        };
+
+        await Effect.runPromise(
+            withGoogle(async () => {
+                order.push("server");
+                return signedIn();
+            }, activation)
+        );
+
+        expect(order).toStrictEqual(["begin", "server", "activate"]);
+        expect(activation.reject).not.toHaveBeenCalled();
+    });
+
+    // A hold nothing ends leaves the person signed out behind the cover until they restart the app.
+    it.each([
+        ["the server refuses", async () => ({ data: null, error: { message: "rejected" } }), undefined],
+        ["the network drops", () => Promise.reject(new TypeError("Network request failed")), undefined],
+        ["the binding cannot be stored", signedIn, new Error("keychain locked")],
+    ])("lets go of a Google hold when %s", async (_exit, social, storage) => {
+        if (storage) {
+            mockSetItemAsync.mockRejectedValueOnce(storage);
+        }
+        const activation = { activate: vi.fn(), begin: vi.fn(), reject: vi.fn() };
+
+        await Effect.runPromise(withGoogle(social, activation).pipe(Effect.flip));
+
+        expect(activation.begin).toHaveBeenCalledOnce();
+        expect(activation.reject).toHaveBeenCalledOnce();
+        expect(activation.activate).not.toHaveBeenCalled();
+    });
+
+    it("never holds for a dismissed Google picker", async () => {
+        const activation = { activate: vi.fn(), begin: vi.fn(), reject: vi.fn() };
+
+        await Effect.runPromise(withGoogle(signedIn, activation, null));
+
+        expect(activation.begin).not.toHaveBeenCalled();
+    });
+
+    it("lets go of an Apple hold when the sign-in dies instead of failing", async () => {
+        const activation = { activate: vi.fn(), begin: vi.fn(), reject: vi.fn() };
+
+        const exit = await Effect.runPromiseExit(
+            completeAppleSignIn({ signIn: { social: vi.fn(async () => undefined) } } as never, activation, {
+                authorizationCode: "code",
+                identityToken: "id-token",
+                nonce: "raw-nonce",
+                providerSubject: "apple-subject",
+            }).pipe(Effect.provide(layer))
+        );
+
+        expect(Exit.hasDies(exit)).toBe(true);
+        expect(activation.reject).toHaveBeenCalledOnce();
+    });
+
+    it("lets go of an Apple hold when the sign-out after a failed grant fails too", async () => {
+        const client = {
+            $fetch: vi.fn(async () => ({ data: null, error: { message: "grant failed" } })),
+            signIn: { social: vi.fn(signedIn) },
+            signOut: vi.fn(() => Promise.reject(new TypeError("Network request failed"))),
+        };
+        const activation = { activate: vi.fn(), begin: vi.fn(), reject: vi.fn() };
+
+        await Effect.runPromise(
+            completeAppleSignIn(client as never, activation, {
+                authorizationCode: "code",
+                identityToken: "id-token",
+                nonce: "raw-nonce",
+                providerSubject: "apple-subject",
+            }).pipe(Effect.provide(layer), Effect.flip)
+        );
+
+        expect(activation.reject).toHaveBeenCalledOnce();
+        expect(activation.activate).not.toHaveBeenCalled();
     });
 });
 
