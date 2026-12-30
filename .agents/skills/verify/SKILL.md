@@ -15,6 +15,7 @@ A passing suite proves the data layer, not the screen. Every feature a diff touc
 - A feature your change adds or moves gets an entry, or an updated one, in the same PR.
 - A sheet or screen that only opens on server state (a policy notice, an app update, the AI consent prompt) gets a fixture in the dev-only `/dev/sheets` route, and its entry links there. Like every route it sits behind onboarding, so finish onboarding on a fresh install before replaying one.
 - Steps target what a user sees: `label="..."` from the English copy in `src/content`, or a `testID` as `id="..."`. `see` waits for text to appear; that wait is the assertion.
+- An `onboarding-*` entry needs an install that has not finished onboarding; after that the guard keeps those routes shut.
 - `relaunch` closes the app, opens it cold and waits for its text, for anything that has to outlive a restart. A dev client loads its whole bundle again, so each one can take a minute.
 
 ## Run it
