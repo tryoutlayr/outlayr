@@ -21,6 +21,6 @@ export const holdExistingForSignIn = (held: boolean) => {
 
 export const existingHeldForSignIn = () => existingAfterSignIn;
 
-export function useEntrySignIn(client: AuthClient) {
-    return { restoring: useAiGate() === "restoring", signIn: useProviderSignIn(client) };
+export function useEntrySignIn(client: AuthClient, onActivate?: (activate: () => void) => void) {
+    return { restoring: useAiGate() === "restoring", signIn: useProviderSignIn(client, { onActivate }) };
 }

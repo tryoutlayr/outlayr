@@ -21,6 +21,8 @@ export interface ProviderSignIn {
 }
 
 interface ProviderSignInOptions {
+    /** Runs once the sign-in is certain, in place of letting the account in. Whoever passes it calls `activate`. */
+    onActivate?: (activate: () => void) => void;
     onAppleFailure?: () => Effect.Effect<void, unknown>;
 }
 
@@ -48,7 +50,13 @@ export function useProviderSignIn(client: AuthClient, options: ProviderSignInOpt
     const start = (request: SignInRequest) => {
         setError(null);
         setBusy(request.provider);
-        signIn({ activation, client, onAppleFailure: options.onAppleFailure, request });
+        const { onActivate } = options;
+        signIn({
+            activation: onActivate ? { ...activation, activate: () => onActivate(activation.activate) } : activation,
+            client,
+            onAppleFailure: options.onAppleFailure,
+            request,
+        });
     };
 
     return { busy, error, start };

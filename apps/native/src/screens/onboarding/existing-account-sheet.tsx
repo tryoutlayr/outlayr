@@ -7,11 +7,13 @@ import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useTranslation } from "@/i18n/context";
+import { useOnMount } from "@/lib/lifecycle";
 import { useProviderSignIn } from "@/lib/use-provider-sign-in";
 import { useColors } from "@/theme/use-colors";
 
 import { holdExistingForSignIn } from "./scan-sign-in";
 import type { AuthClient } from "./scan-sign-in";
+import { useSheetLeave } from "./sheet-leave";
 
 export function ExistingAccountSheet({
     client,
@@ -26,16 +28,23 @@ export function ExistingAccountSheet({
     const colors = useColors();
     const sheetInsets = useSheetInsets();
     const restoring = useAiGate() === "restoring";
-    const { busy, error, start } = useProviderSignIn(client);
+    const leave = useSheetLeave();
+    const { busy, error, start } = useProviderSignIn(client, { onActivate: leave.onActivate });
     const begin: typeof start = (request) => {
         holdExistingForSignIn(true);
         start(request);
     };
 
     return (
-        <BottomSheet native nativeBackground={colors.background} onOpenChange={onOpenChange} open={open}>
+        <BottomSheet
+            native
+            nativeBackground={colors.background}
+            onOpenChange={onOpenChange}
+            open={open && !leave.leaving}
+        >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
                 <BottomSheet.Content size="auto">
+                    <Presented present={leave.present} />
                     <View className="gap-1">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
                             {t("onboarding.existing.title")}
@@ -67,4 +76,9 @@ export function ExistingAccountSheet({
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );
+}
+
+function Presented({ present }: Pick<ReturnType<typeof useSheetLeave>, "present">) {
+    useOnMount(present);
+    return null;
 }
