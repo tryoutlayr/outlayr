@@ -57,6 +57,18 @@ describe.skipIf(model === undefined)("notificationRead against the live model", 
         expect(result.read).toMatchObject({ amount: 18.75, currency: "USD", kind: "purchase" });
     });
 
+    it.each([
+        ["Pago móvil enviado a Leon Blanco por Bs. 850,00. Ref 004512", true],
+        ["Rosa Blanca sent you $40.00", true],
+        ["Compra aprobada por Bs. 850,00 en LEON BLANCO C.A.", false],
+        ["You paid $18.20 at Carolina Herrera", false],
+    ])("tells a person from a shop: %s", async (text, person) => {
+        const result = await read(text);
+
+        expect(result.read?.merchant).toMatch(/leon blanco|rosa blanca|carolina herrera/i);
+        expect(result.read?.person === true).toBe(person);
+    });
+
     it("refuses to log a decline worded without the usual words", async () => {
         const result = await read("Card alert\nA $40.00 charge at Hotel Sol could not be completed.", "en-US");
 

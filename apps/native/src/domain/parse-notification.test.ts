@@ -611,6 +611,13 @@ describe("parseNotification", () => {
 });
 
 describe("mergeNotificationRead", () => {
+    it.each(["other", "reversal"] as const)("still knows a person was paid when the AI calls it %s", (kind) => {
+        const text = "Refund of $40.00 from Rosa Blanca";
+        const read = { amount: 40, currency: null, debt: null, kind, merchant: "Rosa Blanca", person: true };
+
+        expect(mergeNotificationRead(text, parseNotification(text), read)).toMatchObject({ person: true });
+    });
+
     const TEXT = "Your SiteGround transaction in the amount of USD 22.99 was approved";
     const parsed = { amount: 22.99, amountText: "USD 22.99", income: false, merchant: null, reversal: false };
 
