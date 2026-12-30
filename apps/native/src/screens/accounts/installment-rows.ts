@@ -19,15 +19,16 @@ export interface OpenInstallment {
     plan: PlanWithStanding;
 }
 
-/** An installment app's own balance is its open plans, so it leaves Debts only while those plans are listed apart. */
-export function withoutInstallmentApps<Row extends { account: Account; amount: number }>(
+/** An installment app with neither a balance nor an open plan has nothing to list; every other owed row stays. */
+export function withoutEmptyInstallmentApps<Row extends { account: Account; amount: number }>(
     rows: readonly Row[],
     installments: DebtsScreenOverview["installments"]
 ): Row[] {
     return rows.filter(
         (row) =>
             !isInstallmentAppAccount(row.account) ||
-            (installments.get(row.account.id) === undefined && Math.abs(row.amount) > 0)
+            Math.abs(row.amount) > 0 ||
+            installments.get(row.account.id) !== undefined
     );
 }
 
@@ -63,14 +64,15 @@ export interface InstallmentWording {
 
 export function installmentRow(
     { account, next, plan }: OpenInstallment,
-    { language, nowMs, showCents, t, zone }: InstallmentWording
+    { language, nowMs, showCents, t, zone }: InstallmentWording,
+    { provider = true }: { provider?: boolean } = {}
 ) {
     const date = formatSentenceDate(next.row.dueDate, language, zone);
     const due = dueIn(t, next.row.dueDate, nowMs, zone);
     return {
         amount: formatAmount(next.remaining, account.currency, showCents, language),
         overdue: next.overdue,
-        progress: t("accounts.installments.progress", {
+        progress: t(provider ? "accounts.installments.progress" : "accounts.installments.paid", {
             paid: plan.standing.installmentsPaid,
             provider: account.name,
             total: plan.standing.installmentsTotal,

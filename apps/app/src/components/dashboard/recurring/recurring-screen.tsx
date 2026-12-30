@@ -1,6 +1,7 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { decimalsFor } from "@outlayr/money/currency";
+import type { Charge } from "@outlayr/money/schedule";
 import { useLatest, useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
 import { useLoaderData, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -23,8 +24,9 @@ import {
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { carriedId, monthEvents } from "@/lib/recurring";
-import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
+import type { Candidate, RecurringModel, Schedule } from "@/lib/recurring";
 import {
     carrierAfter,
     confirmedCandidate,
@@ -505,6 +507,7 @@ function ScreenDialogs({
     writes: RecurringWrites;
 }) {
     const { toast } = useIntlayer("dashboard-recurring");
+    const { deletesOthers } = useEntryOwnership();
     const wrote = useRef(false);
     const [closing, setClosing] = useState<RecurringModel | null>(null);
     const onClose = () => setClosing(model);
@@ -513,6 +516,9 @@ function ScreenDialogs({
     // A write can land under an open dialog, so it resolves against the model each render.
     const schedule =
         dialog.kind === "confirm" ? null : (shown.schedules.find((row) => row.id === dialog.schedule.id) ?? null);
+    const removable = (shown.history.get(schedule?.id ?? "") ?? [])
+        .map((entry) => entry.id)
+        .filter((id) => !deletesOthers(id));
     const charge = dialog.kind === "log" ? (schedule?.due.find((each) => each.at === dialog.charge.at) ?? null) : null;
     const candidate =
         dialog.kind === "confirm" ? (shown.candidates.find((row) => row.key === dialog.candidate.key) ?? null) : null;
@@ -554,10 +560,10 @@ function ScreenDialogs({
             ) : null}
             {dialog.kind === "remove" && schedule ? (
                 <DeleteDialog
-                    entries={(shown.history.get(schedule.id) ?? []).map((entry) => entry.id)}
+                    entries={removable}
                     {...controls}
                     onDelete={(also) => {
-                        const entries = also ? (shown.history.get(schedule.id) ?? []).map((entry) => entry.id) : [];
+                        const entries = also ? removable : [];
                         writes.run(
                             toast.deleted({ name: schedule.name }).value,
                             deletedSchedule(writes.current(), schedule, entries, now())

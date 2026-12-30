@@ -28,6 +28,8 @@ const VOICE_TAKES_NOTICE_AT_MS = Date.UTC(2026, 11, 22, 23, 59, 59, 999);
 const AD_PIXEL_NOTICE_AT_MS = Date.UTC(2026, 11, 23, 23, 59, 59, 999);
 const PRODUCT_NEWS_NOTICE_AT_MS = Date.UTC(2026, 11, 24, 23, 59, 59, 999);
 const SHARED_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 27, 23, 59, 59, 999);
+// The day this deploys. Set it again if that is later than the day here.
+const ORI_CHATS_NOTICE_AT_MS = Date.UTC(2026, 11, 28, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2498,7 +2500,7 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
             ],
             pt: [
                 {
-                    detail: "O plano grátis agora inclui uma única cota de 10 registros automáticos por mês, compartilhada entre seus dispositivos. Ela é renovada no dia primeiro. Uma mensagem para o Ori, um ditado ou um escaneamento conta uma vez quando devolve um rascunho ou uma resposta.",
+                    detail: "O plano grátis agora inclui uma única cota de 10 registros automáticos por mês, compartilhada entre seus dispositivos. Ela é renovada no dia primeiro. Uma mensagem para a Ori, um ditado ou um escaneamento conta uma vez quando devolve um rascunho ou uma resposta.",
                     label: "Uma única cota para todos os seus dispositivos",
                 },
             ],
@@ -2506,5 +2508,62 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "terms",
         effectiveAtMs: SHARED_ALLOWANCE_NOTICE_AT_MS,
         postedAtMs: SHARED_ALLOWANCE_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Ab der neuen App-Version bleiben deine Chats auf unseren Servern, bis du sie oder dein Konto löschst. Ohne Konto wird jeder Chat 90 Tage nach seiner letzten Nachricht gelöscht. Fotos und Sprachaufnahmen speichern wir weiterhin nicht.",
+                    label: "Deine Chats mit Ori werden gespeichert",
+                },
+                {
+                    detail: "Wenn Ori ein Konto bei einem unbekannten Unternehmen anlegt, kann mit Pro der Name des Unternehmens im Web gesucht werden. Ausschalten kannst du das unter Einstellungen › Intelligentes Ausfüllen.",
+                    label: "Logos für neue Konten",
+                },
+            ],
+            en: [
+                {
+                    detail: "From the new app version on, your chats stay on our servers until you delete them or your account. Without an account, each chat is deleted 90 days after its last message. We still don't keep photos or voice recordings.",
+                    label: "Your chats with Ori are saved",
+                },
+                {
+                    detail: "When Ori adds an account at a company it doesn't know, with Pro the company's name can be looked up on the web. Turn this off in Settings › Smart fill.",
+                    label: "Logos for new accounts",
+                },
+            ],
+            es: [
+                {
+                    detail: "Desde la nueva versión de la app, tus chats quedan en nuestros servidores hasta que los elimines o elimines tu cuenta. Sin cuenta, cada chat se elimina 90 días después de su último mensaje. Seguimos sin guardar fotos ni grabaciones de voz.",
+                    label: "Tus chats con Ori se guardan",
+                },
+                {
+                    detail: "Cuando Ori agrega una cuenta en una empresa que no conoce, con Pro se puede buscar el nombre de la empresa en la web. Desactívalo en Configuración › Autocompletado.",
+                    label: "Logos para cuentas nuevas",
+                },
+            ],
+            fr: [
+                {
+                    detail: "À partir de la nouvelle version de l’app, vos conversations restent sur nos serveurs jusqu’à ce que vous les supprimiez ou que vous supprimiez votre compte. Sans compte, chaque conversation est supprimée 90 jours après son dernier message. Nous ne conservons toujours ni photos ni enregistrements vocaux.",
+                    label: "Vos conversations avec Ori sont conservées",
+                },
+                {
+                    detail: "Lorsqu’Ori ajoute un compte dans une entreprise qu’il ne connaît pas, le nom de l’entreprise peut être recherché sur le web avec Pro. Désactivez cette option dans Réglages › Remplissage intelligent.",
+                    label: "Logos des nouveaux comptes",
+                },
+            ],
+            pt: [
+                {
+                    detail: "A partir da nova versão do app, suas conversas ficam nos nossos servidores até você apagá-las ou apagar sua conta. Sem conta, cada conversa é apagada 90 dias depois da última mensagem. Continuamos sem guardar fotos nem gravações de voz.",
+                    label: "Suas conversas com a Ori ficam salvas",
+                },
+                {
+                    detail: "Quando a Ori adiciona uma conta em uma empresa que não conhece, com o Pro o nome da empresa pode ser pesquisado na web. Desative em Ajustes › Preenchimento inteligente.",
+                    label: "Logos para contas novas",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: ORI_CHATS_NOTICE_AT_MS,
+        postedAtMs: ORI_CHATS_NOTICE_AT_MS,
     },
 ];

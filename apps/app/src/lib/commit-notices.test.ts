@@ -13,7 +13,7 @@ import { fakeConvex } from "./test-convex";
 
 type Push = LedgerPusher["mutation"];
 
-const rows = seededCategories((name) => name, 1).map((row) => categoryPush(row));
+const rows = seededCategories((name) => name).map((row) => categoryPush(row));
 const copy = { failed: "Could not delete", text: "Deleted" };
 const answered = { accepted: 1, nextSeq: 1, skipped: 0, superseded: 0 };
 const unanswered: Push = () => Promise.race([]);

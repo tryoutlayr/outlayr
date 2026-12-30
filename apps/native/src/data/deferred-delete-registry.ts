@@ -114,6 +114,8 @@ const SPECS = {
     },
 } satisfies Record<DeferredDeleteKind, KindSpec>;
 
+export const deleteFailedTitle = (kind: DeferredDeleteKind) => SPECS[kind].failedTitle;
+
 export const commitDeferredDelete = Effect.fn("DeferredDelete.commit")(function* commitDeferredDelete(
     kind: DeferredDeleteKind,
     db: Database,

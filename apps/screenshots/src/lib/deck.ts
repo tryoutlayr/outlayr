@@ -3,7 +3,7 @@
 import { isDuoDevice } from "./devices";
 import { elementRects, getElementTransform, isFeatureGraphic } from "./layouts";
 import { nid } from "./defaults";
-import { cardElementKey, isCardElementId, imageElementKey, isBuiltInElementId, isImageElementId, isTextElementId, textElementKey } from "./elements";
+import { isBuiltInElementId, overlayOf } from "./elements";
 import { pickText } from "./locale";
 import type { Device, ElementId, ElementTransform, ImageElement, LocalizedText, Orientation, ProjectState, Scene, Slide } from "./types";
 
@@ -24,25 +24,12 @@ export function updateSlide(state: ProjectState, id: string, update: (slide: Sli
 
 /** A screen with one element moved, resized, rotated or restacked. */
 export function withElementTransform(slide: Slide, id: ElementId, transform: ElementTransform): Slide {
-  if (isTextElementId(id)) {
-    const key = textElementKey(id);
+  const overlay = overlayOf(id);
+  if (overlay) {
+    const elements = slide[overlay.list] || [];
     return {
       ...slide,
-      textElements: (slide.textElements || []).map((element) => (element.id === key ? { ...element, transform } : element)),
-    };
-  }
-  if (isImageElementId(id)) {
-    const key = imageElementKey(id);
-    return {
-      ...slide,
-      imageElements: (slide.imageElements || []).map((element) => (element.id === key ? { ...element, transform } : element)),
-    };
-  }
-  if (isCardElementId(id)) {
-    const key = cardElementKey(id);
-    return {
-      ...slide,
-      cardElements: (slide.cardElements || []).map((element) => (element.id === key ? { ...element, transform } : element)),
+      [overlay.list]: elements.map((element) => (element.id === overlay.key ? { ...element, transform } : element)),
     };
   }
   if (!isBuiltInElementId(id)) return slide;
@@ -85,9 +72,9 @@ export function copySlide(slide: Slide): Slide {
 
 /** Remove one visible layer. Keep the primary capture available for Add device. */
 export function withoutElement(slide: Slide, id: ElementId, device: Device, orientation: Orientation, scene?: Scene): Partial<Slide> {
-  if (isTextElementId(id)) return { textElements: slide.textElements?.filter(el => el.id !== textElementKey(id)) };
-  if (isImageElementId(id)) return { imageElements: slide.imageElements?.filter(el => el.id !== imageElementKey(id)) };
-  if (isCardElementId(id)) return { cardElements: slide.cardElements?.filter(el => el.id !== cardElementKey(id)) };
+  const overlay = overlayOf(id);
+  if (overlay) return { [overlay.list]: slide[overlay.list]?.filter(el => el.id !== overlay.key) };
+  if (!isBuiltInElementId(id)) return {};
   const transforms = { ...slide.transforms };
   if (id === "callout") {
     delete transforms.callout;

@@ -93,9 +93,12 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
     };
 
     const signOut = () => {
+        if (accountId === null) {
+            return;
+        }
         clearError();
         setBusy("signOut");
-        signOutAccount({ allowLocal: openLedger, client, db, navigateToLedger: openLedger });
+        signOutAccount({ accountId, allowLocal: openLedger, client, db, navigateToLedger: openLedger });
     };
 
     const deleteAccount = (action: "deleteAll" | "deleteCloud" = "deleteCloud") => {

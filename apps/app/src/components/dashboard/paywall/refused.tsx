@@ -3,7 +3,7 @@ import { Dialog } from "panelui-web/dialog";
 import { useIntlayer } from "react-intlayer";
 
 import { Meter } from "@/components/dashboard/accounts/parts";
-import { capOf, countOf } from "@/components/dashboard/settings/plan-reason";
+import { capOf, countOf, usageRowOf } from "@/components/dashboard/settings/plan-reason";
 import { planCounts } from "@/components/dashboard/settings/plan-usage";
 import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog-content";
@@ -17,33 +17,11 @@ import { RefusedStatus } from "./cap-copy";
 function CapTitle({ trigger }: { trigger: PaywallTrigger }) {
     const { use, pro } = useIntlayer("plan");
     const profiles = useIntlayer("profiles");
-    switch (trigger) {
-        case "accounts":
-        case "people": {
-            return use.accounts;
-        }
-        case "budgets": {
-            return use.budgets;
-        }
-        case "captures": {
-            return use.captures;
-        }
-        case "currencies": {
-            return use.currencies;
-        }
-        case "installment_apps": {
-            return use.installmentApps;
-        }
-        case "payoff_plans": {
-            return use.payoffPlans;
-        }
-        case "profiles": {
-            return profiles.title;
-        }
-        default: {
-            return pro;
-        }
+    const row = usageRowOf(trigger);
+    if (row !== null) {
+        return use[row];
     }
+    return trigger === "profiles" ? profiles.title : pro;
 }
 
 /** A refused push: the write rolled back, so the cap and the way past it sit over the page it came from. */

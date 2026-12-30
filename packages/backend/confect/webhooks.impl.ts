@@ -25,6 +25,7 @@ import webhookEventsTable from "./_generated/tables/webhookEvents";
 import webhookTokensTable from "./_generated/tables/webhookTokens";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError, recoveryError } from "./lib/convexError";
+import { syncStateOf } from "./lib/ledgerErasure";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import { refuseWhileDeleting } from "./lib/syncGuards";
@@ -364,9 +365,11 @@ const inbox = FunctionImpl.make(
         function* inbox() {
             const ctx = yield* QueryCtx;
             const userId = yield* requireUserId(ctx);
+            // The erase takes the older ones only when it gets there, and a phone files what it is given as new.
+            const erasedAt = (yield* syncStateOf(userId))?.erasedAt ?? 0;
             const rows = yield* (yield* DatabaseReader)
                 .table(inboundWritesTable)
-                .index("by_userId", (q) => q.eq("userId", userId))
+                .index("by_userId", (q) => q.eq("userId", userId).gte("_creationTime", erasedAt))
                 .take(MAX_INBOX);
             return rows.map(({ _id, receivedAt, write }) => ({ id: _id, receivedAt, write }));
         },

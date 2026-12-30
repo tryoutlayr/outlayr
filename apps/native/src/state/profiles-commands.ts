@@ -19,7 +19,7 @@ import {
     writeProfileSwitch,
 } from "@/lib/active-profile";
 import type { ProfileSwitch } from "@/lib/active-profile";
-import { isJoinedProfile } from "@/lib/joined-profiles";
+import { isJoinedProfile, isSharedLedger } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
@@ -114,6 +114,17 @@ export const signOutToPersonal = Effect.fn("Profiles.signOutToPersonal")(functio
     yield* signOut.pipe(Effect.ensuring(reload.pipe(Effect.ignore)));
 });
 
+/** Lands on Personal and keeps the open ledger's file whole for the account it syncs as. */
+export const leaveForPersonal = Effect.fn("Profiles.leaveForPersonal")(function* leaveForPersonal(db: Database) {
+    yield* settleLedger(db);
+    yield* withRollback(enter(undefined));
+});
+
+export const leaveForPersonalCommand = createRuntimeCommand(appRuntime, {
+    execute: (db: Database) => leaveForPersonal(db),
+    label: "profiles:leave-for-personal",
+});
+
 export const switchProfileCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Profiles.switch")(function* switchProfile(input: {
         accountId: string | null;
@@ -121,8 +132,9 @@ export const switchProfileCommand = createRuntimeCommand(appRuntime, {
         profileId: string | undefined;
     }) {
         const joined = input.profileId !== undefined && isJoinedProfile(input.profileId);
-        // A joined ledger has no account of its own to sync as, so opening one needs the signed-in account.
-        if (joined && input.accountId === null) {
+        const shared = input.profileId !== undefined && isSharedLedger(input.profileId);
+        // A shared ledger has no account of its own to sync as, so opening one needs the signed-in account.
+        if (shared && input.accountId === null) {
             return yield* switchFailed(new Error("no account is signed in"));
         }
         if (input.profileId !== undefined) {
@@ -134,7 +146,7 @@ export const switchProfileCommand = createRuntimeCommand(appRuntime, {
                     undefined,
                     joined && input.accountId !== null ? { replicaFor: input.accountId } : undefined
                 );
-            } else if (joined && input.accountId !== null) {
+            } else if (shared && input.accountId !== null) {
                 // A sign-out quiesced this ledger, so an existing file has to become a live replica again.
                 yield* ensureReplica(input.profileId, input.accountId);
             }
@@ -157,6 +169,7 @@ export const switchProfileCommand = createRuntimeCommand(appRuntime, {
 
 export const createProfileCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Profiles.createAndSwitch")(function* createAndSwitch(input: {
+        accountId: string | null;
         currency: string;
         from: Database;
         id: string;

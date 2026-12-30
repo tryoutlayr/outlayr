@@ -39,7 +39,8 @@ function planFor(ledger: Parameters<typeof undoPlan>[0], target: ImportRecord, a
         target.source === "moneyManager" ||
         target.source === "tuCaja" ||
         target.source === "bluecoins" ||
-        target.source === "moneyPro"
+        target.source === "moneyPro" ||
+        target.source === "churupitos"
             ? keptImported(target.id)
             : null;
     return undoPlan(ledger, target, kept, at);

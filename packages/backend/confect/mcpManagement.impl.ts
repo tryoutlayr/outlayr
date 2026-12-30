@@ -26,10 +26,13 @@ import {
 } from "./lib/mcpManagement";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
+import { markAccountChecked } from "./mcpAccountCheckFunctions";
 import { createAccount, logTransfer, updateAccount } from "./mcpAccountFunctions";
 import { fold, MCP_DEVICE_ID } from "./mcpEntries";
 import { createGoal, listGoals, updateGoal } from "./mcpGoalFunctions";
+import { updateInstallmentPlan } from "./mcpInstallmentEdit";
 import { linkInstallmentPayment, listInstallments } from "./mcpInstallmentFunctions";
+import { createInstallmentPurchase } from "./mcpInstallmentPurchase";
 import { budgetStatusOf, setting, zoneOffset } from "./mcpLedger.impl";
 import spec from "./mcpManagement.spec";
 import {
@@ -39,6 +42,7 @@ import {
     setMerchantRule,
     updateMerchantArtwork,
 } from "./mcpMerchantFunctions";
+import { searchTransfers, updateTransfer } from "./mcpTransferFunctions";
 
 const categoryRows = Effect.fn("McpManagement.categoryRows")(function* categoryRows(userId: string) {
     const reader = yield* DatabaseReader;
@@ -467,13 +471,13 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(createCategory),
     Layer.provide(updateCategory),
     Layer.provide(listCategories),
-    Layer.provide(createAccount),
-    Layer.provide(updateAccount),
-    Layer.provide(logTransfer),
+    Layer.provide(Layer.mergeAll(createAccount, updateAccount, markAccountChecked)),
+    Layer.provide(Layer.mergeAll(logTransfer, searchTransfers, updateTransfer)),
     Layer.provide(createBudget),
     Layer.provide(updateBudget),
-    Layer.provide(listInstallments),
-    Layer.provide(linkInstallmentPayment),
+    Layer.provide(
+        Layer.mergeAll(createInstallmentPurchase, listInstallments, linkInstallmentPayment, updateInstallmentPlan)
+    ),
     Layer.provide(listGoals),
     Layer.provide(createGoal),
     Layer.provide(updateGoal),

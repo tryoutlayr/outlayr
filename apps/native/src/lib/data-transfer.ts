@@ -65,6 +65,18 @@ export const shareFile = Effect.fn("DataTransfer.shareFile")(function* shareFile
     );
 });
 
+/** Where expo-document-picker and expo-image-picker copy what the person picked. The file they picked is elsewhere. */
+const PICKED_COPIES = new Set(["DocumentPicker", "ImagePicker"]);
+
+/** Only `shareFile` writes straight into the cache: everything else there has its own directory. */
+export const clearSharedFiles = (): void => {
+    for (const entry of Paths.cache.list()) {
+        if (entry instanceof File || PICKED_COPIES.has(entry.name)) {
+            entry.delete();
+        }
+    }
+};
+
 export interface PickedFile {
     name: string;
     text: string;

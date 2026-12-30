@@ -110,6 +110,13 @@ export const setCurrency = Effect.fn("Settings.setCurrency")(function* setCurren
     yield* Meta.set(db, "currencyChosen", true);
 });
 
+/** Signing in to an account settles the currency without choosing one, so a choice made anywhere still wins. */
+export const acceptCurrency = Effect.fn("Settings.acceptCurrency")(function* acceptCurrency(db: Database) {
+    if (!(yield* Meta.get(db, "currencyChosen"))) {
+        yield* Meta.seed(db, "currencyChosen", true);
+    }
+});
+
 export const seedClockPreference = Effect.fn("Settings.seedClockPreference")(function* seedClockPreference(
     db: Database,
     deviceUses24Hour: boolean

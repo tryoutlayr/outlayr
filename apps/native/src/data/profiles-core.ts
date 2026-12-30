@@ -51,7 +51,8 @@ const query = <A>(operation: typeof ProfilesOperation.Type, run: () => PromiseLi
 export const seedProfileLedger = Effect.fn("Profiles.seedLedger")(function* seedProfileLedger(
     from: Database,
     to: Database,
-    currency: string | undefined
+    currency: string | undefined,
+    madeFor: string | null = null
 ) {
     const keys = currency === undefined ? DEVICE_META_KEYS : CARRIED_META_KEYS;
     const carried = yield* query("seed", () =>
@@ -77,6 +78,10 @@ export const seedProfileLedger = Effect.fn("Profiles.seedLedger")(function* seed
                 yield* Meta.set(to, "currency", currency);
                 yield* Meta.set(to, "currencyChosen", true);
                 yield* Meta.set(to, "profileMadeHere", true);
+                // Sync stays off until this account is confirmed; the name only says whose ledger it is meanwhile.
+                if (madeFor !== null) {
+                    yield* Meta.set(to, "syncAccountSubject", madeFor);
+                }
             }
         }),
         (cause) => new ProfilesError({ cause, operation: "seed" })

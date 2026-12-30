@@ -61,9 +61,13 @@ export default GroupSpec.make({ experimental_reuseContext: true })
         FunctionSpec.publicMutation({
             name: "push",
             args: () => ({
+                /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
+                broughtAt: Schema.optional(Schema.Finite),
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
+                /** The device's clock, for how far it is from the server's. Installed builds leave it out. */
+                sentAt: Schema.optional(Schema.Finite),
             }),
             returns: () => PushResult,
         })
@@ -73,9 +77,15 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             // Null tells a signed-out device to keep its queue; the old mutation keeps throwing for installed builds.
             name: "pushV2",
             args: () => ({
+                /** Who the rows are from, not who owns the ledger. A client can resend a call after a new sign-in. */
+                accountId: Schema.optional(Schema.String),
+                /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
+                broughtAt: Schema.optional(Schema.Finite),
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
+                /** The device's clock, for how far it is from the server's. Installed builds leave it out. */
+                sentAt: Schema.optional(Schema.Finite),
             }),
             returns: () => Schema.NullOr(PushResult),
         })
@@ -111,7 +121,14 @@ export default GroupSpec.make({ experimental_reuseContext: true })
                 ),
                 tables: Schema.optional(Schema.Array(SyncedTableName)),
             }),
-            returns: () => Schema.NullOr(PackedPage),
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Struct({
+                        ...PackedPage.fields,
+                        /** Tells a device to forget what it keeps beside the rows. */
+                        erasedAt: Schema.optional(Schema.Number),
+                    })
+                ),
         })
     )
     .addFunction(

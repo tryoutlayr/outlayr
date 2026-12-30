@@ -209,6 +209,8 @@ export const AccountStep = Schema.Struct({
     amount: Schema.NullOr(Schema.Number),
     /** The company a new one is with, for its logo. The model's guess, so the app decides what it is sure of. */
     brand: Schema.optional(AccountBrand),
+    /** The company when its website is not known. Never a plain name: the app may look it up on the web. */
+    company: Schema.optional(Schema.String),
     currency: NullableText,
     do: Schema.Literal("account"),
     how: Schema.Literals(["add", "archive", "rename"]),

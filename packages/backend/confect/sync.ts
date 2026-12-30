@@ -228,7 +228,9 @@ type StoredDocument = Record<string, WireValue | undefined> & {
 
 export function toWire(table: SyncedTable, doc: SyncedDoc) {
     const fieldNames = Object.keys(FIELDS_BY_TABLE[table]);
-    const source: StoredDocument = doc;
+    const columns: Omit<SyncedDoc, "handedBack"> = doc;
+    // SAFETY: `handedBack` is the one column that is no wire value, and no table lists it among its fields.
+    const source = columns as StoredDocument;
     const fields: WireFields = {};
     for (const name of fieldNames) {
         const value = source[name];

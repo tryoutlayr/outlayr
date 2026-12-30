@@ -103,6 +103,16 @@ export function BringDataIn() {
                     title={IMPORT_APP_NAMES.tuCaja}
                 />
                 <ImportRow
+                    detail={t("appImport.sources.churupitosDetail")}
+                    leading={<SourceLogo source="churupitos" />}
+                    onPress={() => {
+                        appImportSession.selectApp("churupitos");
+                        router.push(paths.intro);
+                    }}
+                    testID="import-source-churupitos"
+                    title={IMPORT_APP_NAMES.churupitos}
+                />
+                <ImportRow
                     detail={t("appImport.sources.bluecoinsDetail")}
                     leading={<SourceLogo source="bluecoins" />}
                     onPress={() => {

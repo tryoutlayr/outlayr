@@ -2,12 +2,14 @@ import registeredFunctions from "../confect/_generated/registeredFunctions/voice
 
 export const admit = registeredFunctions.admit;
 export const admitStream = registeredFunctions.admitStream;
+export const answerOf = registeredFunctions.answerOf;
 export const answerTurn = registeredFunctions.answerTurn;
 export const beginTurn = registeredFunctions.beginTurn;
 export const endThread = registeredFunctions.endThread;
 export const expireCapture = registeredFunctions.expireCapture;
 export const expireThread = registeredFunctions.expireThread;
 export const forgetUser = registeredFunctions.forgetUser;
+export const hear = registeredFunctions.hear;
 export const landSight = registeredFunctions.landSight;
 export const listTurns = registeredFunctions.listTurns;
 export const look = registeredFunctions.look;

@@ -32,6 +32,7 @@ import { useDisplaySettings, useSetting } from "@/contexts/display-settings-cont
 import { useDatabase } from "@/contexts/local-data-context";
 import { usePeople } from "@/data/accounts";
 import { useLedgerZone } from "@/data/ledger-zone";
+import type { OriSeed } from "@/data/ori-changes-core";
 import type { SavedTransfer } from "@/data/transfers-core";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
@@ -59,6 +60,7 @@ import { useLatest, useLayoutMirror } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { saveTransferCommand } from "@/state/accounts-commands";
 import { SILENT } from "@/state/atom-command";
+import { useSeededChange } from "@/state/ori-outcomes";
 import { fireAtomCommand } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
@@ -78,6 +80,8 @@ export interface TransferEditorDraft {
 }
 
 type TransferEditorProps = {
+    /** Someone else added it, so Delete stays off and the form says who can. */
+    deleteBlocked?: boolean;
     draftRef?: RefObject<(() => TransferEditorDraft) | null>;
     onDelete?: () => void;
     onDirtyChange?: (dirty: boolean) => void;
@@ -86,7 +90,7 @@ type TransferEditorProps = {
     unlink?: { busy: boolean; label: string; onPress: () => void };
 } & (
     | { rest?: SheetRest; saved: SavedTransfer; seed?: never }
-    | { rest?: never; saved?: never; seed?: TransferSeed & { note?: string } }
+    | { rest?: never; saved?: never; seed?: TransferSeed & { note?: string; ori?: OriSeed } }
 );
 
 interface TransferNoteProps {
@@ -122,6 +126,11 @@ interface TransferGapProps {
     gap: ReturnType<typeof blockPrompt> | ReturnType<typeof gapPrompt>;
     onResolve: (resolve: () => void, hidesArrival: boolean) => () => void;
     resting: boolean;
+}
+
+function DeleteNote({ blocked = false }: { blocked?: boolean }) {
+    const t = useTranslation();
+    return blocked ? <Text className="text-muted text-subtitle">{t("log.delete.others")}</Text> : null;
 }
 
 function TransferGap({ blocked, gap, onResolve, resting }: TransferGapProps) {
@@ -230,6 +239,7 @@ function feeSides(draft: ReturnType<typeof useTransferDraft>, language: Language
 }
 
 export default function TransferEditor({
+    deleteBlocked,
     draftRef,
     onDelete,
     onDirtyChange,
@@ -244,6 +254,7 @@ export default function TransferEditor({
     const db = useDatabase();
     const zone = useLedgerZone(db);
     const registry = use(RegistryContext);
+    const oriChange = useSeededChange(seed?.ori);
     const router = useRouter();
     const createAccount = useCreateAccount();
     const t = useTranslation();
@@ -361,6 +372,7 @@ export default function TransferEditor({
             registry,
             saveTransferCommand,
             {
+                change: oriChange,
                 db,
                 id: saved?.id ?? null,
                 input,
@@ -787,6 +799,7 @@ export default function TransferEditor({
         >
             {/* First, so an Android edit sheet's own header (`cta.android.tsx`) lands above the scroller. */}
             <TransactionFormCta
+                deleteBlocked={deleteBlocked}
                 deleteLabel={t("transfers.delete.row")}
                 deleteTint={colors.danger}
                 onDelete={onDelete}
@@ -862,6 +875,8 @@ export default function TransferEditor({
                             }),
                         }}
                     />
+
+                    <DeleteNote blocked={deleteBlocked} />
 
                     <TransferGap blocked={draft.block !== null} gap={gap} onResolve={resolveGap} resting={resting} />
 

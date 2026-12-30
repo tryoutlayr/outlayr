@@ -75,26 +75,16 @@ export class PostHogError extends Schema.TaggedError<PostHogError>()("PostHogErr
     status: Schema.optional(Schema.Number),
 }) {
     override get message(): string {
-        switch (this.reason) {
-            case "invalidConfig": {
-                return "PostHog erasure requires a valid region and complete credentials for each configured project";
-            }
-            case "unconfigured": {
-                return "POSTHOG_PERSONAL_API_KEY and POSTHOG_PROJECT_ID are not set; the analytics person cannot be erased";
-            }
-            case "status": {
-                return `PostHog person erase failed with ${this.status}`;
-            }
-            case "deletionErrors": {
-                return "PostHog reported deletion errors for the person";
-            }
-            case "invalidResponse": {
-                return "PostHog person erase returned an unexpected response";
-            }
-            default: {
-                return "PostHog person erase request failed";
-            }
-        }
+        return {
+            deletionErrors: "PostHog reported deletion errors for the person",
+            invalidConfig:
+                "PostHog erasure requires a valid region and complete credentials for each configured project",
+            invalidResponse: "PostHog person erase returned an unexpected response",
+            status: `PostHog person erase failed with ${this.status}`,
+            transport: "PostHog person erase request failed",
+            unconfigured:
+                "POSTHOG_PERSONAL_API_KEY and POSTHOG_PROJECT_ID are not set; the analytics person cannot be erased",
+        }[this.reason];
     }
 }
 

@@ -29,13 +29,14 @@ import { useDraftStore, useImportReconcile, useImportStore } from "./undo";
 type Tab = "history" | "new";
 
 const RECENT = 10;
-const READABLE = /\.(?:csv|tsv|txt|pdf|mmbackup|xlsx|fydb)$/i;
+const READABLE = /\.(?:csv|tsv|txt|pdf|mmbackup|xlsx|fydb|json)$/i;
 const ZIP = /\.zip$/i;
 const ACCEPT =
-    ".csv,.tsv,.txt,.pdf,.mmbackup,.xlsx,.fydb,.zip,text/csv,text/tab-separated-values,text/plain,application/pdf,application/zip";
+    ".csv,.tsv,.txt,.pdf,.mmbackup,.xlsx,.fydb,.json,.zip,text/csv,text/tab-separated-values,text/plain,application/pdf,application/json,application/zip";
 
 const APP_ROUTE = {
     bluecoins: "/import/bluecoins",
+    churupitos: "/import/churupitos",
     moneyManager: "/import/money-manager",
     moneyPro: "/import/money-pro",
     tuCaja: "/import/tu-caja",
@@ -307,6 +308,7 @@ export function ImportHome({
     const apps: readonly { hint: ReactNode; source: ImportSource; title: ReactNode }[] = [
         { hint: sources.moneyManagerHint, source: "moneyManager", title: sources.moneyManager },
         { hint: sources.tuCajaHint, source: "tuCaja", title: sources.tuCaja },
+        { hint: sources.churupitosHint, source: "churupitos", title: sources.churupitos },
         { hint: sources.bluecoinsHint, source: "bluecoins", title: sources.bluecoins },
         {
             hint: overMoneyPro ? home.releaseReport : sources.moneyProHint,

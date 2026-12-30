@@ -22,6 +22,7 @@ import { addressPool, queueRemoval, registerAddress, releaseCode, removeAddress 
 import { hasAiConsent } from "./lib/aiGate";
 import { requireUserId } from "./lib/auth";
 import { authUserById, liveAuthUser } from "./lib/authUser";
+import { addressOfUser, closeMessages, endBankEmails, openMessages } from "./lib/bankEmailRows";
 import { domainOf, knownBank } from "./lib/bankEmailSender";
 import { addressFor, randomCode } from "./lib/bankEmailWire";
 import { bankEmailConfig } from "./lib/config";
@@ -59,13 +60,6 @@ const openDomain = Effect.fn("BankEmail.openDomain")(function* openDomain(user: 
     const email = verifiedEmail(user);
     const listed = accounts.includes(EVERYONE) || (email !== null && accounts.includes(email));
     return listed && Option.isSome(secret) && Option.isSome(workerUrl) ? Option.getOrNull(domain) : null;
-});
-
-const addressOfUser = Effect.fn("BankEmail.addressOfUser")(function* addressOfUser(userId: string) {
-    return yield* (yield* DatabaseReader)
-        .table(bankEmailAddressesTable)
-        .index("by_userId", (q) => q.eq("userId", userId))
-        .first();
 });
 
 const messageById = Effect.fn("BankEmail.messageById")(function* messageById(messageId: Id<"bankEmailMessages">) {
@@ -106,32 +100,6 @@ const dropRaw = Effect.fn("BankEmail.dropRaw")(function* dropRaw(messageId: Id<"
     if (Option.isSome(raw)) {
         yield* (yield* DatabaseWriter).table(bankEmailRawTable).delete(raw.value._id);
     }
-});
-
-// Each raw email goes in a transaction of its own: together they can pass what one may read.
-const closeMessages = Effect.fn("BankEmail.closeMessages")(function* closeMessages(
-    messages: readonly BankEmailMessagesDoc[],
-    status: "blocked" | "dropped"
-) {
-    const writer = yield* DatabaseWriter;
-    const scheduler = yield* Scheduler;
-    for (const { _id } of messages) {
-        yield* writer.table(bankEmailMessagesTable).patch(_id, { status });
-        yield* scheduler.runAfter(Duration.zero, refs.internal.bankEmail.expire, { messageId: _id });
-    }
-});
-
-const openMessages = Effect.fn("BankEmail.openMessages")(function* openMessages(userId: string, sender?: string) {
-    const reader = yield* DatabaseReader;
-    const groups = yield* Effect.all(
-        (["queued", "waiting"] as const).map((status) =>
-            reader
-                .table(bankEmailMessagesTable)
-                .index("by_userId_and_status", (q) => q.eq("userId", userId).eq("status", status))
-                .collect()
-        )
-    );
-    return groups.flat().filter((message) => sender === undefined || message.sender === sender);
 });
 
 const noteOverLimit = Effect.fn("BankEmail.noteOverLimit")(function* noteOverLimit(
@@ -429,15 +397,11 @@ const turnOff = FunctionImpl.make(
         function* turnOff({ forget: forgetAll }) {
             const userId = yield* requireUserId(yield* MutationCtx);
             yield* refuseWhileDeleting(userId);
-            const row = yield* addressOfUser(userId);
-            if (Option.isSome(row)) {
-                yield* releaseCode(yield* MutationCtx, row.value.code);
-                yield* (yield* DatabaseWriter).table(bankEmailAddressesTable).delete(row.value._id);
-            }
-            yield* closeMessages(yield* openMessages(userId), "dropped");
+            const now = yield* Clock.currentTimeMillis;
+            yield* endBankEmails(userId, now);
             if (forgetAll) {
                 yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.bankEmail.forget, {
-                    before: yield* Clock.currentTimeMillis,
+                    before: now,
                     userId,
                 });
             }

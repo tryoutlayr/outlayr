@@ -1,4 +1,5 @@
 import type { InboxRow as InboxRowSchema } from "@outlayr/backend/confect/webhooks.spec";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { Database } from "@/db/client";
@@ -20,7 +21,7 @@ export interface InboxTransport {
 }
 
 /** The prefix is what makes the drain's `alreadyApplied` entry drop a row the server delivered twice. */
-export function inboundPendingWrite(row: InboxRow): PendingWrite {
+export function inboundPendingWrite(row: InboxRow, askedAt: number): PendingWrite {
     const { write } = row;
     return {
         amount: write.amount,
@@ -32,6 +33,8 @@ export function inboundPendingWrite(row: InboxRow): PendingWrite {
         id: `inbound:${row.id}`,
         income: write.income,
         note: write.note,
+        queuedAt: askedAt,
+        receivedAt: row.receivedAt,
         text: write.text ?? null,
     };
 }
@@ -47,6 +50,8 @@ export const pullInboundWrites = Effect.fn("InboundWrites.pullInboundWrites")(fu
     if (!(yield* isSyncEnabled(db))) {
         return 0;
     }
+    // Before the answer: an erase on this phone while it is on its way covers what it brings.
+    const askedAt = yield* Clock.currentTimeMillis;
     // The inbox is account-wide and only Personal is the same ledger on every device, so only it dedupes a row
     // two devices or two profiles both pulled.
     const rows = activeProfileId() === undefined ? yield* transport.inbox() : [];
@@ -55,7 +60,7 @@ export const pullInboundWrites = Effect.fn("InboundWrites.pullInboundWrites")(fu
         yield* drainDevicePendingWrites(db);
         return 0;
     }
-    if (!adoptPendingWrites(rows.map(inboundPendingWrite))) {
+    if (!adoptPendingWrites(rows.map((row) => inboundPendingWrite(row, askedAt)))) {
         return 0;
     }
     yield* transport.ack(rows.map(({ id }) => id));

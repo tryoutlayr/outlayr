@@ -8,6 +8,7 @@ import { InstrumentSerif_400Regular } from "@expo-google-fonts/instrument-serif/
 import { useConvexAuth } from "convex/react";
 import { DrizzleQueryError } from "drizzle-orm";
 import { useFonts } from "expo-font";
+import { NavigationBar } from "expo-navigation-bar";
 import { setNotificationHandler } from "expo-notifications";
 import type { ErrorBoundaryProps, NativeStackNavigationOptions } from "expo-router";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from "expo-router";
@@ -49,6 +50,7 @@ import type { Database } from "@/db/client";
 import { rootStackGroup } from "@/domain/auth-gate";
 import { localShellReady, routeSettled } from "@/domain/splash-gate";
 import { AutomaticEntrySync } from "@/hooks/use-automatic-entries";
+import { useLongWait } from "@/hooks/use-long-wait";
 import { useOriAvailability } from "@/hooks/use-ori-availability";
 import { LanguageProvider, useTranslation } from "@/i18n/context";
 import { translateNow } from "@/i18n/runtime";
@@ -159,7 +161,7 @@ function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
             client={cloudRuntime.convex}
             key={accountId ?? SIGNED_OUT}
         >
-            <CloudAuthMirror accountId={accountId} session={session} />
+            <CloudAuthMirror accountId={accountId} billingId={billingId} session={session} />
             {children}
         </ConvexBetterAuthProvider>
     );
@@ -167,11 +169,19 @@ function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
 
 const SIGNED_OUT = "signed-out";
 
-function CloudAuthMirror({ accountId, session }: { accountId: string | null; session: "account" | "guest" | null }) {
+function CloudAuthMirror({
+    accountId,
+    billingId,
+    session,
+}: {
+    accountId: string | null;
+    billingId: string | null;
+    session: "account" | "guest" | null;
+}) {
     const { isAuthenticated } = useConvexAuth();
     const current = isAuthenticated ? session : null;
-    useMirror([current, accountId], () => {
-        setCloudSession(current, accountId);
+    useMirror([current, accountId, billingId], () => {
+        setCloudSession(current, accountId, billingId);
         return () => {
             setCloudSession(null);
         };
@@ -218,6 +228,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
             <LedgerAdoptionProvider>
                 <RouteGate hideSplash={hideSplash} splashHidden={splashHidden}>
                     <StatusBar style={isDark ? "light" : "dark"} />
+                    {/* React Native picks Android's bar once, at launch, from the phone's theme. */}
+                    <NavigationBar style={isDark ? "light" : "dark"} />
 
                     <ThemeProvider
                         value={{
@@ -236,8 +248,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                     >
                         <UpdateRequiredGate>
                             <BackgroundWork />
-                            <AuthCover>
-                                <AppLockGate>
+                            <AppLockGate>
+                                <AuthCover>
                                     <RootStack />
                                     <Analytics />
                                     <UpdateSheet />
@@ -246,8 +258,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                                     <ProductNewsSheet />
                                     <PaymentAlertsSheet />
                                     <CelebrationConfetti />
-                                </AppLockGate>
-                            </AuthCover>
+                                </AuthCover>
+                            </AppLockGate>
                         </UpdateRequiredGate>
                     </ThemeProvider>
                 </RouteGate>
@@ -264,8 +276,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
     return <LocalDataError />;
 }
 
-// Holds the splash until `rootStackGroup` can name a destination. `AuthCover` stays: a sign-in re-enters
-// `resolving` long after launch, where a splash is not the right cover.
+// Holds the splash until `rootStackGroup` can name a destination, or `AuthCover` has something to say about the wait.
+// `AuthCover` stays: a sign-in re-enters `resolving` long after launch, where a splash is not the right cover.
 function RouteGate({
     children,
     hideSplash,
@@ -279,7 +291,9 @@ function RouteGate({
     const { status } = useLedgerAdoption();
     const settled = routeSettled({ adoption: status, gate });
 
-    useWhen(settled, () => {
+    const waitedLong = useLongWait(gate === "signed-in" && !settled);
+
+    useWhen(settled || waitedLong, () => {
         hideSplash();
     });
 

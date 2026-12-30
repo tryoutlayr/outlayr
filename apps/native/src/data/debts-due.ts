@@ -5,7 +5,7 @@ import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 
 import { addLocalDays } from "@/domain/local-day";
-import { roundToMinorUnits } from "@/domain/money";
+import { minorUnitsFor, roundToMinorUnits } from "@/domain/money";
 
 import { upcomingInstallments } from "./installments-core";
 import type { InstallmentRow, PlanWithStanding, UpcomingInstallment } from "./installments-core";
@@ -48,6 +48,38 @@ export function dueWindow(
 export interface AccountInstallments {
     next: InstallmentStanding<InstallmentRow>;
     open: PlanWithStanding[];
+}
+
+export interface PlanBalance {
+    exact: boolean;
+    /** What it owes beyond its open plans, in its own currency. Negative when it owes less, 0 when they agree. */
+    gap: number;
+    /** What it owes in its own currency. */
+    owed: number;
+}
+
+/** Only an installment app owes just its plans: a card's balance normally holds things no plan covers. */
+export function planGap({
+    currency,
+    exact,
+    installmentApp,
+    owed,
+    remaining,
+}: {
+    currency: string;
+    exact: boolean;
+    installmentApp: boolean;
+    owed: number;
+    /** What each open plan has left. */
+    remaining: readonly number[];
+}): number {
+    if (!installmentApp || !exact || remaining.length === 0) {
+        return 0;
+    }
+    const scale = 10 ** minorUnitsFor(currency);
+    const gap = remaining.reduce((left, amount) => left - Math.round(amount * scale), Math.round(owed * scale));
+    // Each plan's price can round once on conversion, so one minor unit per plan is noise.
+    return Math.abs(gap) <= remaining.length ? 0 : gap / scale;
 }
 
 export function installmentsByAccount(plans: readonly PlanWithStanding[]): Map<string, AccountInstallments> {

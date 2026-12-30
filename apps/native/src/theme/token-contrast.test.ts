@@ -80,6 +80,7 @@ const WHITE_TEXT_SITES = [
     "components/currency-picker-row.tsx",
     "screens/budgets/components/budget-row.tsx",
     "screens/log/components/swipeable-transaction-row.tsx",
+    "screens/ori-chats/chat-row.tsx",
 ] as const;
 
 function pairKey(theme: Theme, token: string, ground: string): string {

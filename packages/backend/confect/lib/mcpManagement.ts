@@ -3,15 +3,22 @@ import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import type { RateLookup } from "@outlayr/money/rates";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { DatabaseReader, DatabaseWriter, MutationCtx } from "../_generated/services";
 import mcpCreateRequestsTable from "../_generated/tables/mcpCreateRequests";
+import photoObjectsTable from "../_generated/tables/photoObjects";
+import photoSizesTable from "../_generated/tables/photoSizes";
 import { CATEGORY_ICON_NAMES, isCategoryIconName } from "../categoryIcons";
 import { keyedLocalId } from "../mcpEntries";
 import { ManagementError } from "../mcpManagement";
 import { isPro } from "../revenuecat";
 import { dieAsConvexError } from "./convexError";
+import { withoutErased } from "./erasedPhotos";
+import { websiteLogoKey } from "./merchantLogo";
+import { merchantLogoUrl, ownsPhotoKey } from "./photoKeys";
+import { isReferenced } from "./profileLedger";
 import { sha256Hex } from "./sha256Hex";
 import { refuseWhileDeleting } from "./syncGuards";
 
@@ -49,7 +56,54 @@ export function validateArtwork({
 
 export const handleErrors = Effect.catchTags({
     AccountDeleting: dieAsConvexError,
+    InvalidDate: dieAsConvexError,
+    InvalidTimestamp: dieAsConvexError,
     ManagementError: dieAsConvexError,
+});
+
+export const requireConfirmedPhoto = Effect.fn("McpManagement.requireConfirmedPhoto")(function* requireConfirmedPhoto(
+    userId: string,
+    imageKey: string
+) {
+    if (!ownsPhotoKey(userId, imageKey)) {
+        return yield* managementError("Use a photo uploaded to your Outlayr account.");
+    }
+    const reader = yield* DatabaseReader;
+    const [photo, legacy] = yield* Effect.all([
+        reader
+            .table(photoSizesTable)
+            .index("by_key", (q) => q.eq("key", imageKey))
+            .first(),
+        reader
+            .table(photoObjectsTable)
+            .index("by_key", (q) => q.eq("key", imageKey))
+            .first(),
+    ]);
+    const isConfirmed =
+        Option.exists(photo, (row) => row.bytes > 0 && row.goneBy === undefined) || Option.isSome(legacy);
+    // An erased photo keeps its size until the store lets go of it.
+    if (!isConfirmed || (yield* withoutErased(userId, [imageKey])).length === 0) {
+        return yield* managementError("That photo is not in Outlayr. Upload it before using it.");
+    }
+});
+
+export const verifiedImageKey = Effect.fn("McpManagement.verifiedImageKey")(function* verifiedImageKey(
+    userId: string,
+    key: string | undefined,
+    website: string | undefined
+) {
+    if (key !== undefined) {
+        // search_merchants also shows shared logo keys; one the ledger already uses is known to load.
+        const usedLogo = merchantLogoUrl(key) !== null && (yield* isReferenced(userId, key));
+        if (!usedLogo) {
+            yield* requireConfirmedPhoto(userId, key);
+        }
+    }
+    const imageKey = key ?? websiteLogoKey(website ?? "");
+    if (imageKey === null) {
+        return yield* managementError("Use the merchant's website domain, such as starbucks.com.");
+    }
+    return imageKey;
 });
 
 const CREATE_REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -60,7 +114,8 @@ export const createId = Effect.fn("McpManagement.createId")(function* createId(
     userId: string,
     tool: string,
     key: string,
-    input: readonly (string | number | boolean | null)[]
+    input: readonly (string | number | boolean | null)[],
+    matchesUntracked?: boolean
 ) {
     if (key.trim().length === 0 || key.length > 200) {
         return yield* managementError("Use an idempotency key of 1 to 200 characters.");
@@ -73,10 +128,11 @@ export const createId = Effect.fn("McpManagement.createId")(function* createId(
         .table(mcpCreateRequestsTable)
         .get("by_userId_and_localId", userId, id)
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
-    if (request) {
-        if (request.fingerprint !== fingerprint) {
-            return yield* managementError("This idempotency key is already used for a different request.");
-        }
+    if (request ? request.fingerprint !== fingerprint : matchesUntracked === false) {
+        return yield* managementError("This idempotency key is already used for a different request.");
+    }
+    // A legacy or expired request can be retried, but it cannot acquire a new fingerprint.
+    if (request || matchesUntracked) {
         return id;
     }
     const writer = yield* DatabaseWriter;

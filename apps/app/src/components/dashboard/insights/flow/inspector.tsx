@@ -352,27 +352,34 @@ export function FlowInspector({ flow, incomeTracking, onClose, onOpenDrill, sele
     const categoryLabel = useCategoryLabel();
     const dayFmt = useDaybookFormat();
     let title = "";
-    if (selection?.kind === "day") {
-        title = dayFmt.longDay(selection.day);
-    } else if (selection?.kind === "category") {
-        const category = ledger.categories.get(selection.categoryId);
-        title = category ? categoryLabel(selection.categoryId) : copy.unavailableTitle.value;
-    }
     let body: ReactNode = null;
-    if (selection?.kind === "bar") {
-        title = selection.bar === "other" ? copy.everythingElse.value : copy.hub[selection.bar].value;
-        body = <FlowEvidence flow={flow} span={filters.span} kind={selection.bar} />;
-    } else if (selection?.kind === "day") {
-        body = <DayEvidence day={selection.day} flow={flow} incomeTracking={incomeTracking} key={selection.day} />;
-    } else if (selection?.kind === "category") {
-        body = (
-            <CategoryEvidence
-                categoryId={selection.categoryId}
-                key={selection.categoryId}
-                onClose={onClose}
-                onOpenDrill={onOpenDrill}
-            />
-        );
+    switch (selection?.kind) {
+        case "bar": {
+            title = selection.bar === "other" ? copy.everythingElse.value : copy.hub[selection.bar].value;
+            body = <FlowEvidence flow={flow} span={filters.span} kind={selection.bar} />;
+            break;
+        }
+        case "day": {
+            title = dayFmt.longDay(selection.day);
+            body = <DayEvidence day={selection.day} flow={flow} incomeTracking={incomeTracking} key={selection.day} />;
+            break;
+        }
+        case "category": {
+            const category = ledger.categories.get(selection.categoryId);
+            title = category ? categoryLabel(selection.categoryId) : copy.unavailableTitle.value;
+            body = (
+                <CategoryEvidence
+                    categoryId={selection.categoryId}
+                    key={selection.categoryId}
+                    onClose={onClose}
+                    onOpenDrill={onOpenDrill}
+                />
+            );
+            break;
+        }
+        default: {
+            break;
+        }
     }
     return (
         <InspectorPane onClose={onClose} open={selection !== null} title={title}>

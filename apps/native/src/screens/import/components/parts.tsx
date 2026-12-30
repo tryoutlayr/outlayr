@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 
 import bluecoinsLogo from "@/assets/images/import-sources/bluecoins.jpg";
+import churupitosLogo from "@/assets/images/import-sources/churupitos.jpg";
 import moneyManagerLogo from "@/assets/images/import-sources/money-manager.jpg";
 import moneyProLogo from "@/assets/images/import-sources/money-pro.jpg";
 import notionLogo from "@/assets/images/import-sources/notion.jpg";
@@ -15,6 +16,7 @@ import { useColors } from "@/theme/use-colors";
 // The apps' own store icons, so people recognize where their data comes from.
 const SOURCE_LOGOS = {
     bluecoins: bluecoinsLogo,
+    churupitos: churupitosLogo,
     moneyManager: moneyManagerLogo,
     moneyPro: moneyProLogo,
     notion: notionLogo,

@@ -63,10 +63,36 @@ const isJsonObject = Schema.is(Schema.JsonObject);
 
 type OnPartial = (fields: Schema.JsonObject) => void;
 
-async function streamObject(options: ReturnType<typeof callOptions>, outputSchema: JSONSchema, onPartial: OnPartial) {
+export type ObjectEvent<Answer> =
+    | { readonly type: "answer"; readonly answer: Answer }
+    /** The keys that are finished, and the items of a list still being written that are. */
+    | { readonly type: "fields"; readonly fields: Schema.JsonObject; readonly items: Schema.JsonObject };
+
+const isList = Schema.is(Schema.Array(Schema.Json));
+
+/** The parser repairs unfinished strings, numbers and arrays. Only a following key, or item, seals a value. */
+function sealed(raw: string) {
+    const parsed: unknown = parsePartialJSON(raw);
+    if (!isJsonObject(parsed)) {
+        return null;
+    }
+    const entries = Object.entries(parsed);
+    const open = entries.pop();
+    const items = open !== undefined && isList(open[1]) ? open[1].slice(0, -1) : [];
+    return {
+        at: `${entries.length}.${items.length}`,
+        fields: Object.fromEntries(entries),
+        items: open === undefined || items.length === 0 ? {} : { [open[0]]: items },
+    };
+}
+
+async function* streamObject(
+    options: ReturnType<typeof callOptions>,
+    outputSchema: JSONSchema
+): AsyncGenerator<ObjectEvent<unknown>> {
     const chunks = chat({ ...options, outputSchema, stream: true });
     let raw = "";
-    let reported = 0;
+    let reported = "0.0";
     let messageId: string | undefined;
     let answer: unknown;
     for await (const chunk of chunks) {
@@ -83,14 +109,26 @@ async function streamObject(options: ReturnType<typeof callOptions>, outputSchem
             continue;
         }
         raw += chunk.delta;
-        const parsed: unknown = parsePartialJSON(raw);
-        if (isJsonObject(parsed)) {
-            // The parser repairs unfinished strings, numbers and arrays. Only a following key seals a value.
-            const complete = Object.entries(parsed).slice(0, -1);
-            if (complete.length > reported) {
-                reported = complete.length;
-                onPartial(Object.fromEntries(complete));
-            }
+        const arrived = sealed(raw);
+        if (arrived !== null && arrived.at !== reported) {
+            reported = arrived.at;
+            yield { fields: arrived.fields, items: arrived.items, type: "fields" };
+        }
+    }
+    yield { answer, type: "answer" };
+}
+
+async function readObject(events: AsyncIterable<ObjectEvent<unknown>>, onPartial: OnPartial) {
+    let answer: unknown;
+    let reported = 0;
+    for await (const event of events) {
+        if (event.type === "answer") {
+            ({ answer } = event);
+        }
+        const count = event.type === "fields" ? Object.keys(event.fields).length : 0;
+        if (event.type === "fields" && count > reported) {
+            reported = count;
+            onPartial(event.fields);
         }
     }
     return answer;
@@ -103,13 +141,38 @@ export const generateObject = Effect.fn("Ai.generateObject")(function* generateO
     const answer = yield* call(prompt, (abortController) => {
         const options = callOptions(model, prompt, abortController);
         return prompt.onPartial
-            ? streamObject(options, outputSchema, prompt.onPartial)
+            ? readObject(streamObject(options, outputSchema), prompt.onPartial)
             : chat({ ...options, outputSchema, stream: false });
     });
     return yield* Schema.decodeUnknownEffect(schema)(answer).pipe(
         Effect.mapError((cause) => failedCall("invalidResponse", cause))
     );
 });
+
+// `generateObject` for a caller that streams too. It throws what that one fails with.
+export async function* generateObjectStream<S extends Schema.Decoder<unknown>>(
+    model: TextModel,
+    schema: S,
+    prompt: Prompt & { readonly signal: AbortSignal }
+): AsyncGenerator<ObjectEvent<S["Type"]>> {
+    const { controller, release } = deadline(prompt.signal, prompt.timeout);
+    try {
+        const options = callOptions(model, prompt, controller);
+        for await (const event of streamObject(options, closedJsonSchema(schema))) {
+            // An aborted chat ends its stream instead of throwing.
+            if (controller.signal.aborted) {
+                throw new Error("Model call aborted before it finished");
+            }
+            yield event.type === "answer"
+                ? { answer: Schema.decodeUnknownSync(schema)(event.answer), type: "answer" }
+                : event;
+        }
+    } catch (cause) {
+        throw Schema.isSchemaError(cause) ? failedCall("invalidResponse", cause) : modelCallError(cause);
+    } finally {
+        release();
+    }
+}
 
 interface GroundedPrompt extends Prompt {
     readonly maxSearches: number;

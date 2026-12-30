@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
 import * as EffectRecord from "effect/Record";
@@ -82,6 +83,7 @@ export const restoreArchive = Effect.fn("Archive.restoreArchive")(function* rest
         Effect.gen(function* replace() {
             // Restored rows carry the backup's filing, so the next pass re-files them in the live zone.
             yield* Meta.remove(db, ["dayZone"]);
+            yield* Meta.set(db, "broughtAt", yield* Clock.currentTimeMillis);
             const liveHome = yield* Meta.get(db, "homeTimeZone");
             for (const table of [...LEDGER_TABLES].reverse()) {
                 const spec = SYNCED_SPECS[table];

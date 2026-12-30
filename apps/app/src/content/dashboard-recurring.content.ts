@@ -75,6 +75,18 @@ const dashboardRecurring = {
                     ko: "{{name}} 더보기",
                 })
             ),
+            othersOnly: t({
+                en: "Only the owner or whoever added it can pause, resume or delete it.",
+                de: "Nur der Besitzer oder wer es hinzugefügt hat, kann es pausieren, fortsetzen oder löschen.",
+                es: "Solo el propietario o quien lo añadió puede pausarlo, reanudarlo o eliminarlo.",
+                fr: "Seul le propriétaire ou la personne qui l'a ajouté peut le suspendre, le reprendre ou le supprimer.",
+                pt: "Só o proprietário ou quem adicionou pode pausar, retomar ou excluir.",
+                "pt-PT": "Só o proprietário ou quem adicionou pode pausar, retomar ou eliminar.",
+                it: "Solo il proprietario o chi l'ha aggiunto può metterlo in pausa, riprenderlo o eliminarlo.",
+                nl: "Alleen de eigenaar of wie dit heeft toegevoegd, kan het pauzeren, hervatten of verwijderen.",
+                ja: "一時停止、再開、削除できるのは、オーナーか追加した本人だけです。",
+                ko: "소유자나 추가한 사람만 일시중지, 재개, 삭제할 수 있어요.",
+            }),
             pause: t({
                 en: "Pause",
                 de: "Pausieren",

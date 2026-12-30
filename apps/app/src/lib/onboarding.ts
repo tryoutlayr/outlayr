@@ -1,3 +1,4 @@
+import { SEEDED_CATEGORY_NAMES, seededCategoryId } from "@outlayr/money/category-rules";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -58,6 +59,20 @@ export const isFreshLedger = (books: GateBooks) =>
     books.transactions.length === 0 &&
     !books.appMeta.some((row) => row.key === "currencyChosen" && row.value === "true");
 
+let startingIds: readonly string[] | undefined;
+
+/** A used ledger missing a starting category. The books keep deleted ones, and an unused ledger gets them in setup. */
+export function lacksStartingCategories(books: GateBooks & Pick<LedgerBooks, "categories">) {
+    if (isFreshLedger(books)) {
+        return false;
+    }
+    startingIds ??= (["expense", "income"] as const).flatMap((kind) =>
+        SEEDED_CATEGORY_NAMES[kind].map((name) => seededCategoryId(name, kind === "income"))
+    );
+    const held = new Set(books.categories.map((row) => row.localId));
+    return startingIds.some((id) => !held.has(id));
+}
+
 /** Started here and not finished, or never started on a ledger that is still empty. */
 export const onboardingDue = (progress: OnboardingProgress | null, books: GateBooks) =>
     progress === null ? isFreshLedger(books) : !progress.finished;
@@ -79,8 +94,10 @@ export function onboardingGate(
     return onboardingDue(progress, books) ? "onboarding" : "dashboard";
 }
 
+export const ONBOARDING_KEY = "outlayr.onboarding.";
+
 const keyOf = (userId: string | undefined) =>
-    scopedStorageKey(`outlayr.onboarding.${userId ?? "signed-out"}`, browserProfileId());
+    scopedStorageKey(`${ONBOARDING_KEY}${userId ?? "signed-out"}`, browserProfileId());
 const CHANGED = "outlayr:onboarding";
 
 // Private mode refuses the write, and the flow must still reach its end from memory.

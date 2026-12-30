@@ -33,6 +33,14 @@ export default Table.make(() =>
                 pendingSince: Schema.optional(Schema.Number),
             })
         ),
+        /** How far each device's clock is from the server's, to age the rows it wrote. */
+        clocks: Schema.optional(Schema.Array(Schema.Struct({ deviceId: Schema.String, skew: Schema.Number }))),
+        /** Who wrote what an erase took. Any other device has a ledger of its own to bring. */
+        erasedDevices: Schema.optional(Schema.Array(Schema.String)),
+        /** On the server's clock. Rows written before it are gone for good, and one that still arrives is refused. */
+        erasedAt: Schema.optional(Schema.Number),
+        /** `clocks` as they were when the erase got here, to age what there was by then. */
+        erasedClocks: Schema.optional(Schema.Array(Schema.Struct({ deviceId: Schema.String, skew: Schema.Number }))),
         nextSeq: Schema.Number,
         userId: Schema.String,
     })

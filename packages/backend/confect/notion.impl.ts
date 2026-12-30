@@ -19,6 +19,7 @@ import {
     looksLikeLedger,
     MAX_NOTION_ROWS,
     NOTION_PROVIDER_ID,
+    notionAccountWhere,
     NotionNotConnected,
     pageTitle,
     queryPages,
@@ -36,11 +37,6 @@ import { requirePro } from "./revenuecat";
 const refs = refsTo({ notion: spec });
 
 const NOTION_ACCOUNT_PAGE = 10;
-
-const notionAccountWhere = (userId: string) => [
-    { field: "userId", operator: "eq" as const, value: userId },
-    { field: "providerId", operator: "eq" as const, value: NOTION_PROVIDER_ID },
-];
 
 const actionUserId = Effect.fn("Notion.actionUserId")(function* actionUserId() {
     const userId = yield* optionalUserId(yield* ActionCtx);

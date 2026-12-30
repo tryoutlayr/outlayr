@@ -54,7 +54,7 @@ function detailOf(row: RunwayRow, t: ReturnType<typeof useTranslation>) {
             return { text: t("runway.detail.loan", { count: source.count, number: source.number }) };
         }
         case "transfer": {
-            return { text: t("runway.detail.transfer") };
+            return { text: [t("runway.detail.transfer"), source.note].filter(Boolean).join(" · ") };
         }
         case "reserve": {
             return { text: t("runway.detail.goals") };

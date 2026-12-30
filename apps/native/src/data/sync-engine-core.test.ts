@@ -83,7 +83,13 @@ function makeServer() {
                 skipped += 1;
                 continue;
             }
-            rows.set(key, { ...row, deviceId, restoredAt: row.restoredAt ?? null, seq: nextSeq });
+            rows.set(key, {
+                ...row,
+                deviceId,
+                fields: { ...existing?.fields, ...row.fields },
+                restoredAt: row.restoredAt ?? null,
+                seq: nextSeq,
+            });
             nextSeq += 1;
             accepted += 1;
         }
@@ -333,6 +339,20 @@ describe("drainOutbox", () => {
         await expect(Effect.runPromise(drainOutbox(db, server.pushFn))).resolves.toBe(2);
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
         expect(server.rows.size).toBe(2);
+    });
+
+    it("starts no other batch once sync goes off, and keeps what is left", async () => {
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await Effect.runPromise(Meta.set(db, "ledgerAdoption", "ana"));
+        await Effect.runPromise(Meta.set(db, "syncAccountSubject", "ana"));
+        for (let index = 0; index <= PUSH_BATCH_LIMIT; index += 1) {
+            await addTransaction(db, `t${index}`);
+        }
+        const push: PushFn = ({ rows }) =>
+            setSyncEnabled(db, false).pipe(Effect.orDie, Effect.as({ accepted: rows.length, nextSeq: 1, skipped: 0 }));
+
+        await expect(Effect.runPromise(drainOutbox(db, push))).resolves.toBe(PUSH_BATCH_LIMIT);
+        await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
     });
 
     it("carries the row's own values, dates as epoch milliseconds", async () => {
@@ -2402,6 +2422,7 @@ describe("two devices against one account", () => {
             paymentDay: 10,
             sortOrder: 2,
             statementDay: 25,
+            statementDue: "2026-12-05/2026-12-28",
             updatedAt: AT(3000),
         });
         await Effect.runPromise(runSync(alpha, server.transport));
@@ -2420,6 +2441,7 @@ describe("two devices against one account", () => {
         expect(row.sortOrder).toBe(2);
         expect(row.checkedAt?.getTime()).toBe(5000);
         expect([row.creditLimit, row.statementDay, row.paymentDay]).toStrictEqual([5000, 25, 10]);
+        expect(row.statementDue).toBe("2026-12-05/2026-12-28");
         expect(row.interestRate).toBe(0.185);
         expect(row.maturityDate?.getTime()).toBe(9000);
         expect(row.imageUri).toBeNull();
@@ -2684,6 +2706,59 @@ describe("two devices against one account", () => {
         expect(entry?.deletedAt).toBeNull();
         await expect(db.select().from(installmentPlans)).resolves.toHaveLength(1);
         await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(9);
+        await expect(Effect.runPromise(Meta.get(db, "syncReread"))).resolves.toBeNull();
+    });
+
+    it("keeps the account's moved due date when a phone updates with an unsent edit", async () => {
+        const db = makeDb();
+        const server = makeServer();
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await db.insert(accounts).values({
+            currency: "USD",
+            dateCreated: AT(1000),
+            id: "visa",
+            initialBalanceDate: AT(1000),
+            name: "Visa",
+            updatedAt: AT(6000),
+        });
+        await Effect.runPromise(Meta.set(db, "syncReread", "accounts"));
+
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        expect(server.rows.get("accounts visa")?.fields).not.toHaveProperty("statementDue");
+
+        await Effect.runPromise(Meta.remove(db, ["syncReread"]));
+        await db.update(accounts).set({ updatedAt: AT(7000) });
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        expect(server.rows.get("accounts visa")?.fields).toHaveProperty("statementDue", null);
+    });
+
+    it("learns the account's moved due date when a card is edited while the updated phone reads it", async () => {
+        const db = makeDb();
+        const server = makeServer();
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await db.insert(accounts).values({
+            currency: "USD",
+            dateCreated: AT(1000),
+            id: "visa",
+            initialBalanceDate: AT(1000),
+            name: "Visa",
+            updatedAt: AT(6000),
+        });
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        const stored = server.rows.get("accounts visa");
+        if (stored === undefined) {
+            throw new Error("expected the card on the server");
+        }
+        stored.fields = { ...stored.fields, statementDue: "2026-12-25/2027-01-28" };
+        await Effect.runPromise(Meta.set(db, "syncReread", "accounts"));
+
+        await db.update(accounts).set({ name: "Visa Gold", updatedAt: AT(7000) });
+        await Effect.runPromise(pullAndApply(db, server.pullFn));
+        await Effect.runPromise(drainOutbox(db, server.pushFn));
+        await Effect.runPromise(pullAndApply(db, server.pullFn));
+
+        const [card] = await db.select().from(accounts).where(eq(accounts.id, "visa"));
+        expect(card).toMatchObject({ name: "Visa Gold", statementDue: "2026-12-25/2027-01-28" });
         await expect(Effect.runPromise(Meta.get(db, "syncReread"))).resolves.toBeNull();
     });
 

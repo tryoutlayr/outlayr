@@ -40,6 +40,8 @@ vi.mock("@/hooks/use-receipt-scan", () => ({
     photosFrom: (picked: unknown) => picked,
 }));
 
+const media = vi.hoisted(() => ({ prepared: Promise.resolve({ bytes: new ArrayBuffer(8) }) }));
+
 const recovered = vi.hoisted(() => ({ photos: null as object[] | null }));
 
 vi.mock("@/lib/pending-pick", () => ({ pendingPick: () => Effect.sync(() => recovered.photos) }));
@@ -52,7 +54,7 @@ vi.mock("@/lib/cloud-ai", () => ({
 }));
 
 vi.mock("@/state/entry-commands", () => ({
-    entryMedia: { prepareReceiptImage: () => Effect.succeed({ bytes: new ArrayBuffer(8) }) },
+    entryMedia: { prepareReceiptImage: () => Effect.promise(() => media.prepared) },
     fromCommand: (_command: unknown, input: { call: Effect.Effect<SpeakOutcome, CloudError>; signal: AbortSignal }) =>
         input.call.pipe(Effect.map((value) => Option.some(value))),
     voidFlowCommand: {},
@@ -87,6 +89,7 @@ const ANSWERED: ThreadTurn = { order: 1, proposed: { draft: null, miss: "amount"
 function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThreadTransport {
     return {
         end: vi.fn(() => Effect.succeed(null)),
+        hear: vi.fn(() => Effect.succeed({ ok: true as const, transcript: "quince" })),
         look: vi.fn(() => Effect.succeed(OK)),
         openStream: vi.fn(() => Effect.succeed(OPENED)),
         previewText: vi.fn(() => Effect.void),
@@ -113,6 +116,7 @@ function mount(transport: VoiceThreadTransport, pool?: CapturePool, waits = fals
 beforeEach(() => {
     turns = [];
     recovered.photos = null;
+    media.prepared = Promise.resolve({ bytes: new ArrayBuffer(8) });
     transcript.attach.mockClear();
     transcript.cancel.mockClear();
     transcript.finish.mockReset();
@@ -121,6 +125,105 @@ beforeEach(() => {
         return "started";
     });
     transcript.partial = "";
+});
+
+describe("what is on its way to a chat", () => {
+    it("never reaches it once the person stops it", async () => {
+        const hearing = deferred<{ ok: true; transcript: string }>();
+        const deliver = vi.fn();
+        const transport = makeTransport({ hear: vi.fn(() => Effect.promise(() => hearing.promise)) });
+        transcript.finish.mockResolvedValue({ audio: new ArrayBuffer(8), kind: "clip" });
+        const { result } = renderHook(() =>
+            useVoiceEntry({
+                chat: { deliver, id: "chat" },
+                context: { currency: "USD" },
+                language: "en",
+                request: REQUEST,
+                transport,
+            })
+        );
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.finish();
+        });
+        await waitFor(() => expect(transport.hear).toHaveBeenCalledOnce());
+        const { saying } = result.current;
+
+        act(() => result.current.drop());
+        expect(result.current.phase.kind).toBe("idle");
+        expect(result.current.saying).not.toBe(saying);
+        await act(async () => {
+            hearing.resolve({ ok: true, transcript: "coffee" });
+        });
+        expect(deliver).not.toHaveBeenCalled();
+    });
+
+    function mountIn(transport: VoiceThreadTransport, waits: boolean) {
+        const [first, second] = [vi.fn(), vi.fn()];
+        const { result, rerender } = renderHook(
+            ({ deliver, id }) =>
+                useVoiceEntry({
+                    chat: { deliver, id },
+                    context: { currency: "USD" },
+                    language: "en",
+                    request: REQUEST,
+                    transport,
+                    waits,
+                }),
+            { initialProps: { deliver: first, id: "first" } }
+        );
+        return { first, openSecond: () => rerender({ deliver: second, id: "second" }), result, second };
+    }
+
+    it("reaches the chat it was said in, though another one opened while its words were read", async () => {
+        const hearing = deferred<{ ok: true; transcript: string }>();
+        const transport = makeTransport({ hear: vi.fn(() => Effect.promise(() => hearing.promise)) });
+        transcript.finish.mockResolvedValue({ audio: new ArrayBuffer(8), kind: "clip" });
+        const { first, openSecond, result, second } = mountIn(transport, false);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.finish();
+        });
+        await waitFor(() => expect(transport.hear).toHaveBeenCalledOnce());
+        openSecond();
+        await act(async () => {
+            hearing.resolve({ ok: true, transcript: "coffee" });
+        });
+        await waitFor(() => expect(first).toHaveBeenCalledOnce());
+        expect(second).not.toHaveBeenCalled();
+    });
+
+    it("reaches the chat it was said in, though another one opened while the recording closed", async () => {
+        const closing = deferred<Take>();
+        transcript.finish.mockReturnValue(closing.promise);
+        const { first, openSecond, result, second } = mountIn(makeTransport(), false);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.finish();
+        });
+        openSecond();
+        await act(async () => {
+            closing.resolve({ kind: "transcript", text: "coffee" });
+        });
+        await waitFor(() => expect(first).toHaveBeenCalledOnce());
+        expect(second).not.toHaveBeenCalled();
+    });
+
+    it("reaches the chat a photo was attached in, though another one opened while it was prepared", async () => {
+        const preparing = deferred<{ bytes: ArrayBuffer }>();
+        media.prepared = preparing.promise;
+        const { first, openSecond, result, second } = mountIn(makeTransport(), true);
+        await act(async () => {
+            result.current.attach("library");
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("sending"));
+        openSecond();
+        await act(async () => {
+            preparing.resolve({ bytes: new ArrayBuffer(8) });
+        });
+        await waitFor(() => expect(first).toHaveBeenCalledOnce());
+        expect(second).not.toHaveBeenCalled();
+    });
 });
 
 describe("useVoiceEntry", () => {

@@ -630,12 +630,12 @@ const settingsAccount = {
             pt: "A sincronização não mudou",
         }),
         "settings.sync.footer": t({
-            en: "Turning sync off keeps every transaction, budget and category on this phone; it only stops queueing them for your account. Turning it back on hands over everything logged in between.",
-            de: "Wenn du die Synchronisierung ausschaltest, bleiben alle Einträge, Budgets und Kategorien auf diesem Handy; sie werden nur nicht mehr für dein Konto vorgemerkt. Beim erneuten Einschalten wird alles übertragen, was dazwischen erfasst wurde.",
+            en: "Turning sync off keeps every transaction, budget and category on this phone; it only stops sending them to your account. Turning it back on hands over everything logged in between.",
+            de: "Wenn du die Synchronisierung ausschaltest, bleiben alle Einträge, Budgets und Kategorien auf diesem Handy; sie werden nur nicht mehr an dein Konto gesendet. Beim erneuten Einschalten wird alles übertragen, was dazwischen erfasst wurde.",
             es: "Si desactivas la sincronización, cada transacción, presupuesto y categoría se queda en este celular; solo deja de enviarse a tu cuenta. Al activarla de nuevo, se envía todo lo que registraste mientras tanto.",
             "es-ES":
                 "Si desactivas la sincronización, cada transacción, presupuesto y categoría se queda en este móvil; solo deja de enviarse a tu cuenta. Al activarla de nuevo, se envía todo lo que registraste mientras tanto.",
-            fr: "Si vous désactivez la synchronisation, vos opérations, budgets et catégories restent sur ce téléphone ; ils ne sont simplement plus mis en attente pour votre compte. En la réactivant, tout ce qui a été saisi entre-temps est transmis.",
+            fr: "Si vous désactivez la synchronisation, vos opérations, budgets et catégories restent sur ce téléphone ; ils ne sont simplement plus envoyés à votre compte. En la réactivant, tout ce qui a été saisi entre-temps est transmis.",
             pt: "Desativar a sincronização mantém cada lançamento, orçamento e categoria neste celular; só deixa de enviá-los para sua conta. Ao ativar de novo, tudo o que você registrou nesse meio-tempo é enviado.",
             "pt-PT":
                 "Desativar a sincronização mantém cada registo, orçamento e categoria neste telemóvel; só deixa de os enviar para a sua conta. Ao voltar a ativar, tudo o que registou entretanto é enviado.",

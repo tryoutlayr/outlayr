@@ -12,6 +12,7 @@ export const ImportSource = Schema.Literals([
     "tuCaja",
     "bluecoins",
     "moneyPro",
+    "churupitos",
 ]);
 export type ImportSource = typeof ImportSource.Type;
 

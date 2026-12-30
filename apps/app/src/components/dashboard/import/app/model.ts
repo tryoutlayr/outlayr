@@ -15,7 +15,7 @@ import type {
 import { isoDay } from "@outlayr/money/ledger-zone";
 
 /** Rial is not offered on web, so only these reach the wizard. */
-export type WebImportApp = Extract<ImportApp, "moneyManager" | "tuCaja" | "bluecoins" | "moneyPro">;
+export type WebImportApp = Extract<ImportApp, "moneyManager" | "tuCaja" | "bluecoins" | "moneyPro" | "churupitos">;
 
 // Brand names, so every language reads them the way the apps spell them.
 export const IMPORT_APP_NAMES = {
@@ -23,6 +23,7 @@ export const IMPORT_APP_NAMES = {
     tuCaja: "Tu Caja",
     bluecoins: "Bluecoins",
     moneyPro: "Money Pro",
+    churupitos: "Churupitos",
 } as const satisfies Record<WebImportApp, string>;
 
 export interface Draft {

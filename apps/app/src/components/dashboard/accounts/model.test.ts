@@ -1,4 +1,5 @@
 import { bankBalanceGap } from "@outlayr/money/bank-balance";
+import { balancesAtCheck } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
@@ -198,6 +199,9 @@ describe("account money math", () => {
             initialBalance: 0,
         });
         expect(checked).toStrictEqual({ ledgerAt: -40, since: 0 });
+        // What the MCP server returns for the same check.
+        const accounts = books.accounts.map((row) => ({ ...row, checkedAt: at("2026-10-02T12:00:00Z") }));
+        expect(balancesAtCheck({ ...books, accounts }, ledger.rates, ledger.now).get("eur")).toBe(checked.ledgerAt);
         expect(periodChange(ledger, "eur", "2026-10-01")).toBe(-40);
     });
 

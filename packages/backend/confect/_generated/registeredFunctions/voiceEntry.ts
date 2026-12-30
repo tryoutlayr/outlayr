@@ -22,6 +22,8 @@ export default {
 ["threadOwner"]: RegisteredConvexFunction.register({ ...definitions["threadOwner"], handler: forward(definitions["threadOwner"].handler) }),
 ["beginTurn"]: RegisteredConvexFunction.register({ ...definitions["beginTurn"], handler: forward(definitions["beginTurn"].handler) }),
 ["answerTurn"]: RegisteredConvexFunction.register({ ...definitions["answerTurn"], handler: forward(definitions["answerTurn"].handler) }),
+["answerOf"]: RegisteredConvexFunction.register({ ...definitions["answerOf"], handler: forward(definitions["answerOf"].handler) }),
+["hear"]: RegisteredConvexFunction.register({ ...definitions["hear"], handler: forward(definitions["hear"].handler) }),
 ["forgetUser"]: RegisteredConvexFunction.register({ ...definitions["forgetUser"], handler: forward(definitions["forgetUser"].handler) }),
 ["endThread"]: RegisteredConvexFunction.register({ ...definitions["endThread"], handler: forward(definitions["endThread"].handler) }),
 ["admit"]: RegisteredConvexFunction.register({ ...definitions["admit"], handler: forward(definitions["admit"].handler) }),

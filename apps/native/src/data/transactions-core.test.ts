@@ -608,17 +608,19 @@ describe("the fee on a transfer the user deleted", () => {
 describe("switching sync off over a ledger already logged", () => {
     const DELETED_AT = new Date(2026, 3, 1, 9, 0);
 
-    it("stops the queue without taking a row off this device", async () => {
+    it("queues nothing more, and takes nothing off the queue or this device", async () => {
         const db = syncedDb();
         await Effect.runPromise(setSyncEnabled(db, true));
         await Effect.runPromise(transactionsRepo.create(db, DRAFT));
         const tombstoned = await Effect.runPromise(transactionsRepo.create(db, DRAFT));
         await Effect.runPromise(transactionsRepo.remove(db, tombstoned, DELETED_AT));
+        const waiting = await db.select().from(outbox);
 
         await Effect.runPromise(setSyncEnabled(db, false));
         await Effect.runPromise(transactionsRepo.create(db, DRAFT));
 
-        await expect(db.select({ seq: outbox.seq }).from(outbox)).resolves.toStrictEqual([]);
+        expect(waiting).toHaveLength(2);
+        await expect(db.select().from(outbox)).resolves.toStrictEqual(waiting);
         expect((await ledgerSizeQuery(db))[0]?.live).toBe(2);
         expect((await deletedTransactionsQuery(db)).map((row) => row.id)).toStrictEqual([tombstoned]);
     });

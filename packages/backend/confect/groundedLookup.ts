@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 
 import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
+import { isNameOfSite } from "./accountBrand";
 import {
     EMOJI_AND_TAGS_LINE,
     GROUNDED_REQUEST_TIMEOUT_MS,
@@ -30,7 +31,8 @@ import { traceModel } from "./lib/aiTracing";
 import { CATEGORY_RULES, sanitizeCategoryName } from "./lib/categoryChoice";
 import { encodePromptData } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
-import { logoExists } from "./lib/merchantLogo";
+import { checkLogo } from "./lib/merchantLogo";
+import type { LogoCheck } from "./lib/merchantLogo";
 import { corroborates, isKnowledgeKey, shouldPublish } from "./lib/merchantTrust";
 import type { KnowledgeCandidate } from "./lib/merchantTrust";
 import { budgetConfig, estimateMicros, measureMicros, WORST_CASE_SEARCH_CALLS } from "./lib/spend";
@@ -41,6 +43,8 @@ const FENCED_JSON = /```(?:json)?\s*([\s\S]*?)```/i;
 const GROUNDED_MAX_TURNS = 4;
 
 export interface GroundedRunArgs extends MerchantInput {
+    /** Set when name is the company an account is with, not a payee: the scope its shared answers are kept under. */
+    accountScope?: string;
     distinctId?: string;
     key: string;
 }
@@ -120,6 +124,23 @@ function groundedInstructions(data: MerchantInput, hasHint: boolean): string {
     ].join("\n");
 }
 
+/** The shared list wants a category on every row. Nobody reads this one. */
+const ACCOUNT_CATEGORY = "Interest";
+
+const ACCOUNT_CONTRACT =
+    '{"merchantName": string | null, "domain": string | null, "domainConfidence": "high" | "medium" | "low", "alternateDomain": string | null, "categoryName": null, "tags": []}';
+
+const ACCOUNT_INSTRUCTIONS = [
+    "Find the company behind name. Someone said they keep an account there, so it is a bank, card, wallet, payments, remittance, investment, crypto or installments app or company. regionCode and locale say where they probably live, but the company may be from another country.",
+    "A phone wrote the name down from speech, so it may be misspelled the way it sounds (Revoluto for Revolut).",
+    "If name is not a company but a plain word for money or its purpose, a person or a nickname, skip search and return null for merchantName and domain.",
+    "Search for the name with words for what it is, e.g. 'Zinli billetera digital'. Stop after one search when a result URL is on the company's own site. Otherwise search once more, for the spelling the results suggest or with site: on its likely domain.",
+    "Use only the result URLs as evidence. A domain in the query or a snippet is never proof. Exclude app stores, directories, social networks, articles, comparison sites and parent groups.",
+    `Respond with ONLY one JSON object, no markdown fence, no other text, shaped exactly as: ${ACCOUNT_CONTRACT}.`,
+    "Set merchantName to the name as the company writes it, and domain to the bare domain of its own site copied from a result. Use high confidence when that site offers accounts, cards or a wallet under this name, and medium when the name only sounds like it. If several companies fit equally well, or none does, return null for both with low confidence.",
+    "If the results show another official site of the same company, put its bare domain in alternateDomain. Otherwise use null. Never search just for it.",
+].join("\n");
+
 function extractJsonCandidate(text: string): string | null {
     const fenced = text.match(FENCED_JSON);
     if (fenced?.[1]) {
@@ -158,6 +179,8 @@ export interface GroundedAnswer {
 
 export interface GroundedCallOutcome {
     answer: GroundedAnswer;
+    /** False when the reply made no sense or no search came back: finding nothing then says nothing. */
+    answered: boolean;
     candidate: KnowledgeCandidate & { merchantName: string | null };
     inputTokens: number;
     outputTokens: number;
@@ -167,6 +190,7 @@ export interface GroundedCallOutcome {
 
 export interface GroundedResult {
     answer: GroundedAnswer;
+    answered: boolean;
     modelId: string;
 }
 
@@ -195,20 +219,24 @@ function merchantParent(site: string, merchantName: string) {
 export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(function* runGroundedLookupCall(
     model: TextModel,
     args: GroundedRunArgs,
-    hasLogo: (domain: string) => Effect.Effect<boolean> = logoExists
+    check: (domain: string) => Effect.Effect<LogoCheck> = checkLogo
 ) {
+    const forAccount = args.accountScope !== undefined;
     const canonicalCategories = CANONICAL_CATEGORY_NAMES[args.income ? "income" : "expense"];
     const data = {
         ...merchantData(args),
         canonicalCategories,
-        catalogSite: catalogSearchHint(args.name, args.currency),
+        catalogSite: forAccount ? undefined : catalogSearchHint(args.name, args.currency),
     };
+    const { locale, name: company, regionCode } = data;
     const called = yield* generateGrounded(model, {
         maxSearches: WORST_CASE_SEARCH_CALLS,
         maxTurns: GROUNDED_MAX_TURNS,
-        messages: [{ content: encodePromptData(data), role: "user" }],
+        messages: [
+            { content: encodePromptData(forAccount ? { locale, name: company, regionCode } : data), role: "user" },
+        ],
         regionCode: args.regionCode,
-        system: groundedInstructions(data, data.catalogSite !== undefined),
+        system: forAccount ? ACCOUNT_INSTRUCTIONS : groundedInstructions(data, data.catalogSite !== undefined),
         timeout: GROUNDED_REQUEST_TIMEOUT_MS,
     }).pipe(Effect.mapError((cause) => new GroundedLookupError({ cause })));
     if (Option.isNone(called)) {
@@ -220,6 +248,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
 
     const merchantName = groundedMerchantName(args.name, output.merchantName ?? null);
     let domain: string | null = null;
+    let answerSite: string | null = null;
     if (merchantName !== null && (output.domainConfidence === "high" || output.domainConfidence === "medium")) {
         const supported = (site: string) => result.sources.some(({ url }) => corroborates(site, url));
         const sites = new Set(
@@ -246,11 +275,17 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
             }
         }
         for (const site of sites) {
-            if (yield* hasLogo(site)) {
+            const logo = yield* check(site);
+            if (logo === "found") {
                 domain = site;
                 break;
             }
+            if (logo === "unknown") {
+                answerSite ??= site;
+            }
         }
+        // The phone asks for the picture itself, so a check that failed is no reason to drop the site.
+        answerSite = domain ?? answerSite;
     }
     const categoryName = sanitizeCategoryName(output.categoryName);
     const emoji = sanitizeEmoji(output.emoji ?? null);
@@ -259,8 +294,9 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     // A scheduled lookup has no tree. An empty tree still belongs to a person choosing their first category.
     const canonical = data.categoryTree === undefined ? categoryName : sanitizeCategoryName(output.canonicalCategory);
     const candidate = {
-        categoryName: canonicalCategories.find((name) => name === canonical) ?? null,
-        domain,
+        categoryName: forAccount ? ACCOUNT_CATEGORY : (canonicalCategories.find((name) => name === canonical) ?? null),
+        // The shared list only takes a merchant's site once its logo was seen.
+        domain: forAccount ? answerSite : domain,
         emoji,
         key: args.key,
         merchantName,
@@ -270,7 +306,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     const answer: GroundedAnswer = {
         categoryName,
         parentCategoryName: sanitizeCategoryName(output.parentCategoryName),
-        domain,
+        domain: answerSite,
         emoji,
         merchantName,
         tags,
@@ -278,6 +314,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
 
     return {
         answer,
+        answered: output !== UNPARSEABLE_GROUNDED_OUTPUT && result.searches > 0,
         candidate,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
@@ -356,10 +393,17 @@ export const groundedAnswer: (
         return null;
     }
     const outcome = called.value;
-    const published = shouldPublish(outcome.candidate, outcome.sources);
-
     const { candidate } = outcome;
     const { categoryName, domain } = candidate;
+    const { accountScope } = args;
+    // What someone called their account is private, also when the answer repeats it.
+    const isPublic =
+        accountScope === undefined || (domain !== null && isNameOfSite(candidate.merchantName ?? "", domain));
+    const published = isPublic && shouldPublish(candidate, outcome.sources);
+    const keys =
+        accountScope === undefined
+            ? [candidate.key, ...knowledgeKeys(args.name, args.currency, candidate.merchantName)]
+            : knowledgeKeys(candidate.merchantName ?? "", accountScope);
     if (published && domain !== null && categoryName !== null) {
         const resolvedAt = yield* Clock.currentTimeMillis;
         yield* Effect.promise(() =>
@@ -367,16 +411,13 @@ export const groundedAnswer: (
                 categoryName,
                 domain,
                 emoji: candidate.emoji,
-                keys: [
-                    candidate.key,
-                    ...knowledgeKeys(args.name, args.currency, candidate.merchantName).filter(isKnowledgeKey),
-                ],
+                keys: keys.filter(isKnowledgeKey),
                 merchantName: candidate.merchantName ?? undefined,
                 modelId,
                 parentCategoryName: null,
                 resolvedAt,
                 source: "web",
-                tags: [...candidate.tags],
+                tags: accountScope === undefined ? [...candidate.tags] : [],
                 tagLanguage: tagLanguage(args.locale),
             })
         );
@@ -398,7 +439,7 @@ export const groundedAnswer: (
             searchCalls: outcome.searchCalls,
         })
     );
-    const result: GroundedResult = { answer: outcome.answer, modelId };
+    const result: GroundedResult = { answer: outcome.answer, answered: outcome.answered, modelId };
     return result;
 }, Effect.orDie);
 

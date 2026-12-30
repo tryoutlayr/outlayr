@@ -5,6 +5,7 @@ import BadgeCentIcon from "@hugeicons-pro/core-stroke-rounded/BadgeCentIcon";
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
 import BanknoteIcon from "@hugeicons-pro/core-stroke-rounded/BanknoteIcon";
 import BellIcon from "@hugeicons-pro/core-stroke-rounded/BellIcon";
+import BubbleChatIcon from "@hugeicons-pro/core-stroke-rounded/BubbleChatIcon";
 import Bug01Icon from "@hugeicons-pro/core-stroke-rounded/Bug01Icon";
 import Calculator01Icon from "@hugeicons-pro/core-stroke-rounded/Calculator01Icon";
 import Calendar01Icon from "@hugeicons-pro/core-stroke-rounded/Calendar01Icon";
@@ -116,6 +117,7 @@ const REGISTRY = {
     Sun01: Sun01Icon,
     Banknote: BanknoteIcon,
     Bell: BellIcon,
+    BubbleChat: BubbleChatIcon,
     Bug01: Bug01Icon,
     ChartBarIncreasing: ChartBarIncreasingIcon,
     ChartLine: ChartLineIcon,

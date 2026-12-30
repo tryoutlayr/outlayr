@@ -1,6 +1,10 @@
 import { useTimeout } from "@outlayr/shared/timeout";
 import { useLocation } from "@tanstack/react-router";
 import { Suspense, lazy, useState } from "react";
+import type { ComponentType, LazyExoticComponent } from "react";
+
+import { sectionOf } from "./shell/section";
+import type { Section } from "./shell/section";
 
 const SKELETON_HOLD_MS = 150;
 
@@ -60,45 +64,30 @@ function useHeld() {
     return held;
 }
 
-function pendingFor(page: string | undefined) {
-    if (page === "insights") {
-        return <InsightsPending />;
-    }
-    if (page === "accounts") {
-        return <AccountsPending />;
-    }
-    if (page === "transactions") {
-        return <TransactionsPending />;
-    }
-    if (page === "recurring") {
-        return <RecurringPending />;
-    }
-    if (page === "rules") {
-        return <RulesPending />;
-    }
-    if (page === "import") {
-        return <ImportPending />;
-    }
-    if (page === "goals") {
-        return <GoalsPending />;
-    }
-    if (page === "budgets") {
-        return <BudgetsPending />;
-    }
-    if (page === "debts") {
-        return <DebtsPending />;
-    }
-    if (page === "installments") {
-        return <InstallmentsPending />;
-    }
-    return page === "settings" ? <SettingsPending /> : <HomePending />;
-}
+const PENDING: Record<Section, LazyExoticComponent<ComponentType>> = {
+    accounts: AccountsPending,
+    budgets: BudgetsPending,
+    debts: DebtsPending,
+    goals: GoalsPending,
+    import: ImportPending,
+    insights: InsightsPending,
+    installments: InstallmentsPending,
+    recurring: RecurringPending,
+    rules: RulesPending,
+    settings: SettingsPending,
+    transactions: TransactionsPending,
+};
 
 export function DashboardPending() {
-    const page = useLocation({ select: (location) => location.pathname.split("/")[1] });
+    const section = useLocation({ select: (location) => sectionOf(location.pathname) });
     const held = useHeld();
     if (held) {
         return null;
     }
-    return <Suspense fallback={null}>{pendingFor(page)}</Suspense>;
+    const Pending = section === null ? HomePending : PENDING[section];
+    return (
+        <Suspense fallback={null}>
+            <Pending />
+        </Suspense>
+    );
 }

@@ -46,6 +46,7 @@ import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
+import { FREE_ACCOUNTS } from "@/domain/pro-limits";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { hitArea, outline } from "@/lib/swift-ui-geometry";
@@ -86,6 +87,10 @@ const CHEVRON = font({
     textStyle: "footnote",
     weight: "semibold",
 });
+const CAPTION = font({
+    design: "rounded",
+    textStyle: "caption",
+});
 
 const TOGGLE_MARGIN = listSectionMargins({ edges: "top", length: 0 });
 const TOGGLE_ROW = [listRowInsets({ bottom: 0, leading: 0, top: 0, trailing: 0 }), listRowSeparator("hidden")];
@@ -119,6 +124,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
         debts,
         deleteAccount,
         empty,
+        freeUsed,
         goals,
         openDetail,
         openGoal,
@@ -236,6 +242,24 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                                 </HStack>
                             </Section>
                         ) : null}
+                        {freeUsed === null ? null : (
+                            <Section modifiers={[rowGround]}>
+                                <VStack alignment="leading" spacing={2}>
+                                    <HStack spacing={8}>
+                                        <SwiftText modifiers={[SUBTITLE, foregroundStyle(LABEL)]}>
+                                            {t("settings.freePlan.title")}
+                                        </SwiftText>
+                                        <Spacer />
+                                        <SwiftText modifiers={[SUBTITLE, monospacedDigit(), foregroundStyle(LABEL)]}>
+                                            {t("accounts.freeUsed", { limit: FREE_ACCOUNTS, used: freeUsed })}
+                                        </SwiftText>
+                                    </HStack>
+                                    <SwiftText modifiers={[CAPTION, foregroundStyle(colors.muted)]}>
+                                        {t("accounts.freeUsed.hint")}
+                                    </SwiftText>
+                                </VStack>
+                            </Section>
+                        )}
                         <TabListClearance button />
                     </List>
                 </Host>

@@ -55,7 +55,11 @@ test("the lock screen dates both payments from the fire day and keeps accounts a
     });
     const card: Shortage = {
         ...shortage,
-        row: { ...shortage.row, name: "Private Visa", source: { kind: "card", accountId: "1", overdue: false } },
+        row: {
+            ...shortage.row,
+            name: "Private Visa",
+            source: { kind: "card", accountId: "1", dueId: "card:1", overdue: false },
+        },
     };
     expect(shortNotice(card, day(11, 8), true, "en")).toMatchObject({
         title: "Thursday's payments",

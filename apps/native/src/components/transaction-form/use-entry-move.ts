@@ -36,6 +36,7 @@ export interface MoveTargetChoice {
 }
 
 interface EntryMoveArgs {
+    readonly addedByOthers: boolean;
     readonly allocations: readonly Allocation[];
     readonly categories: readonly Category[];
     readonly category: Category | null;
@@ -48,6 +49,7 @@ interface EntryMoveArgs {
 
 /** Loads the write targets once per editor, then maps the chosen one into the copy the save path writes. */
 export function useEntryMove({
+    addedByOthers,
     allocations,
     categories,
     category,
@@ -87,18 +89,21 @@ export function useEntryMove({
         );
     });
 
-    const block = moveBlock({
-        creating: isCreate,
-        draftInstalls: installmentDrafting,
-        draftRepeats: isSubscription,
-        feeChildren: context?.flags.feeChildren ?? false,
-        feeForId: initial?.feeForId ?? null,
-        installmentId: initial?.installmentId ?? null,
-        installmentPurchase: context?.flags.installmentPurchase ?? false,
-        loans: context?.flags.loans ?? false,
-        recurringType: initial?.recurringType ?? 0,
-        transferId: initial?.transferId ?? null,
-    });
+    // A move deletes the original, which only the owner or whoever added it may do.
+    const block = addedByOthers
+        ? "hidden"
+        : moveBlock({
+              creating: isCreate,
+              draftInstalls: installmentDrafting,
+              draftRepeats: isSubscription,
+              feeChildren: context?.flags.feeChildren ?? false,
+              feeForId: initial?.feeForId ?? null,
+              installmentId: initial?.installmentId ?? null,
+              installmentPurchase: context?.flags.installmentPurchase ?? false,
+              loans: context?.flags.loans ?? false,
+              recurringType: initial?.recurringType ?? 0,
+              transferId: initial?.transferId ?? null,
+          });
     useMirror([block], () => {
         if (block !== null) {
             setSelection(null);

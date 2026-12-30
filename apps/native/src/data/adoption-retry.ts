@@ -2,35 +2,33 @@ import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 
+import type { AdoptionQuestion } from "@/domain/ledger-adoption";
+
 export interface AdoptionRetry {
     run: <E, R>(reconcile: Effect.Effect<void, E, R>) => Effect.Effect<boolean, E, R>;
     schedule: () => void;
 }
 
-export function createSingleAdoptionRetry(): AdoptionRetry {
+export function createAdoptionRetry(): AdoptionRetry {
     let pending = false;
-    let used = false;
 
     return {
         run: (reconcile) =>
             Effect.suspend(() => {
-                if (!pending || used) {
+                if (!pending) {
                     return Effect.succeed(false);
                 }
                 pending = false;
-                used = true;
                 return Effect.as(reconcile, true);
             }),
         schedule() {
-            if (!used) {
-                pending = true;
-            }
+            pending = true;
         },
     };
 }
 
-export type AdoptionOutcome = "ask" | "defer" | "settled";
-export type ReconciledStatus = "ask" | "settled";
+export type AdoptionOutcome = AdoptionQuestion | "defer" | "settled";
+export type ReconciledStatus = AdoptionQuestion | "settled";
 
 export interface AdoptionSlot {
     readonly accountId: string;
@@ -41,7 +39,18 @@ export interface AdoptionSlot {
 export const createAdoptionSlot = (accountId: string): AdoptionSlot => ({
     accountId,
     inFlight: null,
-    retry: createSingleAdoptionRetry(),
+    retry: createAdoptionRetry(),
+});
+
+/** Waits out a check already running, or one that fails right after the account connected would miss its retry. */
+export const retryReconcile = Effect.fn("AdoptionRetry.retryReconcile")(function* retryReconcile<E, R>(
+    slot: AdoptionSlot,
+    reconcile: Effect.Effect<void, E, R>
+) {
+    if (slot.inFlight !== null) {
+        yield* Deferred.await(slot.inFlight);
+    }
+    return yield* slot.retry.run(reconcile);
 });
 
 export const reconcileOnce = Effect.fn("AdoptionRetry.reconcileOnce")(function* reconcileOnce<E, R>(
@@ -55,7 +64,7 @@ export const reconcileOnce = Effect.fn("AdoptionRetry.reconcileOnce")(function* 
     slot.inFlight = done;
     return yield* reconcile.pipe(
         Effect.tap((outcome) => (outcome === "defer" ? Effect.sync(slot.retry.schedule) : Effect.void)),
-        Effect.map((outcome): ReconciledStatus => (outcome === "ask" ? "ask" : "settled")),
+        Effect.map((outcome): ReconciledStatus => (outcome === "defer" ? "settled" : outcome)),
         Effect.catchCause((cause) =>
             Effect.logWarning("[outlayr] ledger adoption deferred", Cause.pretty(cause)).pipe(
                 Effect.andThen(Effect.sync(slot.retry.schedule)),

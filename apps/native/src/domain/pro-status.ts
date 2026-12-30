@@ -1,3 +1,5 @@
+import type { HeldPlan } from "@outlayr/money/pro-catalog";
+
 export type ProStatus =
     | { readonly kind: "lifetime" }
     | { readonly kind: "ends" | "renews" | "trial"; readonly on: Date };
@@ -27,6 +29,14 @@ const STORE_SUBSCRIPTIONS = new Map([
     ["APP_STORE", "https://apps.apple.com/account/subscriptions"],
     ["PLAY_STORE", "https://play.google.com/store/account/subscriptions"],
 ]);
+
+// The day Pro + Banking took over the product ids Pro had been sold under.
+const PRO_RENAMED_AT_MS = Date.UTC(2026, 10, 30);
+
+/** Bought when this plan was still called Pro, so its owner never chose the name they see now. */
+export function boughtAsPro(plan: HeldPlan | null, since: Date | null): boolean {
+    return plan?.tier === "pro_banking" && since !== null && since.getTime() < PRO_RENAMED_AT_MS;
+}
 
 interface BillingTerm {
     readonly billingIssueDetectedAtMillis: number | null;

@@ -1,7 +1,8 @@
+import type { Seed } from "@outlayr/backend/confect/lib/recurringBook";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { HistoryEntry, MonthEvent, RecurringModel, Schedule, Seed } from "../../../lib/recurring";
+import type { HistoryEntry, MonthEvent, RecurringModel, Schedule } from "../../../lib/recurring";
 import { eventFigure, heldSince, weekSpending } from "./model";
 
 const seed: Seed = {

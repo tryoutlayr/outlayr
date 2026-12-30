@@ -78,6 +78,7 @@ export interface TransferLogRow {
     customColor: string | null;
     date: Date;
     day: Date;
+    details?: string | null;
     emoji: string | null;
     ends: { from: TransferEnd; to: TransferEnd } | null;
     exchangeRate: null;
@@ -176,13 +177,13 @@ export function toTransferLogRow(
         currency: transfer.fromCurrency,
         date: transfer.date,
         day: transfer.day,
+        details: transfer.note.trim() || null,
         ends: from && to ? { from, to } : null,
         excludedFromTotals: true,
         id: transfer.id,
         income: false,
         moved: fees === undefined ? undefined : transferMove(transfer, fees.get(transfer.id)),
-        note:
-            transfer.note === "" ? `${from?.name ?? UNKNOWN_ACCOUNT} → ${to?.name ?? UNKNOWN_ACCOUNT}` : transfer.note,
+        note: `${from?.name ?? UNKNOWN_ACCOUNT} → ${to?.name ?? UNKNOWN_ACCOUNT}`,
         transferId: transfer.id,
         unsent: transfer.unsent ?? false,
     };
@@ -212,6 +213,7 @@ export function toAccountTransferRow(
             categoryName: transfer.categoryName ?? null,
             currency: transfer.toCurrency,
             customColor: transfer.entryCustomColor ?? null,
+            details: null,
             emoji: transfer.entryEmoji ?? null,
             ends: null,
             icon: transfer.entryIcon ?? null,

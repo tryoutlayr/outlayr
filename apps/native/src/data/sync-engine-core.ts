@@ -1,6 +1,7 @@
 import { compareVersions, era } from "@outlayr/backend/confect/lib/syncOrder";
 import type { Version } from "@outlayr/backend/confect/lib/syncOrder";
 import type { LedgerCalendar } from "@outlayr/money/calendar";
+import { ERASED_BY } from "@outlayr/money/erase";
 import { occurrenceId, occurrenceRule, occurrenceSlot, readOccurrencePeriod } from "@outlayr/money/occurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import {
@@ -52,6 +53,8 @@ import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
 import { restoreEntry, tombstone } from "./deletion-plan";
+import { forgetTraces, isBroughtSince, noteErasedPhotos, unlessWiped } from "./erased-traces";
+import type { WipeCheck } from "./erased-traces";
 import { ledgerZoneOf } from "./ledger-zone";
 import { legacyOccurrenceOwner, oneOff } from "./occurrence-guard";
 import { needsUpload } from "./photo-sync-core";
@@ -135,15 +138,22 @@ export interface PulledRow extends WireRow {
 }
 
 export type PushFn = (args: {
+    broughtAt?: number;
     deviceId: string;
     rows: WireRow[];
 }) => Effect.Effect<{ accepted: number; skipped: number; nextSeq: number } | null, CloudError>;
+
+/** The last erase of the account: when by the server's clock, and by this phone's, which takes another call. */
+interface HeardErase {
+    readonly at: number;
+    readonly here: Effect.Effect<number, CloudError>;
+}
 
 export type PullFn = (args: {
     cursor: number;
     limit: number;
     tables?: readonly SyncedTable[];
-}) => Effect.Effect<{ rows: PulledRow[]; cursor: number; hasMore: boolean } | null, CloudError>;
+}) => Effect.Effect<{ rows: PulledRow[]; cursor: number; erased?: HeardErase; hasMore: boolean } | null, CloudError>;
 
 export type LocalValue = Date | WireValue;
 
@@ -174,12 +184,14 @@ function toWireValue(value: LocalValue | undefined): WireValue {
     return value instanceof Date ? value.getTime() : (value ?? null);
 }
 
-function toWireFields(spec: SyncedTableSpec, row: Row): WireFields {
+function toWireFields(spec: SyncedTableSpec, row: Row, unread = false): WireFields {
     return Object.fromEntries(
-        spec.pushed.map((name) => {
-            const value = row[name];
-            return [name, spec.dates.includes(name) ? toEpoch(value) : toWireValue(value)];
-        })
+        spec.pushed
+            .filter((name) => !unread || row[name] !== null || !spec.addedLater.includes(name))
+            .map((name) => {
+                const value = row[name];
+                return [name, spec.dates.includes(name) ? toEpoch(value) : toWireValue(value)];
+            })
     );
 }
 
@@ -276,7 +288,36 @@ interface PushAttempt {
  * A free plan over its cap refuses the whole batch server side, so its rows stay queued and the pass must not look
  * like a transient failure that a retry loop can spin on.
  */
-const pushAttempt = (push: PushFn, args: { deviceId: string; rows: WireRow[] }) =>
+/** This device kept more than the rows about what was erased. One new to the account has nothing of it. */
+const heardOfErase = Effect.fn("SyncCore.heardOfErase")(function* heardOfErase(
+    db: Database,
+    { at, here }: HeardErase,
+    hadLedger: boolean
+) {
+    const isNews = Meta.get(db, "erasedSeen").pipe(
+        Effect.map((seen) => at > seen),
+        Effect.mapError(failedAt("read"))
+    );
+    if (!(yield* isNews)) {
+        return;
+    }
+    const until = yield* here.pipe(Effect.mapError(failedAt("pull")));
+    yield* transaction(
+        db,
+        Effect.gen(function* heard() {
+            if (yield* isNews) {
+                yield* Meta.set(db, "erasedSeen", at);
+                if (hadLedger && !(yield* isBroughtSince(db, until))) {
+                    yield* forgetTraces(db, until);
+                }
+                yield* Meta.set(db, "erasedHere", until);
+            }
+        }),
+        failedAt("transaction")
+    ).pipe(Effect.mapError(failedAt("write")));
+});
+
+const pushAttempt = (push: PushFn, args: Parameters<PushFn>[0]) =>
     push(args).pipe(
         Effect.map((answer): PushAttempt => ({ accepted: answer !== null, held: null })),
         Effect.catchTags({
@@ -296,6 +337,8 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
         return 0;
     }
     const deviceId = yield* getOrCreateDeviceId(db);
+    const broughtAt = yield* Meta.get(db, "broughtAt").pipe(Effect.mapError(failedAt("read")));
+    const unread = (yield* Meta.get(db, "syncReread").pipe(Effect.mapError(failedAt("read"))))?.split(",") ?? [];
     let held = yield* Meta.get(db, "syncHeldByLimit").pipe(Effect.mapError(failedAt("read")));
     let pushed = 0;
 
@@ -334,7 +377,7 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
             const restoredAt = toEpoch(row.restoredAt);
             rows.push({
                 deletedAt: toEpoch(row.deletedAt),
-                fields: toWireFields(spec, row),
+                fields: toWireFields(spec, row, unread.includes(table)),
                 localId: entry.localId,
                 ...(restoredAt !== null && { restoredAt }),
                 table,
@@ -343,7 +386,11 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
         }
 
         if (rows.length > 0) {
-            const attempt = yield* pushAttempt(push, { deviceId, rows }).pipe(Effect.mapError(failedAt("push")));
+            const attempt = yield* pushAttempt(push, {
+                deviceId,
+                rows,
+                ...(broughtAt !== null && { broughtAt }),
+            }).pipe(Effect.mapError(failedAt("push")));
             // The server rolled the batch back, so every queued row stays where it is until the next accepted push.
             if (attempt.held !== null) {
                 // An appMeta write wakes the engine while rows wait, so rewriting the same limit would retry forever.
@@ -376,7 +423,8 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
             yield* query("write", () => db.delete(outbox).where(inArray(outbox.seq, chunk)));
         }
 
-        if (queued.length < PUSH_BATCH_LIMIT) {
+        // Read again each time: the switch can move while a batch is out, and what is left stays queued.
+        if (queued.length < PUSH_BATCH_LIMIT || !(yield* isSyncEnabled(db))) {
             return pushed;
         }
     }
@@ -482,6 +530,19 @@ function reminderLeads(winners: readonly PulledRow[], localEntries: ReadonlyMap<
     return carriedLeads;
 }
 
+/** No row will name these files any more, so they are written down before the tombstones land. */
+const notePhotosOf = Effect.fn("SyncCore.notePhotosOf")(function* notePhotosOf(
+    db: Database,
+    winners: readonly PulledRow[],
+    existing: ReadonlyMap<SyncedTable, ReadonlyMap<string, Row>>
+) {
+    const erased = winners.filter((row) => row.deviceId === ERASED_BY);
+    yield* noteErasedPhotos(
+        db,
+        erased.map((row) => existing.get(row.table)?.get(row.localId)?.imageUri)
+    ).pipe(Effect.mapError(failedAt("write")));
+});
+
 export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* writePulledRows(
     db: Database,
     page: { rows: readonly PulledRow[]; cursor: number },
@@ -541,6 +602,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
         }
     }
 
+    yield* notePhotosOf(db, winners, existing);
     const carriedLeads = reminderLeads(winners, existing.get("transactions"));
     let calendar: LedgerCalendar | null | undefined;
     const replicatedVerbatim: PulledRow[] = [];
@@ -1170,7 +1232,14 @@ const leaveOutGoal = Effect.fn("SyncCore.leaveOutGoal")(function* leaveOutGoal(
 
 function detachesFile(row: PulledRow, local: Row | undefined, { imageKey }: Row) {
     const { photos } = SYNCED_SPECS[row.table];
-    if (photos === null || !isWireString(local?.imageUri) || !isWireString(local.imageKey)) {
+    if (photos === null || !isWireString(local?.imageUri)) {
+        return false;
+    }
+    // Not even one still waiting to upload is anybody's replacement.
+    if (row.deviceId === ERASED_BY) {
+        return true;
+    }
+    if (!isWireString(local.imageKey)) {
         return false;
     }
     if (photos.dormant) {
@@ -1413,7 +1482,7 @@ export const applyPulledRows = Effect.fn("SyncCore.applyPulledRows")(function* a
     db: Database,
     page: { rows: readonly PulledRow[]; cursor: number },
     now: Date = new Date(),
-    { keepCursor = false }: { keepCursor?: boolean } = {}
+    { check = Effect.void, keepCursor = false }: { check?: WipeCheck; keepCursor?: boolean } = {}
 ) {
     if (page.rows.length === 0) {
         return nothingApplied();
@@ -1421,7 +1490,14 @@ export const applyPulledRows = Effect.fn("SyncCore.applyPulledRows")(function* a
 
     return yield* withForeignKeysOff(
         db,
-        transaction(db, writePulledRows(db, page, now, keepCursor), failedAt("transaction"))
+        transaction(
+            db,
+            check.pipe(
+                Effect.mapError(failedAt("transaction")),
+                Effect.andThen(writePulledRows(db, page, now, keepCursor))
+            ),
+            failedAt("transaction")
+        )
     );
 });
 
@@ -1463,6 +1539,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
     let heldAt: number | undefined;
     let applied = 0;
     const touched = new Set<SyncedTable>();
+    const check = yield* unlessWiped(db).pipe(Effect.mapError(failedAt("read")));
     const fetchPage = (after: number) =>
         pull({ cursor: after, limit: PULL_PAGE_LIMIT, ...(tables && { tables }) }).pipe(
             Effect.mapError(failedAt("pull"))
@@ -1475,6 +1552,9 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
             return yield* new SyncSignedOut();
         }
         caughtUp = !page.hasMore;
+        if (page.erased !== undefined) {
+            yield* heardOfErase(db, page.erased, from > 0);
+        }
         if (page.rows.length === 0) {
             break;
         }
@@ -1486,6 +1566,7 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
         const rows = page.rows.filter((row) => !scope?.markersOnly.has(row.table) || row.restoredAt != null);
         const stored = Math.min(page.cursor, heldAt ?? page.cursor);
         const result = yield* applyPulledRows(db, { ...page, cursor: stored, rows }, now, {
+            check,
             keepCursor: tables !== undefined,
         });
         heldAt = result.heldAt ?? heldAt;
@@ -1539,7 +1620,17 @@ export const pullAndApply = Effect.fn("SyncCore.pullAndApply")(function* pullAnd
         tables.length === 0
             ? { ...nothingApplied(), caughtUp: true }
             : yield* walkLog(db, pull, 0, now, { markersOnly: new Set(markersOnly), repair: restores, tables });
+    const unsent = yield* query("read", () =>
+        db.selectDistinct({ table: outbox.tableName }).from(outbox).where(inArray(outbox.tableName, whole))
+    );
+    // A row edited during the walk kept its own version, so what the server holds in a later column is still unread.
+    const unread = whole.filter(
+        (table) => SYNCED_SPECS[table].addedLater.length > 0 && unsent.some((entry) => entry.table === table)
+    );
     yield* Meta.remove(db, ["syncReread", "syncRestoresReread"]).pipe(Effect.mapError(failedAt("write")));
+    if (unread.length > 0) {
+        yield* Meta.set(db, "syncReread", unread.join(",")).pipe(Effect.mapError(failedAt("write")));
+    }
     const pulled = { applied: main.applied + extra.applied, tables: [...new Set([...main.tables, ...extra.tables])] };
     return { ...(yield* settleLoans(db, pulled, now)), caughtUp: main.caughtUp && extra.caughtUp };
 });

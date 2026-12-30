@@ -15,6 +15,7 @@ export const PRO_STATUS_STATES = [
     "annual",
     "trial",
     "cancelled",
+    "renamed",
     "addon",
     "unconfirmed",
     "other-store",
@@ -95,6 +96,16 @@ const FIXTURES = {
             offer: "upgrade",
             since: daysFrom(now, -210),
             status: { kind: "ends", on: daysFrom(now, 21) },
+        }),
+    renamed: (now: number) =>
+        bought({
+            banking: true,
+            bankingStatus: null,
+            held: { period: "monthly", tier: "pro_banking" },
+            isMirrored: true,
+            offer: null,
+            since: new Date(2026, 10, 17),
+            status: { kind: "ends", on: daysFrom(now, 30) },
         }),
     addon: (now: number) =>
         bought({

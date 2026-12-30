@@ -85,7 +85,7 @@ describe("eraseRows", () => {
             deletedAt: NOW,
             fields: { accountId: null, amount: 0, date: 0, details: null, imageKey: null, note: "" },
         });
-        expect(eraseRows(rows, "everything", NOW).map((push) => push.localId)).toEqual(["live", "b1"]);
+        expect(eraseRows(rows, "budgets", NOW).map((push) => push.localId)).toEqual(["live", "b1"]);
     });
 
     it("erases how an entry was split, unless the entry can still be restored", () => {

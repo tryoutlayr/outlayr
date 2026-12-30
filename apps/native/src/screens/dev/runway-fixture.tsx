@@ -135,7 +135,7 @@ export default function RunwayFixture() {
                       currency: "USD",
                       dueOn: calendar.at(2026, 4 + index, 12),
                       index,
-                      billed: false,
+                      billedIn: null,
                       kind: "cuota" as const,
                       name: "Phone",
                       overdue: false,

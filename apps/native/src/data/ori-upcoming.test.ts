@@ -65,7 +65,7 @@ function cuotaDue(id: string, dueOn: Date, purchaseId: string, amount = 40): Due
         income: false,
         index: 1,
         installmentId: `installment-${id}`,
-        billed: false,
+        billedIn: null,
         kind: "cuota",
         name: "Shoes",
         overdue: false,

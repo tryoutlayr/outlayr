@@ -68,8 +68,15 @@ export interface OriPatch {
     merchant?: string;
 }
 
+/** The photo an entry was read from: the file already on disk, and what the receipt lists. */
+export interface KeptPhoto {
+    /** Null when the file could not be written. */
+    imageUri: string | null;
+    receipt: string | null;
+}
+
 export type EntryWrite =
-    | { do: "add"; draft: ResolvedVoiceDraft }
+    | { do: "add"; draft: ResolvedVoiceDraft; kept?: KeptPhoto }
     | { do: "delete"; item: SavedOriItem }
     | { do: "edit"; item: SavedOriItem; patch: OriPatch };
 
@@ -78,10 +85,13 @@ export type PlanWrite = EntryWrite | MoneyWrite | SetupWrite;
 export type PlanProblem =
     | MoneyProblem
     | { kind: "tooMany" }
+    /** Someone else added it, so only they or the owner delete it. */
+    | { kind: "addedByOthers" }
     /** The one a tap can settle, so it keeps what it would add. */
     | { draft: ResolvedVoiceEntry; kind: "needsCategory" };
 
-export type PlanRow = {
+/** What one step comes to. */
+export type StepRow = {
     /** Rows that share it all fit one thing that was said, so at most one of them is meant. */
     choice: string | null;
     key: string;
@@ -92,7 +102,14 @@ export type PlanRow = {
     setting?: OriSetting;
 } & ({ problem: null; write: PlanWrite } | { problem: PlanProblem; write: null });
 
+export type PlanRow = StepRow & {
+    /** Where in the plan the steps are that it carries out. The last one made it; the ones before went into it. */
+    steps: readonly number[];
+};
+
 export interface OriPlanLedger extends OriMoneyLedger {
+    /** Whether deleting that entry or transfer is only for its owner or whoever added it. */
+    deletesOthers: (id: string) => boolean;
     /** Newest first. */
     items: readonly SavedOriItem[];
     parts: PartsByEntry;
@@ -311,11 +328,11 @@ const saidOf = ({ accountName, categoryName, matching }: EntryFind) => matching 
 const addedName = (draft: ResolvedVoiceDraft, spoken: readonly (string | null)[]) =>
     draft.kind === "entry" ? draft.merchant.trim() : spoken.filter((name) => name !== null).join(" → ");
 
-function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[], nth: number): PlanRow {
+function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[], nth: number): StepRow {
     const name = addedName(draft, spoken);
     // By what it says, so a row left out stays out when the next sentence takes another one away.
     const base = { choice: null, key: `add:${foldName(name)}:${draft.amount}:${nth}`, name };
-    const problem = (kind: PlanProblem): PlanRow => ({ ...base, problem: kind, write: null });
+    const problem = (kind: PlanProblem): StepRow => ({ ...base, problem: kind, write: null });
     if (draft.kind === "entry") {
         if (draft.accountId === null && draft.spokenAccount !== null) {
             return problem({ kind: "unknownAccount", name: draft.spokenAccount });
@@ -335,18 +352,20 @@ function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[],
     return { ...base, problem: null, write: { do: "add", draft } };
 }
 
-function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number, input: OriPlanInput): PlanRow[] {
+function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number, input: OriPlanInput): StepRow[] {
     const { ledger } = input;
     const result = found(step.find, input);
     if (!("items" in result)) {
         return [{ choice: null, key: `${step.do}:${index}`, name: saidOf(step.find), problem: result, write: null }];
     }
     const choice = result.unsure ? `${step.do}:${index}` : null;
-    const rows = result.items.map((item): PlanRow => {
+    const rows = result.items.map((item): StepRow => {
         // One of several that may be meant never merges with a change that is sure of its entry.
         const base = { choice, key: `${choice ?? step.do}:${item.id}`, name: nameOf(item, ledger) };
         if (step.do === "delete") {
-            return { ...base, problem: null, write: { do: "delete", item } };
+            return ledger.deletesOthers(item.id)
+                ? { ...base, problem: { kind: "addedByOthers" }, write: null }
+                : { ...base, problem: null, write: { do: "delete", item } };
         }
         const patch = patchFor(step.set, item, input);
         return "kind" in patch
@@ -383,6 +402,32 @@ const isSetupStep = (step: PlanStep): step is SetupStep =>
 
 const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step || isSetupStep(step));
 
+/**
+ * What a write is about, when its step could fit several. Every phone answers the same for the same one, whatever else
+ * its ledger holds. A person goes by name: one who is new has no id yet.
+ */
+export function targetOf(write: PlanWrite): string {
+    switch (write.do) {
+        case "debt": {
+            return foldName(write.personName);
+        }
+        case "delete":
+        case "edit": {
+            return write.item.id;
+        }
+        case "editGoal":
+        case "removeGoal": {
+            return write.goal.id;
+        }
+        case "pay": {
+            return write.owed.id;
+        }
+        default: {
+            return "";
+        }
+    }
+}
+
 /** The accounts whose balance a change to a saved entry can move. */
 function movedAccounts(writes: readonly (PlanWrite | null)[]): Set<string> {
     const ids = writes.flatMap((write) => {
@@ -401,11 +446,18 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
         rows.flatMap((row) => (row.write?.do === "delete" && row.choice === null ? [row.write.item.id] : []))
     );
     const byKey = new Map<string, PlanRow>();
-    for (const row of rows) {
-        const seen = byKey.get(row.key);
-        if (row.write?.do === "edit" && deleted.has(row.write.item.id)) {
+    /** The edits that went into deleting their entry. */
+    const undone = new Map<string, number[]>();
+    for (const read of rows) {
+        const seen = byKey.get(read.key);
+        if (read.write?.do === "edit" && deleted.has(read.write.item.id)) {
+            if (read.choice === null) {
+                const { id } = read.write.item;
+                undone.set(id, [...(undone.get(id) ?? []), ...read.steps]);
+            }
             continue;
         }
+        const row = { ...read, steps: [...(seen?.steps ?? []), ...read.steps] };
         if (seen?.write?.do === "edit" && row.write?.do === "edit") {
             const patch = { ...seen.write.patch, ...row.write.patch };
             byKey.set(row.key, { ...row, problem: null, write: { ...row.write, patch } });
@@ -415,17 +467,22 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
         } else if (seen?.write == null || (row.write !== null && !isEntryWrite(row.write))) {
             // Two limits for the same category: the last one said is the one they want.
             byKey.set(row.key, row);
+        } else {
+            byKey.set(row.key, { ...seen, steps: [...read.steps, ...seen.steps] });
         }
     }
     return [...byKey.values()].map((row): PlanRow => {
+        if (row.write?.do === "delete" && row.choice === null) {
+            return { ...row, steps: [...(undone.get(row.write.item.id) ?? []), ...row.steps] };
+        }
         if (row.write?.do !== "edit") {
             return row;
         }
-        const { choice, key, name, write } = row;
+        const { choice, key, name, steps, write } = row;
         const patch = roundedPatch(write.patch, write.item);
         return patch === null
-            ? { choice, key, name, problem: { kind: "incomplete" }, write: null }
-            : { choice, key, name, problem: null, write: { ...write, patch } };
+            ? { choice, key, name, problem: { kind: "incomplete" }, steps, write: null }
+            : { choice, key, name, problem: null, steps, write: { ...write, patch } };
     });
 }
 
@@ -481,24 +538,23 @@ export function resolveOriPlan(input: OriPlanInput): PlanReading {
         sameName.set(name, nth + 1);
         return nth;
     };
-    const rows = merged(
-        plan.flatMap((step, index): PlanRow[] => {
-            if (isSetupStep(step)) {
-                return setupRows(step, ledger);
-            }
-            if (isMoneyStep(step)) {
-                return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
-            }
-            if (step.do !== "add") {
-                return changedRows(step, index, input);
-            }
-            const { draft } = step;
-            const spoken = draft.kind === "transfer" ? [draft.fromAccountName, draft.toAccountName] : [];
-            const resolved = resolveVoiceDraft({ ...context, draft, now, zone: calendar.zone });
-            const nth = nthOf(`${foldName(addedName(resolved, spoken))}:${resolved.amount}`);
-            return [addedRow(resolved, spoken, nth)];
-        })
-    );
+    const rowsOf = (step: PlanStep, index: number): StepRow[] => {
+        if (isSetupStep(step)) {
+            return setupRows(step, ledger);
+        }
+        if (isMoneyStep(step)) {
+            return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
+        }
+        if (step.do !== "add") {
+            return changedRows(step, index, input);
+        }
+        const { draft } = step;
+        const spoken = draft.kind === "transfer" ? [draft.fromAccountName, draft.toAccountName] : [];
+        const resolved = resolveVoiceDraft({ ...context, draft, now, zone: calendar.zone });
+        const nth = nthOf(`${foldName(addedName(resolved, spoken))}:${resolved.amount}`);
+        return [addedRow(resolved, spoken, nth)];
+    };
+    const rows = merged(plan.flatMap((step, index) => rowsOf(step, index).map((row) => ({ ...row, steps: [index] }))));
     const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
     const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
     for (const key of twins(rows)) {
@@ -517,31 +573,19 @@ export function resolveOriPlan(input: OriPlanInput): PlanReading {
         ...reading,
         // Asking about a brand is asking for its name too, so one it cannot take is not asked about.
         rows: checked.map((row): PlanRow => {
-            if (!addsAccount(row) || row.write.maybe === null || canBeCalled(row.write.maybe.name, row, reading)) {
+            if (!addsAccount(row) || row.write.maybe === null || !row.write.misheard) {
                 return row;
             }
-            return { ...row, write: { ...row.write, maybe: null } };
+            return canBeCalled(row.write.maybe.name, row, reading)
+                ? row
+                : { ...row, write: { ...row.write, maybe: null, misheard: false } };
         }),
     };
 }
 
 export type Filing = NonNullable<VoiceEntryCorrections["category"]>;
 
-/** The categories picked by hand, by what was bought: the next sentence reads the plan again and must not lose them. */
-export type PlanFilings = ReadonlyMap<string, Filing>;
-
 export const filingKey = ({ income, merchant }: ResolvedVoiceEntry) => `${income}:${foldName(merchant)}`;
-
-export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanRow[] =>
-    rows.map((row) => {
-        const filing = row.problem?.kind === "needsCategory" ? filings.get(filingKey(row.problem.draft)) : undefined;
-        if (row.problem?.kind !== "needsCategory" || filing === undefined) {
-            return row;
-        }
-        const { choice, key, name, problem } = row;
-        const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
-        return { choice, key, name, problem: null, write: { do: "add", draft } };
-    });
 
 export interface BrandPick {
     /** Null for none. */
@@ -550,13 +594,26 @@ export interface BrandPick {
     corrects: boolean;
 }
 
+/** What a look on the web said about a company. Null when it has no website anyone could confirm. */
+export type CompanyBrands = ReadonlyMap<string, Brand | null>;
+
+/** The plan with what is known by now of the companies in it, read like a brand the model gave itself. */
+export const withCompanyBrands = (plan: readonly PlanStep[], brands: CompanyBrands): PlanStep[] =>
+    plan.map((step) => {
+        if (step.do !== "account" || step.company === undefined) {
+            return step;
+        }
+        const brand = brands.get(step.company) ?? null;
+        return brand === null ? step : { ...step, brand };
+    });
+
 /** The brands picked by hand, by row: the next sentence reads the plan again and must not lose them. */
 export type PlanBrands = ReadonlyMap<string, BrandPick>;
 
 /** What was asked the first time stands: read again, the plan may come without the guess that asked it. */
 export function withBrand({ rows }: PlanReading, brands: PlanBrands, key: string, brand: Brand | null): PlanBrands {
     const row = rows.filter(addsAccount).find((candidate) => candidate.key === key);
-    const corrects = brands.get(key)?.corrects ?? (row !== undefined && row.write.maybe !== null);
+    const corrects = brands.get(key)?.corrects ?? row?.write.misheard ?? false;
     return new Map(brands).set(key, { brand, corrects });
 }
 
@@ -571,10 +628,46 @@ export function brandedRows(reading: PlanReading, brands: PlanBrands): readonly 
         const { key, write } = row;
         const takesName = corrects && brand !== null && canBeCalled(brand.name, row, { ...reading, rows });
         const name = takesName ? brand.name : row.name;
-        const picked = { ...row, name, write: { ...write, brand, maybe: null, name } };
+        // A yes to the brand that was looked up is still that one. Any other pick has nothing to do with the company.
+        const company = brand !== null && brand.domain === (write.brand ?? write.maybe)?.domain ? write.company : null;
+        const picked = { ...row, name, write: { ...write, brand, company, maybe: null, misheard: false, name } };
         rows = rows.map((other) => (other.key === key ? picked : other));
     }
     return rows;
+}
+
+/** What there is to show for the company of a new account. */
+export type AccountBrandState =
+    /** A plain name, or a company no website was found for. */
+    | { kind: "none" }
+    /** Its website is being looked up on the web. */
+    | { company: string; kind: "lookingUp" }
+    /** The website is known and its picture is not here. `trying` until the last attempt to get it is over. */
+    | { brand: Brand; kind: "noPicture"; trying: boolean }
+    | { brand: Brand; kind: "found"; uri: string };
+
+/** Null once every attempt failed, undefined while there are more to come. */
+export type BrandPictures = ReadonlyMap<string, string | null | undefined>;
+
+/** By row key, only for new accounts. One that is still a question (`maybe`) says how that brand stands. */
+export function accountBrandStates(
+    rows: readonly PlanRow[],
+    { answers, pictures }: { answers: CompanyBrands; pictures: BrandPictures }
+): ReadonlyMap<string, AccountBrandState> {
+    return new Map(
+        rows.filter(addsAccount).map(({ key, write }): [string, AccountBrandState] => {
+            const brand = write.brand ?? write.maybe;
+            if (brand !== null) {
+                const uri = pictures.get(brand.domain);
+                return [
+                    key,
+                    uri ? { brand, kind: "found", uri } : { brand, kind: "noPicture", trying: uri === undefined },
+                ];
+            }
+            const { company } = write;
+            return [key, company === null || answers.has(company) ? { kind: "none" } : { company, kind: "lookingUp" }];
+        })
+    );
 }
 
 /** The website of the logo a new account wears, null for none. Undefined while its brand is still a question. */
@@ -589,14 +682,6 @@ export function onlyQuestion({ choices, rows }: ReadPlan): { brand: Brand; row: 
     }
     return row.write.maybe === null ? null : { brand: row.write.maybe, row };
 }
-
-/** What the person can still say or pick to make the row whole. */
-const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
-
-export const lacksAnswer = ({ problem }: PlanRow) => problem !== null && LACKS.has(problem.kind);
-
-/** False for a plan that only says why nothing can be done, which is over once it is read. */
-export const canStillSave = (rows: readonly PlanRow[]) => rows.some((row) => row.write !== null || lacksAnswer(row));
 
 /** The person's own taps, over what each row starts as. */
 export type PlanChoices = ReadonlyMap<string, boolean>;

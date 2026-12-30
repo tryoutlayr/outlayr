@@ -33,6 +33,7 @@ import { accountFigures, advanceAccounts } from "./account-view";
 import type { AccountView } from "./account-view";
 import { accountSlot, historyKey } from "./account-view.server";
 import { convexUrls, serverConvexUrl } from "./convex";
+import { ERASE_UNKNOWN } from "./erasure-mark";
 import type { RateRow } from "./ledger-books";
 import { ledgerSeed, pulledBooks, syncedTableNames } from "./ledger-db";
 import type { ExchangeRate } from "./ledger-db";
@@ -388,7 +389,7 @@ export const serverLedger = createIsomorphicFn()
             let registryError: Error | null = null;
             const accounts = await accountReader(client, token, light, requestedProfileId);
             const registry = accounts.bootstrap
-                ? Promise.resolve(accounts.bootstrap.profiles)
+                ? Promise.resolve({ ...accounts.bootstrap.profiles, erasedAt: ERASE_UNKNOWN })
                 : timed(
                       "profiles",
                       () => pullProfiles(client, requestedProfileId !== null),

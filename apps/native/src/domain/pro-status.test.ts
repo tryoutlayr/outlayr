@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { fixPaymentUrlOf, proStatusOf } from "./pro-status";
+import { boughtAsPro, fixPaymentUrlOf, proStatusOf } from "./pro-status";
 
 const TRIAL_ENDS = new Date(2026, 10, 7, 21, 30);
 
@@ -22,5 +22,14 @@ describe("fixPaymentUrlOf", () => {
         expect(fixPaymentUrlOf(failing, "https://manage")).toBe("https://manage");
         expect(fixPaymentUrlOf(failing, null)).toBe("https://play.google.com/store/account/subscriptions");
         expect(fixPaymentUrlOf({ ...failing, store: "PROMOTIONAL" }, null)).toBeNull();
+    });
+});
+
+describe("boughtAsPro", () => {
+    it("never tells someone who picked Pro + Banking after the rename that it used to be Pro", () => {
+        const banking = { period: "monthly", tier: "pro_banking" } as const;
+        expect(boughtAsPro(banking, new Date("2026-11-29T23:59:59Z"))).toBeTruthy();
+        expect(boughtAsPro(banking, new Date("2026-11-30T00:00:00Z"))).toBeFalsy();
+        expect(boughtAsPro({ period: "monthly", tier: "pro" }, new Date("2026-11-17T15:51:36Z"))).toBeFalsy();
     });
 });

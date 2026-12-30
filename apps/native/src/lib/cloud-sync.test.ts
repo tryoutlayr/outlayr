@@ -12,6 +12,7 @@ const query = vi.fn<(reference: unknown, args: unknown) => Promise<unknown>>();
 
 vi.mock("./active-profile", () => ({ activeProfileId: () => profileId() }));
 
+vi.mock("@/data/owed-erase", () => ({ owedErasers: () => [] }));
 vi.mock("./cloud-runtime", () => ({
     cloudRuntime: { convex: { query: (reference: unknown, args: unknown) => query(reference, args) } },
 }));

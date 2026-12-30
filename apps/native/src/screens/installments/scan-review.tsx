@@ -14,6 +14,7 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
 import { useLedgerZone } from "@/data/ledger-zone";
+import type { OriSeed } from "@/data/ori-changes-core";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { matchedAccount, planImport, scannedStanding } from "@/domain/installment-scan";
@@ -27,6 +28,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { BottomBar, ScanShell } from "@/screens/transaction/scan";
 import { SILENT } from "@/state/atom-command";
 import { importScannedOrdersCommand } from "@/state/installment-orders";
+import { useSeededChange } from "@/state/ori-outcomes";
 import { askForPaymentAlerts } from "@/state/surfaces-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
@@ -53,6 +55,7 @@ export function ScanReview({
     fallback,
     onClose,
     onDone,
+    ori,
     plans,
     skipped,
 }: {
@@ -60,6 +63,8 @@ export function ScanReview({
     fallback: Account;
     onClose: () => void;
     onDone: () => void;
+    /** The change of an Ori chat the scan was opened to finish. */
+    ori: OriSeed | undefined;
     plans: readonly InstallmentPlanDraft[];
     skipped: readonly string[];
 }) {
@@ -70,6 +75,7 @@ export function ScanReview({
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const createLiability = useCreateLiability();
+    const change = useSeededChange(ori);
     const sheet = useRef<BottomSheetModal>(null);
     const [chosen, setChosen] = useState<Readonly<Record<number, Account>>>({});
     const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
@@ -140,6 +146,7 @@ export function ScanReview({
         save({
             db,
             imports: picked,
+            ori: change && { change, plans },
             onFeesFailed: () =>
                 notifyFailure({ body: t("installments.failedBody"), title: t("installments.failedTitle") }),
             onSaved: (position) => {

@@ -9,6 +9,7 @@ import { useIntlayer } from "react-intlayer";
 import { claimModK, claimPaletteEntry } from "@/components/dashboard/shell/palette-claim";
 import { editableDoc } from "@/lib/bulk-writes";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 
 import type { FoldedRow } from "../home/rows";
 import type { LedgerList } from "./use-ledger-list";
@@ -45,6 +46,7 @@ export function useScreenPalette({
     selected,
 }: ScreenPaletteInput) {
     const words = useIntlayer("dashboard-ledger");
+    const { deletesOthers } = useEntryOwnership();
     const legacy = useIntlayer("dashboard-transactions");
     const entryNeedsReview =
         selected !== null &&
@@ -102,13 +104,17 @@ export function useScreenPalette({
                             },
                         ]
                       : []),
-                  {
-                      destructive: true,
-                      icon: Delete02Icon,
-                      key: "delete",
-                      label: words.bulk.delete.value,
-                      onSelect: onDelete,
-                  },
+                  ...(deletesOthers(selected.id)
+                      ? []
+                      : [
+                            {
+                                destructive: true,
+                                icon: Delete02Icon,
+                                key: "delete",
+                                label: words.bulk.delete.value,
+                                onSelect: onDelete,
+                            },
+                        ]),
               ];
     const signature = actions.map((action) => `${action.key}:${action.label}`).join("|");
     useMirror([pickedCount], () => (pickedCount > 0 ? claimModK(onOpenSelection) : undefined));

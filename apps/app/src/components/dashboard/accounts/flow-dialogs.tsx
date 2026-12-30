@@ -140,8 +140,12 @@ export default function FlowDialogs({
         case "move": {
             return <MoveDialog account={account} onClose={onClose} onExited={onExited} open={open} />;
         }
-        default: {
+        case "delete": {
             return <DeleteDialog account={account} onClose={onClose} onExited={onExited} open={open} />;
+        }
+        default: {
+            const unhandled: never = flow;
+            return unhandled;
         }
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,8 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,6 +39,7 @@ class MainActivity : ComponentActivity() {
   private lateinit var link: PhoneLink
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    installSplashScreen()
     super.onCreate(savedInstanceState)
     val sample = fixture(intent)
     link = sample?.let { PhoneLink.preview(this, it.snapshot) } ?: PhoneLink.get(this)
@@ -62,9 +66,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WatchApp(link: PhoneLink, snapshot: Snapshot, pending: List<Write>, initial: Fixture?) {
-  var screen by remember { mutableStateOf(initial?.screen ?: Screen.Today) }
-  var entry by remember { mutableStateOf(initial?.entry ?: AmountEntry()) }
-  var money by remember { mutableStateOf(snapshot.money) }
+  var screen by rememberSaveable { mutableStateOf(initial?.screen ?: Screen.Today) }
+  var entry by rememberSaveable { mutableStateOf(initial?.entry ?: AmountEntry()) }
+  var money by rememberSaveable { mutableStateOf(snapshot.money) }
+  // Saved with the draft, so a pick repeated after the activity restarts mid-save cannot log twice.
+  var draft by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
   var saving by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   val view = LocalView.current
@@ -75,6 +81,7 @@ private fun WatchApp(link: PhoneLink, snapshot: Snapshot, pending: List<Write>, 
     Screen.Today -> TodayScreen(snapshot, pending) {
       money = snapshot.money
       entry = AmountEntry()
+      draft = UUID.randomUUID().toString()
       screen = Screen.Amount
     }
     Screen.Amount -> AmountScreen(entry, money, { entry = it }) { screen = Screen.Category }
@@ -84,7 +91,7 @@ private fun WatchApp(link: PhoneLink, snapshot: Snapshot, pending: List<Write>, 
         if (!saving) {
           saving = true
           scope.launch {
-            val saved = withContext(Dispatchers.IO) { link.log(Write(category, amount)) }
+            val saved = withContext(Dispatchers.IO) { link.log(Write(draft, category, amount)) }
             if (saved) {
               view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
               screen = Screen.Today

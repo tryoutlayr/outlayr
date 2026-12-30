@@ -4,11 +4,10 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { entryEdit } from "@/lib/bulk-writes";
 import type { BulkChange, EditRefusal } from "@/lib/bulk-writes";
-import { isPlanProblem } from "@/lib/entry-writes";
 import { trackPlanMove } from "@/lib/launch-analytics";
 import { recordBooks } from "@/lib/ledger-db";
 
-import { merchantOf } from "./entry-form-parts";
+import { entryMessages, merchantOf } from "./entry-form-parts";
 import { entryNotices } from "./use-delete";
 import { useHandler } from "./use-handler";
 
@@ -48,31 +47,11 @@ export function useEntryCommit(rowId: string): EntryCommit {
 
 export function useRefusalText() {
     const { form } = useIntlayer("dashboard-transactions");
+    const messages = entryMessages(form);
     return (refusal: EditRefusal | null) => {
-        if (refusal === "amount" || refusal === "fee") {
-            return form.amountRequired.value;
+        if (refusal === null || refusal === "locked" || refusal === "skipped") {
+            return form.saveFailed.value;
         }
-        if (refusal === "date") {
-            return form.dateRequired.value;
-        }
-        if (refusal === "time") {
-            return form.timeRequired.value;
-        }
-        if (refusal === "split") {
-            return form.splitOff.value;
-        }
-        if (isPlanProblem(refusal)) {
-            return form[refusal].value;
-        }
-        if (refusal === "rate") {
-            return form.rateRequired.value;
-        }
-        if (refusal === "rateMissing") {
-            return form.rateMissing.value;
-        }
-        if (refusal === "category") {
-            return form.categoryRequired.value;
-        }
-        return form.saveFailed.value;
+        return messages[refusal].value;
     };
 }

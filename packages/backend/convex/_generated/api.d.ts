@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accountBrand from "../accountBrand.js";
 import type * as accountDeletion from "../accountDeletion.js";
 import type * as accountStatus from "../accountStatus.js";
 import type * as analyticsChoices from "../analyticsChoices.js";
@@ -23,6 +24,7 @@ import type * as cotizave from "../cotizave.js";
 import type * as crons from "../crons.js";
 import type * as csvImport from "../csvImport.js";
 import type * as emailFiling from "../emailFiling.js";
+import type * as dataErasure from "../dataErasure.js";
 import type * as emailOutbox from "../emailOutbox.js";
 import type * as enrichment from "../enrichment.js";
 import type * as enrichmentQueue from "../enrichmentQueue.js";
@@ -43,12 +45,16 @@ import type * as mcp from "../mcp.js";
 import type * as mcpEntries from "../mcpEntries.js";
 import type * as mcpLedger from "../mcpLedger.js";
 import type * as mcpManagement from "../mcpManagement.js";
+import type * as mcpPhotos from "../mcpPhotos.js";
+import type * as mcpSchedules from "../mcpSchedules.js";
 import type * as merchantKnowledge from "../merchantKnowledge.js";
 import type * as notificationRead from "../notificationRead.js";
 import type * as notion from "../notion.js";
 import type * as occurrenceDuplicates from "../occurrenceDuplicates.js";
 import type * as openStats from "../openStats.js";
 import type * as openexchangerates from "../openexchangerates.js";
+import type * as oriChats from "../oriChats.js";
+import type * as oriStreamLog from "../oriStreamLog.js";
 import type * as pdfImport from "../pdfImport.js";
 import type * as photos from "../photos.js";
 import type * as profileSharing from "../profileSharing.js";
@@ -69,6 +75,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accountBrand: typeof accountBrand;
   accountDeletion: typeof accountDeletion;
   accountStatus: typeof accountStatus;
   analyticsChoices: typeof analyticsChoices;
@@ -84,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   csvImport: typeof csvImport;
   emailFiling: typeof emailFiling;
+  dataErasure: typeof dataErasure;
   emailOutbox: typeof emailOutbox;
   enrichment: typeof enrichment;
   enrichmentQueue: typeof enrichmentQueue;
@@ -104,12 +112,16 @@ declare const fullApi: ApiFromModules<{
   mcpEntries: typeof mcpEntries;
   mcpLedger: typeof mcpLedger;
   mcpManagement: typeof mcpManagement;
+  mcpPhotos: typeof mcpPhotos;
+  mcpSchedules: typeof mcpSchedules;
   merchantKnowledge: typeof merchantKnowledge;
   notificationRead: typeof notificationRead;
   notion: typeof notion;
   occurrenceDuplicates: typeof occurrenceDuplicates;
   openStats: typeof openStats;
   openexchangerates: typeof openexchangerates;
+  oriChats: typeof oriChats;
+  oriStreamLog: typeof oriStreamLog;
   pdfImport: typeof pdfImport;
   photos: typeof photos;
   profileSharing: typeof profileSharing;

@@ -4,24 +4,29 @@ import { adoptionActions, adoptionPlan, choiceActions, firstPullPending, isDestr
 
 describe("adoption plan", () => {
     it("has nothing to reconcile when neither side holds a ledger", () => {
-        expect(adoptionPlan("empty", "empty")).toBe("fresh");
+        expect(adoptionPlan("empty", "empty", false)).toBe("fresh");
     });
 
     it("adopts a ledger built up before the account existed", () => {
-        expect(adoptionPlan("populated", "empty")).toBe("adopt");
+        expect(adoptionPlan("populated", "empty", false)).toBe("adopt");
     });
 
     it("replaces an untouched install with the account's ledger", () => {
-        expect(adoptionPlan("empty", "populated")).toBe("replace");
+        expect(adoptionPlan("empty", "populated", false)).toBe("replace");
     });
 
     it("asks only when both sides hold a ledger", () => {
-        expect(adoptionPlan("populated", "populated")).toBe("ask");
+        expect(adoptionPlan("populated", "populated", false)).toBe("both");
+    });
+
+    it("asks about another account's ledger whatever this account holds", () => {
+        expect(adoptionPlan("populated", "empty", true)).toBe("anothers");
+        expect(adoptionPlan("populated", "populated", true)).toBe("both-anothers");
     });
 
     it("defers while the account's ledger cannot be read", () => {
-        expect(adoptionPlan("empty", "unknown")).toBe("defer");
-        expect(adoptionPlan("populated", "unknown")).toBe("defer");
+        expect(adoptionPlan("empty", "unknown", false)).toBe("defer");
+        expect(adoptionPlan("populated", "unknown", false)).toBe("defer");
     });
 });
 
@@ -51,7 +56,7 @@ describe("adoption actions", () => {
     });
 
     it("has no actions of its own while the choice is unmade", () => {
-        expect(adoptionActions("ask")).toBeNull();
+        expect(adoptionActions("both")).toBeNull();
         expect(adoptionActions("defer")).toBeNull();
     });
 });
@@ -88,6 +93,7 @@ describe("adoption choice", () => {
 describe("first pull", () => {
     const signedInWithSyncOff = {
         adopted: false,
+        madeHere: false,
         restoring: false,
         signedIn: true,
         syncedAt: null,
@@ -101,6 +107,11 @@ describe("first pull", () => {
         ["the first pull landed", { adopted: true, syncedAt: 1, syncEnabled: true }, false],
         ["a free account that never said yes to syncing", { waitingForOptIn: true }, false],
         ["sync switched off by hand", { adopted: true }, false],
+        [
+            "a profile made here whose first sync is still waiting",
+            { adopted: true, madeHere: true, syncEnabled: true },
+            false,
+        ],
         ["signed out", { signedIn: false }, false],
     ])("%s", (_, probe, pending) => {
         expect(firstPullPending({ ...signedInWithSyncOff, ...probe })).toBe(pending);

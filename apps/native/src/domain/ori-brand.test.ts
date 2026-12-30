@@ -9,7 +9,7 @@ const readOf = (name: string) => {
 
 describe("brandOf", () => {
     it("wears only a brand that was named, and asks about one that just sounds like it", () => {
-        const names = ["BofA", "ugly cash", "Chase Savings", "belo", "Velo", "UGLYCLASH", "Banesko"];
+        const names = ["BofA", "ugly cash", "Chase Savings", "belo", "Velo", "UGLYCLASH", "Banesko", "Taquenos"];
         expect(names.map(readOf)).toStrictEqual([
             { wears: "Bank of America" },
             { wears: "UglyCash" },
@@ -18,12 +18,13 @@ describe("brandOf", () => {
             { asks: "Belo" },
             { asks: "UglyCash" },
             { asks: "Banesco" },
+            { asks: "Takenos" },
         ]);
     });
 
     it("leaves the plain names people give their money alone", () => {
         const plain =
-            "Savings,Wallet,Cash,Checking,Payroll,Vacation,House,Main,Travel,Joint,Petty cash,Efectivo,Ahorros,Billetera,Nómina,Casa,Banco,Tarjeta,Viaje,Caja chica,Dólares,Bolívares,Mamá,Belo Horizonte,Alma,Zip,Girokonto,Sparkonto,Urlaub,Kreditkarte,Épargne,Espèces,Livret A,Poupança,Carteira,Dinheiro,Conta corrente";
+            "Savings,Wallet,Cash,Checking,Payroll,Vacation,House,Main,Travel,Joint,Petty cash,Efectivo,Ahorros,Billetera,Nómina,Casa,Banco,Tarjeta,Viaje,Caja chica,Dólares,Bolívares,Mamá,Belo Horizonte,Alma,Zip,Girokonto,Sparkonto,Urlaub,Kreditkarte,Épargne,Espèces,Livret A,Poupança,Carteira,Dinheiro,Conta corrente,Quincena,Cocina,Coche,Carro,Boda,Quito,Colegio,Ropa,Equipo,Kiosco,Tequeños";
         expect(plain.split(",").filter((name) => "wears" in readOf(name) || readOf(name).asks !== null)).toStrictEqual(
             []
         );

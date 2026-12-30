@@ -316,25 +316,36 @@ function LinkStatusLine({ status }: { status: LinkStatus }) {
     const t = useTranslation();
     const m3 = useMaterialColors();
     const colors = useColors();
-    let icon: typeof AlertCircleIcon | null = null;
-    let color = m3.onSurfaceVariant;
-    let label: string | null = null;
-    let detail: string | null = null;
-    if (status.kind === "checking") {
-        label = t("transaction.website.checking");
-    } else if (status.kind === "found") {
-        icon = CheckmarkCircle02Icon;
-        color = colors.income;
-        label = t(LINK_FOUND_LABEL[status.source]);
-        detail = `· ${status.host}`;
-    } else if (status.kind === "refused" || status.kind === "missing") {
-        icon = AlertCircleIcon;
-        color = m3.error;
-        label =
-            status.kind === "refused"
-                ? t("transaction.identity.linkRefused", { platform: status.platform })
-                : t("transaction.website.missing");
-    }
+    const quiet = { color: m3.onSurfaceVariant, detail: null, icon: null, label: null };
+    const failed = { color: m3.error, detail: null, icon: AlertCircleIcon };
+    const { color, detail, icon, label } = (() => {
+        switch (status.kind) {
+            case "idle": {
+                return quiet;
+            }
+            case "checking": {
+                return { ...quiet, label: t("transaction.website.checking") };
+            }
+            case "found": {
+                return {
+                    color: colors.income,
+                    detail: `· ${status.host}`,
+                    icon: CheckmarkCircle02Icon,
+                    label: t(LINK_FOUND_LABEL[status.source]),
+                };
+            }
+            case "refused": {
+                return { ...failed, label: t("transaction.identity.linkRefused", { platform: status.platform }) };
+            }
+            case "missing": {
+                return { ...failed, label: t("transaction.website.missing") };
+            }
+            default: {
+                const unhandled: never = status;
+                return unhandled;
+            }
+        }
+    })();
     return (
         <View accessibilityLiveRegion="polite" className="min-h-4 flex-row items-center gap-1.5 px-4 pt-1 pb-4">
             {icon === null ? null : <HugeiconsIcon color={color} icon={icon} size={14} strokeWidth={2} />}

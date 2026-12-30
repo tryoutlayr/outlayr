@@ -100,8 +100,11 @@ export function newCategory(rows: readonly Category[], draft: CategoryDraft, loc
     } as Category;
 }
 
+// Older than any edit, so a rename, an order or a delete still waiting on a phone wins over a starter nobody chose.
+const OLDEST = 0;
+
 /** The starter set a phone seeds, under the same ids, so a phone that syncs later folds into this one. */
-export function seededCategories(labelOf: (preset: string) => string, now: number): Category[] {
+export function seededCategories(labelOf: (preset: string) => string): Category[] {
     return (["expense", "income"] as const).flatMap((kind) => {
         const income = kind === "income";
         return SEEDED_CATEGORY_NAMES[kind].flatMap((name, sortOrder) => {
@@ -114,7 +117,7 @@ export function seededCategories(labelOf: (preset: string) => string, now: numbe
                 [],
                 { ...draft, parentId: null, preset: name },
                 seededCategoryId(name, income),
-                now
+                OLDEST
             );
             return [{ ...row, sortOrder }];
         });

@@ -16,6 +16,7 @@ import { optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
 import { profileSharingEnabled } from "./lib/config";
 import { dieAsConvexError, recoveryError } from "./lib/convexError";
+import { isBeingErased } from "./lib/ledgerErasure";
 import { activeMembers, currentLook, joinedProfiles, membership, sharingOwner } from "./lib/profileLedger";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { inviteState, PROFILE_INVITE_TTL_MS, PROFILE_MEMBER_LIMIT, profileInviteLimiter } from "./profileSharing";
@@ -73,7 +74,8 @@ const createInvite = FunctionImpl.make(
             }
             yield* requirePro(ctx, ownerId);
             yield* refuseWhileDeleting(ownerId);
-            if ((yield* currentLook(ownerId, args.profileId, args.look)) === null) {
+            const isGoing = yield* isBeingErased(ownerId, args.profileId);
+            if (isGoing || (yield* currentLook(ownerId, args.profileId, args.look)) === null) {
                 return yield* Effect.die(new ConvexError({ code: "PROFILE_DELETED" }));
             }
             if ((yield* activeMembers(args.profileId)).length >= PROFILE_MEMBER_LIMIT) {
@@ -218,7 +220,10 @@ const claim = FunctionImpl.make(
                 viewerId: memberId,
                 viewerIsMember: false,
             });
-            if (collides || (yield* currentLook(row.ownerId, row.profileId, row.look)) === null) {
+            const isGone =
+                (yield* isBeingErased(row.ownerId, row.profileId)) ||
+                (yield* currentLook(row.ownerId, row.profileId, row.look)) === null;
+            if (collides || isGone) {
                 return refused("invalid");
             }
             if (state !== "open") {

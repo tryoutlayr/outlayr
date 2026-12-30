@@ -1,3 +1,5 @@
+import { EMPTY_RECURRING } from "@outlayr/backend/confect/lib/recurringBook";
+import type { RecurringBook } from "@outlayr/backend/confect/lib/recurringBook";
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
@@ -8,14 +10,13 @@ import type { CommitRow } from "./ledger-committer";
 import {
     candidateCharges,
     carriedId,
-    EMPTY_RECURRING,
     lastPriceChange,
     perYearOf,
     recurringModel,
     reverted,
     upcomingOf,
 } from "./recurring";
-import type { HistoryEntry, RecurringBook } from "./recurring";
+import type { HistoryEntry } from "./recurring";
 import {
     carrierAfter,
     deletedSchedule,
