@@ -9,6 +9,7 @@ import { getAccountById, getLastUsedAccount } from "@/data/accounts-core";
 import { cardFeeFor } from "@/data/card-fees-core";
 import { getCategoryById } from "@/data/categories-core";
 import { expenseSharesOf } from "@/data/expense-shares-core";
+import type { OriSeed } from "@/data/ori-changes-core";
 import type { Transaction } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { feeDraftOf } from "@/domain/card-fee";
@@ -41,6 +42,8 @@ export interface TransactionSeed {
     installments?: boolean;
     newCategory?: { name: string; parentName: string | null };
     note?: string;
+    /** The change of an Ori chat this finishes. */
+    ori?: OriSeed;
     receipt?: string;
     recurrence?: { coefficient: number; type: number };
 }

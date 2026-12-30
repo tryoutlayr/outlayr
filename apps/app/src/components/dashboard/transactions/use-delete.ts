@@ -5,6 +5,7 @@ import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committe
 import type { ToastSurface } from "@/components/dashboard/shell/ledger-committer";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { deletionOf } from "@/lib/delete-writes";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 export const entryNotices: ToastSurface = { holdMs: 6000 };
@@ -49,13 +50,29 @@ function detailOf(ledger: Ledger, ids: readonly string[], money: ReturnType<type
     const total = entries.reduce((sum, row) => sum + (row.income ? row.amount : -row.amount), 0);
     return `${name} · ${money(Math.abs(total), currency)}`;
 }
+
+/** Says why an entry someone else added stays. True when it does, so the caller stops there. */
+export function useDeleteRefusal() {
+    const { deletesOthers } = useEntryOwnership();
+    const { notify } = useLedgerCommitter(entryNotices);
+    const { bulk } = useIntlayer("dashboard-ledger");
+    return (id: string) => {
+        const refused = deletesOthers(id);
+        if (refused) {
+            notify({ failed: true, text: bulk.othersOnly.value });
+        }
+        return refused;
+    };
+}
+
 export function useDeleteEntries() {
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter(entryNotices);
     const { money } = useDisplayFormat();
     const { deleted } = useIntlayer("dashboard-transactions");
+    const { deletesOthers } = useEntryOwnership();
     return (ids: Iterable<string>) => {
-        const wanted = [...ids];
+        const wanted = [...ids].filter((id) => !deletesOthers(id));
         const current = committer.current();
         const { count, rows } = deletionOf(current.books, wanted, Date.now());
         if (count > 0) {

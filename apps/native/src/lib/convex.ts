@@ -20,15 +20,22 @@ type CloudSession = "account" | "guest";
 
 let cloudSession: CloudSession | null = null;
 let cloudAccountId: string | null = null;
+let cloudUserId: string | null = null;
 const authListeners = new Set<() => void>();
 
-export function setCloudSession(next: CloudSession | null, accountId: string | null = null): void {
+export function setCloudSession(
+    next: CloudSession | null,
+    accountId: string | null = null,
+    billingId: string | null = accountId
+): void {
     const id = next === "account" ? accountId : null;
-    if (next === cloudSession && id === cloudAccountId) {
+    const userId = next === null ? null : billingId;
+    if (next === cloudSession && id === cloudAccountId && userId === cloudUserId) {
         return;
     }
     cloudSession = next;
     cloudAccountId = id;
+    cloudUserId = userId;
     for (const listener of authListeners) {
         listener();
     }
@@ -41,6 +48,15 @@ export function isCloudAuthenticated(): boolean {
 
 export function isCloudAccount(): boolean {
     return cloudSession === "account";
+}
+
+export function currentCloudAccount(): string | null {
+    return cloudAccountId;
+}
+
+/** Whether calls go out as the account a ledger syncs as. A session still connecting could turn out to be anyone's. */
+export function callsRunAs(subject: string | null): boolean {
+    return subject === null || cloudAccountId === subject;
 }
 
 export function subscribeCloudAuthenticated(listener: () => void): () => void {
@@ -64,6 +80,8 @@ const waitForSession = (ready: () => boolean) =>
 
 export const awaitCloudSession = waitForSession(isCloudAuthenticated);
 
+export const awaitAnyAccount = waitForSession(isCloudAccount);
+
 // A guest or a previous account can still be connected while Better Auth switches identities.
 export const awaitCloudAccount = (accountId: string) => waitForSession(() => cloudAccountId === accountId);
 
@@ -76,6 +94,24 @@ function subscribeCloudSocket(listener: () => void): () => void {
 }
 
 const isCloudSocketDown = () => cloudRuntime?.convex.connectionState().isWebSocketConnected === false;
+
+/** Only when the connection comes back: the client also reports every call it starts and ends. */
+export function subscribeCloudReconnect(listener: () => void): () => void {
+    let down = isCloudSocketDown();
+    return subscribeCloudSocket(() => {
+        const wasDown = down;
+        down = isCloudSocketDown();
+        if (wasDown && !down) {
+            listener();
+        }
+    });
+}
+
+/** Whose token calls carry, account or guest. */
+export const connectedUserId = () => cloudUserId;
+
+/** Who a call made now would reach the server as. Null while it would have to wait for the connection. */
+export const reachableUserId = () => (isCloudSocketDown() ? null : cloudUserId);
 
 export function useCloudSocketDown(): boolean {
     return useSyncExternalStore(subscribeCloudSocket, isCloudSocketDown, isCloudSocketDown);

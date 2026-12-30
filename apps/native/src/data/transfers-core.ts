@@ -108,7 +108,7 @@ const insertFee = Effect.fn("Transfers.insertFee")(function* insertFee(
         db.insert(transactions).values({
             ...feeColumns(input, side, fee, amountUsd, { calendar, now }),
             categoryId: null,
-            id: newId(),
+            id: newId("fees"),
             income: false,
             transferId,
         })
@@ -192,11 +192,11 @@ function touchesAccount(accountId: string) {
 /** Statements only: `withTransactionAsync` does not nest, so run `write` inside the caller's transaction. */
 export const stageTransfer = Effect.fn("Transfers.stageTransfer")(function* stageTransfer(
     db: Database,
-    input: TransferInput
+    input: TransferInput,
+    id: string = newId("transfers")
 ) {
     yield* assertMovable("create", input);
     const now = yield* DateTime.nowAsDate;
-    const id = newId();
     const { feesUsd, fromAmountUsd, toAmountUsd } = yield* freezeLegs(db, "create", input);
     const write = Effect.gen(function* write() {
         const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));

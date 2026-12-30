@@ -23,6 +23,7 @@ import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
+import { FREE_ACCOUNTS } from "@/domain/pro-limits";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { ListDetail, useListSelection } from "@/navigation/list-detail";
@@ -74,6 +75,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
         debts,
         deleteAccount,
         empty,
+        freeUsed,
         goals,
         openDetail,
         openGoal,
@@ -131,6 +133,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                     </View>
                     {rows.length >= 2 ? <TransfersRow /> : null}
                     {archivedCount > 0 ? <ArchivedRow count={archivedCount} /> : null}
+                    {freeUsed === null ? null : <FreePlanRow freeUsed={freeUsed} />}
                 </ScrollView>
             )}
         </View>
@@ -188,6 +191,21 @@ function ArchivedRow({ count }: { count: number }) {
             <Text className="text-body text-m3-on-surface flex-1">{t("accounts.archived.title")}</Text>
             <Text className="text-caption text-m3-on-surface-variant tabular-nums">{count}</Text>
         </Pressable>
+    );
+}
+
+function FreePlanRow({ freeUsed }: { freeUsed: number }) {
+    const t = useTranslation();
+    return (
+        <View className="mt-4 px-4 pb-2">
+            <View className="flex-row items-center gap-3">
+                <Text className="text-subtitle text-m3-on-surface flex-1">{t("settings.freePlan.title")}</Text>
+                <Text className="text-subtitle text-m3-on-surface tabular-nums">
+                    {t("accounts.freeUsed", { limit: FREE_ACCOUNTS, used: freeUsed })}
+                </Text>
+            </View>
+            <Text className="text-caption text-m3-on-surface-variant">{t("accounts.freeUsed.hint")}</Text>
+        </View>
     );
 }
 

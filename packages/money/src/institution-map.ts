@@ -160,6 +160,7 @@ const INSTITUTIONS: readonly InstitutionEntry[] = [
     { domain: "cash.app", currency: "USD", id: "cash-app", label: "Cash App", patterns: ["cash app", "cashapp"] },
     // Never bare "belo" inside a longer name: it is a Portuguese word, as in Belo Horizonte.
     { alone: "belo", domain: "belo.app", id: "belo", label: "Belo", patterns: ["belo app", "beloapp"] },
+    { domain: "takenos.com", id: "takenos", label: "Takenos", patterns: ["takenos"] },
     { domain: "ugly.cash", currency: "USD", id: "ugly-cash", label: "UglyCash", patterns: ["uglycash", "ugly cash"] },
     { domain: "zellepay.com", currency: "USD", id: "zelle", label: "Zelle", patterns: ["zelle"] },
     { domain: "wise.com", id: "wise", label: "Wise", patterns: ["wise", "transferwise"] },

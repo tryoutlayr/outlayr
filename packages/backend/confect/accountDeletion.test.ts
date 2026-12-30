@@ -377,6 +377,7 @@ async function linkGoogleAccount(t: TestConvex<typeof schema>, userId: string) {
 
 describe("deleting a guest by ID", () => {
     afterEach(() => {
+        vi.useRealTimers();
         vi.unstubAllEnvs();
         vi.unstubAllGlobals();
     });
@@ -398,16 +399,50 @@ describe("deleting a guest by ID", () => {
             await ctx.db.insert("convertedPayments", { localId: "row", transferId: "transfer", userId });
             await ctx.db.insert("analyticsChoices", { deviceId: "phone", profileId: "personal", share: true, userId });
         });
+        const accepted = await t.mutation(internal.oriChats.accept, {
+            message: "{}",
+            messageId: "message",
+            profileId: null,
+            runId: "run",
+            threadId: "chat",
+            title: null,
+            userId,
+        });
+        if (accepted.status !== "accepted") {
+            throw new Error(accepted.status);
+        }
+        await t.mutation(internal.oriStreamLog.open, {
+            batch: 0,
+            chatId: accepted.chatId,
+            chunks: ["{}"],
+            finished: false,
+            runId: "run",
+            userId,
+            writer: "writer",
+        });
         await link?.(t, userId);
         const rows = async () => ({
             accounts: await authRows(t, "account", userId),
+            chats: await t.run(async ({ db }) =>
+                (
+                    await Promise.all(
+                        (["oriChats", "oriChatRuns", "oriStreamRuns", "oriStreamChunks"] as const).map((table) =>
+                            db.query(table).collect()
+                        )
+                    )
+                ).flat()
+            ),
             choices: await t.run((ctx) => ctx.db.query("analyticsChoices").collect()),
             jobs: await t.run((ctx) => ctx.db.query("accountDeletionJobs").collect()),
             payments: await t.run((ctx) => ctx.db.query("convertedPayments").collect()),
             sessions: await authRows(t, "session", userId),
             users: await authRows(t, "user", userId),
         });
-        return { rows, start: () => t.action(internal.accountDeletion.startForGuest, { userId }) };
+        return {
+            rows,
+            settle: () => t.finishAllScheduledFunctions(vi.runAllTimers),
+            start: () => t.action(internal.accountDeletion.startForGuest, { userId }),
+        };
     }
 
     it("refuses a registered user before creating a job or removing any data", async () => {
@@ -443,16 +478,19 @@ describe("deleting a guest by ID", () => {
         expect(upstream).not.toHaveBeenCalled();
     });
 
-    it("finishes purging a guest and its sign-in records even without a billing customer", async () => {
-        const { rows, start } = await seed(true);
+    it("finishes purging a guest, its chats and its sign-in records even without a billing customer", async () => {
+        vi.useFakeTimers();
+        const { rows, settle, start } = await seed(true);
         stubUpstream(200).mockImplementationOnce(async () => {
             await expect(start()).rejects.toMatchObject({ data: { _tag: "DeletionRefused", reason: "inProgress" } });
             return new Response(null, { status: 404 });
         });
 
         await expect(start()).resolves.toStrictEqual({ deleted: true });
+        await settle();
         await expect(rows()).resolves.toMatchObject({
             accounts: [],
+            chats: [],
             choices: [],
             jobs: [{ phase: "complete", userId: null }],
             payments: [],

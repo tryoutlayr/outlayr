@@ -700,6 +700,13 @@ const installments = {
             pt: "Pago hoje",
             "pt-PT": "Pago hoje",
         }),
+        "installments.new.purchaseDate": t({
+            en: "Purchase date",
+            de: "Kaufdatum",
+            es: "Fecha de compra",
+            fr: "Date d'achat",
+            pt: "Data da compra",
+        }),
         "installments.new.payment": t({
             en: "Payment {n}",
             de: "Rate {n}",

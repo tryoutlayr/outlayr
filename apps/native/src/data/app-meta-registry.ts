@@ -163,6 +163,21 @@ const BOOKKEEPING = defineMeta({
     dismissedPaydays: { elements: Schema.String, scope: "synced" },
     dismissedSubscriptions: { elements: Schema.String, scope: "synced" },
     notificationDebts: { elements: NotificationDebt, scope: "device" },
+    // When this ledger was put into its account on purpose, by adopting it or restoring a backup. An account that was
+    // erased before that takes the older rows, instead of refusing them as leftovers.
+    broughtAt: { default: null, schema: NumberText, scope: "device" },
+    // The erase whose clean up is still owed, beside the photo files, which go one by one.
+    eraseResidue: { default: 0, schema: NumberText, scope: "device" },
+    // Photo files an erase left without a row.
+    erasedPhotos: { elements: Schema.String, scope: "device" },
+    // `erasedSeen` on this phone's own clock, which is what its captures are dated by.
+    erasedHere: { default: 0, schema: NumberText, scope: "device" },
+    // The last erase of the account this device has heard of, on the server's clock.
+    erasedSeen: { default: 0, schema: NumberText, scope: "device" },
+    // The last erase of everything asked for here, on this phone's own clock.
+    wipedAt: { default: 0, schema: NumberText, scope: "device" },
+    // Once per joined ledger: `dropped-changes.ts` has queued what an earlier build dropped at sign-out.
+    droppedChangesQueued: { default: false, schema: BitText, scope: "device" },
     enrichmentOutbox: { elements: Schema.String, scope: "device" },
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },
@@ -210,6 +225,25 @@ const BOOKKEEPING = defineMeta({
     pdfImport: { default: null, schema: Schema.fromJsonString(FileImportRecord), scope: "device" },
     // Written in the same SQLite transaction as the row it records, so a replayed queue file never logs twice.
     pendingWriteLedger: { elements: PendingWriteLedgerEntry, scope: "device" },
+    // The guest last seen here, whose chats with Ori move to the account they sign in to.
+    oriGuest: { default: null, schema: Schema.String, scope: "device" },
+    // People who erased their chats with Ori, until the server did it. `before` is `askedAt` on the server's clock.
+    oriChatErasures: {
+        elements: Schema.Struct({
+            askedAt: Schema.Finite,
+            before: Schema.NullOr(Schema.Finite),
+            /** While what is not a chat is still to erase too, which no pull may run before. */
+            everything: Schema.optional(Schema.Boolean),
+            guestId: Schema.optional(Schema.String),
+            userId: Schema.String,
+        }),
+        scope: "device",
+    },
+    // Guests whose ledger was replaced by the account's. The server erases their chats when that account asks.
+    oriGuestRemovals: {
+        elements: Schema.Struct({ accountId: Schema.String, guestId: Schema.String }),
+        scope: "device",
+    },
     // Only the maker may push an empty profile, or a second phone's default overwrites its currency.
     profileMadeHere: { default: false, schema: BoolText, scope: "device" },
     recurrenceRepaired: { default: false, schema: BoolText, scope: "device" },
@@ -218,15 +252,28 @@ const BOOKKEEPING = defineMeta({
     reminderChosen: { default: false, schema: BoolText, scope: "device" },
     repricedSubscriptions: { elements: RepricedSubscription, scope: "device" },
     reviewPending: { default: false, schema: BitText, scope: "device" },
+    // Once per ledger and account: `starting-categories.ts` has given the account the ones it never held.
+    startingCategoriesSettled: { default: false, schema: BoolText, scope: "device" },
     syncAccountSubject: { default: null, schema: Schema.String, scope: "device" },
     // Zero when missing: re-applying a change is a no-op, skipping one is silent data loss.
     syncCursor: { default: 0, schema: CountText, scope: "device" },
     // Breaks same-millisecond write ties, so it must stay device-local or every device gets the same one.
     syncDeviceId: { default: null, schema: Schema.String, scope: "device" },
-    // The outbox triggers read it, so a ledger that never syncs never queues a row.
+    // Accounts whose deletion completed on this phone, kept in Personal. Nobody else owns the ledgers they left here.
+    deletedAccounts: { elements: Schema.String, scope: "device" },
+    // The outbox triggers read it, so a ledger that never syncs never queues a row. One that did keeps queueing.
     syncEnabled: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a batch over the free plan; cleared by the next push that lands.
     syncHeldByLimit: { default: null, schema: SyncLimit, scope: "device" },
+    // By account: the Log's "Sync is off" row was offered, or answered there or with the switch in Settings. Changing
+    // accounts must not clear it, since an answer holds for as long as the app stays on this phone.
+    syncOffNotice: {
+        default: {},
+        schema: Schema.fromJsonString(Schema.Record(Schema.String, Schema.Literals(["offered", "answered"]))),
+        scope: "device",
+    },
+    // Set when signing out turned sync off, so the same account turns it back on. The switch in Settings never sets it.
+    syncPausedBySignOut: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a pass for a dead session; cleared by the next clean pass.
     syncSignedOut: { default: false, schema: BitText, scope: "device" },
     // Comma-separated table names; deleted when the re-read completes.

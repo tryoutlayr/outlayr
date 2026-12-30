@@ -1,32 +1,12 @@
+import { planPurchase } from "@outlayr/money/installment-purchase";
 import { describe, expect, it } from "vite-plus/test";
 
-import { planPurchase } from "@/lib/plan-writes";
-
-import { belowPrice, condensedSchedule, dayKey, leftAfterEach, purchaseDates } from "./purchase-schedule-math";
+import { belowPrice, condensedSchedule, dayKey, leftAfterEach } from "./purchase-schedule-math";
 
 const aheadOf = (plan: ReturnType<typeof planPurchase>) =>
     plan.ahead.map((row) => ({ amount: row.amount, dueDay: dayKey(row.dueDate), sequence: row.sequence }));
 
 describe("purchase preview schedule", () => {
-    it("keeps today's due unpaid when the browser has crossed midnight ahead of the ledger", () => {
-        const browserNow = new Date(2026, 11, 20, 1);
-        const ledgerDay = "2026-12-19";
-        const choices = {
-            ...purchaseDates(ledgerDay, ledgerDay),
-            count: 3,
-            currency: "USD",
-            each: null,
-            every: "monthly",
-            price: 300,
-            upfront: 0,
-        } as const;
-        expect(planPurchase({ ...choices, now: browserNow }).paidBefore).toBe(1);
-        const plan = planPurchase(choices);
-        expect(plan.paidBefore).toBe(0);
-        expect(plan.paidNow).toBe(0);
-        expect(aheadOf(plan)[0]?.dueDay).toBe(ledgerDay);
-    });
-
     it("puts the leftover cents in the last payment and counts down what is left after each", () => {
         const plan = planPurchase({
             count: 4,
@@ -34,7 +14,7 @@ describe("purchase preview schedule", () => {
             each: null,
             every: "monthly",
             firstDue: new Date(2027, 0, 19),
-            now: new Date(2026, 11, 19),
+            purchaseDay: new Date(2026, 11, 19),
             price: 299.99,
             upfront: 0,
         });
@@ -58,7 +38,7 @@ describe("purchase preview schedule", () => {
             each: 35,
             every: "days14",
             firstDue: new Date(2027, 0, 2),
-            now: new Date(2026, 11, 19),
+            purchaseDay: new Date(2026, 11, 19),
             price: 180,
             upfront: 60,
         });

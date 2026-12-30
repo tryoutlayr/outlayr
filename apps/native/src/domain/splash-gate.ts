@@ -18,8 +18,9 @@ export interface RouteProbe {
     gate: AuthGate;
 }
 
-// Cannot stall: `restoring` is bounded by `AUTH_RESTORE_BUDGET_MS` and adoption settles even when it throws. `ask`
-// settles because the adopt screen is the destination.
+// `restoring` is bounded by `AUTH_RESTORE_BUDGET_MS`. Adoption settles even when it throws, but waits for as long as
+// there is no connection, so `RouteGate` does not hold the splash for it. `ask` settles because the adopt screen is the
+// destination.
 export function routeSettled(probe: RouteProbe): boolean {
     return probe.gate === "unconfigured" || (probe.gate !== "restoring" && probe.adoption !== "resolving");
 }

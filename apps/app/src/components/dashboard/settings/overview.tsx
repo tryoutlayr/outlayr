@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { connectionsQuery, planQuery } from "@/lib/account-state";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import type { SyncStatus } from "@/lib/sync-status";
 import { useViewport } from "@/lib/viewport";
 
 import { useBankFiling, useBankLink, BankLinkDialogs } from "./banks";
@@ -60,12 +61,12 @@ function useSyncStat() {
     const { clockTime } = useDisplayFormat();
     const date = useDateFormat();
     const { sync } = useSettingsLive();
-    let value: ReactNode = syncCopy.syncing;
-    if (sync.status === "upToDate") {
-        value = syncCopy.upToDate;
-    } else if (sync.status === "failed") {
-        value = syncCopy.notSyncing;
-    }
+    const syncValues: Record<SyncStatus, ReactNode> = {
+        failed: syncCopy.notSyncing,
+        syncing: syncCopy.syncing,
+        upToDate: syncCopy.upToDate,
+    };
+    const value = syncValues[sync.status];
     let caption: ReactNode = syncCopy.notYet;
     if (sync.lastSyncedAt !== null) {
         const at = sync.lastSyncedAt;

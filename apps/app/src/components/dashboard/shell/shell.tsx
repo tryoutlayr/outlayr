@@ -32,9 +32,12 @@ import { adoptLegacySidebarCollapsed, rememberSidebarCollapsed } from "@/lib/sid
 import { FlowRoot } from "../accounts/flows";
 import { useDocked } from "../insights/use-wide";
 import { NotificationsBell } from "./account-menu";
-import { MobileBar, useSectionTitle } from "./mobile-bar";
+import { MobileBar } from "./mobile-bar";
 import { setPaletteOpen } from "./palette-open";
 import { PhoneTabs } from "./phone-tabs";
+import { sectionOf } from "./section";
+import type { Section } from "./section";
+import { useSectionTitle } from "./section-title";
 import { ShellReady } from "./shell-ready";
 import { Sidebar as DashboardSidebar } from "./sidebar";
 import { StatusBars } from "./status-bars";
@@ -55,25 +58,25 @@ function forwardScrollKeys(content: HTMLDivElement | null) {
     return () => document.removeEventListener("keydown", forward);
 }
 
-const SECTION_ICONS = new Map<string, IconSvgElement>([
-    ["accounts", BankIcon],
-    ["budgets", PieChartIcon],
-    ["debts", HandCoinsIcon],
-    ["goals", Flag02Icon],
-    ["import", Upload04Icon],
-    ["insights", Analytics01Icon],
-    ["installments", CalendarCheckIn01Icon],
-    ["recurring", RepeatIcon],
-    ["rules", MagicWand01Icon],
-    ["settings", Settings02Icon],
-    ["transactions", TransactionHistoryIcon],
-]);
+const SECTION_ICONS: Record<Section, IconSvgElement> = {
+    accounts: BankIcon,
+    budgets: PieChartIcon,
+    debts: HandCoinsIcon,
+    goals: Flag02Icon,
+    import: Upload04Icon,
+    insights: Analytics01Icon,
+    installments: CalendarCheckIn01Icon,
+    recurring: RepeatIcon,
+    rules: MagicWand01Icon,
+    settings: Settings02Icon,
+    transactions: TransactionHistoryIcon,
+};
 
 /** The desktop workspace bar: the section, search, the profile in view and what needs them. */
 function WorkspaceBar() {
-    const title = useSectionTitle();
-    const section = useLocation({ select: (location) => location.pathname.split("/")[1] ?? "" });
-    const Icon = SECTION_ICONS.get(section) ?? DashboardSquare01Icon;
+    const section = useLocation({ select: (location) => sectionOf(location.pathname) });
+    const title = useSectionTitle(section);
+    const Icon = section === null ? DashboardSquare01Icon : SECTION_ICONS[section];
     const { nav } = useIntlayer("dashboard");
     const { isMobile, state } = useSidebar();
     return (

@@ -34,7 +34,7 @@ export const PHOTO_TABLES: readonly PhotoTable[] = SYNCED_TABLES.flatMap((table)
 // A photo is written when picked but referenced only on save, so a purge with no grace deletes it under an open editor.
 export const PHOTO_PURGE_GRACE_MS = 24 * 60 * 60 * 1000;
 
-interface StoredPhoto {
+export interface StoredPhoto {
     modifiedAt: number;
     name: string;
 }

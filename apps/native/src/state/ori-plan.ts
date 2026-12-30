@@ -2,8 +2,8 @@ import { savedFeeInput } from "@outlayr/money/card-fee";
 import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 
+import { getAccountById } from "@/data/accounts-core";
 import { cardFeeFor } from "@/data/card-fees-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { captureEntrySaved, captureInstallmentPlanSaved } from "@/data/entry-filed-core";
@@ -15,16 +15,19 @@ import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import { savedTransfer, transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
+import { RowIds } from "@/domain/ids";
+import { brandOf } from "@/domain/ori-brand";
 import { isEntryWrite, isSettingWrite, isSetupWrite, stillReads } from "@/domain/ori-plan";
 import type { EntryWrite, OriPatch, PlanWrite } from "@/domain/ori-plan";
 import type { SettingWrite } from "@/domain/ori-setup";
 import { savableEntry, savableTransfer } from "@/domain/voice-entry";
+import { findCompanyBrand } from "@/lib/company-brand";
 import { freshEntries } from "@/lib/fresh-entries";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
-import { pickLogoInTime } from "./brand-logo";
+import { dressAccount, pickKeptLogo } from "./brand-logo";
 import type { BrandLogo } from "./brand-logo";
 import { discardStoredPhoto } from "./entry-commands";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
@@ -33,11 +36,12 @@ import { logged } from "./entry-save";
 import { recordLedgerChange, undoLedgerChange } from "./ledger-change";
 import type { RowChange } from "./ledger-change";
 import { carryOutMoney } from "./ori-money";
+import { alongUndo, sendOutcomesSoon } from "./ori-outcomes";
+import type { OriChat, OriOutcome } from "./ori-outcomes";
+import { OriPlanStale, readPlanSource, recordEntered } from "./ori-plan-source";
+import type { OriPlanSource } from "./ori-plan-source";
 import { carryOutSetup, undoSettings } from "./ori-setup";
 import { rearmInstallmentReminders } from "./surfaces-commands";
-
-/** The ledger moved on after the plan was read, so it has to be read again before anything is written. */
-export class OriPlanStale extends Schema.TaggedError<OriPlanStale>()("OriPlanStale", {}) {}
 
 function rateFor(row: Transaction, patch: OriPatch): Pick<TransactionInput, "exchangeRate" | "exchangeRateType"> {
     const type = ENTRY_RATE_TYPES.find((candidate) => candidate === row.exchangeRateType);
@@ -155,11 +159,16 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
         if (filing === null) {
             return yield* new OriPlanStale();
         }
+        const { kept } = write;
         const commit: EntryCommit = {
+            attachments:
+                kept === undefined || kept.imageUri === null
+                    ? []
+                    : [{ id: null, imageKey: null, imageUri: kept.imageUri, name: null }],
             db,
-            draft: voiceEntryDraft(draft, filing.categoryId),
+            draft: { ...voiceEntryDraft(draft, filing.categoryId), receipt: kept?.receipt },
             pendingCategory: filing.pendingCategory ?? undefined,
-            source: "voice",
+            source: kept === undefined ? "voice" : "scan",
         };
         const id = yield* writeEntry(commit);
         if (draft.recurrence !== null) {
@@ -188,23 +197,26 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
     });
 });
 
-const carryOutAny = (db: Database, write: PlanWrite, logo: BrandLogo) => {
+const carryOutAny = Effect.fnUntraced(function* carryOutAny(db: Database, write: PlanWrite, logo: BrandLogo) {
     if (isEntryWrite(write)) {
-        return carryOut(db, write);
+        return yield* carryOut(db, write);
     }
-    return isSetupWrite(write) ? carryOutSetup(db, write, logo) : carryOutMoney(db, write);
-};
+    return yield* isSetupWrite(write) ? carryOutSetup(db, write, logo) : carryOutMoney(db, write);
+});
 
 type PlanLogos = ReadonlyMap<PlanWrite, NonNullable<BrandLogo>>;
 
 const NO_LOGOS: PlanLogos = new Map();
 
-/** The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. */
-export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPlanLogos(writes: readonly PlanWrite[]) {
+/**
+ * The logos the new accounts take that this phone already has. None is waited for: `dressNewAccounts` brings the rest
+ * once the accounts are saved.
+ */
+export const readPlanLogos = Effect.fn("OriPlan.readLogos")(function* readPlanLogos(writes: readonly PlanWrite[]) {
     const found = yield* Effect.all(
         writes.map((write) =>
             write.do === "addAccount" && write.brand !== null
-                ? pickLogoInTime(write.brand.domain).pipe(Effect.map((logo) => [write, logo] as const))
+                ? Effect.map(pickKeptLogo(write.brand.domain), (logo) => [write, logo] as const)
                 : Effect.succeed([write, null] as const)
         ),
         { concurrency: "unbounded" }
@@ -214,7 +226,11 @@ export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPla
 
 /** What a plan did, for its Undo. */
 export interface SavedPlan {
+    /** The changes a save of which was already here, so they were not reported again nor are they undone. */
+    already: readonly string[];
     changes: readonly RowChange[];
+    /** Of the chat it was proposed in, so an undo is reported too. */
+    reported: { chat: OriChat; outcomes: readonly OriOutcome[] } | null;
     settings: readonly SettingWrite[];
 }
 
@@ -223,23 +239,44 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     db: Database,
     writes: readonly PlanWrite[],
     locked: boolean,
-    logos: PlanLogos = NO_LOGOS
+    logos: PlanLogos = NO_LOGOS,
+    source?: OriPlanSource
 ) {
-    // Last, so the rest is written in the currency it was read in.
-    const settings = writes.filter(isSettingWrite);
-    const ordered = [...writes.filter((write) => !isSettingWrite(write)), ...settings];
-    const { changes, value: after } = yield* recordLedgerChange(
+    const {
+        changes,
+        value: { after, already, outcomes, settings },
+    } = yield* recordLedgerChange(
         db,
         Effect.gen(function* write() {
+            const plan = yield* readPlanSource(db, writes, source);
             // Read again where nothing else can write: a fee or a split added since would be lost under the change.
             const ledger = readOriPlanLedger(db, yield* DateTime.nowAsDate, NO_PENDING_DELETES);
-            if (!stillReads(writes, ledger, locked)) {
+            const fresh = plan.steps.map((step) => step.write);
+            if (!stillReads(fresh, ledger, locked)) {
                 return yield* new OriPlanStale();
             }
+            // Settings last, so the rest is written in the currency it was read in.
+            const ordered = [
+                ...plan.steps.filter((step) => !isSettingWrite(step.write)),
+                ...plan.steps.filter((step) => isSettingWrite(step.write)),
+            ];
             // In order: two new entries may both need the same new category.
-            return yield* Effect.all(ordered.map((change) => carryOutAny(db, change, logos.get(change) ?? null)));
+            const pending = yield* Effect.all(
+                ordered.map(({ rowIds, write: change }) =>
+                    carryOutAny(db, change, logos.get(change) ?? null).pipe(Effect.provideService(RowIds, rowIds))
+                )
+            );
+            return {
+                after: pending,
+                already: plan.already,
+                outcomes: yield* plan.record,
+                settings: fresh.filter(isSettingWrite),
+            };
         })
     ).pipe(
+        Effect.tapErrorTag("OriPlanStale", () =>
+            source === undefined ? Effect.void : recordEntered(db, writes, source)
+        ),
         Effect.tapCause(() =>
             Effect.sync(() => {
                 for (const { imageUri } of logos.values()) {
@@ -253,14 +290,55 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     if (changes.some(({ table }) => table === "installments")) {
         yield* Effect.sync(() => rearmInstallmentReminders(db));
     }
-    return { changes, settings } satisfies SavedPlan;
+    if (source !== undefined) {
+        yield* sendOutcomesSoon(db);
+    }
+    const reported = source === undefined ? null : { chat: source.chat, outcomes };
+    return { already, changes, reported, settings } satisfies SavedPlan;
 });
+
+/** The logos that were not here when the plan was saved. Only for a brand they saw, or one that is named exactly. */
+export const dressNewAccounts = (
+    db: Database,
+    writes: readonly PlanWrite[],
+    { logos, saved }: { logos: PlanLogos; saved: SavedPlan }
+) => {
+    const added = saved.changes.filter(({ before, table }) => table === "accounts" && before === null);
+    const missing = writes.flatMap((write) => {
+        const row =
+            write.do === "addAccount"
+                ? added.map(({ id }) => getAccountById(db, id)).find((account) => account?.name === write.name)
+                : null;
+        if (write.do !== "addAccount" || !row || logos.has(write)) {
+            return [];
+        }
+        const { brand, company, maybe } = write;
+        if (brand !== null) {
+            return [dressAccount(db, row, Effect.succeed(brand))];
+        }
+        // A question nobody answered is not a yes.
+        if (company === null || maybe !== null) {
+            return [];
+        }
+        const sure = findCompanyBrand(db, company).pipe(
+            Effect.map((guess) => brandOf(company, guess ?? undefined).sure)
+        );
+        return [dressAccount(db, row, sure)];
+    });
+    return Effect.forkDetach(
+        logged("Failed to put a late logo on an account")(
+            Effect.all(missing, { concurrency: "unbounded", discard: true })
+        )
+    );
+};
 
 export const undoOriPlan = Effect.fn("OriPlan.undo")(function* undoOriPlan(
     db: Database,
-    { changes, settings }: SavedPlan
+    { changes, reported, settings }: SavedPlan
 ) {
-    yield* undoLedgerChange(db, changes);
+    yield* reported === null
+        ? undoLedgerChange(db, changes)
+        : alongUndo(db, reported.chat, reported.outcomes, undoLedgerChange(db, changes));
     yield* undoSettings(db, settings);
     // A payment taken back is due again, and so is what an account brought back owes. A price taken back moves the
     // rest.

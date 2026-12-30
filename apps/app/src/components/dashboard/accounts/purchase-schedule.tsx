@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
@@ -85,6 +86,7 @@ export function PurchaseSchedule({
     const copy = useIntlayer("dashboard-purchase");
     const accounts = useIntlayer("dashboard-accounts");
     const installments = useIntlayer("dashboard-installments");
+    const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const date = useDateFormat();
     const timers = useTimers();
@@ -200,7 +202,14 @@ export function PurchaseSchedule({
     const cell = "font-mono text-app-label tabular-nums";
     const renderDue = (row: RowData) => (
         <div className={rowClass(leavingKeys.has(row.key))} key={row.key}>
-            <span className={cn(cell, "text-app-ink text-left", row.kind === "paid" && "font-sans")}>
+            <span
+                className={cn(
+                    cell,
+                    "text-left",
+                    row.dueDay !== null && row.dueDay < ledger.today ? "text-app-warn" : "text-app-ink",
+                    row.kind === "paid" && "font-sans"
+                )}
+            >
                 {row.kind === "paid" ? (paidLabel ?? accounts.purchase.paidNow) : date.day(row.dueDay ?? "")}
             </span>
             <span

@@ -19,8 +19,10 @@ function useFirstPullPending(db: Database): boolean {
     const syncEnabled = useMeta(db, "syncEnabled");
     const syncedAt = useMeta(db, "syncedAt");
     const waitingForOptIn = useFreeSyncWaiting();
+    const madeHere = useMeta(db, "profileMadeHere");
     return firstPullPending({
         adopted: accountId !== null && adoptedAccount === accountId,
+        madeHere,
         restoring: gate === "restoring",
         signedIn: gate === "signed-in",
         syncEnabled,

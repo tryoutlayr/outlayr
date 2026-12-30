@@ -57,6 +57,18 @@ export function normalizeLead(raw: number | null): number | null {
 /** The note an entry saves: a blank one falls back to its category's name. */
 const noteOf = (input: EntryInput, categoryName: string | null) => input.note.trim() || (categoryName ?? "");
 
+/**
+ * The merchant a saved note names, or "" when {@link noteOf} filled it in. Installed apps title a row by its note, so
+ * the category's name stays in storage. Artwork means a real merchant that shares the name.
+ */
+export const merchantNote = (
+    row: { emoji?: string | null; icon?: string | null; imageKey?: string | null; note: string },
+    categoryName: string | null | undefined
+) => {
+    const bare = row.emoji == null && row.icon == null && row.imageKey == null;
+    return bare && row.note.trim() === categoryName?.trim() ? "" : row.note;
+};
+
 export const entryRow = Effect.fn("EntryRow.entryRow")(function* entryRow<E>(
     lookup: RateLookup<E>,
     id: string,

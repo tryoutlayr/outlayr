@@ -1,0 +1,1 @@
+ALTER TABLE `oriOutcomes` ADD `sent` integer DEFAULT false NOT NULL;

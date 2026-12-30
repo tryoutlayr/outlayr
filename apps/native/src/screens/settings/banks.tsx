@@ -232,14 +232,25 @@ function BankGateView({ gate }: { gate: BankGate }) {
     const trackBankClick = useBankConnectEntry("settings_banks", gate === "free");
 
     const act = () => {
-        if (gate === "sync") {
-            router.push("/settings/sync");
-        } else if (gate === "personal") {
-            setSwitching(true);
-            switchProfile({ accountId, from: db, profileId: undefined });
-        } else {
-            trackBankClick(true);
-            openPaywall("banks");
+        switch (gate) {
+            case "sync": {
+                router.push("/settings/sync");
+                return;
+            }
+            case "personal": {
+                setSwitching(true);
+                switchProfile({ accountId, from: db, profileId: undefined });
+                return;
+            }
+            case "free": {
+                trackBankClick(true);
+                openPaywall("banks");
+                return;
+            }
+            default: {
+                const unhandled: never = gate;
+                return unhandled;
+            }
         }
     };
 

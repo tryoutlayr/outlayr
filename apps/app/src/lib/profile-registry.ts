@@ -1,6 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQuery } from "@tanstack/react-query";
+import { useLoaderData } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -85,4 +86,15 @@ export const profilesQuery = convexQuery(api.sync.pullSinceV2, { cursor: 0, limi
 export function useLedgerProfiles(): LedgerProfile[] {
     const { data } = useQuery(profilesQuery);
     return profilesOf(data);
+}
+
+/** Undefined until the list loads, so an erase or a restore never runs on a guess about whose ledger is open. */
+export function useOwnsLedger(): boolean | undefined {
+    // The loader answers on the server too, where the db client has no profile.
+    const profileId = useLoaderData({ from: "/_account/_app", select: (loaded) => loaded.profileId });
+    const { data } = useQuery(profilesQuery);
+    if (profileId === null) {
+        return true;
+    }
+    return data ? activeProfileOf(profilesOf(data), profileId) !== null : undefined;
 }

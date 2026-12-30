@@ -7,7 +7,7 @@ const ignore = () => undefined;
  * By default the library prints the whole error of a failed call. For models without native structured output
  * its message quotes the answer: a shop, an amount, a person's name.
  */
-export const quietErrors: DebugConfig = {
+export const quietErrors = {
     logger: {
         debug: ignore,
         error: (message, meta) => {
@@ -25,4 +25,4 @@ export const quietErrors: DebugConfig = {
             console.warn(message);
         },
     },
-};
+} satisfies DebugConfig;

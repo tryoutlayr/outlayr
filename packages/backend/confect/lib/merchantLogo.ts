@@ -15,20 +15,29 @@ export const websiteLogoKey = (website: string) => {
     return domain === null ? null : `merchants/${domain}`;
 };
 
-export const logoExists = Effect.fn("MerchantLogo.exists")(
-    function* logoExists(domain: string) {
+/** `unknown` is a check that failed or was too slow, which says nothing about the logo. */
+export type LogoCheck = "found" | "none" | "unknown";
+
+const NO_LOGO: LogoCheck = "none";
+const UNCHECKED: LogoCheck = "unknown";
+
+export const checkLogo = Effect.fn("MerchantLogo.check")(
+    function* checkLogo(domain: string) {
         const url = merchantLogoUrl(`merchants/${domain}`);
         if (url === null || !isMerchantDomain(domain)) {
-            return false;
+            return NO_LOGO;
         }
         const response = yield* HttpClient.execute(HttpClientRequest.get(url));
         if (response.status !== 200) {
-            return false;
+            return response.status === 404 ? NO_LOGO : UNCHECKED;
         }
         const bytes = new Uint8Array(yield* response.arrayBuffer);
-        return isRealLogo(response.status, response.headers["content-type"] ?? null, bytes).ok;
+        const isLogo = isRealLogo(response.status, response.headers["content-type"] ?? null, bytes).ok;
+        return isLogo ? ("found" satisfies LogoCheck) : NO_LOGO;
     },
     Effect.timeout(LOGO_CHECK_TIMEOUT_MS),
-    Effect.orElseSucceed(() => false),
+    Effect.orElseSucceed(() => UNCHECKED),
     Effect.provide(outboundHttp)
 );
+
+export const logoExists = (domain: string) => Effect.map(checkLogo(domain), (check) => check === "found");

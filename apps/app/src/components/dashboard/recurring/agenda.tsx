@@ -17,7 +17,7 @@ import { RowMark } from "../row-mark";
 import { HistoryRows, NextCharges, ScheduleAmount, lateDays, useRepeatLabel, useScheduleMoney } from "./detail";
 import { DetectedStrip } from "./detected";
 import type { ScheduleActions } from "./menu";
-import { ScheduleMenu } from "./menu";
+import { ScheduleMenu, useHeldByOthers } from "./menu";
 import { useAccountName, useCategoryLook, useDay, useRepeatText } from "./parts";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
 import type { RecurringSearch, SetRecurringSearch } from "./search";
@@ -145,6 +145,7 @@ function ExpandedContent({
     const repeatLabel = useRepeatLabel();
     const { charge, schedule } = row;
     const { chain, seed, state } = schedule;
+    const held = useHeldByOthers()(schedule);
     const history = model.history.get(schedule.id) ?? [];
     const { next } = schedule;
     const ending = chain.endDay === null ? copy.form.never.value : date.full(chain.endDay);
@@ -159,7 +160,7 @@ function ExpandedContent({
                                 {copy.actions.edit}
                             </Button>
                         )}
-                        {state === "active" ? (
+                        {state === "active" && !held ? (
                             <Button onClick={() => actions.pause(schedule)} size="sm" type="button" variant="ghost">
                                 {copy.actions.pause}
                             </Button>

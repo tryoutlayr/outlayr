@@ -6,7 +6,7 @@ import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import * as Schema from "effect/Schema";
 
-import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
+import type { ThreadTurn, VoiceDraft, VoiceRecurrence } from "@/lib/cloud-ai";
 
 import { pendingCategoryFor } from "./category-presets";
 import type { PendingCategory } from "./category-presets";
@@ -394,10 +394,12 @@ export interface VoiceTakeMetrics {
 
 export function voiceTakeProperties(
     take: VoiceTakeMetrics,
-    result: "answered" | "drafted" | "cancelled" | VoiceFailure,
+    /** "sent" for words a chat took, whose answer is no longer this take's. */
+    result: "answered" | "drafted" | "cancelled" | "sent" | VoiceFailure,
     now: number
 ) {
-    const reason = result === "answered" || result === "cancelled" || result === "drafted" ? null : result;
+    const reason =
+        result === "answered" || result === "cancelled" || result === "drafted" || result === "sent" ? null : result;
     const draftedAt = result === "drafted" ? now : null;
     return {
         outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",
@@ -489,46 +491,4 @@ export function voiceTurnsOf(turns: readonly ThreadTurn[]): VoiceTurn[] {
         const spoken = { kind: "said" as const, order, text: said };
         return failed || proposed === null ? [spoken] : [spoken, { draft: proposed.draft, kind: "proposed", order }];
     });
-}
-
-export interface HeardSegment {
-    field: VoiceQuote["field"] | null;
-    start: number;
-    text: string;
-}
-
-export function heardSegments(sentence: string, quotes: readonly VoiceQuote[]): HeardSegment[] {
-    // Lower-casing can change a string's length (İ); then only exact matches are safe to slice.
-    const folded = sentence.toLowerCase();
-    const caseless = folded.length === sentence.length;
-    const haystack = caseless ? folded : sentence;
-    const spans: { end: number; field: VoiceQuote["field"]; start: number }[] = [];
-    for (const quote of quotes) {
-        const needle = caseless ? quote.text.trim().toLowerCase() : quote.text.trim();
-        if (needle.length === 0) {
-            continue;
-        }
-        const overlaps = (at: number) => spans.some((span) => at < span.end && at + needle.length > span.start);
-        let start = haystack.indexOf(needle);
-        while (start !== -1 && overlaps(start)) {
-            start = haystack.indexOf(needle, start + 1);
-        }
-        if (start !== -1) {
-            spans.push({ end: start + needle.length, field: quote.field, start });
-        }
-    }
-    spans.sort((a, b) => a.start - b.start);
-    const segments: HeardSegment[] = [];
-    let cursor = 0;
-    for (const span of spans) {
-        if (span.start > cursor) {
-            segments.push({ field: null, start: cursor, text: sentence.slice(cursor, span.start) });
-        }
-        segments.push({ field: span.field, start: span.start, text: sentence.slice(span.start, span.end) });
-        cursor = span.end;
-    }
-    if (cursor < sentence.length) {
-        segments.push({ field: null, start: cursor, text: sentence.slice(cursor) });
-    }
-    return segments;
 }

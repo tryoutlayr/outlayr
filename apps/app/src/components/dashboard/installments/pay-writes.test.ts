@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 import { noticedCommits } from "@/lib/commit-notices";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { ledgerDependencies } from "@/lib/db";
-import { freePayments } from "@/lib/installment-allocations";
+import { freePlanPayments } from "@/lib/installment-allocations";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { ledgerBooks, preloadLedger } from "@/lib/ledger-db";
 import { fakeConvex, pulled } from "@/lib/test-convex";
@@ -115,7 +115,7 @@ it.each([
             { covered: 50 - fee, remaining: 50 + fee },
         ]);
         if (method === "existing") {
-            expect(freePayments(ledgerBooks(db), view.id, now)).toHaveLength(0);
+            expect(freePlanPayments(ledgerBooks(db), view.id, now)).toHaveLength(0);
         }
         actions[0]?.();
         expect(ledgerBooks(db)).toStrictEqual(initial.books);

@@ -715,6 +715,13 @@ const settings = {
             pt: "Enviar dados a provedores de IA",
             "pt-PT": "Enviar dados a fornecedores de IA",
         }),
+        "settings.row.oriChats": t({
+            en: "Chats with Ori",
+            de: "Chats mit Ori",
+            es: "Conversaciones con Ori",
+            fr: "Conversations avec Ori",
+            pt: "Conversas com a Ori",
+        }),
         "settings.row.share": t({
             en: "Share Outlayr",
             de: "Outlayr teilen",
@@ -1101,15 +1108,15 @@ const settings = {
             "pt-PT": "Controle o seu dinheiro com o Outlayr: {url}",
         }),
         "settings.smartFill.note": t({
-            en: "Sends merchant and category names to a third-party AI provider, never amounts, dates or accounts. It also sends bank notifications that show an amount, as written, so it can read them. Turning it on also turns on Send data to AI providers.",
-            de: "Sendet Händler- und Kategorienamen an einen KI-Anbieter, niemals Beträge, Daten oder Konten. Auch Bank-Benachrichtigungen mit einem Betrag werden unverändert gesendet, damit sie gelesen werden können. Wenn du das einschaltest, wird auch „Daten an KI-Anbieter senden“ eingeschaltet.",
-            es: "Envía nombres de comercios y categorías a un proveedor de IA externo, nunca montos, fechas ni cuentas. También envía las notificaciones del banco que muestran un monto, tal como llegan, para leerlas. Activarlo también activa Enviar datos a proveedores de IA.",
+            en: "Sends merchant, category and company names to a third-party AI provider, never amounts, dates or accounts. It also sends bank notifications that show an amount, as written, so it can read them. Turning it on also turns on Send data to AI providers.",
+            de: "Sendet Händler-, Kategorie- und Unternehmensnamen an einen KI-Anbieter, niemals Beträge, Daten oder Konten. Auch Bank-Benachrichtigungen mit einem Betrag werden unverändert gesendet, damit sie gelesen werden können. Wenn du das einschaltest, wird auch „Daten an KI-Anbieter senden“ eingeschaltet.",
+            es: "Envía nombres de comercios, categorías y empresas a un proveedor de IA externo, nunca montos, fechas ni cuentas. También envía las notificaciones del banco que muestran un monto, tal como llegan, para leerlas. Activarlo también activa Enviar datos a proveedores de IA.",
             "es-ES":
-                "Envía nombres de comercios y categorías a un proveedor de IA externo, nunca importes, fechas ni cuentas. También envía las notificaciones del banco que muestran un importe, tal como llegan, para leerlas. Activarlo también activa Enviar datos a proveedores de IA.",
-            fr: "Envoie les noms des commerçants et des catégories à un fournisseur d'IA tiers, jamais les montants, les dates ni les comptes. Envoie aussi les notifications bancaires qui affichent un montant, telles quelles, pour les lire. L'activer active aussi Envoyer les données aux fournisseurs d'IA.",
-            pt: "Envia nomes de estabelecimentos e categorias a um provedor de IA terceiro, nunca valores, datas ou contas. Também envia as notificações do banco que mostram um valor, como chegaram, para lê-las. Ativar também ativa Enviar dados a provedores de IA.",
+                "Envía nombres de comercios, categorías y empresas a un proveedor de IA externo, nunca importes, fechas ni cuentas. También envía las notificaciones del banco que muestran un importe, tal como llegan, para leerlas. Activarlo también activa Enviar datos a proveedores de IA.",
+            fr: "Envoie les noms des commerçants, des catégories et des entreprises à un fournisseur d'IA tiers, jamais les montants, les dates ni les comptes. Envoie aussi les notifications bancaires qui affichent un montant, telles quelles, pour les lire. L'activer active aussi Envoyer les données aux fournisseurs d'IA.",
+            pt: "Envia nomes de estabelecimentos, categorias e empresas a um provedor de IA terceiro, nunca valores, datas ou contas. Também envia as notificações do banco que mostram um valor, como chegaram, para lê-las. Ativar também ativa Enviar dados a provedores de IA.",
             "pt-PT":
-                "Envia nomes de estabelecimentos e categorias a um fornecedor de IA terceiro, nunca valores, datas ou contas. Também envia as notificações do banco que mostram um valor, como chegaram, para as ler. Ativar também ativa Enviar dados a fornecedores de IA.",
+                "Envia nomes de estabelecimentos, categorias e empresas a um fornecedor de IA terceiro, nunca valores, datas ou contas. Também envia as notificações do banco que mostram um valor, como chegaram, para as ler. Ativar também ativa Enviar dados a fornecedores de IA.",
         }),
         "settings.smartFill.learnMore": t({
             en: "Learn more",

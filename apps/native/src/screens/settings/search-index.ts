@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 
 import type { SettingsIconName } from "@/components/settings/settings-icons";
+import { ORI_CHATS_FROM_SETTINGS } from "@/domain/ori-open";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { matchSettings } from "@/domain/settings-search";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -21,6 +22,8 @@ interface SettingsSearchEntryFields {
     target: { page: Href } | "row";
     /** Rows the main list hides on this device. */
     available?: boolean;
+    /** Rows the main list hides until this phone has a session on the server, a guest's included. */
+    needsSession?: boolean;
 }
 
 export const SETTINGS_SEARCH_INDEX = [
@@ -267,6 +270,15 @@ export const SETTINGS_SEARCH_INDEX = [
         section: "settings.section.privacy",
         keywords: "settings.search.keywords.sendToAi",
         target: "row",
+    },
+    {
+        id: "oriChats",
+        title: "settings.row.oriChats",
+        icon: "BubbleChat",
+        section: "settings.section.privacy",
+        keywords: "settings.search.keywords.sendToAi",
+        target: { page: ORI_CHATS_FROM_SETTINGS },
+        needsSession: true,
     },
     {
         id: "notifications",
@@ -525,11 +537,13 @@ export function settingsSearchEntry(id: string): SettingsSearchEntry | undefined
     return SETTINGS_SEARCH_ENTRIES.find((entry) => entry.id === id);
 }
 
-export function matchingSettings(t: TranslateFn, query: string): SettingsSearchEntry[] {
+export function matchingSettings(t: TranslateFn, query: string, hasSession: boolean): SettingsSearchEntry[] {
     if (!query.trim()) {
         return [];
     }
-    const searchable = SETTINGS_SEARCH_ENTRIES.filter((entry) => entry.available !== false).map((entry) => ({
+    const searchable = SETTINGS_SEARCH_ENTRIES.filter(
+        (entry) => entry.available !== false && (hasSession || entry.needsSession !== true)
+    ).map((entry) => ({
         context: [
             ...(entry.trail ?? []).map((key) => t(key)),
             t(entry.section),

@@ -34,6 +34,12 @@ const STORED_TODAY = {
     autologAccess: ["free", "open", "pending"],
     autologNudge: [JSON.stringify({ dismissed: 1, month: "2026-11", shown: 2 })],
     autologUsage: [JSON.stringify({ "2026-11": { held: true, used: 30 } }), "{}"],
+    broughtAt: ["1762650000000"],
+    eraseResidue: ["1784558723456", "0"],
+    erasedHere: ["1784558723456", "0"],
+    erasedPhotos: [JSON.stringify(["photo.jpg"]), "[]"],
+    erasedSeen: ["0", "1762650000000"],
+    wipedAt: ["0", "1762650000000"],
     autologWaiting: [
         JSON.stringify([
             {
@@ -84,6 +90,8 @@ const STORED_TODAY = {
             },
         ]),
     ],
+    deletedAccounts: [JSON.stringify(["account-a"]), "[]"],
+    droppedChangesQueued: BIT,
     enrichmentOutbox: [JSON.stringify(["tx-1", "tx-2"]), "[]"],
     favouriteCurrencies: ["EUR,GBP", ""],
     shortReminders: [JSON.stringify([{ bill: "transaction:rent", day: "2027-01-14", fireAt: 1_762_650_000_000 }])],
@@ -195,6 +203,14 @@ const STORED_TODAY = {
         ]),
     ],
     privacyNoticeSeen: ["3"],
+    oriGuest: ["guest-1"],
+    oriChatErasures: [
+        JSON.stringify([
+            { askedAt: 1, before: null, userId: "account-1" },
+            { askedAt: 1, before: 2, guestId: "guest-1", userId: "account-1" },
+        ]),
+    ],
+    oriGuestRemovals: [JSON.stringify([{ accountId: "account-1", guestId: "guest-1" }])],
     profileMadeHere: ["true"],
     recapOfferSeen: ["0", "202611"],
     recurrenceRepaired: ["true"],
@@ -216,6 +232,7 @@ const STORED_TODAY = {
     showUpcomingSoon: BOOL,
     subscriptionReminders: BOOL,
     swapTimeLabel: BOOL,
+    startingCategoriesSettled: BOOL,
     syncAccountSubject: ["user|abc"],
     syncCursor: ["0", "48211"],
     syncDeviceId: ["3f0c1a52-7c1e-4a55-9d0c-2f6f0b7f6a11"],
@@ -223,6 +240,8 @@ const STORED_TODAY = {
     syncHeldByLimit: ["accounts", "installmentApps", "currencies", "budgets", "profiles"],
     syncReread: ["installmentPlans,installments,outsidePayments,transfers"],
     syncRestoresReread: ["1"],
+    syncOffNotice: [JSON.stringify({ ana: "offered", bea: "answered" }), "{}"],
+    syncPausedBySignOut: BIT,
     syncSignedOut: BIT,
     syncedAt: ["1762650000000"],
     termsNoticeSeen: ["2"],

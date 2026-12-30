@@ -52,6 +52,14 @@ export const requireUserId = Effect.fn("Auth.requireUserId")(function* requireUs
     return userId;
 });
 
+/** A request a device keeps until it is online can go out after someone else signed in there. */
+export class OtherAccount extends Schema.TaggedError<OtherAccount>()("OtherAccount", {
+    message: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("This was asked for by another account"))),
+}) {}
+
+export const refuseOther = (callerId: string, askedBy: string) =>
+    callerId === askedBy ? Effect.void : new OtherAccount();
+
 export const requireBillingId = Effect.fn("Auth.requireBillingId")(function* requireBillingId(
     ctx: MutationCtx | QueryCtx
 ) {

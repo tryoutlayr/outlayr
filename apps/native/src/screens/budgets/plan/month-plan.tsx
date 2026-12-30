@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { monthKeyAt, monthKeyParts, shiftMonthKey } from "@outlayr/money/year-plan";
-import type { CategoryMonth, MonthKey, MonthProjection } from "@outlayr/money/year-plan";
+import type { CategoryMonth, MonthKey, MonthProjection, MonthStatus } from "@outlayr/money/year-plan";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
@@ -25,6 +25,7 @@ import { buildBurndown } from "@/domain/budget-burndown";
 import { leftPerDay } from "@/domain/budget-math";
 import { formatTargetMonth, monthAbbrevTitle } from "@/domain/dates";
 import { formatAmount, roundToMinorUnits } from "@/domain/money";
+import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useTimers } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
@@ -52,6 +53,12 @@ const CHART_BLEED = 8;
 const CHART_HEIGHT = 150;
 /** A year either side of today: far enough to plan next January, near enough to stay meaningful. */
 const STEP_RANGE = 12;
+
+const HERO_LABEL = {
+    ahead: { left: "budgets.plan.hero.aheadLeft", short: "budgets.plan.hero.aheadShort" },
+    closed: { left: "budgets.plan.hero.closedLeft", short: "budgets.plan.hero.closedShort" },
+    current: { left: "budgets.plan.hero.currentLeft", short: "budgets.plan.hero.currentShort" },
+} as const satisfies Record<MonthStatus, { left: TranslationKey; short: TranslationKey }>;
 
 type Cell =
     | { kind: "entry"; entry: CategoryMonth }
@@ -157,14 +164,7 @@ function MonthPlanView({
     const short = month.left < 0;
     const planned = month.outPlanned + month.setAside;
     const percent = month.in > 0 ? Math.round(((month.out + month.setAside) / month.in) * 100) : null;
-    let heroLabel: string;
-    if (month.status === "closed") {
-        heroLabel = short ? t("budgets.plan.hero.closedShort") : t("budgets.plan.hero.closedLeft");
-    } else if (month.status === "current") {
-        heroLabel = short ? t("budgets.plan.hero.currentShort") : t("budgets.plan.hero.currentLeft");
-    } else {
-        heroLabel = short ? t("budgets.plan.hero.aheadShort") : t("budgets.plan.hero.aheadLeft");
-    }
+    const heroLabel = t(short ? HERO_LABEL[month.status].short : HERO_LABEL[month.status].left);
     const toAssign = roundToMinorUnits(month.toAssign, currency);
     let assignNote: string | null = null;
     if (month.status !== "closed" && month.in > 0) {

@@ -15,6 +15,8 @@ export interface KeyboardSave {
 }
 
 export interface TransactionFormCtaProps {
+    /** Shown disabled: someone else added it. The form says why. */
+    deleteBlocked?: boolean;
     deleteLabel?: string;
     deleteTint?: string;
     lookupBusy?: boolean;
@@ -65,6 +67,7 @@ export function TransactionFormCta(props: TransactionFormCtaProps) {
             : undefined;
     return (
         <CtaToolbar
+            deleteBlocked={props.deleteBlocked}
             deleteLabel={props.deleteLabel}
             deleteTint={props.deleteTint}
             lookupBusy={lookable && props.lookupBusy === true}

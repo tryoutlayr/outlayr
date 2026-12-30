@@ -18,6 +18,7 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { PendingDeleteRow } from "@/data/card-fees-core";
 import { useEntryFacts } from "@/data/entry-facts";
+import { useTakesOthers } from "@/data/entry-ownership";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useMerchantHistory } from "@/data/merchant-history";
 import type { TransactionWithCategory } from "@/data/transactions";
@@ -292,6 +293,7 @@ export function EntryDetail({
     showCents,
 }: EntryDetailProps) {
     const db = useDatabase();
+    const takesOthers = useTakesOthers(db);
     const zone = useLedgerZone(db);
     const t = useTranslation();
     const { language } = useLanguage();
@@ -336,7 +338,7 @@ export function EntryDetail({
     const named = row.note.trim();
     const title = named === "" ? (row.categoryName ?? named) : named;
     // An entry saved without a merchant takes its category's name, and nobody spends "at Groceries".
-    const spoken = !future && (isTransfer || (title !== "" && title !== row.categoryName));
+    const spoken = !future && (isTransfer ? row.ends != null : title !== "" && title !== row.categoryName);
     const heading = spoken
         ? entrySentence({
               accountName: facts.accountName,
@@ -395,14 +397,14 @@ export function EntryDetail({
                     accountName={facts.accountName}
                     date={date}
                     isTransfer={isTransfer}
-                    note={isTransfer ? row.note.trim() : (facts.details ?? "").trim()}
+                    note={((isTransfer ? row.details : facts.details) ?? "").trim()}
                     row={row}
                     t={t}
                 />
 
                 <EntryActions
                     actions={actions}
-                    canDelete={entryCanDelete(actions, isTransfer)}
+                    canDelete={entryCanDelete(actions, isTransfer) && !takesOthers("row", row.id)}
                     onDelete={onDelete}
                     onEdit={onEdit}
                     rowId={row.id}

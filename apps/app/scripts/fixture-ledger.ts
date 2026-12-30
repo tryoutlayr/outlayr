@@ -632,7 +632,7 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
             });
         const payment = (
             localId: string,
-            planId: string,
+            planId: string | undefined,
             toAccountId: string,
             day: number,
             usd: number,
@@ -769,6 +769,8 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
         ]);
         payment("pay-headphones-0", "headphones", "a5", dayOfOffset(-24), 60);
         payment("pay-headphones-1", "headphones", "a5", dayOfOffset(-10), 30);
+        // No plan claims this one, so a backdated purchase on the card can take it as its payment.
+        payment("pay-cashea-loose", undefined, "a5", dayOfOffset(-20), 100);
 
         schedule(
             "flights",

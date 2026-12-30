@@ -11,6 +11,8 @@ import { ArrivalMark } from "@/components/arrival-mark";
 import { CompactRowsContext } from "@/components/compact-rows";
 import { Text } from "@/components/text";
 import { TransactionRow } from "@/components/transaction-row";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useTakesOthers } from "@/data/entry-ownership";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { useTranslation } from "@/i18n/context";
 import { freshEntries } from "@/lib/fresh-entries";
@@ -51,6 +53,7 @@ export function SwipeableTransactionRow({
     const t = useTranslation();
     const { id } = transaction;
     const fresh = useSyncExternalStore(freshEntries.subscribe, () => freshEntries.has(id));
+    const deletable = !useTakesOthers(useDatabase())("row", id);
     const settle = () => freshEntries.settle(id);
 
     if (swipedId !== null && swipedId !== id) {
@@ -102,7 +105,7 @@ export function SwipeableTransactionRow({
                 ref={swipeRef}
                 overshootLeft={false}
                 renderLeftActions={confirm ? renderLeftActions : undefined}
-                renderRightActions={renderRightActions}
+                renderRightActions={deletable ? renderRightActions : undefined}
                 rightThreshold={40}
             >
                 <Animated.View className={selected ? "bg-surface-secondary" : "bg-background"}>
@@ -113,7 +116,7 @@ export function SwipeableTransactionRow({
                             currency={currency}
                             dated={dated}
                             menuItems={menuItems}
-                            onDelete={onDelete}
+                            onDelete={deletable ? onDelete : undefined}
                             selected={selected}
                             onPress={(rowId) => {
                                 // A swipe must not also open the row: in the modal Review sheet

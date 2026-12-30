@@ -5,6 +5,7 @@ import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { roundMoney } from "@outlayr/money/round";
 import * as Schema from "effect/Schema";
 
+import { parseTimestamp } from "./lib/mcpTimestamp";
 import { sameMerchant } from "./lib/sameMerchant";
 import { fold } from "./mcpEntries";
 
@@ -25,6 +26,7 @@ export const ImportRowFields = {
     kind: EntryKind,
     note: Schema.String,
     rowId: Schema.String,
+    timestamp: Schema.optional(Schema.String),
 };
 
 export const ImportRowInput = Schema.Struct({
@@ -34,10 +36,11 @@ export const ImportRowInput = Schema.Struct({
     category: Schema.optional(Schema.NullOr(Schema.String)),
     categoryId: Schema.optional(Schema.NullOr(Schema.String)),
     currency: Schema.optional(Schema.String),
-    date: Schema.String,
+    date: Schema.optional(Schema.String),
     kind: EntryKind,
     note: Schema.optional(Schema.String),
     rowId: Schema.String,
+    timestamp: Schema.optional(Schema.String),
 });
 export type ImportRowInputValue = typeof ImportRowInput.Type;
 
@@ -68,6 +71,7 @@ export const ImportMatch = Schema.Struct({
     entryId: Schema.NullOr(Schema.String),
     note: Schema.String,
     rowId: Schema.NullOr(Schema.String),
+    timestamp: Schema.optional(Schema.String),
 });
 export type ImportMatchValue = typeof ImportMatch.Type;
 
@@ -153,6 +157,8 @@ export const importRowContent = (key: string, row: ImportRowValue) => {
         row.accountId,
         row.categoryId,
         row.note.trim(),
+        // Date-only retries must still find rows imported before timestamps were supported.
+        ...(row.timestamp === undefined ? [] : [parseTimestamp(row.timestamp)]),
     ]);
 };
 

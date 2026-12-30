@@ -8,20 +8,55 @@ Sign-in is optional. The app is local-first and must keep working signed out, so
 
 ### What happens to an existing local ledger at first sign-in
 
-Three cases, decided by inspecting the local store at sign-in:
+Four cases, decided by inspecting the local store at sign-in:
 
-1. **Local ledger is untouched** — zero rows in `transactions` and no category edits
-   beyond the seed set. → **Replace.** Wipe the replicated local tables and pull the account's
-   ledger from seq 0. This is the normal second-device case, and wiping is what avoids
-   the duplicate-seed-category problem in §5.
-2. **Local ledger has data, server is empty** — the common first-ever sign-in after
-   using the app offline. → **Adopt.** Push everything local, unmodified, as the
-   account's initial ledger. No prompt.
+1. **Local ledger is untouched, server is not** — no rows in any synced table but the starting
+   categories, unedited, and the settings. → **Replace.** Wipe the replicated local tables and pull the
+   account's ledger from seq 0. This is the normal second-device case.
+2. **Server is empty** — the first-ever sign-in. → **Adopt.** Push everything local,
+   unmodified, as the account's initial ledger. No prompt. An untouched ledger is pushed too:
+   it holds the starting categories and the currency picked before signing in (§5). A server
+   with only settings is empty, since a first sync and the web both save the time zone alone.
+   The exception is an untouched profile made on another phone, whose currency is a guess.
 3. **Both non-empty** — reinstall onto a used account, or a device that was used offline
    signing into an account that already has data. → **Ask, once.** "Keep this iPhone's
    ledger / Keep the account's ledger / Keep both". Silently merging double-counts money;
-   silently wiping destroys it. This is the only case that warrants a prompt, and it is
-   rare enough to afford one.
+   silently wiping destroys it.
+4. **The ledger names another account** (`isAnothers`) and holds entries, or anything that
+   account has not sent. → **Ask**, even when this account is empty: add them to this account,
+   start empty, or sign out. The other account's unsent changes exist only here, so its marker,
+   queue and pause change in the same transaction as the answer, never before one. Signing out
+   from the question leaves all three as they were. An empty queue does not skip the question:
+   it is no proof that everything arrived.
+
+The account a ledger already adopted is not asked again. Signing out only pauses sync
+(`syncPausedBySignOut`), and that account's return turns it back on with whatever waited,
+including what was written meanwhile. A switch turned off by hand stays off, and so does a
+ledger another account opened in between, since what they wrote is not the first one's.
+
+A phone can have sync off without anyone having chosen it, and nothing there tells that apart from a
+switch turned off by hand. So the Log asks once per account and phone (`syncOffNotice`), and
+turning sync off records the answer in the same transaction, which is why nobody who chose is asked.
+An account still waiting for the EEA or UK opt-in never had sync on: its own sheet asks instead.
+
+A ledger whose account was deleted is nobody's, like a guest's. `deletedAccounts` in Personal
+notes the ID once the deletion completes, for every profile on the phone, and stays on it.
+Clearing the marker instead would have to happen before the deletion, which can still fail, and
+the check would then ask in the middle of it.
+
+"Start empty" drops rows without tombstones and does not stamp `wipedAt`, which would empty the
+other account's profiles too. Their files stay for that account, off this one's list.
+
+The answer has to rest on what the phone held before the account's rows arrived:
+
+- One check or choice runs per ledger at a time (`inAdoptionTurn`). A replace writes in one transaction, but the app
+  reads on the same SQLite connection, so a second check would see those rows before their marker. A remount or a
+  returning connection is enough to start one.
+- The rows and the marker commit together, and so do the sync gate, the queue and the marker of an adopt. A launch after
+  a kill finds the ledger either untouched or adopted.
+- A replace nobody chose checks again, inside its transaction, that the phone is still untouched. If an entry was logged
+  during the download, it asks.
+- A choice decides everything again before it acts, so one tapped late changes nothing on a ledger already settled.
 
 "Keep both" is a straight union — every row from both sides survives, and the duplicate
 categories are the user's to clean up. Do not attempt automatic de-duplication by name.
@@ -86,14 +121,15 @@ Because one counter spans every replicated table, the pull can merge-sort the st
    has no trigger during its own migration, a rebuilt table has none for the rest of the
    batch, and an install that skipped a build runs two releases' migrations as one batch.
    Never count on a trigger inside a migration: one that inserts, updates or tombstones a
-   replicated row enqueues those rows itself, gated on `syncEnabled` as the triggers are and
-   skipping rows already queued so a pending edit keeps its `seq`:
+   replicated row enqueues those rows itself, gated as the triggers are and skipping rows
+   already queued so a pending edit keeps its `seq`:
 
    ```sql
    INSERT INTO `outbox` (`tableName`, `localId`, `enqueuedAt`)
    SELECT 'tags', `id`, CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
    FROM `tags`
-   WHERE (SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'
+   WHERE ((SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'
+       OR (SELECT `value` FROM `appMeta` WHERE `key` = 'ledgerAdoption') = (SELECT `value` FROM `appMeta` WHERE `key` = 'syncAccountSubject'))
      AND NOT EXISTS (SELECT 1 FROM `outbox` WHERE `tableName` = 'tags' AND `localId` = `tags`.`id`);
    ```
 
@@ -101,6 +137,16 @@ Because one counter spans every replicated table, the pull can merge-sort the st
    The same holds for a meta key whose sync scope becomes `synced`: the rebuilt trigger sees later
    writes only, so a value already stored is pushed on its next change unless a migration
    queues it.
+
+   **Sync off stops sending, not queueing.** Once an account is confirmed for a ledger, the
+   triggers queue whether sync is on or not, so the queue is always exactly what that account
+   has not sent. A joined ledger depends on it: it is a copy of its owner's, so it can't be
+   queued whole when its member comes back, and an empty queue is what lets it be deleted.
+   Comparing `updatedAt` with the last sync instead would miss edits made after the phone's
+   clock moved back. Only deleting the account empties the queue (`endSync`). Builds before
+   this one emptied it when sync went off; `queueDroppedChanges` finds what a joined ledger
+   lost that way, once, by comparing it with the server's log. Until that has run, an empty
+   queue proves nothing and the ledger is not deleted while another account is signed in.
 
    Triggers, not repo calls, because writes already happen outside the repos:
    `recurrence-backfill.ts`, `canonicalize-backfill.ts`, and the App Intents drain in `system-sync.ts`. A repo-level outbox would have to
@@ -173,6 +219,53 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   Keys are client-written, so a push drops another person's key unless that ledger already names
   it (`withoutForeignPhoto` in `confect/sync.impl.ts`); membership covers keys stored before that,
   such as a restored archive's.
+  On the device a joined ledger is a replica of the account that joined it, so sign-in never offers
+  or adopts it. While its file syncs as another account it opens for nobody else: sign-in lands on
+  Personal, the sync and photo passes stay paused, and an invite, a switch or a move into it is
+  refused. The file waits, unsent entries included, until that account returns. One with nothing
+  unsent is deleted when the signed-in account isn't a member. An answer that arrives after another
+  account signed in counts as signed out, so the outbox stays. A push also names the account it is from
+  (`accountId`), since Convex can send it again after another sign-in, and the server answers null to
+  any other session. The argument only refuses: the write always goes to the authenticated account.
+- **Erasing a shared profile is its owner's call.** `pushFor` skips a member's erase and hands
+  the stored rows back (`shareVerdict`). An erase stamps every row it changes with one instant and
+  gives its entries the zero date, so the instant kept in `profileMembers.refusedErase` ties the
+  undated rows to it. The stored rows stay as they were: only that member's pulls carry the later
+  `restoredAt` that beats their tombstones (`servedToMember`), and `storedFromMember` takes it off
+  that member's edits, for the last 50 erases. Stored, it would beat the owner's unsent edits, and every
+  later phone edit of a budget, split, photo, attachment or account, which have no local
+  `restoredAt`.
+- **A member deletes only the entries they added; the owner deletes any.** `pushFor` skips the rest and
+  hands the stored rows back to that member alone (`memberDeletes` in `confect/lib/memberDelete.ts`): the
+  row keeps the eras it has to beat in `handedBack`, and `servedToMember` puts one on that member's pulls.
+  It is never an error, since a batch that fails stays queued and stops that phone's sync.
+  - An entry goes with its parts. A fee, a loan share and an installment follow the entry they came from,
+    whoever wrote the row, and taking one off an entry that stays is an edit, open to everyone. A payment
+    on a purchase is its own entry, so one that someone else made on a deleted purchase stays as a plain transfer.
+  - A series belongs to whoever logged its first charge (`authorOf`). Later charges are written by the
+    first phone to open that day, so their own stamp says nothing.
+  - An account or a category that would take someone else's entry stays whole, and so does everything
+    deleted at that instant. It reads the ledger after the moves sent before it, so moving the entries
+    first works.
+  - The apps check the same rule before they offer a delete (`@outlayr/money/added-by`; `takesOthers` on the
+    phone, `ownershipIn` on the web). Change it there and in `memberDelete.ts` together. On the web,
+    pausing or resuming a subscription also takes its next charge, so it follows the same rule there.
+  - Known gaps: a charge whose `occurrencePeriod` is null (a daily one, or one an edit cleared) starts a
+    new series, and the web falls back to a charge's own stamp when the first is outside the window it
+    loaded. A member who edits an entry and deletes it before syncing loses the edit too. A
+    member's unsent edit of an entry from before sharing, which has no stamp, makes it look like their own until it
+    is sent, so the app offers the delete and the server hands the entry back. A change of over 500 rows, or one
+    behind that many, is cut across pushes, and the server judges each push alone: of a category or account delete
+    refused in a later push, the member's own entries and the budgets sent earlier stay deleted, and an unlinked
+    loan payment or a schedule moved on can end up with both its rows. `bringBack` looks at 1,000 parts per table.
+- **A profile opens before its account is confirmed only where it was made.** It is born naming the
+  account that made it (`syncAccountSubject`, with sync off), so on that phone it opens without a
+  connection for that account. Opening confirms nothing: rows go up once the server has answered
+  for the account. Until then what it holds exists nowhere else, so for anyone else who signs in it
+  waits, as a joined one does. That first sync always merges, never replaces or asks, since the
+  person may be writing in it by then and both sides are the same profile. Any other ledger without
+  an answer waits under `AuthCover`: one from another phone may only look empty, and one that names
+  nobody could be anyone's.
 - **The registry** is the synced `profiles` table, and only Personal's file holds rows. Another
   profile reads it over a second connection (`src/data/profile-registry.ts`); edits made there
   queue in Personal's outbox and push on the next launch into Personal.
@@ -259,7 +352,8 @@ era.
 
 **Editing a whole installment plan.** Changing a purchase's price, count or dates
 (`installmentsRepo.updatePurchase`, and `planRows` on the web) also writes `restoredAt`,
-on every installment the plan keeps, the paid ones included. The rows only add up
+on every installment the plan keeps, the paid ones included. So does the MCP tool
+`update_installment_plan` when one call changes several amounts, or an amount with the price. The rows only add up
 together, and row-level R2 would let an edit of one installment, made on another device
 without seeing the new plan, land among them. A new era makes the plan edit win over
 those, and over any delete made before it, as a set. A delete made after it wins, as it
@@ -316,7 +410,98 @@ purge to race. Purging early is how you get resurrections. Erase data tombstones
 earlier restore. An archive carries `restoredAt` like any other column. A replicated row is
 never hard-deleted: the `AFTER DELETE` triggers drop its outbox entry, so the delete never
 reaches a peer, which keeps the row and pushes it back on its next write to it (a budget's
-period rollover is one). Tombstone instead, as `budgets-core.ts` and `erase-core.ts` do.
+period rollover is one). Tombstone instead, as `budgets-core.ts` and `erase-core.ts` do. The
+one exception is erasing everything, below, where the server writes the tombstones.
+
+### Erasing everything
+
+The phone drops its rows and seeds the default categories. The server does the rest
+(`dataErasure`), because it alone reaches the other devices, the banks and the webhooks.
+
+- **The moment is the server's.** The phone keeps when it was asked, on its own clock, and
+  turns it into the server's time when it gets through. The mutation records it in
+  `syncState.erasedAt` first and erases in pages after, so nothing comes back meanwhile.
+- **A row let in says so.** The push that weighs a row marks it with the erase it passed
+  (`sinceErase`) and its age on the server's clock (`writtenAt`), and the pages go by that. Not
+  by `seq`: a row pushed while the pages ran has a later one and still can be old. `writtenAt`
+  is what a second erase goes by, since `updatedAt` may have been raised to win. Only a ledger
+  that was erased has these, so nobody else's rows change. `erasedClocks` is how far each
+  device's clock was off at the moment, for the rows stored before it.
+- **A row's age is the server's too.** Each push carries `sentAt`, and `now - sentAt` is how
+  far that clock is off. An old row that arrives late gets a blank tombstone, never silence, so
+  its device drops it. A tie, or a clock nobody measured, keeps the row.
+- **Every push is weighed against what the erase leaves.** A stored row the pages have not
+  reached yet is blanked first, by the push itself. One rule then covers both orders.
+- **An old row can be there on purpose.** A guest's ledger or a backup is older than the erase
+  and must get in. The phone says so with `broughtAt`, and keeps what it had noted for them. A
+  profile the account itself made without a connection is not brought, however late it gets here,
+  nor when Personal is confirmed after it (`isBrought`). A build that can't is known by its
+  device: only one in `syncState.erasedDevices` had rows in what was erased. Ids no other
+  install can have tell too, so shared ones (default categories, settings, a month's plan)
+  don't.
+- **A schedule must not go on from an erased entry.** A phone that has not heard charges it as
+  a new entry, under a new id. `madeFrom` finds the entry it came from in the same push, since
+  the id is derived from it, and refuses both. A push cut between the two (500 rows) lets the
+  charge in.
+- **The server leaves the default categories live** (`putBackStarters`), under the names the
+  phone sent. They share their ids across devices, so a `dateCreated` past the moment is what
+  tells a new one from the erased one.
+- **A capture counts from when it was made.** Filed after the erase, it is written with the
+  time of the capture. The phone that erased, or has heard, drops it before it is filed. One from
+  an automation counts from when the server got it (`receivedAt`), and `inbox` leaves out those
+  from before.
+- **Settings are erased unless listed** (`KEPT_SETTINGS`). The web keeps rules, paused charges
+  and merchant names in settings no phone declares.
+- **A tombstone sent back is ignored.** Builds before this one stamp a currency on erased rows
+  and push them all; answering each with a new tombstone would never end.
+- **An owed erase has two halves**, the ledger's and the chats'. `everything: true` in
+  `oriChatErasures` is the first one, and its end and the profiles it takes are one write. The
+  chats can fail for days without holding up the sync.
+- **Pulls wait.** `cloud-sync.ts` refuses to pull while this phone still owes a ledger, or the
+  old rows would come down again. A page already on its way is dropped in the transaction that
+  would write it (`unlessWiped`).
+- **An owed erase belongs to who asked.** The request names them and the server refuses anyone
+  else. The answer can still find someone else signed in, or their ledger here, so the write
+  that takes the profiles looks at both. An adoption changes the rows and whose they are in
+  one write, or the answer could land between them. A profile still waiting for another maker
+  exists only on this phone, so its ledger and photos stay (`waitsForAnother`).
+- **A phone goes by its own clock.** `erasedSeen` is the server's moment and `erasedHere` the
+  same one on this phone, which is what its captures are dated by. The conversion can only err
+  early: a capture from just before the erase may stay, a new one is never lost.
+- **An erased profile that is open** learns it from its own pull, which names the erase only
+  when the server erased that profile's row, or its ledger. One with no row on the server was
+  made offline, so it hears of the account's last erase, and its `dateCreated` tells the phone
+  whether that covers it. The phone goes back to Personal and deletes the ledger from there. If
+  anything in it is from after the erase, the profile stays instead, with a neutral name and the
+  starting categories, and the next sync clears the rest.
+- **What is no row is cleaned up after** (`erased-traces.ts`): photo files, Spotlight, exports,
+  the pickers' copies, Ori's outcomes. `erasedPhotos` lists the files by name and `eraseResidue`
+  holds a number per erase, so a clean up only ticks off what it finished itself. A profile
+  deleted long ago left files nobody lists, so what no ledger names goes too, once every one
+  that stays could be read. `openKept` goes by the files, since a ledger can wait for an account
+  that is not signed in.
+- **The phone waits with a query** (`emptied`), and asks once. Repeating the mutation made it
+  lose to the server's own pages, which rewrite the job it reads, and closed the socket.
+- **A browser cleans up once per erase** (`apps/app/src/lib/erasure.ts`). Every tab learns of one
+  from the `erasedAt` in its profile registry, and `outlayr-erased:<user>` keeps the last one dealt
+  with. A tab reloads only after `emptied` answers, and only once nothing is typed or unsent in it.
+  A push made offline waits for the connection before it is stamped with `sentAt`: Convex would
+  replay the old stamp, and rows from before the erase would read as new.
+- **Profiles that are or were shared are left out** by the server, whatever a phone sends. One
+  that is being erased can't be shared until it is gone.
+- **A photo is deleted from the bucket right after the check that no row names it**
+  (`releasePhotos`), with one try. A retry that waited could take the photo of a new entry, so
+  the cron checks again and asks again. Links stop at the moment of
+  the erase: `readUrls` leaves out a photo only an erased row names.
+- **Pages are cut by bytes, not only by rows**, since notes can be long, and the photo step
+  shares its lookups among the ledgers it has to search.
+- **A token that can't be opened is kept for at least a week**, with a try a day, in case the
+  server's key is what is wrong. Dropping it is logged.
+
+Known gap: a build without `sentAt`, on a phone whose clock is ahead, can bring back its edit to
+a month's plan or to a setting.
+
+Deploy the backend before any app that sends `sentAt`: an older one refuses the argument.
 
 ### R2 — Row-level last-writer-wins, not field-level
 
@@ -409,10 +594,34 @@ provide. The Convex `_id` is an implementation detail of the replica; `localId` 
 
 One real caveat, and it is not solved by ids:
 
-**Seeded categories get fresh UUIDs on every device.** `seedCategories`
-(`src/data/categories-core.ts`) calls `newId()` per seeded row at first launch
-(`src/data/bootstrap.ts`). Device A's "Groceries" and device B's "Groceries" are
-therefore *different rows* with the same name. A naive merge produces a doubled default
-category list on the second device. This is why case 1 in §1 is **replace, not merge** —
-wiping the untouched local store is what makes the second device inherit the account's
-categories instead of stacking its own on top. Do not try to reconcile them by name.
+**Seeded categories exist on every device before it syncs.** Their ids are derived from the
+name (`seededCategoryId`), so two devices upsert the same rows instead of doubling them. But a
+device that keeps them to itself leaves an account whose entries name categories it never
+received, and the next device replaces its own with none. Builds before this rule did that to
+every account started from an untouched phone.
+
+A seed nobody edited goes up with `updatedAt` 0, from the web as from a phone, so a later
+install never beats an edit another device made first and has yet to send. A currency nobody
+chose carries no edit time either, and signing in never stamps it. Translating a seed adds one
+millisecond to its version for the same reason.
+
+Those accounts are repaired by the first device that finds them, once per ledger on the phone
+(`starting-categories.ts`, after a caught-up pass with nothing queued) and on load in the web's
+Personal ledger. For each seeded id the account's log never held, live or deleted, the phone
+sends its own row with the person's edits, or puts the seed back with `updatedAt` 0. Any real edit
+or delete is newer, so two devices can repair at once and one still offline still wins. A live category of the
+same name and kind takes the seed's place unless something live uses the seed's id. An account
+set up on the web from another app's export has no seeds on purpose, so unused ones come back
+only with a sign that a phone kept them: a live reference, some of the seeds but not all, no
+category ever, or the phone's own rows. A joined profile is left to its owner's devices.
+
+### Rows saved from an Ori chat
+
+A change Ori proposed can be saved on two phones before they sync, so its rows do not get random ids. `changeRowIds` (`apps/native/src/data/ori-changes-core.ts`) builds each one from the chat's `threadId`, the `changeId`, its position in the change and a slot, usually the table. Both phones write the same rows and R1 and R2 merge them: money is never doubled, and a change undone on one phone stays undone when the other saves it later.
+
+- **Never change the namespace, a slot name or the order of the parts.** Another version of the app would give the same change other ids and enter it twice. A new table a change can write needs a slot in its `newId(slot)` call, or its rows double.
+- **The user id is not a part**, so the rows stay the same when a guest's chats move to an account.
+- **New categories and tags keep random ids.** Two phones can each add "Pets"; no money doubles, and the person merges them.
+- **A write that joins several changes takes the ids of the first one.** Another phone may have saved that one alone, before the rest was proposed, and an undo has to reach the same row. If any of them was saved or undone already, the whole write is refused and the plan is read again, because its fields come from all of them.
+- **An outcome the server took stays on the phone**, marked as sent. An edit leaves no row of its own to find, so this is what stops it from being carried out again.
+- **Accepted gap.** An entry saved on phone A and corrected there by hand is replaced by the same change saved later on phone B, if B had not synced. R2 has no way to tell the correction from the first save.

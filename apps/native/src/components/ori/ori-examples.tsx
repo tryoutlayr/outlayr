@@ -28,6 +28,12 @@ export function OriExamples({ examples, onMeasure, onPick }: OriExamplesProps) {
                             ? undefined
                             : ({ nativeEvent: { layout } }) => onMeasure(index, layout.y + layout.height)
                     }
+                    // Read before the first paint too, or Ori goes to a middle place the examples then push her out of.
+                    ref={
+                        onMeasure === undefined
+                            ? undefined
+                            : (row) => row?.measure((_x, top, _width, height) => onMeasure(index, top + height))
+                    }
                 >
                     {index === 0 ? null : <View className="bg-border h-px" />}
                     <Pressable
@@ -59,7 +65,9 @@ export function FittingExamples({ examples, onPick, room }: OriExamplesProps & {
             >
                 <OriExamples
                     examples={examples}
-                    onMeasure={(index, bottom) => setBottoms((known) => ({ ...known, [index]: bottom }))}
+                    onMeasure={(index, bottom) =>
+                        setBottoms((known) => (known[index] === bottom ? known : { ...known, [index]: bottom }))
+                    }
                     onPick={onPick}
                 />
             </View>

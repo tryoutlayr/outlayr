@@ -1,7 +1,9 @@
+import { accountBalance } from "@outlayr/money/account-balance";
 import type { AccountBalance } from "@outlayr/money/account-balance";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { summarizeOverview } from "@outlayr/money/account-overview";
 import type { AccountsOverview, OverviewRow } from "@outlayr/money/account-overview";
+import { isInstallmentAppAccount } from "@outlayr/money/institution-map";
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { RateTable } from "@outlayr/money/valuation";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
@@ -21,8 +23,8 @@ import { useOpenAccounts, useOverviewOf } from "./accounts";
 import type { SettledCell } from "./accounts";
 import type { Account } from "./accounts-core";
 import { useGlobalCurrency, useMeta } from "./app-meta";
-import { dueWindow, installmentsByAccount } from "./debts-due";
-import type { AccountInstallments, DueWindow } from "./debts-due";
+import { dueWindow, installmentsByAccount, planGap } from "./debts-due";
+import type { AccountInstallments, DueWindow, PlanBalance } from "./debts-due";
 import type { DuePayment } from "./due-payments";
 import { useInstallmentPlans } from "./installments";
 import type { PlanWithStanding } from "./installments-core";
@@ -63,11 +65,41 @@ function debtsIn(
     };
 }
 
+function planBalancesOf(
+    accounts: readonly Account[],
+    cells: readonly SettledCell[],
+    installments: DebtsScreenOverview["installments"],
+    rates: RateTable
+): ReadonlyMap<string, PlanBalance> {
+    const balances = new Map<string, PlanBalance>();
+    for (const account of accounts) {
+        const orders = installments.get(account.id);
+        if (orders === undefined) {
+            continue;
+        }
+        const own = cells.filter((cell) => cell.accountId === account.id);
+        const { exact, total } = accountBalance(account, own, rates);
+        const gap = planGap({
+            currency: account.currency,
+            exact,
+            installmentApp: isInstallmentAppAccount(account),
+            owed: -total,
+            remaining: orders.open.map(({ standing }) => standing.remaining),
+        });
+        balances.set(account.id, { exact, gap, owed: -total });
+    }
+    return balances;
+}
+
 // An account or plan pending its undo window is left out, so totals move as the row leaves.
 export function useDebtsOverview(
     db: Database,
     nowMs: number
-): DebtsScreenOverview & { overview: AccountsOverview | null; payoff: ReadonlyMap<string, PayoffLine> } {
+): DebtsScreenOverview & {
+    overview: AccountsOverview | null;
+    payoff: ReadonlyMap<string, PayoffLine>;
+    planBalances: ReadonlyMap<string, PlanBalance>;
+} {
     const zone = useLedgerZone(db);
     const all = useOpenAccounts(db);
     const { pendingId } = useDeferredDelete("account");
@@ -79,8 +111,9 @@ export function useDebtsOverview(
     const { pendingId: pendingGoalId } = useDeferredDelete("goal");
     const valuation = { displayCurrency, rates };
     const live = goals.filter((goal) => goal.id !== pendingGoalId && isPayoffPlan(goal));
+    const debts = debtsIn(accounts, overview, plans, valuation, nowMs, zone);
     return {
-        ...debtsIn(accounts, overview, plans, valuation, nowMs, zone),
+        ...debts,
         overview,
         payoff: payoffLines(
             live,
@@ -91,6 +124,7 @@ export function useDebtsOverview(
             interestRatesOf(accounts),
             zone
         ),
+        planBalances: planBalancesOf(accounts, cells, debts.installments, rates),
     };
 }
 

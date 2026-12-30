@@ -10,7 +10,6 @@ import { elementZ, getElementTransform } from "@/lib/layouts";
 import { nid } from "@/lib/defaults";
 import { img } from "@/lib/image-cache";
 import {
-  isBuiltInElementId,
   cardElementKey,
   isCardElementId,
   toCardElementId,
@@ -62,7 +61,6 @@ export function ElementTransformControls({
 }) {
   const present = presentElements(slide, device, orientation);
 
-  const transforms = slide.transforms || {};
   const activeId =
     selectedElementId && present.includes(selectedElementId) ? selectedElementId : null;
   const activeTransform = activeId
@@ -238,47 +236,25 @@ export function ElementTransformControls({
     });
     const idx = ranked.indexOf(id);
     if (idx === -1) return;
-    let target = idx;
-    if (dir === "front") target = ranked.length - 1;
-    else if (dir === "back") target = 0;
-    else if (dir === "up") target = Math.min(ranked.length - 1, idx + 1);
-    else if (dir === "down") target = Math.max(0, idx - 1);
+    const target = {
+      front: ranked.length - 1,
+      back: 0,
+      up: Math.min(ranked.length - 1, idx + 1),
+      down: Math.max(0, idx - 1),
+    }[dir];
     if (target === idx) return;
     ranked.splice(idx, 1);
     ranked.splice(target, 0, id);
-    const nextTransforms = { ...transforms };
-    const nextTextElements = (slide.textElements || []).map((element) => ({
-      ...element,
-      transform: { ...element.transform },
-    }));
-    const nextImageElements = (slide.imageElements || []).map((element) => ({
-      ...element,
-      transform: { ...element.transform },
-    }));
-    const nextCardElements = (slide.cardElements || []).map((element) => ({
-      ...element,
-      transform: { ...element.transform },
-    }));
-    ranked.forEach((eid, i) => {
+    const next = ranked.reduce((current, eid, i) => {
       const cur = getTransform(eid);
-      if (!cur) return;
-      if (isTextElementId(eid)) {
-        const textId = textElementKey(eid);
-        const textElement = nextTextElements.find((element) => element.id === textId);
-        if (textElement) textElement.transform = { ...textElement.transform, zIndex: i + 1 };
-      } else if (isImageElementId(eid)) {
-        const imageId = imageElementKey(eid);
-        const imageElement = nextImageElements.find((element) => element.id === imageId);
-        if (imageElement) imageElement.transform = { ...imageElement.transform, zIndex: i + 1 };
-      } else if (isCardElementId(eid)) {
-        const cardId = cardElementKey(eid);
-        const cardElement = nextCardElements.find((element) => element.id === cardId);
-        if (cardElement) cardElement.transform = { ...cardElement.transform, zIndex: i + 1 };
-      } else if (isBuiltInElementId(eid)) {
-        nextTransforms[eid] = { ...cur, zIndex: i + 1 };
-      }
+      return cur ? withElementTransform(current, eid, { ...cur, zIndex: i + 1 }) : current;
+    }, slide);
+    onChange({
+      transforms: next.transforms ?? {},
+      textElements: next.textElements ?? [],
+      imageElements: next.imageElements ?? [],
+      cardElements: next.cardElements ?? [],
     });
-    onChange({ transforms: nextTransforms, textElements: nextTextElements, imageElements: nextImageElements, cardElements: nextCardElements });
   }
 
   return (

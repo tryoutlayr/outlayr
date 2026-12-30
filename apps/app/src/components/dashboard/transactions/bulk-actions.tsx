@@ -26,6 +26,7 @@ import { bulkEdited, toAccount, toCategory } from "@/lib/bulk-writes";
 import type { BulkChange } from "@/lib/bulk-writes";
 import { categoryPush, newCategory } from "@/lib/category-writes";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { useEntryOwnership } from "@/lib/entry-ownership";
 import { recordBooks, useTagBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { createdTag, findTag, linkRows, normalizeTagName, TAG_NAME_LIMIT } from "@/lib/rule-writes";
@@ -176,10 +177,13 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
 
     const entries = picked.flatMap((row) => ("fromId" in row ? [] : [row]));
     const ids = entries.map((row) => row.id);
-    const pickedIds = picked.map((row) => row.id);
     const kinds = new Set(entries.map((row) => row.income));
-    const totals = tally(ledger, picked);
-    const count = String(picked.length);
+    const { deletesOthers } = useEntryOwnership();
+    const deletable = picked.filter((row) => !deletesOthers(row.id));
+    const staying = picked.length - deletable.length;
+    // With none of them deletable the dialog still opens, and says why.
+    const doomed = deletable.length === 0 ? picked : deletable;
+    const totals = tally(ledger, doomed);
     const categories = [
         ...(kinds.has(false) ? expense.map((option) => ({ ...option, income: false })) : []),
         ...(kinds.has(true) ? income.map((option) => ({ ...option, income: true })) : []),
@@ -287,7 +291,9 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
         onClose();
         onClear();
     };
-    const merchantNames = [...new Set(entries.map((row) => list.names.merchant(row)))].filter((each) => each !== "");
+    const merchantNames = [
+        ...new Set(doomed.flatMap((row) => ("fromId" in row ? [] : [row])).map((row) => list.names.merchant(row))),
+    ].filter((each) => each !== "");
 
     const contents = ({ back, needle, setNeedle, setStep, step }: MenuView) => {
         const name = normalizeTagName(needle).slice(0, TAG_NAME_LIMIT);
@@ -450,21 +456,33 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
             ))}
             <ConfirmDialog
                 action={words.bulk.delete}
+                blocked={deletable.length === 0}
                 body={
                     <span className="flex flex-col gap-1">
                         <span>
-                            {merchantNames.length === 1 ? merchantNames[0] : bulk.entries({ count }).value}
+                            {merchantNames.length === 1
+                                ? merchantNames[0]
+                                : bulk.entries({ count: String(doomed.length) }).value}
                             {" · "}
                             <span className="font-mono tabular-nums">
                                 {money(totals.in - totals.out, ledger.currency, "always")}
                             </span>
                         </span>
-                        <span className="text-muted-foreground">{words.bulk.deleteBody}</span>
+                        {staying > 0 && deletable.length > 0 ? (
+                            <span>
+                                {staying === 1
+                                    ? words.bulk.othersStayOne
+                                    : words.bulk.othersStay({ count: String(staying) })}
+                            </span>
+                        ) : null}
+                        <span className="text-muted-foreground">
+                            {deletable.length === 0 ? words.bulk.noneYours : words.bulk.deleteBody}
+                        </span>
                     </span>
                 }
                 cancel={words.bulk.cancel}
                 onAction={() => {
-                    deleteEntries(pickedIds);
+                    deleteEntries(deletable.map((row) => row.id));
                     onClear();
                 }}
                 onOpenChange={(next) => {
@@ -473,7 +491,7 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                     }
                 }}
                 open={action?.step === "delete"}
-                title={words.bulk.deleteTitle({ count })}
+                title={words.bulk.deleteTitle({ count: String(doomed.length) })}
                 tone="destructive"
             />
             <RuleDialog

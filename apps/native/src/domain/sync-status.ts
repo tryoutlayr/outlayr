@@ -123,7 +123,7 @@ export function effectiveCapabilityStatus(probe: CapabilityStatusProbe): Effecti
 
 // Signed out and a refused batch are the failures shown; any other stall shows as a pending count that stops falling.
 export function syncStatusLabel({ enabled, heldByLimit, pending, signedOut, syncedAt }: SyncLabelProbe): SyncLabel {
-    // Turning sync off DELETES the outbox, so `pending` reads 0 the moment the switch moves.
+    // With sync off the queue still fills, but nothing of it is on its way.
     if (!enabled) {
         return { key: "settings.sync.off" };
     }

@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import { findCategoryByName, getCategoryById } from "@/data/categories-core";
+import { belongsToAnotherAccount } from "@/data/ledger-adoption";
 import { profileLedgerExists } from "@/data/profile-ledger-files";
 import { drainOutbox } from "@/data/sync-engine-core";
 import { SYNCED_SPECS } from "@/data/sync-tables";
@@ -18,7 +19,7 @@ import { tags, transactionTags } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
 import { pushTransportFor } from "@/lib/cloud-sync";
 import { isCloudAccount } from "@/lib/convex";
-import { activeLedgerIsJoined } from "@/lib/joined-profiles";
+import { activeLedgerIsJoined, isSharedLedger } from "@/lib/joined-profiles";
 
 import migrationsBundle from "../../drizzle/migrations";
 import { writeEntry } from "./entry-commit";
@@ -101,6 +102,7 @@ export interface MoveEntryInput {
     readonly commit: Omit<EntryCommit, "carry" | "initial" | "installments">;
     readonly entryId: string;
     readonly profileId: string | undefined;
+    readonly signedInAs: string | null;
 }
 
 /** Writes a new copy in the target ledger first, so a failure anywhere leaves a duplicate instead of a loss. */
@@ -115,6 +117,13 @@ export const moveEntryToProfile = Effect.fn("EntryMove.moveEntryToProfile")(func
     const target = yield* guard("read", () => openDatabase(databaseNameFor(input.profileId)));
     const movedId = yield* Effect.gen(function* moveInTarget() {
         yield* migrateLedger(target);
+        if (
+            input.profileId !== undefined &&
+            isSharedLedger(input.profileId) &&
+            (input.signedInAs === null || (yield* belongsToAnotherAccount(target, input.signedInAs)))
+        ) {
+            return yield* new MoveEntryError({ cause: new Error("It syncs as another account"), operation: "read" });
+        }
         yield* guard("read", () => ensureOutboxTriggers(target, SYNCED_SPECS));
         const targetSyncEnabled = yield* guard("read", () => Meta.getSync(target, "syncEnabled"));
         const joinedSource = activeLedgerIsJoined();

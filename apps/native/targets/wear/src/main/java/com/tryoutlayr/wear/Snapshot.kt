@@ -2,7 +2,6 @@ package com.tryoutlayr.wear
 
 import java.time.Instant
 import java.time.ZoneId
-import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,9 +28,9 @@ class Write(val json: JSONObject) {
   val categoryId = json.getString("categoryId")
   val date = json.getLong("date")
 
-  constructor(category: Category, amount: Double) : this(
+  constructor(id: String, category: Category, amount: Double) : this(
     JSONObject()
-      .put("id", UUID.randomUUID().toString())
+      .put("id", id)
       .put("amount", amount)
       .put("income", category.income)
       .put("note", "")

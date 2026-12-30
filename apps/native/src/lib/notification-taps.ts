@@ -128,38 +128,61 @@ const createTarget = Effect.fn("NotificationTaps.createTarget")(function* create
     return { params, pathname: "/transactions/create" } satisfies Href;
 });
 
+/** The return type keeps the routes literal: inside `Effect.fn` they widen to `string`. */
+function openTarget(
+    db: Database,
+    tap: Exclude<Extract<ReminderTap, { open: string }>, { open: "create" }>,
+    notice?: string
+): Href | null {
+    switch (tap.open) {
+        case "short": {
+            return notice ? oriNoticeHref({ kind: "short" }, notice) : "/runway";
+        }
+        case "log": {
+            return "/";
+        }
+        case "installment": {
+            return notice
+                ? oriNoticeHref({ kind: "installment", id: tap.plan }, notice)
+                : installmentTarget(db, tap.plan);
+        }
+        case "account": {
+            return notice && !notice.startsWith(CARD_CLOSE_REMINDER_PREFIX)
+                ? oriNoticeHref({ kind: "account", id: tap.account }, notice)
+                : `/accounts/${tap.account}`;
+        }
+        case "budget": {
+            return budgetTarget(db, tap.budget, tap.profile, notice);
+        }
+        case "recap": {
+            return { params: { month: tap.month }, pathname: "/recap" };
+        }
+        case "week_recap": {
+            return { params: { week: tap.week }, pathname: "/recap/week" };
+        }
+        case "pro_setup": {
+            return PRO_SETUP_ROUTE[tap.step];
+        }
+        default: {
+            const unhandled: never = tap;
+            return unhandled;
+        }
+    }
+}
+
 export const resolveReminderTap = Effect.fn("NotificationTaps.resolveReminder")(function* resolveReminderTap(
     db: Database,
     tap: ReminderTap,
     notice?: string
 ) {
-    let target: Href | null = "/";
     if ("subscription" in tap) {
         yield* backfillRecurring(db, tap.subscription);
-        target = chargeTarget(db, tap, notice);
-    } else if (tap.open === "short") {
-        target = notice ? oriNoticeHref({ kind: "short" }, notice) : "/runway";
-    } else if (tap.open === "installment") {
-        target = notice
-            ? oriNoticeHref({ kind: "installment", id: tap.plan }, notice)
-            : installmentTarget(db, tap.plan);
-    } else if (tap.open === "account") {
-        target =
-            notice && !notice.startsWith(CARD_CLOSE_REMINDER_PREFIX)
-                ? oriNoticeHref({ kind: "account", id: tap.account }, notice)
-                : `/accounts/${tap.account}`;
-    } else if (tap.open === "budget") {
-        target = budgetTarget(db, tap.budget, tap.profile, notice);
-    } else if (tap.open === "recap") {
-        target = { params: { month: tap.month }, pathname: "/recap" };
-    } else if (tap.open === "week_recap") {
-        target = { params: { week: tap.week }, pathname: "/recap/week" };
-    } else if (tap.open === "pro_setup") {
-        target = PRO_SETUP_ROUTE[tap.step];
-    } else if (tap.open === "create") {
-        target = yield* createTarget(db, tap);
+        return chargeTarget(db, tap, notice);
     }
-    return target;
+    if (tap.open === "create") {
+        return yield* createTarget(db, tap);
+    }
+    return openTarget(db, tap, notice);
 });
 
 const settleWalletWrites = Effect.fn("NotificationTaps.settleWalletWrites")(function* settleWalletWrites(

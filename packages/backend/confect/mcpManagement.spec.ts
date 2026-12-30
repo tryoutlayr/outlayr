@@ -4,13 +4,16 @@ import * as Schema from "effect/Schema";
 import { McpUser } from "./mcpLedger";
 import {
     Account,
+    AccountCheck,
     Categories,
     Category,
     CreateAccountInput,
     CreateBudgetInput,
     CreateCategoryInput,
     CreateGoalInput,
+    CreateInstallmentPurchaseInput,
     CreatedAccount,
+    CreatedInstallmentPurchase,
     Goals,
     Goal,
     Installments,
@@ -18,8 +21,10 @@ import {
     LinkInstallmentPaymentInput,
     ListCategoriesInput,
     ListGoalsInput,
+    ListInstallmentsInput,
     LoggedTransfer,
     LogTransferInput,
+    MarkAccountCheckedInput,
     MerchantArtworkPage,
     MerchantRule,
     MerchantRules,
@@ -28,11 +33,17 @@ import {
     Merchants,
     SavedBudget,
     SearchMerchantsInput,
+    SearchTransfersInput,
+    Transfer,
+    Transfers,
+    UpdateTransferInput,
     SetMerchantRuleInput,
     UpdateAccountInput,
     UpdateBudgetInput,
     UpdateCategoryInput,
+    UpdatedInstallmentPlan,
     UpdateGoalInput,
+    UpdateInstallmentPlanInput,
     UpdateMerchantArtworkInput,
 } from "./mcpManagement";
 
@@ -61,7 +72,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             name: "createAccount",
-            args: () => ({ ...CreateAccountInput, user: McpUser }),
+            args: () => ({ ...CreateAccountInput, logoVerified: Schema.optional(Schema.Boolean), user: McpUser }),
             returns: () => CreatedAccount,
         })
     )
@@ -74,9 +85,30 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
+            name: "markAccountChecked",
+            args: () => ({ ...MarkAccountCheckedInput, user: McpUser }),
+            returns: () => AccountCheck,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
             name: "logTransfer",
             args: () => ({ ...LogTransferInput, user: McpUser }),
             returns: () => LoggedTransfer,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            name: "searchTransfers",
+            args: () => ({ ...SearchTransfersInput, user: McpUser }),
+            returns: () => Transfers,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "updateTransfer",
+            args: () => ({ ...UpdateTransferInput, user: McpUser }),
+            returns: () => Transfer,
         })
     )
     .addFunction(
@@ -96,8 +128,15 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalQuery({
             name: "listInstallments",
-            args: () => ({ user: McpUser }),
+            args: () => ({ ...ListInstallmentsInput, user: McpUser }),
             returns: () => Installments,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "createInstallmentPurchase",
+            args: () => ({ ...CreateInstallmentPurchaseInput, user: McpUser }),
+            returns: () => CreatedInstallmentPurchase,
         })
     )
     .addFunction(
@@ -105,6 +144,13 @@ export default GroupSpec.make()
             name: "linkInstallmentPayment",
             args: () => ({ ...LinkInstallmentPaymentInput, user: McpUser }),
             returns: () => LinkedInstallmentPayment,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "updateInstallmentPlan",
+            args: () => ({ ...UpdateInstallmentPlanInput, user: McpUser }),
+            returns: () => UpdatedInstallmentPlan,
         })
     )
     .addFunction(

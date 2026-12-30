@@ -86,6 +86,16 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         });
     });
 
+    it("tells a search that found nothing from one that failed", async () => {
+        const nothing = JSON.stringify({ categoryName: null, domain: null, merchantName: null, tags: [] });
+        const answered = async (step: FakeResponseStep) =>
+            (await callLookup(searchModel(step), { ...BASE_ARGS, accountScope: "acve" })).answered;
+
+        await expect(answered(searched(nothing, ["https://unrelated.example/"]))).resolves.toBeTruthy();
+        await expect(answered(searched("I could not tell.", ["https://unrelated.example/"]))).resolves.toBeFalsy();
+        await expect(answered({ text: nothing })).resolves.toBeFalsy();
+    });
+
     it("does not retry a failed provider call", async () => {
         const throwing = fakeModel([fails("network down")], {
             feature: "grounded_lookup",
@@ -161,7 +171,7 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
                         key: "excelsior gama|ves",
                         name: "Excelsior Gama",
                     },
-                    (site) => Effect.succeed(site === "gamaenlinea.com")
+                    (site) => Effect.succeed(site === "gamaenlinea.com" ? "found" : "none")
                 )
             );
             expect(outcome.answer.domain).toBe(expected);
@@ -255,11 +265,20 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         const grounding = searchModel(searched(text, [`https://${domain}/menu`]));
         const outcome = await runEdge(
             runGroundedLookupCall(grounding.model, { income: false, key: "el rincon", name: "El Rincón" }, (site) =>
-                Effect.succeed(site !== domain)
+                Effect.succeed(site === domain ? "none" : "found")
             )
         );
         expect(outcome.answer.domain).toBe(expected);
         expect(outcome.candidate.domain).toBe(expected);
+    });
+
+    it("gives the person a merchant's site whose logo check failed, and keeps it off the shared list", async () => {
+        const grounding = searchModel(searched(JSON.stringify(CONFIDENT_PAYLOAD), ["https://farmatodo.com/"]));
+        const outcome = await runEdge(
+            runGroundedLookupCall(grounding.model, BASE_ARGS, () => Effect.succeed("unknown"))
+        );
+        expect(outcome.answer.domain).toBe("farmatodo.com");
+        expect(outcome.candidate.domain).toBeNull();
     });
 
     it("does not probe an unsupported alternate when the main site has no logo", async () => {
@@ -273,7 +292,7 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         const outcome = await runEdge(
             runGroundedLookupCall(grounding.model, BASE_ARGS, (domain) => {
                 probes.push(domain);
-                return Effect.succeed(domain === "unrelated.example");
+                return Effect.succeed(domain === "unrelated.example" ? "found" : "none");
             })
         );
         expect(probes).toStrictEqual(["farmatodo.com"]);
@@ -335,6 +354,58 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
         const spend = await t.run((ctx) => ctx.db.query("groundedSpend").collect());
         expect(spend).toHaveLength(1);
         expect(spend[0]).toMatchObject({ published: true });
+    });
+
+    it.each([
+        [503, "takenos.com"],
+        [404, null],
+    ])("finds an account's website when the check of its logo answers %i", async (status, domain) => {
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status })));
+        const answer = { ...CONFIDENT_PAYLOAD, domain: "takenos.com", merchantName: "Takenos" };
+        const outcome = await callLookup(searchModel(searched(JSON.stringify(answer), ["https://takenos.com/"])), {
+            accountScope: "acve",
+            income: true,
+            key: "takenos|acve",
+            name: "Takenos",
+        });
+        expect(outcome.answer.domain).toBe(domain);
+    });
+
+    it("keeps the answer for an account away from payees with the same name", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const answer = { ...CONFIDENT_PAYLOAD, domain: "takenos.com", merchantName: "Takenos" };
+        const grounding = searchModel(searched(JSON.stringify(answer), ["https://takenos.com/"]));
+
+        await t.action(async (ctx) =>
+            callRun(ctx, { accountScope: "acve", income: true, key: "taquenos|acve", name: "Taquenos" }, grounding)
+        );
+
+        const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+        // Nor is what the person called it, which another account would read.
+        expect(rows.map(({ domain, key }) => [key, domain])).toStrictEqual([["takenos|acve", "takenos.com"]]);
+    });
+
+    it("shares no words of a person's account that the answer only repeats", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const share = async (key: string, merchantName: string, domain: string) => {
+            const answer = { ...CONFIDENT_PAYLOAD, domain, merchantName, tags: ["alice"] };
+            const grounding = searchModel(searched(JSON.stringify(answer), [`https://www.${domain}/`]));
+            await t.action(async (ctx) =>
+                callRun(ctx, { accountScope: "acus", income: true, key: `${key}|acus`, name: merchantName }, grounding)
+            );
+        };
+        await share("first", "Chase Alice Personal Savings", "chase.com");
+        await share("second", "Northbank Ann", "annual.northbank.com");
+        await share("third", "Bank of America", "bankofamerica.com");
+        const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+        expect(rows.map(({ domain, merchantName }) => [merchantName, domain])).toStrictEqual([
+            ["Bank of America", "bankofamerica.com"],
+        ]);
+        expect(JSON.stringify(rows)).not.toMatch(/alice/iu);
     });
 
     it("records spend without publishing a domain when the logo worker is unavailable", async () => {

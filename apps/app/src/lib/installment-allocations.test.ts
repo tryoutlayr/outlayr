@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { planViews } from "@/components/dashboard/installments/model";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
-import { freePayments } from "@/lib/installment-allocations";
+import { freePlanPayments } from "@/lib/installment-allocations";
 import { allocatedPayment } from "@/lib/installment-writes";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import {
@@ -103,7 +103,7 @@ function ledgerWith({
     );
 }
 
-describe("freePayments", () => {
+describe("freePlanPayments", () => {
     it("offers only live, untagged transfers into the plan's account after the purchase, newest first", () => {
         const ledger = ledgerWith({
             allocations: [
@@ -123,14 +123,14 @@ describe("freePayments", () => {
                 transfer("newest", "2026-10-10", 40),
             ],
         });
-        expect(freePayments(ledger.books, "plan", NOW).map(({ free, transferId }) => [transferId, free])).toStrictEqual(
-            [
-                ["newest", 40],
-                ["a-tie", 20],
-                ["part", 100],
-                ["z-tie", 20],
-            ]
-        );
+        expect(
+            freePlanPayments(ledger.books, "plan", NOW).map(({ free, transferId }) => [transferId, free])
+        ).toStrictEqual([
+            ["newest", 40],
+            ["a-tie", 20],
+            ["part", 100],
+            ["z-tie", 20],
+        ]);
     });
 });
 

@@ -8,8 +8,8 @@ export function useAccessibilityTextSize(): boolean {
     return useWindowDimensions().fontScale > LARGEST_STANDARD_FONT_SCALE;
 }
 
-/** Android scales a line's height by the whole text size, even where `maxFontSizeMultiplier` stops the letters. */
-export function useCappedLineHeight(lineHeight: number, cap: number): number {
+/** Android enlarges a title's lines less than its letters, which cuts the accents: there the font sets the height. */
+export function useTitleLineHeight(lineHeight: number): number | undefined {
     const { fontScale } = useWindowDimensions();
-    return Platform.OS === "android" && fontScale > cap ? (lineHeight * cap) / fontScale : lineHeight;
+    return Platform.OS === "android" && fontScale > 1 ? undefined : lineHeight;
 }

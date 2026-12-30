@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Text } from "@/components/text";
 import { stepParts } from "@/domain/ori-guide";
 import type { OriGuide as Guide } from "@/domain/ori-guide";
-import { LARGEST_TITLE_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_TITLE_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 
 import { OriExamples } from "./ori-examples";
@@ -13,7 +13,7 @@ export function OriGuide({ guide, onExample }: { guide: Guide; onExample: (text:
     const t = useTranslation();
     const { note, steps, tell, title } = guide;
     const example = tell === null || tell === "photo" ? null : tell.example;
-    const lineHeight = useCappedLineHeight(27, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(27);
     return (
         <View className="gap-5">
             <Text

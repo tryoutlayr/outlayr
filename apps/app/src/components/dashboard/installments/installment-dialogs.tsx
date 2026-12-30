@@ -292,8 +292,12 @@ export function InstallmentDialogs({ flow, ...dialog }: DialogState & { flow: In
             const item = view.rows.find((row) => row.id === flow.installmentId);
             return item ? <EditInstallment {...dialog} item={item} view={view} /> : null;
         }
-        default: {
+        case "deletePending": {
             return <DeletePending {...dialog} view={view} />;
+        }
+        default: {
+            const unhandled: never = flow;
+            return unhandled;
         }
     }
 }

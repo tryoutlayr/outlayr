@@ -22,13 +22,7 @@ const PRESSED_ALPHA = 0.1;
 const TILE_RADIUS = 10;
 const ADD_GLYPH = 18;
 
-export function InstallmentSection({
-    debts,
-    showWhenEmpty = false,
-}: {
-    debts: DebtsScreenOverview;
-    showWhenEmpty?: boolean;
-}) {
+export function InstallmentSection({ debts }: { debts: DebtsScreenOverview }) {
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
@@ -38,10 +32,6 @@ export function InstallmentSection({
     const nowMs = useNow();
     const zone = useLedgerZone(useDatabase());
     const entries = installmentRows(debts);
-    // The installments destination has nothing else to stand on, so its add entry survives empty data.
-    if (entries.length === 0 && !showWhenEmpty) {
-        return null;
-    }
 
     return (
         <>
@@ -100,7 +90,7 @@ export function InstallmentSection({
     );
 }
 
-function AddInstallmentRow() {
+export function AddInstallmentRow() {
     const t = useTranslation();
     const m3 = useMaterialColors();
     const item = useNewDebtItems().find((candidate) => candidate.id === "installments");

@@ -1045,14 +1045,14 @@ describe("applyPendingWrites", () => {
     );
 
     it.each([{ unreviewed: false }, { note: "OTHER" }])(
-        "drops a reversal if the expense changes between decision and deletion: %o",
+        "drops a reversal if the expense changes while it waits for its write: %o",
         async (edit) => {
             await Effect.runPromise(applyPendingWrites(db, [purchase], NOW));
             const before = await Effect.runPromise(Meta.get(db, "pendingWriteLedger"));
             Object.assign(db.$client, {
                 withTransactionAsync: async (task: () => Promise<void>) => {
-                    await task();
                     await db.update(transactions).set(edit);
+                    await task();
                 },
             });
 

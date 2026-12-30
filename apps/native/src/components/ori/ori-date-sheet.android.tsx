@@ -6,11 +6,12 @@ export interface OriDateSheetProps {
     onChange: (next: Date) => void;
     onClose: () => void;
     open: boolean;
+    range?: { end?: Date; start?: Date };
     value: Date;
     zone: LedgerZone;
 }
 
-export function OriDateSheet({ onChange, onClose, open, value, zone }: OriDateSheetProps) {
+export function OriDateSheet({ onChange, onClose, open, range, value, zone }: OriDateSheetProps) {
     if (!open) {
         return null;
     }
@@ -21,7 +22,7 @@ export function OriDateSheet({ onChange, onClose, open, value, zone }: OriDateSh
                 onClose();
             }}
             onDismiss={onClose}
-            range={{}}
+            range={range ?? {}}
             value={value}
             zone={zone}
         />

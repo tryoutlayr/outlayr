@@ -9,6 +9,7 @@ import { settledCellsAt } from "./accounts";
 import { accountsRepo, getAccountById } from "./accounts-core";
 import { cardStatement } from "./card-statement";
 import { installmentsRepo, readPlans } from "./installments-core";
+import { paymentDues } from "./payment-dues";
 import { transactionsRepo } from "./transactions-core";
 import { loadValuationIn } from "./valuation-source";
 
@@ -100,6 +101,21 @@ async function pay(planId: string, amount: number, date: Date): Promise<void> {
     );
 }
 
+async function charge(accountId: string, amount: number, date: Date): Promise<void> {
+    await Effect.runPromise(
+        transactionsRepo.create(db, {
+            accountId,
+            amount,
+            categoryId: null,
+            currency: "USD",
+            date,
+            details: null,
+            income: false,
+            note: "Charge",
+        })
+    );
+}
+
 async function statementOf(id: string) {
     const account = getAccountById(db, id);
     if (!account) {
@@ -129,6 +145,35 @@ describe("a card's statement", () => {
         await pay(planId, 40, paidOn);
 
         await expect(statementOf(visa)).resolves.toMatchObject({ due: 50 });
+    });
+
+    it("forecasts the newer statement too while the bank's date holds an older one unpaid", async () => {
+        const visa = await card();
+        await charge(visa, 30, new Date(2026, 8, 10, 12));
+        await charge(visa, 50, PURCHASE);
+        await Effect.runPromise(accountsRepo.update(db, visa, { statementDue: "2026-09-25/2026-11-05" }));
+        const account = getAccountById(db, visa);
+        if (!account) {
+            throw new Error("No card");
+        }
+        const [cells, { rates }] = await Effect.runPromise(
+            Effect.all([settledCellsAt(db, visa, NOW), loadValuationIn(db, "USD")])
+        );
+        const books = {
+            accounts: [account],
+            cells: cells.map((cell) => ({ ...cell, accountId: visa })),
+            goals: [],
+            nowMs: NOW.getTime(),
+            plans: readPlans(db, NOW),
+            rates,
+        };
+        const cards = paymentDues(books, undefined, { forecast: true }).filter((due) => due.kind === "card");
+
+        expect(cards.map(({ amount, dueOn }) => [amount, dueOn])).toStrictEqual([
+            [30, new Date(2026, 10, 5)],
+            [50, new Date(2026, 10, 10)],
+        ]);
+        expect(new Set(cards.map(({ id }) => id)).size).toBe(2);
     });
 
     it("does not guess the last statement of a card added after it closed", async () => {

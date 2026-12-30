@@ -18,13 +18,14 @@ import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { dictationWrites } from "@/domain/dictation";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { chosenWrites, filedRows, filingKey, resolveOriPlan, toggled } from "@/domain/ori-plan";
+import { chosenWrites, resolveOriPlan, toggled } from "@/domain/ori-plan";
 import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "@/lib/cloud-ai";
 
 import { undoLedgerChange } from "./ledger-change";
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
 
+vi.mock("@/lib/joined-profiles", () => ({ activeLedgerIsJoined: () => false }));
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
 vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 
@@ -132,6 +133,33 @@ const live = (db: Database) =>
     );
 
 describe("a plan read against the ledger", () => {
+    // A step that is left out of every row would stay waiting, and be offered again once the rest is saved.
+    it("says which steps a row carries out, the ones that went into it included", async () => {
+        const { entry, plan } = await setUp();
+        await entry("Taxi", 10, 20);
+        await entry("Lunch", 7, 20);
+        const limit = (amount: number): PlanStep => ({
+            amount,
+            categoryName: "Food",
+            currency: null,
+            do: "budget",
+            unit: null,
+        });
+        const rows = plan(
+            edit({ matching: "Taxi" }, { amount: 12 }),
+            remove({ matching: "Lunch" }),
+            limit(100),
+            edit({ matching: "Taxi" }, { date: "2026-12-19" }),
+            edit({ matching: "Lunch" }, { amount: 8 }),
+            limit(200)
+        );
+        expect(rows.map(({ steps, write }) => [write?.do, steps])).toStrictEqual([
+            ["edit", [0, 3]],
+            ["delete", [4, 1]],
+            ["budget", [2, 5]],
+        ]);
+    });
+
     it("deletes only what was named, never the fee or the loan that belongs to another entry", async () => {
         const { ana, bank, db, entry, plan, wallet } = await setUp();
         const fee = { amount: null, categoryId: null, currency: "USD", note: "Uber fee", rate: 0.03 } as const;
@@ -305,21 +333,6 @@ describe("a plan carried out", () => {
             )
         );
         expect(cardFeeFor(db, taxi)?.amount).toBe(5);
-    });
-
-    it("keeps the category picked for a new entry when the next sentence reads the plan again", async () => {
-        const { db, plan, transport } = await setUp();
-        const [row] = plan(add({ amount: 40, categoryName: null, merchant: "Workshop" }));
-        if (row?.problem?.kind !== "needsCategory") {
-            throw new Error("Expected a row to file");
-        }
-        const filings = new Map([[filingKey(row.problem.draft), { categoryId: transport, pendingCategory: null }]]);
-        const corrected = plan(add({ amount: 45, categoryName: null, merchant: "Workshop" }), add({}));
-        const rows = filedRows(corrected, filings);
-        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
-        expect(
-            db.all(sql`SELECT amount, categoryId FROM transactions WHERE note = 'Workshop' AND deletedAt IS NULL`)
-        ).toStrictEqual([{ amount: 45, categoryId: transport }]);
     });
 
     it("rolls back the first dictated expense if the next insert fails, then undoes a retry as one change", async () => {

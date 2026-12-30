@@ -88,6 +88,8 @@ export interface EntryWriteInput {
     date: number;
     details: string | null;
     income: boolean;
+    /** The installment this entry is a fee on. */
+    installmentId?: string;
     note: string;
     onceRecurring?: boolean;
     recurringCoefficient?: number;
@@ -141,7 +143,7 @@ export const insertEntryRow = Effect.fn("McpEntryWrite.insertEntryRow")(function
         feeForId: null,
         feeRate: null,
         income: row.income,
-        installmentId: null,
+        installmentId: input.installmentId ?? null,
         localId: input.localId,
         month: row.month.getTime(),
         note: row.note,

@@ -56,6 +56,7 @@ const NO_SUMMARY = {
     cuotaCount: null,
     cuotasLeft: null,
     feeDue: null,
+    interval: null,
     paidSoFar: null,
     price: null,
     purchaseDay: null,
@@ -244,6 +245,79 @@ describe("normalizePlan", () => {
         expect(draft?.rows[0]?.fee).toBe(0);
         expect(draft?.accountName).toBeNull();
         expect(draft?.currency).toBeNull();
+    });
+});
+
+describe("printed interval", () => {
+    const today = { ...CONTEXT, today: "2026-12-28" };
+    const nextDue = (month: number, day: number, extra: Partial<ModelOrder> = {}, sequence = 1): ModelOrder => ({
+        ...MODEL_ANSWER,
+        cuotaAmount: 30,
+        cuotaCount: 3,
+        interval: { every: 30, kind: "days" },
+        name: "TiendaMax",
+        price: 90,
+        rows: [row(sequence, month, day, 30, { year: 2027 })],
+        ...extra,
+    });
+    const days = (order: ModelOrder) => normalizePlan(order, today)?.rows.map(({ dueDate }) => dueDate);
+
+    it("dates two orders alike but for their next payment every 30 days, purchase date included", () => {
+        const { plans } = normalizePlans({ found: true, orders: [nextDue(1, 5), nextDue(1, 19)] }, today);
+        expect(plans.map(({ rows }) => rows.map(({ amount, dueDate }) => [amount, dueDate]))).toStrictEqual([
+            [
+                [0, "2026-12-06"],
+                [30, "2027-01-05"],
+                [30, "2027-02-04"],
+                [30, "2027-03-06"],
+            ],
+            [
+                [0, "2026-12-20"],
+                [30, "2027-01-19"],
+                [30, "2027-02-18"],
+                [30, "2027-03-20"],
+            ],
+        ]);
+    });
+
+    it("dates the payments already made 30 days apart too", () => {
+        expect(
+            normalizePlan(nextDue(1, 5, {}, 2), today)?.rows.map(({ dueDate, paid }) => [dueDate, paid])
+        ).toStrictEqual([
+            ["2026-11-06", true],
+            ["2026-12-06", true],
+            ["2027-01-05", false],
+            ["2027-02-04", false],
+        ]);
+    });
+
+    it("keeps a monthly day, on the last day of a shorter month only", () => {
+        const monthly = nextDue(1, 31, { cuotaCount: 4, interval: { every: 1, kind: "months" } });
+        const dates = ["2026-12-28", "2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"];
+        expect(days(monthly)).toStrictEqual(dates);
+        const twoDated = [...monthly.rows, row(2, 2, 28, 30, { year: 2027 })];
+        expect(days({ ...monthly, rows: twoDated })).toStrictEqual(dates);
+    });
+
+    it("spaces a totals-only order by the interval, from its purchase date", () => {
+        const totals = nextDue(1, 5, {
+            paidSoFar: 30,
+            purchaseDay: 30,
+            purchaseMonth: 11,
+            purchaseYear: 2026,
+            rows: [],
+        });
+        expect(days(totals)).toStrictEqual(["2026-11-30", "2026-12-30", "2027-01-29", "2027-02-28"]);
+    });
+
+    it("follows the printed dates over an interval that contradicts them", () => {
+        const rows = [row(1, 1, 5, 30, { year: 2027 }), row(2, 1, 19, 30, { year: 2027 })];
+        expect(days(nextDue(1, 5, { rows }))).toStrictEqual(["2027-01-05", "2027-01-19", "2027-02-02"]);
+    });
+
+    it.each([null, 0, -30, 30.5, 5000])("falls back to 14 days when the interval is %s", (every) => {
+        const interval = every === null ? null : { every, kind: "days" as const };
+        expect(days(nextDue(1, 5, { interval }))).toStrictEqual(["2027-01-05", "2027-01-19", "2027-02-02"]);
     });
 });
 

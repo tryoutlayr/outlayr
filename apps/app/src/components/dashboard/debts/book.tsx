@@ -33,7 +33,7 @@ import { RowMark } from "../row-mark";
 import { SteadyLabel } from "../steady-label";
 import { useDebtFlows } from "./flow-context";
 import { askOf, debtSchedule, dueBucket, rowSections } from "./model";
-import type { DebtsModel, DebtRow, DueRow } from "./model";
+import type { DebtsModel, DebtRow, DebtSection, DueRow } from "./model";
 import { DebtMenu, useDebtSide } from "./parts";
 
 export type Tab = "open" | "owesYou" | "youOwe" | "settled";
@@ -303,36 +303,37 @@ function useLabeledSections(rows: readonly DueRow[], sort: Sort, tab: Tab, today
     const { kpi, v2 } = useIntlayer("dashboard-debts");
     const date = useDateFormat();
     const settled = tab === "settled";
-    return rowSections(rows, sort, settled, today).map((section) => {
-        let label: ReactNode = v2.noDate;
-        let red = false;
-        let range: string | null = null;
-        if (section.key === "owesYou") {
-            label = kpi.owesYou;
-        } else if (section.key === "youOwe") {
-            label = kpi.youOwe;
-        } else if (section.key === "cards") {
-            label = kpi.cards;
-        } else if (section.bucket === "late") {
-            label = v2.late;
-            red = true;
-        } else if (section.bucket === "thisWeek") {
-            label = v2.thisWeek;
-            range = `${date.day(today)} - ${date.day(addDays(today, 7))}`;
-        } else if (section.bucket === "laterThisMonth") {
-            label = v2.laterIn({ month: date.month(today.slice(0, 7)) });
-        } else if (section.bucket === "later") {
-            label =
-                section.key.slice(0, 4) === today.slice(0, 4) ? date.month(section.key) : date.monthYear(section.key);
+    const labelOf = ({ bucket, key }: DebtSection): ReactNode => {
+        if (key === "owesYou" || key === "youOwe" || key === "cards") {
+            return kpi[key];
         }
-        return {
-            key: section.key,
-            label,
-            range,
-            red,
-            rows: section.rows,
-        };
-    });
+        switch (bucket) {
+            case "late":
+            case "thisWeek": {
+                return v2[bucket];
+            }
+            case "laterThisMonth": {
+                return v2.laterIn({ month: date.month(today.slice(0, 7)) });
+            }
+            case "later": {
+                return key.slice(0, 4) === today.slice(0, 4) ? date.month(key) : date.monthYear(key);
+            }
+            case "none":
+            case null: {
+                return v2.noDate;
+            }
+            default: {
+                return bucket satisfies never;
+            }
+        }
+    };
+    return rowSections(rows, sort, settled, today).map((section) => ({
+        key: section.key,
+        label: labelOf(section),
+        range: section.bucket === "thisWeek" ? `${date.day(today)} - ${date.day(addDays(today, 7))}` : null,
+        red: section.bucket === "late",
+        rows: section.rows,
+    }));
 }
 
 function GroupHead({

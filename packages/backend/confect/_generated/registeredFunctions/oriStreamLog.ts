@@ -1,0 +1,28 @@
+import { ConvexFunctionDefinitions, RegisteredConvexFunction, type RegisteredFunctions } from "@confect/server";
+import tableNames from "../tableNames";
+import groupLayer from "../../oriStreamLog.impl";
+
+const forward = <Ctx, Args, Returns>(handler: (ctx: Ctx, args: Args) => Promise<Returns>) => (ctx: Ctx, args: Args) => handler(ctx, args);
+
+const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../../oriStreamLog.spec")["default"]>(tableNames, groupLayer);
+
+/**
+ * Registration tree consumed by the generated Convex entry point. Implement
+ * handlers with `FunctionImpl.make` from `confect/_generated/server`. To invoke
+ * a function, pass a leaf from `confect/_generated/refs` to a client or runner
+ * rather than importing this tree.
+ *
+ * @internal
+ */
+export default {
+["open"]: RegisteredConvexFunction.register({ ...definitions["open"], handler: forward(definitions["open"].handler) }),
+["append"]: RegisteredConvexFunction.register({ ...definitions["append"], handler: forward(definitions["append"].handler) }),
+["renew"]: RegisteredConvexFunction.register({ ...definitions["renew"], handler: forward(definitions["renew"].handler) }),
+["close"]: RegisteredConvexFunction.register({ ...definitions["close"], handler: forward(definitions["close"].handler) }),
+["cancel"]: RegisteredConvexFunction.register({ ...definitions["cancel"], handler: forward(definitions["cancel"].handler) }),
+["endAbandoned"]: RegisteredConvexFunction.register({ ...definitions["endAbandoned"], handler: forward(definitions["endAbandoned"].handler) }),
+["eraseChat"]: RegisteredConvexFunction.register({ ...definitions["eraseChat"], handler: forward(definitions["eraseChat"].handler) }),
+["purge"]: RegisteredConvexFunction.register({ ...definitions["purge"], handler: forward(definitions["purge"].handler) }),
+["sweep"]: RegisteredConvexFunction.register({ ...definitions["sweep"], handler: forward(definitions["sweep"].handler) }),
+["read"]: RegisteredConvexFunction.register({ ...definitions["read"], handler: forward(definitions["read"].handler) }),
+} as RegisteredFunctions.FromGroupSpec<typeof import("../../oriStreamLog.spec")["default"]>;

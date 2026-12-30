@@ -29,7 +29,6 @@ import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 import { TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
-import type { ThemeColors } from "@/theme/use-colors";
 
 import { installmentRow, installmentRows } from "./installment-rows";
 
@@ -40,13 +39,7 @@ const CHEVRON = font({ design: "rounded", textStyle: "footnote", weight: "semibo
 const ADD_GLYPH = font({ design: "rounded", textStyle: "body", weight: "semibold" });
 const TILE_RADIUS = 10;
 
-export function InstallmentSection({
-    debts,
-    showWhenEmpty = false,
-}: {
-    debts: DebtsScreenOverview;
-    showWhenEmpty?: boolean;
-}) {
+export function InstallmentSection({ debts }: { debts: DebtsScreenOverview }) {
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
@@ -55,10 +48,6 @@ export function InstallmentSection({
     const nowMs = useNow();
     const zone = useLedgerZone(useDatabase());
     const entries = installmentRows(debts);
-    // The installments destination has nothing else to stand on, so its add entry survives empty data.
-    if (entries.length === 0 && !showWhenEmpty) {
-        return null;
-    }
 
     return (
         <Section
@@ -117,12 +106,13 @@ export function InstallmentSection({
                     </HStack>
                 );
             })}
-            <AddInstallmentRow colors={colors} />
+            <AddInstallmentRow />
         </Section>
     );
 }
 
-function AddInstallmentRow({ colors }: { colors: ThemeColors }) {
+export function AddInstallmentRow() {
+    const colors = useColors();
     const t = useTranslation();
     const item = useNewDebtItems().find((candidate) => candidate.id === "installments");
     if (item === undefined) {

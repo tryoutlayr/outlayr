@@ -40,7 +40,7 @@ export const pdfImportArgs = {
 export const StatementRow = Schema.Struct({
     /** Negative is money out. */
     amount: Schema.Number,
-    /** ISO 4217, upper case. Null when the statement prints none. */
+    /** ISO 4217, upper case. Null when the statement does not settle it. */
     currency: Schema.NullOr(Schema.String),
     /** `YYYY-MM-DD`. */
     date: Schema.String,

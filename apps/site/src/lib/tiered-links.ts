@@ -22,6 +22,8 @@ const INFORMATIONAL_GUIDES: ReadonlySet<string> = new Set([
     "how-to-pay-cashea",
     "how-to-track-expenses",
     "meses-sin-intereses",
+    "rocket-money-cost",
+    "subscription-finder",
     "track-money-sent-home",
     "what-is-rocket-money",
 ]);

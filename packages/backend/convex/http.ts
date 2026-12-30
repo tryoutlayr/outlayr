@@ -24,6 +24,8 @@ import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
 import { runEdge, runEdgeSync } from "../confect/lib/runEdge";
 import { sha256Hex } from "../confect/lib/sha256Hex";
 import { mcp } from "../confect/mcp";
+import { PHOTO_LINK_PREFIX, receivePhoto } from "../confect/mcpPhotos";
+import { getOriChat, postOriChat, stopOriChat } from "../confect/oriChat";
 import { SUBSCRIPTION_WEBHOOK_TYPES, SubscriptionWebhook } from "../confect/proAnalytics";
 import { revenuecat } from "../confect/revenuecat";
 import { receiveInbound } from "../confect/webhooks";
@@ -186,6 +188,12 @@ for (const [path, method, handler] of mcpRoutes.getRoutes()) {
     });
 }
 
+http.route({
+    handler: httpAction((ctx, request) => runEdge(receivePhoto(ctx, request))),
+    method: "PUT",
+    pathPrefix: PHOTO_LINK_PREFIX,
+});
+
 // SAFETY: `Object.keys` widens to string[]; the registry is keyed by provider name.
 for (const name of Object.keys(bankingProviders) as BankingProviderName[]) {
     http.route({
@@ -337,6 +345,24 @@ http.route({
     handler: httpAction((ctx, request) => runEdge(unsubscribe(ctx, request))),
     method: "DELETE",
     pathPrefix: "/hooks/subscriptions/",
+});
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(getOriChat(ctx, request))),
+    method: "GET",
+    path: "/ori/chat",
+});
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(postOriChat(ctx, request))),
+    method: "POST",
+    path: "/ori/chat",
+});
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(stopOriChat(ctx, request))),
+    method: "POST",
+    path: "/ori/chat/stop",
 });
 
 http.route({
