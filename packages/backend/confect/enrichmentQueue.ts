@@ -152,7 +152,7 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
         const found = deep?.answer ?? null;
         if (found !== null && (found.categoryName !== null || found.domain !== null || found.merchantName !== null)) {
             // groundedAnswer already made the publication decision using the independent canonical category.
-            return applyToTree(row.categoryTree, found);
+            return yield* withSharedSite(ctx, applyToTree(row.categoryTree, found), row.currency);
         }
     }
     const request = { budget: yield* budgetState(ctx), feature: "background_suggest" } as const;

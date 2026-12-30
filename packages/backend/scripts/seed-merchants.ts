@@ -81,8 +81,11 @@ const sleep = (ms: number) =>
     });
 
 const run = promisify(execFile);
+// The CLI prefers these over the self-hosted variables and also reads them from env files, unless set but empty.
+const OTHER_TARGETS = { CONVEX_DEPLOYMENT: "", CONVEX_DEPLOYMENT_TOKEN: "", CONVEX_DEPLOY_KEY: "" };
+const CONVEX_ENV = { ...process.env, ...OTHER_TARGETS };
 const convex = async (name: string, args: unknown): Promise<unknown> => {
-    const { stdout } = await run("node_modules/.bin/convex", ["run", name, JSON.stringify(args)]);
+    const { stdout } = await run("node_modules/.bin/convex", ["run", name, JSON.stringify(args)], { env: CONVEX_ENV });
     return stdout.trim() === "" ? null : JSON.parse(stdout);
 };
 
@@ -140,23 +143,28 @@ const KNOWN_BATCH = 200;
 const CREDIT_CHECK_EVERY = 25;
 /** Four searches at 2 credits each. */
 const MAX_CREDITS_PER_SHOP = 8;
-const known = async (shops: readonly { currency: string; name: string }[]): Promise<boolean[]> => {
+const savedSources = async (shops: readonly { currency: string; name: string }[]): Promise<(string | null)[]> => {
     if (shops.length === 0) {
         return [];
     }
     const keyLists = shops.slice(0, KNOWN_BATCH).map(({ currency, name }) => knowledgeKeys(name, currency));
     const rows = decodeRows(await convex("merchantKnowledge:lookupMany", { keyLists, now: Date.now() }));
-    return [...rows.map((row) => row?.source === "web"), ...(await known(shops.slice(KNOWN_BATCH)))];
+    return [...rows.map((row) => row?.source ?? null), ...(await savedSources(shops.slice(KNOWN_BATCH)))];
 };
 
 const all = [...wanted.values()];
-const live = await known(all);
-const missing = all.filter((_, index) => !live[index]).slice(0, limit);
-console.log(`${live.filter(Boolean).length} already saved, ${missing.length} to look up`);
+const sources = await savedSources(all);
+// A model's guess is worth replacing. A site someone sent in themselves is not.
+const missing = all.filter((_, index) => sources[index] === null || sources[index] === "model").slice(0, limit);
+console.log(
+    `${sources.filter((source) => source === "web" || source === "user").length} already saved, ${missing.length} to look up`
+);
 
 const started: Promise<unknown>[] = [];
 for (const [index, { country, currency, key, name }] of missing.entries()) {
     if (index % CREDIT_CHECK_EVERY === 0) {
+        // Lookups still running have not spent all their credits yet.
+        await Promise.all(started);
         const left = await creditsLeft(firecrawlKey);
         if (left - CREDIT_CHECK_EVERY * MAX_CREDITS_PER_SHOP < reserve) {
             console.log(`Stopped at ${index}: ${left} credits left, too close to the reserve of ${reserve}`);
@@ -177,5 +185,5 @@ for (const [index, { country, currency, key, name }] of missing.entries()) {
     await sleep(START_EVERY_MS);
 }
 await Promise.all(started);
-const saved = await known(missing.slice(0, started.length));
-console.log(`Saved ${saved.filter(Boolean).length} of ${started.length}`);
+const saved = await savedSources(missing.slice(0, started.length));
+console.log(`Saved ${saved.filter((source) => source === "web").length} of ${started.length}`);
