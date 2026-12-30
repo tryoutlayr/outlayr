@@ -170,7 +170,7 @@ export const splitsRepo = {
                     amount: allocation.amount,
                     categoryId: allocation.categoryId,
                     deletedAt: null,
-                    id: newId(),
+                    id: newId("transactionSplits"),
                     sortOrder: index,
                     transactionId,
                     updatedAt: now,

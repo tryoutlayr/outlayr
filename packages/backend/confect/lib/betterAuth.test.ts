@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
 import { authLimiter, EmailLimit } from "./authLimits";
+import { authUserById } from "./authUser";
 import { createAuth } from "./betterAuth";
 import { EMAIL_CODE_TTL_SECONDS } from "./email";
 import { guestLimiter } from "./guestLimits";
@@ -697,5 +698,71 @@ describe("guest sign-in", () => {
         const [key = ""] = await callerKeys();
         await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(60 * MINUTE));
         await expect(bucketTouchedAt(key)).resolves.toBe(0);
+    });
+});
+
+describe("a guest signing in to an account", () => {
+    const credentials = { email: "ana@example.com", name: "", password: "correct horse" };
+
+    async function guestAndAccount() {
+        const sent = stubEmail();
+        const { drain, post, t } = emailAuth();
+        await post("/sign-up/email", credentials);
+        await post("/email-otp/verify-email", { email: credentials.email, otp: await nthCode(drain, sent, 1) });
+        const send = (path: string, body: Record<string, string>, cookie = "") =>
+            t.fetch(`/api/auth${path}`, {
+                body: JSON.stringify(body),
+                headers: { "content-type": "application/json", cookie, origin: "http://localhost:3000" },
+                method: "POST",
+            });
+        const started = await send("/sign-in/anonymous", {});
+        const { user }: { user: { id: string } } = await started.json();
+        const cookie = started.headers
+            .getSetCookie()
+            .map((line) => line.split(";")[0])
+            .join("; ");
+        const userIs = (userId: string) => t.run((ctx) => authUserById(ctx, userId));
+        return {
+            guestId: user.id,
+            links: () => t.run(({ db }) => db.query("guestLinks").collect()),
+            signIn: () => send("/sign-in/email", credentials, cookie),
+            t,
+            userIs,
+        };
+    }
+
+    it("records which account the guest became before the guest is deleted", async () => {
+        const { guestId, links, signIn, userIs } = await guestAndAccount();
+
+        const response = await signIn();
+        const { user }: { user: { id: string } } = await response.json();
+
+        expect(response.status).toBe(200);
+        await expect(links()).resolves.toMatchObject([{ accountId: user.id, guestId }]);
+        await expect(userIs(guestId)).resolves.toBeNull();
+    });
+
+    it("keeps the guest, still able to try again, when that can't be recorded", async () => {
+        const { guestId, signIn, t, userIs } = await guestAndAccount();
+        // Two links of one guest make every lookup of it fail.
+        const twins = await t.run(({ db }) =>
+            Promise.all(
+                ["a", "b"].map((accountId) =>
+                    db.insert("guestLinks", { accountId, guestId, retirement: null, unwanted: false })
+                )
+            )
+        );
+
+        const status = await signIn()
+            .then((response) => response.status)
+            .catch(() => 500);
+        expect(status).toBe(500);
+        await expect(userIs(guestId)).resolves.toMatchObject({ isAnonymous: true });
+
+        await t.run(async ({ db }) => {
+            await Promise.all(twins.map((twin) => db.delete(twin)));
+        });
+        await expect(signIn()).resolves.toMatchObject({ status: 200 });
+        await expect(userIs(guestId)).resolves.toBeNull();
     });
 });

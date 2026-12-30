@@ -10,6 +10,7 @@ import {
 } from "@outlayr/money/installment-draft";
 import type { EveryOption, InstallmentDraft } from "@outlayr/money/installment-draft";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 
@@ -59,6 +60,7 @@ export function useInstallmentsSheetForm({
     fees,
     onChange,
     price,
+    purchaseDay,
     schedule,
 }: InstallmentsSheetProps) {
     const t = useTranslation();
@@ -71,13 +73,15 @@ export function useInstallmentsSheetForm({
     const [open, setOpen] = useState<"every" | "firstDue" | number | null>(null);
     const money = (value: number) => formatAmount(value, currency, true, language);
 
+    const { startOfLocalDay } = zonedCalendar(zone);
+    const boughtToday = startOfLocalDay(purchaseDay.getTime()) === startOfLocalDay(nowMs);
     const upfront = price === null ? 0 : upfrontOf(draft, price, currency);
     const installments = schedule?.filter((row) => row.sequence > 0) ?? [];
     const next = installments[editing?.paid ?? 0];
     const firstDue = next?.dueDate ?? draft.firstDue;
     const each = draft.each ?? next?.amount ?? 0;
     const from = accounts.find((account) => account.id === draft.upfrontAccountId) ?? null;
-    const paidBefore = editing?.paid ?? (schedule ? paidBeforeCount(draft, schedule, new Date(nowMs), zone) : 0);
+    const paidBefore = editing?.paid ?? (schedule ? paidBeforeCount(draft, schedule) : 0);
     const total = schedule?.reduce((sum, row) => sum + row.amount, 0) ?? 0;
     const over = schedule && price !== null ? overPrice(schedule, price, currency) : 0;
     const summary = planPhrase(t, { count: draft.count, interval: EVERY_OPTIONS[draft.every], upfront: upfront > 0 });
@@ -188,6 +192,7 @@ export function useInstallmentsSheetForm({
         summary,
         toggle,
         total,
+        upfrontLabel: t(boughtToday ? "installments.paidNow" : "installments.upfront"),
         upfront,
         zone,
     };

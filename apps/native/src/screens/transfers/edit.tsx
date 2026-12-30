@@ -9,6 +9,7 @@ import TransferEditor from "@/components/transfer-editor";
 import type { TransferEditorDraft } from "@/components/transfer-editor";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
+import { useTakesOthers } from "@/data/entry-ownership";
 import { sameSavedTransfer, savedTransfer } from "@/data/transfers-core";
 import type { SavedTransfer } from "@/data/transfers-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
@@ -32,6 +33,7 @@ export function EditTransfer({ id }: { id: string }) {
     const t = useTranslation();
     const haptics = useHaptics();
     const accounts = useAccounts(db);
+    const deleteBlocked = useTakesOthers(db)("row", id);
     const { requestDelete } = useDeferredDelete("row");
     const { awake, height, rest, sheet } = useRestingSheet(t("transfers.title"));
     const [saved] = useState(() => savedTransfer(db, id));
@@ -98,6 +100,7 @@ export function EditTransfer({ id }: { id: string }) {
 
             <RestingSheetFrame height={height}>
                 <TransferEditor
+                    deleteBlocked={deleteBlocked}
                     draftRef={readDraft}
                     onDelete={() => {
                         if (leave()) {

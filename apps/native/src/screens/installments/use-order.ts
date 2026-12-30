@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import { useDatabase } from "@/contexts/local-data-context";
+import { useTakesOthers } from "@/data/entry-ownership";
 import { useInstallmentPlans } from "@/data/installments";
 import type { InstallmentRow, PlanWithStanding } from "@/data/installments-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
@@ -58,6 +59,7 @@ export function useOrderActions({ plan, standing }: PlanWithStanding, leave: () 
         },
         SILENT
     );
+    const canDeleteEverything = !useTakesOthers(db)("purchase", plan.id);
     const { requestDelete } = useDeferredDelete("purchase");
     const cuotaSheetRef = useRef<BottomSheetModal>(null);
     const [editing, setEditing] = useState<InstallmentRow | null>(null);
@@ -84,12 +86,23 @@ export function useOrderActions({ plan, standing }: PlanWithStanding, leave: () 
 
     // No confirmation: the undo toast holds the write and outlives this screen, which the hidden plan closes.
     const deleteEverything = () => {
-        haptics("warning");
-        requestDelete(plan.id, { body: t("installments.undo.body") });
-        leave();
+        if (requestDelete(plan.id, { body: t("installments.undo.body") })) {
+            haptics("warning");
+            leave();
+        }
     };
 
     const live = editing && (standing.rows.find(({ row }) => row.id === editing.id)?.row ?? editing);
 
-    return { cuotaSheetRef, deleteEverything, deletePending, edit, editing: live, editPurchase, pay, setEditing };
+    return {
+        canDeleteEverything,
+        cuotaSheetRef,
+        deleteEverything,
+        deletePending,
+        edit,
+        editing: live,
+        editPurchase,
+        pay,
+        setEditing,
+    };
 }

@@ -18,6 +18,8 @@ Search can silently substitute a popular chain for a similarly spelled local sel
 
 Before returning or sharing a grounded domain, the backend fetches its image through the logo Worker and applies the phone's image checks. It can try one other official domain already supported by the search results. If the model supplies only one supported site, the catalog storefront can fill the second slot when the brand name matches and its own host appears in the results. An order or shop subdomain can also support its parent when the parent's first label matches the merchant name, optionally without a leading article. Neither fallback requires another search. If neither image passes, the name and category survive and the domain stays blank. The fast suggestion path does not wait for image downloads.
 
+An account Ori opens has its company looked up the same way (`accountBrand.ts`), but only when the voice model says it is a company: a private name never leaves as a search. The answers stay under `ac` plus the region, in the place of a currency, because a name heard wrong for a bank ("Taquenos" for Takenos) would put its logo on a shop.
+
 The routing benchmark measures suggestions without search. Evaluate grounded lookups separately with a ledger tree for queued jobs and without one for scheduled lookups. Count missing domains separately from mismatches, and check that personal transfers trigger no searches.
 
 ## Speech to text

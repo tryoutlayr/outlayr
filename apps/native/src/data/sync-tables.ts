@@ -40,6 +40,11 @@ interface SyncedTableOptions<T extends SQLiteTable> {
     defaults?: Partial<Record<ColumnName<T>, WireDefault>>;
     deviceLocal?: readonly ColumnName<T>[];
     dormantPhotos?: true;
+    /**
+     * Columns a table gained after it shipped. A push runs before the `syncReread` that fetches them, so until then a
+     * null here only means unread, and it stays off the wire or it would clear the account's value.
+     */
+    addedLater?: readonly ColumnName<T>[];
     /** Pulled but never pushed, so a client can't send a field a server without it would reject. */
     serverStamped?: readonly ColumnName<T>[];
     syncedIds?: readonly string[];
@@ -54,7 +59,10 @@ export interface PhotoTable {
 }
 
 export interface SyncedTableSpec<T extends SQLiteTable = SQLiteTable, Id extends SQLiteColumn = SQLiteColumn> {
+    readonly addedLater: readonly string[];
     readonly dates: readonly string[];
+    /** Null where a row is dropped, not tombstoned. */
+    readonly deletedAt: SQLiteColumn | null;
     readonly defaults: Readonly<Partial<Record<string, WireDefault>>>;
     /**
      * Must name exactly the columns of the Convex table in `packages/backend/confect/lib/syncTables.ts`. A missing
@@ -67,6 +75,7 @@ export interface SyncedTableSpec<T extends SQLiteTable = SQLiteTable, Id extends
     readonly scope: SQL | undefined;
     readonly syncedIds: readonly string[] | undefined;
     readonly table: T;
+    readonly updatedAt: SQLiteColumn;
 }
 
 const ENVELOPE = new Set(["deletedAt", "restoredAt", "updatedAt"]);
@@ -82,10 +91,12 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
     const fields = Object.keys(columns).filter((name) => !notReplicated.has(name));
     const serverStamped = new Set<string>(options.serverStamped);
     return {
+        addedLater: options.addedLater ?? [],
         dates: Object.entries(columns)
             .filter(([, column]) => column.dataType === "object date")
             .map(([name]) => name),
         defaults: options.defaults ?? {},
+        deletedAt: columns.deletedAt ?? null,
         fields,
         id,
         photos:
@@ -94,6 +105,7 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
         scope: options.syncedIds && inArray(id, [...options.syncedIds]),
         syncedIds: options.syncedIds,
         table,
+        updatedAt: table.updatedAt,
     };
 }
 
@@ -101,6 +113,7 @@ function synced<T extends SQLiteTable & { updatedAt: SQLiteColumn }, Id extends 
 export const SYNCED_SPECS = {
     categories: synced(categories, categories.id, { defaults: { customName: false } }),
     accounts: synced(accounts, accounts.id, {
+        addedLater: ["statementDue"],
         defaults: { kind: "asset", loanAutopay: false },
         deviceLocal: ["imageUri"],
     }),
@@ -143,3 +156,6 @@ export const SYNCED_SPECS = {
 export type SyncedTable = keyof typeof SYNCED_SPECS;
 
 export const SYNCED_TABLES = EffectRecord.keys(SYNCED_SPECS);
+
+/** What a ledger holds of the person's money. Settings and the list of profiles are about the app, too. */
+export const LEDGER_TABLES = SYNCED_TABLES.filter((table) => table !== "appMeta" && table !== "profiles");

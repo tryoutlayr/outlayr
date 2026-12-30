@@ -14,8 +14,13 @@ const BRANDS = institutionNames.filter(({ key }) => resolveInstitutionDomain(key
 
 const compact = (name: string) => merchantKey(name).replaceAll(" ", "");
 
-/** As it sounds: b and v are one sound in Spanish, so "Velo" is how a phone writes Belo. */
+const HARD_C = /qu(?=[ei])|q|c(?![eih])/gu;
+
+/** As it sounds in Spanish, where b is v: a phone writes "Velo" for Belo. */
 const heard = (name: string) => compact(name).replaceAll("v", "b");
+
+/** With k for a hard c or qu too: a phone writes "Taquenos" for Takenos. */
+const hardened = (name: string) => heard(name).replaceAll(HARD_C, "k");
 
 const LONG_NAME = 8;
 const SHORT_NAME = 5;
@@ -30,11 +35,13 @@ function slack(length: number): number {
 
 function nearest(name: string): Brand | null {
     const said = heard(name);
+    const sound = hardened(name);
     let best: { brand: Brand; off: number } | null = null;
     for (const { domain, label } of BRANDS) {
         const called = heard(label);
         const allowed = slack(Math.min(said.length, called.length));
-        const off = boundedLevenshtein(said, called, allowed);
+        // The k only counts when all of it sounds the same: with a letter off, "Tequeños" would be Takenos.
+        const off = sound === hardened(label) ? 0 : boundedLevenshtein(said, called, allowed);
         if (off <= allowed && (best === null || off < best.off)) {
             best = { brand: { domain, name: label }, off };
         }
@@ -81,6 +88,13 @@ export function brandOf(name: string, guess: Brand | undefined): HeardBrand {
         return isWord ? { maybe: null, sure: null } : { maybe: null, sure: guess };
     }
     return { maybe: nearest(name) ?? guess ?? null, sure: null };
+}
+
+/** A name heard wrong keeps most letters of the company. A label of its own, like Travel, has almost none of them. */
+export function isHeardWrong(name: string, { name: brand }: Brand): boolean {
+    const [said, called] = [heard(name), heard(brand)];
+    const allowed = Math.floor(Math.max(said.length, called.length) / 2);
+    return boundedLevenshtein(said, called, allowed) <= allowed;
 }
 
 /** The way the company writes it, when that is all that differs from what was said. */

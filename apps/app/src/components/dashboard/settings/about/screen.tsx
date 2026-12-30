@@ -8,7 +8,7 @@ import { Suspense, lazy } from "react";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
-import { useInstantSetting } from "@/components/dashboard/settings/instant-save";
+import { instantStatusText, useInstantSetting } from "@/components/dashboard/settings/instant-save";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -151,12 +151,7 @@ function LabFlag({
     const full = useIntlayer("dashboard-settings");
     const meta = useMeta();
     const instant = useInstantSetting(metaKey, String(metaFlag(meta, metaKey, fallback)));
-    let status: string | undefined;
-    if (instant.status === "saving") {
-        status = full.frame.saving.value;
-    } else if (instant.status === "saved") {
-        status = full.frame.saved.value;
-    }
+    const status = instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value) ?? undefined;
     return (
         <SettingRow field={field} hint={hint} label={label} restoring={instant.restoring} status={status}>
             <Switch

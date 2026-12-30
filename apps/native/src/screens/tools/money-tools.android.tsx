@@ -55,7 +55,7 @@ export function InstallmentsScreen() {
     return (
         <View className="bg-m3-surface flex-1">
             <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-                <InstallmentSection debts={debts} showWhenEmpty />
+                <InstallmentSection debts={debts} />
             </ScrollView>
         </View>
     );

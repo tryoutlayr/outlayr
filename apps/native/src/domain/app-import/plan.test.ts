@@ -68,8 +68,8 @@ describe("buildImportPlan", () => {
             key: "preset:out:Transport",
         });
         expect(plan.budgets).toStrictEqual([
-            { amount: 500, categoryKey: "preset:out:Groceries" },
-            { amount: 100, categoryKey: "mm:allowance" },
+            { amount: 500, categoryKey: "preset:out:Groceries", currency: "USD" },
+            { amount: 100, categoryKey: "mm:allowance", currency: "USD" },
         ]);
         expect(plan.ledgerCurrency).toBe("USD");
     });
@@ -114,7 +114,7 @@ describe("buildImportPlan", () => {
         };
         const analysis = analyzeSnapshot(snap, budgeted);
         const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, budgeted), budgeted);
-        expect(plan.budgets).toStrictEqual([{ amount: 100, categoryKey: "mm:allowance" }]);
+        expect(plan.budgets).toStrictEqual([{ amount: 100, categoryKey: "mm:allowance", currency: "USD" }]);
         expect(keepModeCategories(snap, analysis, emptyLedger).mercado).toStrictEqual({ kind: "new" });
     });
 

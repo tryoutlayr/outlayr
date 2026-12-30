@@ -2,12 +2,12 @@ import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
-import { LARGEST_STANDARD_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_STANDARD_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 
 /** Centered on the row `ModalClose` draws, so it goes in the same view as that button. */
 export function ModalTitle({ children }: { children: string }) {
     const { top } = useSafeAreaInsets();
-    const lineHeight = useCappedLineHeight(26, LARGEST_STANDARD_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(26);
     return (
         <View
             className="absolute inset-x-16 justify-center"

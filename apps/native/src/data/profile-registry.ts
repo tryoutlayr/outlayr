@@ -1,4 +1,4 @@
-import { isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { migrate } from "drizzle-orm/expo-sqlite/migrator";
 import * as Effect from "effect/Effect";
 
@@ -9,11 +9,13 @@ import { ensureOutboxTriggers } from "@/db/outbox-triggers";
 import { profiles } from "@/db/schema";
 import { parseProfileId, PERSONAL_DATABASE } from "@/domain/profiles";
 import { activeProfileId } from "@/lib/active-profile";
-import { joinedProfiles } from "@/lib/joined-profiles";
+import { isJoinedProfile, joinedProfilesCache } from "@/lib/joined-profiles";
 import { hasPendingQueueWork, retireLedger } from "@/lib/widget-bridge";
 
 import migrationsBundle from "../../drizzle/migrations";
-import { deleteProfileLedger, profileLedgerDeletionPending } from "./profile-ledger-files";
+import { canGo } from "./erased-profiles";
+import { emptiedAt } from "./erased-traces";
+import { deleteProfileLedger, profileLedgerDeletionPending, profileLedgerIds } from "./profile-ledger-files";
 
 let registry: { db: Database; own: boolean } | null = null;
 
@@ -42,7 +44,7 @@ export const retireProfiles = Effect.fn("ProfileRegistry.retire")(function* reti
     const active = activeProfileId();
     for (const id of ids) {
         // Never delete the ledger this runtime has open: a later launch retires it once it is not active.
-        if (id === active) {
+        if (id === active || !(yield* canGo(profileRegistry(), id))) {
             continue;
         }
         yield* Effect.sync(() => retireLedger(id));
@@ -80,6 +82,11 @@ export function profileRegistry(): Database {
     return registry.db;
 }
 
+/** Whether the person ever had everything erased. The ledger of a profile given back is not told, only emptied. */
+export const knowsErase = Effect.fn("ProfileRegistry.knowsErase")(function* knowsErase(db: Database) {
+    return (yield* emptiedAt(db)) > 0 || (registry !== null && (yield* emptiedAt(registry.db)) > 0);
+});
+
 export const closeProfileRegistry = Effect.fn("ProfileRegistry.close")(function* closeProfileRegistry() {
     const held = registry;
     registry = null;
@@ -89,11 +96,32 @@ export const closeProfileRegistry = Effect.fn("ProfileRegistry.close")(function*
 });
 
 export function deviceHasProfiles(): boolean {
+    const { departed, joined } = joinedProfilesCache();
     return (
         activeProfileId() !== undefined ||
         // An inactive joined ledger still owns photos this device must not purge.
-        joinedProfiles().length > 0 ||
+        joined.length > 0 ||
+        departed.length > 0 ||
+        // Starting empty takes an account's profiles off the list and keeps their files, which still name photos.
+        profileLedgerIds().length > 0 ||
         profileRegistry().select({ id: profiles.id }).from(profiles).where(isNull(profiles.deletedAt)).limit(1).all()
             .length > 0
+    );
+}
+
+/** Only a ledger this device knows is the person's own: a profile it cannot place may be someone else's. */
+export function ownsActiveLedger(): boolean {
+    const active = activeProfileId();
+    if (active === undefined) {
+        return true;
+    }
+    return (
+        !isJoinedProfile(active) &&
+        profileRegistry()
+            .select({ id: profiles.id })
+            .from(profiles)
+            .where(and(eq(profiles.id, active), isNull(profiles.deletedAt)))
+            .limit(1)
+            .all().length > 0
     );
 }

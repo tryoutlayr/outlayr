@@ -8,6 +8,7 @@ import type { OriPlanLedger, SavedOriItem } from "@/domain/ori-plan";
 import { Meta } from "./app-meta-core";
 import { kept } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
+import { takesOthers } from "./entry-ownership";
 import { readOriMoney } from "./ori-money-ledger";
 import { readOriSettings } from "./ori-settings";
 import { livePartsQuery, partsByEntryIn } from "./splits-core";
@@ -114,6 +115,7 @@ export function readOriPlanLedger(db: Database, now: Date, pending: PendingDelet
     return {
         ...readOriMoney(db, now),
         categoriesById,
+        deletesOthers: (id) => takesOthers(db, "row", id),
         items: [...entries, ...moves].sort((a, b) => b.date.getTime() - a.date.getTime()),
         parts: partsByEntryIn(livePartsQuery(db).all(), categoriesById),
         presets,

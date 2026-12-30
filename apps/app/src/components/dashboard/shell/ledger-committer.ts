@@ -7,6 +7,7 @@ import { UNDO_HOLD_MS, useAccountFlows, useLedgerDb } from "@/components/dashboa
 import { noticedCommits } from "@/lib/commit-notices";
 import type { NoticeHost } from "@/lib/commit-notices";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { unlessErased } from "@/lib/erasure-mark";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { reachesOpening } from "@/lib/light-views";
@@ -50,7 +51,13 @@ export function useLedgerCommitter(surface?: ToastSurface) {
     const { toast: showNotice } = useAccountFlows();
     const { flows } = useIntlayer("dashboard-accounts");
     const committer = ledgerCommitter(db, userId);
-    const host = surface ? toastHost(surface, flows.undo.value) : { holdMs: UNDO_HOLD_MS, show: showNotice };
+    const { holdMs, show } = surface
+        ? toastHost(surface, flows.undo.value)
+        : { holdMs: UNDO_HOLD_MS, show: showNotice };
+    const host: NoticeHost = {
+        holdMs,
+        show: ({ onUndo, ...notice }) => show(onUndo ? { ...notice, onUndo: unlessErased(onUndo) } : notice),
+    };
     return {
         ...noticedCommits(
             {

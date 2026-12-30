@@ -6,6 +6,8 @@ import { useIntlayer } from "react-intlayer";
 
 import bluecoinsLogo from "@/assets/import-sources/bluecoins-72.webp?no-inline";
 import bluecoinsLogoLarge from "@/assets/import-sources/bluecoins-144.webp?no-inline";
+import churupitosLogo from "@/assets/import-sources/churupitos-72.webp?no-inline";
+import churupitosLogoLarge from "@/assets/import-sources/churupitos-144.webp?no-inline";
 import moneyManagerLogo from "@/assets/import-sources/money-manager-72.webp?no-inline";
 import moneyManagerLogoLarge from "@/assets/import-sources/money-manager-144.webp?no-inline";
 import moneyProLogo from "@/assets/import-sources/money-pro-72.webp?no-inline";
@@ -28,6 +30,7 @@ import type { Draft, WebImportApp } from "./model";
 
 const SOURCE_LOGO: Record<WebImportApp, [string, string]> = {
     bluecoins: [bluecoinsLogo, bluecoinsLogoLarge],
+    churupitos: [churupitosLogo, churupitosLogoLarge],
     moneyManager: [moneyManagerLogo, moneyManagerLogoLarge],
     moneyPro: [moneyProLogo, moneyProLogoLarge],
     tuCaja: [tuCajaLogo, tuCajaLogoLarge],

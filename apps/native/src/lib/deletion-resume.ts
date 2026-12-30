@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { noteDeletedAccount } from "@/data/ledger-adoption";
+
 import { DeletionPhase, resumeCloudDeletion } from "./account-lifecycle";
 import type { DeletionPreparation } from "./account-lifecycle";
 import { authClient } from "./auth-client";
@@ -18,6 +20,7 @@ export const deletionResumeSecretKey = "outlayr.account-deletion-resume";
 export interface StoredDeletionPreparation extends DeletionPreparation {
     provider: ProviderBinding["provider"];
     providerSubject: string;
+    userId?: string;
 }
 
 const MESSAGES = {
@@ -45,6 +48,8 @@ const StoredPreparation = Schema.StructWithRest(
         providerSubject: Schema.String,
         receiptChallenge: Schema.String,
         resumeSecret: Schema.String,
+        // Absent in one an older build kept.
+        userId: Schema.optionalKey(Schema.String),
     }),
     [Schema.Record(Schema.String, Schema.Unknown)]
 );
@@ -55,7 +60,7 @@ const encodeStoredPreparation = Schema.encodeSync(Schema.fromJsonString(StoredPr
 export const prepareDeletion = Effect.fn("DeletionResume.prepare")(function* prepareDeletion(userId: string) {
     const { provider, providerSubject } = yield* providerBindingFor(userId);
     const preparation = yield* cloudMutation(api.accountDeletion.prepare, {});
-    return { ...preparation, provider, providerSubject };
+    return { ...preparation, provider, providerSubject, userId };
 });
 
 const isDeletionPhase = Schema.is(DeletionPhase);
@@ -160,6 +165,10 @@ export const resumePersistedCloudDeletion = Effect.fn("DeletionResume.resumePers
             }
         }
         if (clearOnComplete) {
+            // It can have completed on the server while the app was closed.
+            if (preparation.userId !== undefined) {
+                yield* noteDeletedAccount(preparation.userId);
+            }
             yield* storage.remove(deletionResumeSecretKey);
         }
         return true;

@@ -58,6 +58,7 @@ import type { SheetRest } from "@/hooks/use-resting-sheet";
 import { useToggleFavouriteCurrency } from "@/hooks/use-toggle-favourite-currency";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import { useAuthSession } from "@/lib/auth-session";
 import { celebration } from "@/lib/celebration";
 import { useLatest, useLayoutMirror, useMirror } from "@/lib/lifecycle";
 import { notifyFailure, notifySaved, notifySuccess } from "@/lib/notify";
@@ -65,6 +66,8 @@ import { useHaptics } from "@/lib/use-haptics";
 import { useScreenSize, useTablet, useWideScreen } from "@/navigation/screen-frame";
 import { voidAppFlowCommand } from "@/state/entry-commands";
 import { moveEntryToProfile } from "@/state/entry-move";
+import { exchangeHref } from "@/state/entry-params";
+import { useSeededChange } from "@/state/ori-outcomes";
 import { useAtomCommand } from "@/state/use-atom-command";
 import { glowFromEmoji } from "@/theme/glow";
 import { useColors } from "@/theme/use-colors";
@@ -163,6 +166,8 @@ export interface TransactionFormDraft extends LookupSources {
 
 interface TransactionFormShared {
     db: Database;
+    /** Someone else added it, so Delete stays off and the form says who can. */
+    deleteBlocked?: boolean;
     onDelete?: () => void;
     onDirtyChange?: (dirty: boolean) => void;
     onDone: () => void;
@@ -206,8 +211,20 @@ function offeredWebsiteMerchant(showCoach: boolean, identity: IdentitySelection,
 // oxlint-disable-next-line complexity -- the form coordinates every field, stage and save path, and the move branch adds one more
 export function TransactionForm(props: TransactionFormProps) {
     const nowMs = useNow();
-    const { db, draftRef, mode, onDelete, onDirtyChange, onDone, onHandOff, rest, restore } = props;
+    const {
+        db,
+        deleteBlocked = false,
+        draftRef,
+        mode,
+        onDelete,
+        onDirtyChange,
+        onDone,
+        onHandOff,
+        rest,
+        restore,
+    } = props;
     const { copyOf, initial: opened, seed } = entrySources(props);
+    const change = useSeededChange(seed?.ori);
     const keypad = props.mode === "create" ? props.keypad : undefined;
     const compact = keypad !== undefined && !keypad.expanded;
     const [initial, setInitial] = useState(opened);
@@ -236,6 +253,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const compactPad = Platform.OS === "android" && phoneSize === "compact" && !wide;
     const currencyListHeight = Math.round(screenHeight * CURRENCY_LIST_FRACTION);
     const globalCurrency = useGlobalCurrency(db);
+    const { accountId: signedInAs } = useAuthSession();
     const zone = useLedgerZone(db);
 
     const [nameSeed] = useState(() => initial?.note ?? copyOf?.note ?? seed?.note ?? "");
@@ -309,6 +327,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 },
                 entryId: initial.id,
                 profileId,
+                signedInAs,
             }).pipe(
                 Effect.as(true),
                 Effect.tap(() =>
@@ -338,6 +357,7 @@ export function TransactionForm(props: TransactionFormProps) {
             commit: {
                 attachments,
                 carry: (savedId) => lookup.carry(savedId, value, entry.currency),
+                change,
                 db,
                 draft: entry.draft,
                 fromEmptyLog: props.mode === "create" && props.fromEmptyLog,
@@ -736,6 +756,7 @@ export function TransactionForm(props: TransactionFormProps) {
     };
 
     const move = useEntryMove({
+        addedByOthers: deleteBlocked,
         allocations: split.allocations,
         categories: categoriesForNamespace.flatMap((parent) => [parent, ...parent.children]),
         category,
@@ -981,27 +1002,8 @@ export function TransactionForm(props: TransactionFormProps) {
             : undefined;
 
     const exchangeOffered = mode === "create" && !income && canExchange && onHandOff !== undefined;
-    const handOffExchange = (amountNumber: number, merchant: string) => {
-        const merchantNote = merchant.trim();
-        const held =
-            account !== null && account.currency === currency && toAccountKind(account.kind) !== "liability"
-                ? account
-                : null;
-        const href: Href = {
-            params: {
-                amount: amountNumber > 0 ? String(amountNumber) : undefined,
-                currency,
-                date: String(date.getTime()),
-                exchange: "1",
-                fromAccountId: held !== null && held.currency !== "VES" ? held.id : undefined,
-                note: merchantNote === "" ? undefined : merchantNote,
-                // A sale in bolívares names what arrived, so that account receives.
-                toAccountId: held !== null && held.currency === "VES" ? held.id : undefined,
-            },
-            pathname: "/transactions/transfers/create",
-        };
-        onHandOff?.(href);
-    };
+    const handOffExchange = (amountNumber: number, merchant: string) =>
+        onHandOff?.(exchangeHref({ account, amount: amountNumber, currency, date, merchant, ori: seed?.ori }));
 
     const pickAccount = (picked: Account | null, amountNumber: number, merchant: string) => {
         move.clear();
@@ -1295,7 +1297,7 @@ export function TransactionForm(props: TransactionFormProps) {
         );
 
     const sentenceProps = {
-        moveNote: move.note,
+        notice: deleteBlocked ? t("log.delete.others") : move.note,
         notePrompt: note.prompt,
         coach:
             duplicateHint ??
@@ -1428,6 +1430,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 >
                     {({ amount, busy, merchant }) => (
                         <TransactionFormCta
+                            deleteBlocked={deleteBlocked}
                             deleteLabel={t("common.delete")}
                             deleteTint={colors.danger}
                             lookupBusy={lookup.pending}

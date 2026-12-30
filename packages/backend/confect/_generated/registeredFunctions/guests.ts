@@ -15,7 +15,10 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
+["link"]: RegisteredConvexFunction.register({ ...definitions["link"], handler: forward(definitions["link"].handler) }),
+["resumeLinks"]: RegisteredConvexFunction.register({ ...definitions["resumeLinks"], handler: forward(definitions["resumeLinks"].handler) }),
 ["retire"]: RegisteredConvexFunction.register({ ...definitions["retire"], handler: forward(definitions["retire"].handler) }),
+["settleRetirement"]: RegisteredConvexFunction.register({ ...definitions["settleRetirement"], handler: forward(definitions["settleRetirement"].handler) }),
 ["forget"]: RegisteredConvexFunction.register({ ...definitions["forget"], handler: forward(definitions["forget"].handler) }),
 ["forgetCaller"]: RegisteredConvexFunction.register({ ...definitions["forgetCaller"], handler: forward(definitions["forgetCaller"].handler) }),
 ["spendEmailCaller"]: RegisteredConvexFunction.register({ ...definitions["spendEmailCaller"], handler: forward(definitions["spendEmailCaller"].handler) }),

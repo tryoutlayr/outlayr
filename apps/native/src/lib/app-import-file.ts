@@ -1,6 +1,8 @@
 import type { ImportApp } from "@outlayr/importer/import-app";
 import { isSqliteFile, readBluecoinsSnapshot } from "@outlayr/importer/sources/bluecoins";
 import type { BluecoinsReadError } from "@outlayr/importer/sources/bluecoins";
+import { readChurupitosExport } from "@outlayr/importer/sources/churupitos";
+import type { ChurupitosReadError } from "@outlayr/importer/sources/churupitos";
 import { readMoneyManagerArchive } from "@outlayr/importer/sources/money-manager/archive";
 import type { MoneyManagerArchiveError } from "@outlayr/importer/sources/money-manager/archive";
 import { readMoneyManagerSnapshot } from "@outlayr/importer/sources/money-manager/snapshot";
@@ -41,7 +43,8 @@ export type AppImportReadError =
     | RialReadError
     | TuCajaReadError
     | BluecoinsReadError
-    | MoneyProReadError;
+    | MoneyProReadError
+    | ChurupitosReadError;
 
 /** `currencyGuesses` is empty for the sources whose accounts already name their currency. */
 export type BackupReading =
@@ -87,12 +90,12 @@ export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBack
     source: BackupSource,
     fallbackCurrency: string
 ) {
-    if (source.app === "rial") {
+    if (source.app === "rial" || source.app === "churupitos") {
         const text = yield* Effect.tryPromise({
             catch: (cause) => new AppImportFileError({ cause, operation: "read" }),
             try: () => new File(source.uri).text(),
         });
-        const reading = readRialExport(text);
+        const reading = source.app === "rial" ? readRialExport(text) : readChurupitosExport(text);
         return reading.ok ? ({ ...reading, currencyGuesses: {} } satisfies BackupReading) : reading;
     }
     const bytes = yield* Effect.tryPromise({

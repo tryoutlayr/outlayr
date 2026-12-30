@@ -2499,6 +2499,17 @@ const dashboardAccounts = {
                 ja: "明細の締め日",
                 ko: "명세서 마감",
             }),
+            thisStatementDue: t({
+                en: "This statement due",
+                de: "Diese Abrechnung fällig",
+                es: "Pago de este corte",
+                fr: "Échéance de ce relevé",
+                pt: "Vencimento desta fatura",
+                it: "Scadenza di questo estratto conto",
+                nl: "Dit afschrift vervalt",
+                ja: "今回の明細の支払期日",
+                ko: "이번 명세서 납부 기한",
+            }),
             transactionsKept: t({
                 en: "Transactions kept",
                 de: "Einträge bleiben erhalten",

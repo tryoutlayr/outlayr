@@ -49,7 +49,7 @@ async function rent(projected: boolean) {
     if (!row) {
         throw new Error("Missing rent");
     }
-    const bill = { ...row, date: landingDate(row, now, zone), feeUpdatedAt: null };
+    const bill = { ...row, canEnd: true, date: landingDate(row, now, zone), feeUpdatedAt: null };
     const pendingId = projected ? occurrenceId(id, original) : id;
     const live = () =>
         db

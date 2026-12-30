@@ -1,4 +1,5 @@
 import { GroupSpec as GroupSpec_, Spec } from "@confect/core";
+import accountBrandSpec from "../accountBrand.spec";
 import accountDeletionSpec from "../accountDeletion.spec";
 import accountStatusSpec from "../accountStatus.spec";
 import analyticsChoicesSpec from "../analyticsChoices.spec";
@@ -12,6 +13,7 @@ import budgetAlertsSpec from "../budgetAlerts.spec";
 import captureLookupSpec from "../captureLookup.spec";
 import cotizaveSpec from "../cotizave.spec";
 import csvImportSpec from "../csvImport.spec";
+import dataErasureSpec from "../dataErasure.spec";
 import emailFilingSpec from "../emailFiling.spec";
 import emailOutboxSpec from "../emailOutbox.spec";
 import enrichmentQueueSpec from "../enrichmentQueue.spec";
@@ -31,6 +33,8 @@ import mailSpec from "../mail.spec";
 import mcpEntriesSpec from "../mcpEntries.spec";
 import mcpLedgerSpec from "../mcpLedger.spec";
 import mcpManagementSpec from "../mcpManagement.spec";
+import mcpPhotosSpec from "../mcpPhotos.spec";
+import mcpSchedulesSpec from "../mcpSchedules.spec";
 import mcpSpec from "../mcp.spec";
 import merchantKnowledgeSpec from "../merchantKnowledge.spec";
 import notificationReadSpec from "../notificationRead.spec";
@@ -38,6 +42,8 @@ import notionSpec from "../notion.spec";
 import occurrenceDuplicatesSpec from "../occurrenceDuplicates.spec";
 import openStatsSpec from "../openStats.spec";
 import openexchangeratesSpec from "../openexchangerates.spec";
+import oriChatsSpec from "../oriChats.spec";
+import oriStreamLogSpec from "../oriStreamLog.spec";
 import pdfImportSpec from "../pdfImport.spec";
 import photosSpec from "../photos.spec";
 import profileSharingSpec from "../profileSharing.spec";
@@ -59,6 +65,7 @@ import webhooksSpec from "../webhooks.spec";
  * @category models
  */
 const spec: Spec.Spec<{
+  readonly accountBrand: GroupSpec_.NamedAt<typeof accountBrandSpec, "accountBrand">;
   readonly accountDeletion: GroupSpec_.NamedAt<typeof accountDeletionSpec, "accountDeletion">;
   readonly accountStatus: GroupSpec_.NamedAt<typeof accountStatusSpec, "accountStatus">;
   readonly analyticsChoices: GroupSpec_.NamedAt<typeof analyticsChoicesSpec, "analyticsChoices">;
@@ -72,6 +79,7 @@ const spec: Spec.Spec<{
   readonly captureLookup: GroupSpec_.NamedAt<typeof captureLookupSpec, "captureLookup">;
   readonly cotizave: GroupSpec_.NamedAt<typeof cotizaveSpec, "cotizave">;
   readonly csvImport: GroupSpec_.NamedAt<typeof csvImportSpec, "csvImport">;
+  readonly dataErasure: GroupSpec_.NamedAt<typeof dataErasureSpec, "dataErasure">;
   readonly emailFiling: GroupSpec_.NamedAt<typeof emailFilingSpec, "emailFiling">;
   readonly emailOutbox: GroupSpec_.NamedAt<typeof emailOutboxSpec, "emailOutbox">;
   readonly enrichment: GroupSpec_.NamedAt<typeof enrichmentSpec, "enrichment">;
@@ -92,12 +100,16 @@ const spec: Spec.Spec<{
   readonly mcpEntries: GroupSpec_.NamedAt<typeof mcpEntriesSpec, "mcpEntries">;
   readonly mcpLedger: GroupSpec_.NamedAt<typeof mcpLedgerSpec, "mcpLedger">;
   readonly mcpManagement: GroupSpec_.NamedAt<typeof mcpManagementSpec, "mcpManagement">;
+  readonly mcpPhotos: GroupSpec_.NamedAt<typeof mcpPhotosSpec, "mcpPhotos">;
+  readonly mcpSchedules: GroupSpec_.NamedAt<typeof mcpSchedulesSpec, "mcpSchedules">;
   readonly merchantKnowledge: GroupSpec_.NamedAt<typeof merchantKnowledgeSpec, "merchantKnowledge">;
   readonly notificationRead: GroupSpec_.NamedAt<typeof notificationReadSpec, "notificationRead">;
   readonly notion: GroupSpec_.NamedAt<typeof notionSpec, "notion">;
   readonly occurrenceDuplicates: GroupSpec_.NamedAt<typeof occurrenceDuplicatesSpec, "occurrenceDuplicates">;
   readonly openStats: GroupSpec_.NamedAt<typeof openStatsSpec, "openStats">;
   readonly openexchangerates: GroupSpec_.NamedAt<typeof openexchangeratesSpec, "openexchangerates">;
+  readonly oriChats: GroupSpec_.NamedAt<typeof oriChatsSpec, "oriChats">;
+  readonly oriStreamLog: GroupSpec_.NamedAt<typeof oriStreamLogSpec, "oriStreamLog">;
   readonly pdfImport: GroupSpec_.NamedAt<typeof pdfImportSpec, "pdfImport">;
   readonly photos: GroupSpec_.NamedAt<typeof photosSpec, "photos">;
   readonly profileSharing: GroupSpec_.NamedAt<typeof profileSharingSpec, "profileSharing">;
@@ -111,6 +123,7 @@ const spec: Spec.Spec<{
   readonly webPush: GroupSpec_.NamedAt<typeof webPushSpec, "webPush">;
   readonly webhooks: GroupSpec_.NamedAt<typeof webhooksSpec, "webhooks">;
 }> = Spec.fromGroups({
+  ["accountBrand"]: accountBrandSpec,
   ["accountDeletion"]: accountDeletionSpec,
   ["accountStatus"]: accountStatusSpec,
   ["analyticsChoices"]: analyticsChoicesSpec,
@@ -124,6 +137,7 @@ const spec: Spec.Spec<{
   ["captureLookup"]: captureLookupSpec,
   ["cotizave"]: cotizaveSpec,
   ["csvImport"]: csvImportSpec,
+  ["dataErasure"]: dataErasureSpec,
   ["emailFiling"]: emailFilingSpec,
   ["emailOutbox"]: emailOutboxSpec,
   ["enrichment"]: enrichmentSpec,
@@ -144,12 +158,16 @@ const spec: Spec.Spec<{
   ["mcpEntries"]: mcpEntriesSpec,
   ["mcpLedger"]: mcpLedgerSpec,
   ["mcpManagement"]: mcpManagementSpec,
+  ["mcpPhotos"]: mcpPhotosSpec,
+  ["mcpSchedules"]: mcpSchedulesSpec,
   ["merchantKnowledge"]: merchantKnowledgeSpec,
   ["notificationRead"]: notificationReadSpec,
   ["notion"]: notionSpec,
   ["occurrenceDuplicates"]: occurrenceDuplicatesSpec,
   ["openStats"]: openStatsSpec,
   ["openexchangerates"]: openexchangeratesSpec,
+  ["oriChats"]: oriChatsSpec,
+  ["oriStreamLog"]: oriStreamLogSpec,
   ["pdfImport"]: pdfImportSpec,
   ["photos"]: photosSpec,
   ["profileSharing"]: profileSharingSpec,

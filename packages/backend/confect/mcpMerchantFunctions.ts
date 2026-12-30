@@ -1,23 +1,25 @@
 import { Cursor } from "@confect/core";
 import { isPickableCurrency } from "@outlayr/money/currency";
+import { merchantNote } from "@outlayr/money/entry-row";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { knowledgeKey, merchantKey } from "@outlayr/money/merchant-key";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import { FunctionImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter } from "./_generated/services";
 import categoriesTable from "./_generated/tables/categories";
 import merchantRulesTable from "./_generated/tables/merchantRules";
-import photoObjectsTable from "./_generated/tables/photoObjects";
-import photoSizesTable from "./_generated/tables/photoSizes";
 import transactionsTable from "./_generated/tables/transactions";
-import { handleErrors, managementError, requirePro, validateArtwork } from "./lib/mcpManagement";
-import { websiteLogoKey } from "./lib/merchantLogo";
+import {
+    handleErrors,
+    managementError,
+    requirePro,
+    validateArtwork,
+    requireConfirmedPhoto,
+    verifiedImageKey,
+} from "./lib/mcpManagement";
 import { artworkOf, findMerchantRule, hasArtwork, merchantLook, merchantRuleView } from "./lib/merchantRules";
-import { merchantLogoUrl, ownsPhotoKey } from "./lib/photoKeys";
-import { isReferenced } from "./lib/profileLedger";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { MCP_DEVICE_ID } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
@@ -33,29 +35,6 @@ const rulesByUser = Effect.fn("McpMerchants.rulesByUser")(function* rulesByUser(
         .table(merchantRulesTable)
         .index("by_userId", (q) => q.eq("userId", userId))
         .take(MAX_MERCHANT_RULES);
-});
-
-const requireConfirmedPhoto = Effect.fn("McpMerchants.requireConfirmedPhoto")(function* requireConfirmedPhoto(
-    userId: string,
-    imageKey: string
-) {
-    if (!ownsPhotoKey(userId, imageKey)) {
-        return yield* managementError("Use a photo uploaded to your Outlayr account.");
-    }
-    const reader = yield* DatabaseReader;
-    const [photo, legacy] = yield* Effect.all([
-        reader
-            .table(photoSizesTable)
-            .index("by_key", (q) => q.eq("key", imageKey))
-            .first(),
-        reader
-            .table(photoObjectsTable)
-            .index("by_key", (q) => q.eq("key", imageKey))
-            .first(),
-    ]);
-    if (!Option.exists(photo, (row) => row.bytes > 0) && Option.isNone(legacy)) {
-        return yield* managementError("Upload and confirm the photo in Outlayr before using it.");
-    }
 });
 
 export const listMerchantRules = FunctionImpl.make(spec, "listMerchantRules", ({ user }) =>
@@ -154,17 +133,7 @@ export const updateMerchantArtwork = FunctionImpl.make(spec, "updateMerchantArtw
         if ((args.imageKey === undefined) === (args.website === undefined)) {
             return yield* managementError("Provide either imageKey or website.");
         }
-        if (args.imageKey !== undefined) {
-            // search_merchants also shows shared logo keys; one the ledger already uses is known to load.
-            const usedLogo = merchantLogoUrl(args.imageKey) !== null && (yield* isReferenced(userId, args.imageKey));
-            if (!usedLogo) {
-                yield* requireConfirmedPhoto(userId, args.imageKey);
-            }
-        }
-        const imageKey = args.imageKey ?? websiteLogoKey(args.website ?? "");
-        if (imageKey === null) {
-            return yield* managementError("Use the merchant's website domain, such as starbucks.com.");
-        }
+        const imageKey = yield* verifiedImageKey(userId, args.imageKey, args.website);
         const mainCurrency = (yield* setting(userId, "currency")) ?? "USD";
         const reader = yield* DatabaseReader;
         const writer = yield* DatabaseWriter;
@@ -216,11 +185,16 @@ export const searchMerchants = FunctionImpl.make(spec, "searchMerchants", ({ cur
             .table(transactionsTable)
             .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null), "desc")
             .paginate({ cursor: cursor === undefined ? null : Cursor.Cursor.make(cursor), numItems });
+        const categories = yield* reader
+            .table(categoriesTable)
+            .index("by_user_and_seq", (q) => q.eq("userId", userId))
+            .collect();
+        const categoryNames = new Map(categories.map((row) => [row.localId, row.name]));
         const words = merchantKey(query).split(" ");
         const merchants = new Map<string, (typeof Merchants.Type)["merchants"][number]>();
         const found = new Map<string, ReturnType<typeof merchantRuleView> | null>();
         for (const row of page) {
-            const note = row.note.trim();
+            const note = merchantNote(row, categoryNames.get(row.categoryId ?? "")).trim();
             if (note === "" || row.date > now) {
                 continue;
             }

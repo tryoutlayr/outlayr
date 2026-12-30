@@ -56,6 +56,18 @@ function planFromFixture(ledger: OutlayrLedgerState = EMPTY) {
 }
 
 describe("applyAppImport", () => {
+    it("keeps a dollar budget in dollars on a bolívar ledger", async () => {
+        const db = transactionalDatabase();
+        await Effect.runPromise(Meta.set(db, "currency", "VES"));
+        await Effect.runPromise(Meta.set(db, "currencyChosen", true));
+        await Effect.runPromise(
+            applyAppImport(db, "moneyManager", planFromFixture({ ...EMPTY, currency: "VES", currencyChosen: true }))
+        );
+        const rows = await db.select().from(budgets);
+        expect(rows).toHaveLength(2);
+        expect(rows.every((row) => row.currency === "USD" && row.amountUsd === row.amount)).toBe(true);
+    });
+
     it("lands the backup, matches its balances, and undoes only the imported rows", async () => {
         const db = transactionalDatabase();
         const progress: [number, number][] = [];

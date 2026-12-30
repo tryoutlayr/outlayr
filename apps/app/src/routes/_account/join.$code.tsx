@@ -4,6 +4,7 @@ import UserSearch01Icon from "@hugeicons/core-free-icons/UserSearch01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { claimStatusKind } from "@outlayr/shared/profile-claim";
+import type { ClaimStatusKind } from "@outlayr/shared/profile-claim";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { Avatar } from "panelui-web/avatar";
 import { Button } from "panelui-web/button";
@@ -24,9 +25,7 @@ import { inviteLook, normalizeInviteCode, PROFILE_SEAT_LIMIT } from "@/lib/profi
 import { switchToProfile } from "@/lib/profile-switch";
 import { settleJob } from "@/lib/settle";
 
-type JoinKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own";
-
-const kindOfState = (invite: NonNullable<ProfileInvite>): JoinKind | "member" | "open" => {
+const kindOfState = (invite: NonNullable<ProfileInvite>): ClaimStatusKind | "member" | "open" => {
     switch (invite.state) {
         case "open": {
             return "open";
@@ -113,7 +112,7 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
     const signedIn = useRouteContext({ from: "/_account", select: (context) => context.token !== null });
     const recovery = useRecovery();
     const [busy, setBusy] = useState(false);
-    const [refusal, setRefusal] = useState<JoinKind | null>(null);
+    const [refusal, setRefusal] = useState<ClaimStatusKind | null>(null);
     const look = inviteLook(invite.look) ?? PERSONAL_LOOK;
     const name = invite.look?.name ?? "";
     const { ownerName } = invite;
@@ -241,7 +240,7 @@ function MemberSheet({ invite }: { invite: NonNullable<ProfileInvite> }) {
 
 function errorCopy(
     copy: ReturnType<typeof useIntlayer<"profile-sharing">>,
-    kind: JoinKind,
+    kind: ClaimStatusKind,
     name: string | null,
     ownerName: string | null
 ) {
@@ -285,7 +284,7 @@ function JoinError({
     name,
     ownerName,
 }: {
-    kind: JoinKind;
+    kind: ClaimStatusKind;
     look: ReturnType<typeof inviteLook>;
     name: string | null;
     ownerName: string | null;

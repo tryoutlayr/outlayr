@@ -27,12 +27,14 @@ const MONEY_MANAGER_ACCEPT = ".mmbackup";
 const TU_CAJA_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const BLUECOINS_ACCEPT = ".fydb";
 const MONEY_PRO_ACCEPT = ".pdf,application/pdf";
+const CHURUPITOS_ACCEPT = ".json,application/json";
 
 const ACCEPT = {
     moneyManager: MONEY_MANAGER_ACCEPT,
     tuCaja: TU_CAJA_ACCEPT,
     bluecoins: BLUECOINS_ACCEPT,
     moneyPro: MONEY_PRO_ACCEPT,
+    churupitos: CHURUPITOS_ACCEPT,
 } as const satisfies Record<WebImportApp, string>;
 
 const FORMAT = {
@@ -40,12 +42,14 @@ const FORMAT = {
     tuCaja: ".xlsx",
     bluecoins: ".fydb",
     moneyPro: ".pdf",
+    churupitos: ".json",
 } as const satisfies Record<WebImportApp, string>;
 
 function useIntroCopy(app: WebImportApp) {
     const { intro } = useIntlayer("dashboard-import-app");
     return {
         bluecoins: intro.bluecoins,
+        churupitos: intro.churupitos,
         moneyManager: intro.moneyManager,
         moneyPro: intro.moneyPro,
         tuCaja: intro.tuCaja,
@@ -184,6 +188,33 @@ export function Reading({
     );
 }
 
+function useWrongCopy(app: WebImportApp, kind: AppImportReadError["kind"]): ShownCopy {
+    const { wrong } = useIntlayer("dashboard-import-app");
+    const shared: Record<AppImportReadError["kind"], ShownCopy> = {
+        damaged: { body: wrong.damagedBody, title: wrong.damagedTitle },
+        newer: { body: wrong.newerBody, title: wrong.newerTitle },
+        notBackup: { body: wrong.moneyManagerBody, title: wrong.moneyManagerTitle },
+        notExport: { body: wrong.moneyManagerBody, title: wrong.moneyManagerTitle },
+        realbyte: { body: wrong.realbyteBody, title: wrong.realbyteTitle },
+    };
+    const own: Partial<Record<WebImportApp, Partial<typeof shared>>> = {
+        bluecoins: { notExport: { body: wrong.bluecoinsBody, title: wrong.bluecoinsTitle } },
+        churupitos: {
+            damaged: { body: wrong.churupitosBody, title: wrong.churupitosDamagedTitle },
+            notExport: { body: wrong.churupitosBody, title: wrong.churupitosTitle },
+        },
+        moneyPro: {
+            damaged: { body: wrong.moneyProDamagedBody, title: wrong.moneyProDamagedTitle },
+            notExport: { body: wrong.moneyProBody, title: wrong.moneyProTitle },
+        },
+        tuCaja: {
+            damaged: { body: wrong.damagedBody, title: wrong.tuCajaDamagedTitle },
+            notExport: { body: wrong.tuCajaBody, title: wrong.tuCajaTitle },
+        },
+    };
+    return own[app]?.[kind] ?? shared[kind];
+}
+
 export function WrongFile({
     app,
     error,
@@ -203,28 +234,7 @@ export function WrongFile({
     const copy = useIntroCopy(app);
     const appName = IMPORT_APP_NAMES[app];
     const accept = ACCEPT[app];
-    let shown: ShownCopy = { body: wrong.damagedBody, title: wrong.damagedTitle };
-    if (error.kind === "notBackup") {
-        shown = { body: wrong.moneyManagerBody, title: wrong.moneyManagerTitle };
-    } else if (error.kind === "realbyte") {
-        shown = { body: wrong.realbyteBody, title: wrong.realbyteTitle };
-    } else if (error.kind === "newer") {
-        shown = { body: wrong.newerBody, title: wrong.newerTitle };
-    } else if (error.kind === "notExport") {
-        if (app === "bluecoins") {
-            shown = { body: wrong.bluecoinsBody, title: wrong.bluecoinsTitle };
-        } else if (app === "tuCaja") {
-            shown = { body: wrong.tuCajaBody, title: wrong.tuCajaTitle };
-        } else if (app === "moneyPro") {
-            shown = { body: wrong.moneyProBody, title: wrong.moneyProTitle };
-        } else {
-            shown = { body: wrong.moneyManagerBody, title: wrong.moneyManagerTitle };
-        }
-    } else if (app === "moneyPro") {
-        shown = { body: wrong.moneyProDamagedBody, title: wrong.moneyProDamagedTitle };
-    } else if (app === "tuCaja") {
-        shown = { body: wrong.damagedBody, title: wrong.tuCajaDamagedTitle };
-    }
+    const shown = useWrongCopy(app, error.kind);
     return (
         <AppScreen
             bar={{

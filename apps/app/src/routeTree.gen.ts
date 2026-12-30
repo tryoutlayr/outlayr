@@ -42,6 +42,7 @@ import { Route as AccountAppGoalsIndexRouteImport } from './routes/_account/_app
 import { Route as AccountAppGoalsGoalIdRouteImport } from './routes/_account/_app.goals.$goalId'
 import { Route as AccountAppImportIndexRouteImport } from './routes/_account/_app.import.index'
 import { Route as AccountAppImportBluecoinsRouteImport } from './routes/_account/_app.import.bluecoins'
+import { Route as AccountAppImportChurupitosRouteImport } from './routes/_account/_app.import.churupitos'
 import { Route as AccountAppImportFileRouteImport } from './routes/_account/_app.import.file'
 import { Route as AccountAppImportMoneyManagerRouteImport } from './routes/_account/_app.import.money-manager'
 import { Route as AccountAppImportMoneyProRouteImport } from './routes/_account/_app.import.money-pro'
@@ -242,6 +243,12 @@ const AccountAppImportBluecoinsRoute =
   AccountAppImportBluecoinsRouteImport.update({
     id: '/bluecoins',
     path: '/bluecoins',
+    getParentRoute: () => AccountAppImportRoute,
+  } as any)
+const AccountAppImportChurupitosRoute =
+  AccountAppImportChurupitosRouteImport.update({
+    id: '/churupitos',
+    path: '/churupitos',
     getParentRoute: () => AccountAppImportRoute,
   } as any)
 const AccountAppImportFileRoute = AccountAppImportFileRouteImport.update({
@@ -451,6 +458,7 @@ export interface FileRoutesByFullPath {
   '/debts/$accountId': typeof AccountAppDebtsAccountIdRoute
   '/goals/$goalId': typeof AccountAppGoalsGoalIdRoute
   '/import/bluecoins': typeof AccountAppImportBluecoinsRoute
+  '/import/churupitos': typeof AccountAppImportChurupitosRoute
   '/import/file': typeof AccountAppImportFileRoute
   '/import/money-manager': typeof AccountAppImportMoneyManagerRoute
   '/import/money-pro': typeof AccountAppImportMoneyProRoute
@@ -512,6 +520,7 @@ export interface FileRoutesByTo {
   '/debts/$accountId': typeof AccountAppDebtsAccountIdRoute
   '/goals/$goalId': typeof AccountAppGoalsGoalIdRoute
   '/import/bluecoins': typeof AccountAppImportBluecoinsRoute
+  '/import/churupitos': typeof AccountAppImportChurupitosRoute
   '/import/file': typeof AccountAppImportFileRoute
   '/import/money-manager': typeof AccountAppImportMoneyManagerRoute
   '/import/money-pro': typeof AccountAppImportMoneyProRoute
@@ -580,6 +589,7 @@ export interface FileRoutesById {
   '/_account/_app/debts/$accountId': typeof AccountAppDebtsAccountIdRoute
   '/_account/_app/goals/$goalId': typeof AccountAppGoalsGoalIdRoute
   '/_account/_app/import/bluecoins': typeof AccountAppImportBluecoinsRoute
+  '/_account/_app/import/churupitos': typeof AccountAppImportChurupitosRoute
   '/_account/_app/import/file': typeof AccountAppImportFileRoute
   '/_account/_app/import/money-manager': typeof AccountAppImportMoneyManagerRoute
   '/_account/_app/import/money-pro': typeof AccountAppImportMoneyProRoute
@@ -647,6 +657,7 @@ export interface FileRouteTypes {
     | '/debts/$accountId'
     | '/goals/$goalId'
     | '/import/bluecoins'
+    | '/import/churupitos'
     | '/import/file'
     | '/import/money-manager'
     | '/import/money-pro'
@@ -708,6 +719,7 @@ export interface FileRouteTypes {
     | '/debts/$accountId'
     | '/goals/$goalId'
     | '/import/bluecoins'
+    | '/import/churupitos'
     | '/import/file'
     | '/import/money-manager'
     | '/import/money-pro'
@@ -775,6 +787,7 @@ export interface FileRouteTypes {
     | '/_account/_app/debts/$accountId'
     | '/_account/_app/goals/$goalId'
     | '/_account/_app/import/bluecoins'
+    | '/_account/_app/import/churupitos'
     | '/_account/_app/import/file'
     | '/_account/_app/import/money-manager'
     | '/_account/_app/import/money-pro'
@@ -1055,6 +1068,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountAppImportBluecoinsRouteImport
       parentRoute: typeof AccountAppImportRoute
     }
+    '/_account/_app/import/churupitos': {
+      id: '/_account/_app/import/churupitos'
+      path: '/churupitos'
+      fullPath: '/import/churupitos'
+      preLoaderRoute: typeof AccountAppImportChurupitosRouteImport
+      parentRoute: typeof AccountAppImportRoute
+    }
     '/_account/_app/import/file': {
       id: '/_account/_app/import/file'
       path: '/file'
@@ -1284,6 +1304,7 @@ declare module '@tanstack/react-router' {
 
 interface AccountAppImportRouteChildren {
   AccountAppImportBluecoinsRoute: typeof AccountAppImportBluecoinsRoute
+  AccountAppImportChurupitosRoute: typeof AccountAppImportChurupitosRoute
   AccountAppImportFileRoute: typeof AccountAppImportFileRoute
   AccountAppImportMoneyManagerRoute: typeof AccountAppImportMoneyManagerRoute
   AccountAppImportMoneyProRoute: typeof AccountAppImportMoneyProRoute
@@ -1293,6 +1314,7 @@ interface AccountAppImportRouteChildren {
 
 const AccountAppImportRouteChildren: AccountAppImportRouteChildren = {
   AccountAppImportBluecoinsRoute: AccountAppImportBluecoinsRoute,
+  AccountAppImportChurupitosRoute: AccountAppImportChurupitosRoute,
   AccountAppImportFileRoute: AccountAppImportFileRoute,
   AccountAppImportMoneyManagerRoute: AccountAppImportMoneyManagerRoute,
   AccountAppImportMoneyProRoute: AccountAppImportMoneyProRoute,

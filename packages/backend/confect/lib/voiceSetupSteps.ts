@@ -22,7 +22,7 @@ import type { SetField, SetupStepOutput, StepOutput } from "./voiceStep";
 
 export const SETUP_RULES = [
     'These change the app itself, and are always a plan too, with pick "one":',
-    'kind "account" is one of their own accounts, or "creditAccount" for a credit card or anything they owe on. do is "add" for a new one: merchant is its name, amount what it holds or owes now and currency, both only when said. When a new one is with a bank, card or app you know, set also has brand, its name as the company writes it, and domain, its own website: give them too when the name sounds like one you know but was heard wrong ("Revoluto" is brand Revolut), and keep merchant as they said it. Leave both out for a plain name like savings or cash, or when you are not sure of the website. do is "edit" to rename one, with matching in find its name now and merchant the new name; "archive" to put one away; "delete" to delete one. To only move or spend money is never this.',
+    'kind "account" is one of their own accounts, or "creditAccount" for a credit card or anything they owe on. do is "add" for a new one: merchant is its name, amount what it holds or owes now and currency, both only when said. When a new one is with a company, like a bank, card, wallet or app, set also has brand, its name as the company writes it, and domain, its own website: give them too when the name sounds like one you know but was heard wrong ("Revoluto" is brand Revolut), and keep merchant as they said it. When the name also has a person, a number or what the account is for, brand is the company alone ("Chase Alice Personal Savings" is brand Chase, domain chase.com). For a company you do not know, or whose website you are not sure of, give brand alone, as they said it, and leave domain out: it is then looked up on the web. So leave both out for any name that is not clearly a company: what the money is for or where it is kept, like savings, cash, payroll, house or a trip, and a person or a nickname, like Mom or Andrea. do is "edit" to rename one, with matching in find its name now and merchant the new name; "archive" to put one away; "delete" to delete one. To only move or spend money is never this.',
     'kind "category" is for spending and "incomeCategory" for income: do is "add" for a new one, with merchant its name and categoryName the one it goes inside, when said; "edit" to rename one, with matching in find its name now and merchant the new name; "delete" to delete one.',
     'kind "setting" has do "edit" and in set the setting and its value: "reminders" (the daily one to log), "budgetAlerts" and "hideAmounts" (amounts hidden from view) take "on" or "off", "currency" a code, and "theme" is "light", "dark" or "system". Any other setting, like the app icon, the language or the clock, is kind "screen" with screen "settings".',
     `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another, with amount and currency what they gave, when said; "newInstallments" records a new purchase they are paying in installments, even with no amount said, and has its own fields, below; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
@@ -166,11 +166,21 @@ function settingOf(setting: string | undefined, spoken: string, context: LedgerC
         : null;
 }
 
+const MAX_WORDS_ALIKE = 3;
+
 /** Only a picture hangs on it, so one that cannot be read is left out instead of failing the step. */
-function brandOf(said: Partial<Record<"brand" | "domain", string>>) {
+function brandOf(said: Partial<Record<"brand" | "domain", string>>, called: string) {
     const domain = normalizeDomain(said.domain ?? null);
     const brand = name(said.brand);
-    return domain === null || brand === null ? {} : { brand: { domain, name: brand } };
+    if (brand === null) {
+        return {};
+    }
+    if (domain !== null) {
+        return { brand: { domain, name: brand } };
+    }
+    // The web gets this one. When it is all they call the account, a long one says more than a company.
+    const isLabel = brand.toLowerCase() === called.toLowerCase() && brand.split(/\s+/u).length > MAX_WORDS_ALIKE;
+    return isLabel ? {} : { company: brand };
 }
 
 /** Null when any of it cannot be told. */
@@ -193,7 +203,7 @@ export function normalizeSetupStep(step: SetupStepOutput, context: LedgerContext
             const newName = called ?? name(said.accountName);
             return unresolved || amount === null || newName === null
                 ? null
-                : { ...base, ...brandOf(said), amount, currency, how, matching: null, name: newName };
+                : { ...base, ...brandOf(said, newName), amount, currency, how, matching: null, name: newName };
         }
         if (how === "archive") {
             const meant = matching ?? called;
@@ -230,8 +240,14 @@ export function setupFields(step: SetupStep) {
         pick: "one",
     };
     if (step.do === "account") {
-        const { amount, brand, currency, isCredit, name: merchant } = step;
-        const set = pairs({ amount, brand: brand?.name ?? null, currency, domain: brand?.domain ?? null, merchant });
+        const { amount, brand, company, currency, isCredit, name: merchant } = step;
+        const set = pairs({
+            amount,
+            brand: brand?.name ?? company ?? null,
+            currency,
+            domain: brand?.domain ?? null,
+            merchant,
+        });
         return { ...base, kind: isCredit ? "creditAccount" : "account", set };
     }
     const { income, name: merchant, parentName: categoryName } = step;

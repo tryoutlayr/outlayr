@@ -63,6 +63,8 @@ export const seqCounter = Effect.fn("Sync.seqCounter")(function* seqCounter(user
             }
         }),
         cells: state?.cells,
+        clocks: state?.clocks,
+        erasedDevices: state?.erasedDevices,
         nextSeq,
     };
 });

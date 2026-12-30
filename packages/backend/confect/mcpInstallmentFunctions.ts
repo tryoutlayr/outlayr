@@ -17,6 +17,7 @@ import outsidePaymentsTable from "./_generated/tables/outsidePayments";
 import transactionsTable from "./_generated/tables/transactions";
 import transfersTable from "./_generated/tables/transfers";
 import { createId, handleErrors, managementError, requirePro } from "./lib/mcpManagement";
+import { filedDay, isoTimestamp } from "./lib/mcpTimestamp";
 import { seqCounter } from "./lib/syncGuards";
 import { keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
 import { zoneOffset } from "./mcpLedger.impl";
@@ -25,15 +26,19 @@ import spec from "./mcpManagement.spec";
 
 type AllocationRow = Omit<InstallmentAllocationsDoc, "_id" | "_creationTime">;
 type Books = Effect.Success<ReturnType<typeof installmentBooks>>;
+/** Books that can also hold rows written in this call. */
+export type StandingBooks = {
+    readonly [Table in keyof Books]: readonly Omit<Books[Table][number], "_id" | "_creationTime">[];
+};
 type Requested = (typeof LinkInstallmentPaymentInput.installments.Type)[number];
 
-const sumMoney = (amounts: readonly number[], currency: string) =>
+export const sumMoney = (amounts: readonly number[], currency: string) =>
     roundMoney(
         amounts.reduce((sum, amount) => sum + amount, 0),
         decimalsFor(currency)
     );
 
-const installmentBooks = Effect.fn("McpInstallments.books")(function* installmentBooks(userId: string) {
+export const installmentBooks = Effect.fn("McpInstallments.books")(function* installmentBooks(userId: string) {
     const reader = yield* DatabaseReader;
     const [accounts, installmentPlans, installments, outsidePayments, installmentAllocations, transfers, transactions] =
         yield* Effect.all(
@@ -80,14 +85,24 @@ const installmentBooks = Effect.fn("McpInstallments.books")(function* installmen
     };
 });
 
-function installmentStandings(
-    books: Omit<Books, "installmentAllocations"> & { installmentAllocations: readonly AllocationRow[] },
-    { now, offsetAt }: { now: number; offsetAt: OffsetAt }
-) {
+export function installmentStandings(books: StandingBooks, { now, offsetAt }: { now: number; offsetAt: OffsetAt }) {
+    const versions = new Map(books.installmentPlans.map((row) => [row.localId, row.seq]));
+    // Deleted installments count too, or taking off the newest one would put the version back.
+    for (const row of books.installments) {
+        versions.set(row.planId, Math.max(row.seq, versions.get(row.planId) ?? 0));
+    }
+    const planOf = new Map(books.installments.map((row) => [row.localId, row.planId]));
+    for (const row of books.transactions) {
+        const planId = row.deletedAt === null && row.installmentId != null ? planOf.get(row.installmentId) : undefined;
+        if (planId !== undefined) {
+            versions.set(planId, Math.max(row.seq, versions.get(planId) ?? 0));
+        }
+    }
     const accountNames = new Map(books.accounts.map((row) => [row.localId, row.name]));
     const dayOf = (at: number) => isoDay(at, offsetAt(at));
     const plans = planStandings(books, now).map(({ account, plan, purchase, standing }) => ({
         purchasedAt: purchase?.date ?? null,
+        rows: standing.rows,
         view: {
             account: accountNames.get(account.localId) ?? "",
             accountId: account.localId,
@@ -98,6 +113,7 @@ function installmentStandings(
                 return {
                     amount: each.owed,
                     dueDate,
+                    fee: each.row.fee,
                     id: each.row.id,
                     overdue: each.status !== "paid" && dueDate < dayOf(now),
                     paid: each.covered,
@@ -108,9 +124,16 @@ function installmentStandings(
             }),
             name: purchase?.note.trim() ?? "",
             paid: standing.paid,
+            // Interest makes the installments add up to more, and a price in another currency compares with nothing.
+            priceDifference:
+                purchase && (purchase.currency ?? account.currency) === account.currency
+                    ? sumMoney([...standing.rows.map((each) => each.row.amount), -purchase.amount], account.currency)
+                    : null,
             purchaseDate: purchase ? dayOf(purchase.date) : null,
+            purchaseId: purchase?.localId ?? null,
             remaining: standing.remaining,
             total: standing.scheduled,
+            version: Math.max(versions.get(plan.localId) ?? 0, purchase?.seq ?? 0),
         },
     }));
     return { freeByTransfer: effectiveAllocations(books).freeByTransfer, plans };
@@ -135,7 +158,7 @@ function paymentProblem(payment: TransfersDoc, plan: Plan, now: number) {
     return null;
 }
 
-export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ user: { userId } }) =>
+export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ includePaid, user: { userId } }) =>
     Effect.gen(function* run() {
         const now = yield* Clock.currentTimeMillis;
         const offsetAt = yield* zoneOffset(userId, now);
@@ -156,17 +179,18 @@ export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ u
                                   amount: row.toAmount,
                                   available,
                                   currency: row.toCurrency,
-                                  date: isoDay(row.date, offsetAt(row.date)),
+                                  date: filedDay(row, offsetAt),
                                   from: accountNames.get(row.fromAccountId) ?? null,
                                   id: row.localId,
                                   note: row.note,
                                   planIds,
+                                  timestamp: isoTimestamp(row.date),
                               },
                           ]
                         : [];
                 })
                 .toReversed(),
-            plans: unpaid.map((plan) => plan.view),
+            plans: (includePaid === true ? plans : unpaid).map((plan) => plan.view),
         };
     }).pipe(Effect.orDie)
 );

@@ -165,6 +165,7 @@ function FirstRunPhone({
     links,
     ori,
     progress,
+    scrolls = false,
     skip,
     staggered = false,
     title,
@@ -227,7 +228,7 @@ function FirstRunPhone({
         <View className={`${FRAME} flex-1 ${compact ? "pb-safe-offset-3" : "pb-safe-offset-5"}`}>
             {progress === undefined ? null : <ProgressHeader value={progress} />}
             <FirstRunGlow />
-            {largeText ? (
+            {largeText || scrolls ? (
                 <ScrollView alwaysBounceVertical={false} className="flex-1" contentContainerClassName="grow">
                     {content}
                     <ErrorLine compact error={error} />

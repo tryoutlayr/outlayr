@@ -1,5 +1,7 @@
 import { isSqliteFile, readBluecoinsSnapshot } from "@outlayr/importer/sources/bluecoins";
 import type { BluecoinsReadError } from "@outlayr/importer/sources/bluecoins";
+import { readChurupitosExport } from "@outlayr/importer/sources/churupitos";
+import type { ChurupitosReadError } from "@outlayr/importer/sources/churupitos";
 import { readMoneyManagerArchive } from "@outlayr/importer/sources/money-manager/archive";
 import type { MoneyManagerArchiveError } from "@outlayr/importer/sources/money-manager/archive";
 import { readMoneyManagerSnapshot } from "@outlayr/importer/sources/money-manager/snapshot";
@@ -17,6 +19,7 @@ export type AppImportReadError =
     | TuCajaReadError
     | BluecoinsReadError
     | MoneyProReadError
+    | ChurupitosReadError
     | { kind: "damaged"; detail: "unreadable_file" };
 
 /** `currencyGuesses` is empty for the sources whose accounts already name their currency. */
@@ -126,6 +129,11 @@ export async function readBackupFile(file: File, app: WebImportApp, fallbackCurr
     if (app === "moneyPro") {
         await paint();
         const reading = readMoneyProReport(bytes, fallbackCurrency);
+        return reading.ok ? { currencyGuesses: {}, ok: true, snapshot: reading.snapshot } : reading;
+    }
+    if (app === "churupitos") {
+        await paint();
+        const reading = readChurupitosExport(new TextDecoder().decode(bytes));
         return reading.ok ? { currencyGuesses: {}, ok: true, snapshot: reading.snapshot } : reading;
     }
     return readMoneyManager(bytes);

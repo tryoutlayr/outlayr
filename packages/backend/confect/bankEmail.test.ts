@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import mcpTest from "@convex-dev/mcp/test";
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import workpoolTest from "@convex-dev/workpool/test";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
@@ -540,6 +541,45 @@ describe("how long an email is kept", () => {
         );
         expect(left).toStrictEqual([0, 0, 0, 0]);
         await expect(removals(t)).resolves.toMatchObject([{ code: address.slice(0, 10) }]);
+    });
+});
+
+describe("erasing everything", () => {
+    it("ends bank emails and leaves nothing they brought", async () => {
+        const t = setup();
+        mcpTest.register(t);
+        stubWorker();
+        const [owner, stranger] = [await seedProUser(t), await seedProUser(t)];
+        const address = await turnOn(t, owner);
+        const theirs = await turnOn(t, stranger);
+        for (const to of [address, theirs]) {
+            await deliver(t, to, { from: BANK, id: "bank" });
+            await deliver(t, to, { from: SHOP, id: "shop" });
+        }
+        vi.setSystemTime(NOW + HOUR);
+
+        await authenticatedAs(t, owner).mutation(api.dataErasure.erase, {
+            before: NOW + HOUR,
+            starters: [],
+            userId: owner.userId,
+        });
+        await expect(setupOf(t, owner)).resolves.toStrictEqual({ kind: "off" });
+        await expect(removals(t)).resolves.toMatchObject([{ code: address.slice(0, 10) }]);
+        await expect(deliver(t, address, { from: BANK, id: "late" })).resolves.not.toBe(200);
+        // Turned on again while the erase still runs, it is a new address and stays.
+        const again = await turnOn(t, owner);
+        const jobs = () => t.run((ctx) => ctx.db.query("dataErasures").collect());
+        for (let [job] = await jobs(); job !== undefined; [job] = await jobs()) {
+            await t.mutation(internal.dataErasure.step, { jobId: job._id, run: job.run });
+        }
+
+        await expect(addressOf(t, owner)).resolves.toBe(again);
+        const left = await t.run(async (ctx) => [
+            ...(await ctx.db.query("bankEmailRaw").collect()),
+            ...(await ctx.db.query("bankEmailMessages").collect()),
+            ...(await ctx.db.query("bankEmailSenders").collect()),
+        ]);
+        expect(new Set(left.map(({ userId }) => userId))).toStrictEqual(new Set([stranger.userId]));
     });
 });
 

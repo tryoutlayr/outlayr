@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { capOf } from "@/components/dashboard/settings/plan-reason";
+import { usageRowOf } from "@/components/dashboard/settings/plan-reason";
 import { FREE_LIMITS } from "@/lib/free-limits";
 import type { PaywallTrigger } from "@/lib/paywall-trigger";
 
@@ -18,32 +17,10 @@ export function CapStatus({
     trigger: PaywallTrigger;
 }) {
     const { capLine, getPro } = useIntlayer("paywall");
-    let line: ReactNode = null;
-    switch (trigger) {
-        case "accounts":
-        case "people": {
-            line = capLine.accounts({ cap: FREE_LIMITS.accounts, count });
-            break;
-        }
-        case "budgets": {
-            line = capLine.budgets({ cap: FREE_LIMITS.budgets, count });
-            break;
-        }
-        case "currencies": {
-            line = capLine.currencies({ cap: FREE_LIMITS.currencies, count });
-            break;
-        }
-        case "installment_apps": {
-            line = capLine.installmentApps({ cap: FREE_LIMITS.installmentApps, count });
-            break;
-        }
-        case "payoff_plans": {
-            line = capLine.payoffPlans({ cap: FREE_LIMITS.payoffPlans, count });
-            break;
-        }
-        default: {
-            return null;
-        }
+    const row = usageRowOf(trigger);
+    const line = row === null || row === "captures" ? null : capLine[row]({ cap: FREE_LIMITS[row], count });
+    if (line === null) {
+        return null;
     }
     return (
         <p className="text-app-muted text-app-label">
@@ -63,26 +40,12 @@ export function CapStatus({
 /** Why a refused push left nothing shown, under the cap row. */
 export function RefusedStatus({ trigger }: { trigger: PaywallTrigger }) {
     const { refusedLine } = useIntlayer("paywall");
-    const cap = capOf(trigger);
-    if (cap === null) {
+    const row = usageRowOf(trigger);
+    if (row === null) {
         return trigger === "profiles" ? <p className="text-app-muted text-app-label">{refusedLine.profiles}</p> : null;
     }
-    switch (trigger) {
-        case "accounts":
-        case "people": {
-            return <p className="text-app-muted text-app-label">{refusedLine.accounts({ cap })}</p>;
-        }
-        case "budgets": {
-            return <p className="text-app-muted text-app-label">{refusedLine.budgets({ cap })}</p>;
-        }
-        case "currencies": {
-            return <p className="text-app-muted text-app-label">{refusedLine.currencies({ cap })}</p>;
-        }
-        case "installment_apps": {
-            return <p className="text-app-muted text-app-label">{refusedLine.installmentApps({ cap })}</p>;
-        }
-        default: {
-            return null;
-        }
+    if (row === "captures" || row === "payoffPlans") {
+        return null;
     }
+    return <p className="text-app-muted text-app-label">{refusedLine[row]({ cap: FREE_LIMITS[row] })}</p>;
 }

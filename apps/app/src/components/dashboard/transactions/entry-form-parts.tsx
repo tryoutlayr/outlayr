@@ -9,11 +9,27 @@ import type { PickOption } from "@/components/ui/pick";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import type { EntryValues } from "@/lib/entry-writes";
+import type { EntryProblem, EntryValues } from "@/lib/entry-writes";
 
 import { useCategoryName } from "../home/format";
 
 export const QUIET_INPUT = "border-transparent! bg-transparent! text-right shadow-none! focus-visible:border-ring!";
+
+export function entryMessages(form: ReturnType<typeof useIntlayer<"dashboard-transactions">>["form"]) {
+    return {
+        amount: form.amountRequired,
+        category: form.categoryRequired,
+        date: form.dateRequired,
+        fee: form.amountRequired,
+        planBelowPaid: form.planBelowPaid,
+        planPaid: form.planPaid,
+        planTooSmall: form.planTooSmall,
+        rate: form.rateRequired,
+        rateMissing: form.rateMissing,
+        split: form.splitOff,
+        time: form.timeRequired,
+    } satisfies Record<EntryProblem, (typeof form)[keyof typeof form]>;
+}
 
 export function Slot({
     children,

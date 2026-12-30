@@ -236,6 +236,10 @@ const PLANS = { account: accountPlan, category: categoryPlan, plan: orderPlan, p
 
 export type DeletionKind = keyof typeof PLANS;
 
+/** What a delete would take, among what is live. */
+export const deletionScope = (kind: DeletionKind, id: string) =>
+    PLANS[kind](id, (table) => isNull(table.deletedAt)).gone;
+
 const UNDOABLE = ["account", "category", "purchase", "row"] as const;
 
 export type PendingDeletes = Record<(typeof UNDOABLE)[number], string | null>;

@@ -384,6 +384,32 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
         ]);
     }, 60_000);
 
+    it("names only the company of an account, never who it is of or what it is for", async () => {
+        const converse = await conversations();
+        const said = await Promise.all(
+            [
+                "add an account called Chase Alice Personal Savings with 300",
+                "crea la cuenta Banplus Pedro nómina 4821 con 80",
+                "add my account Mom's house fund with 20",
+                // Nobody knows these two, so what is named here is what the web would be asked about.
+                "add an account called Zyntral Alice Savings with 30",
+                "crea una cuenta que se llame Kovapay de Sofía para la universidad con 50",
+            ].map((sentence) => converse(sentence))
+        );
+        const companies = said.map((proposed) => {
+            const [step] = proposed?.plan ?? [];
+            return step?.do === "account" ? (step.brand?.name ?? step.company ?? null) : "refused";
+        });
+        expect(companies).toMatchObject([
+            expect.stringMatching(/^(?:JPMorgan )?Chase(?: Bank)?$/u),
+            expect.stringMatching(/^Banplus$/iu),
+            null,
+            // One nobody knows can also be left out, and then nothing is looked up.
+            ...companies.slice(3),
+        ]);
+        expect(companies.join(" ")).not.toMatch(/alice|personal|savings|pedro|nómina|4821|mom|fund|sof|universidad/iu);
+    }, 60_000);
+
     it("reads what is asked of the app itself, and goes to a screen only when asked to", async () => {
         const converse = await conversations();
         const said = await Promise.all(

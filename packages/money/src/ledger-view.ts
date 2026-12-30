@@ -13,6 +13,7 @@ import { decimalsFor } from "./currency";
 import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
 import { utcDateString } from "./dates";
+import { merchantNote } from "./entry-row";
 import { parseFavourites } from "./favourite-currencies";
 import { planStandings, schedulesOf } from "./installment-books";
 import type { PlanBooks, ScheduleBooks } from "./installment-books";
@@ -47,6 +48,7 @@ import { borrowRates, buildRateTable, valueDatedRowsIn } from "./valuation";
 import type { RateTable } from "./valuation";
 
 interface Transaction extends EntrySource {
+    month?: number;
     deletedAt: number | null;
     recurringAnchorDay?: number | null;
     recurringCoefficient: number;
@@ -287,7 +289,7 @@ export function recentTransactions(
         .slice(0, Math.min(Math.max(limit, 1), MAX_ENTRIES))
         .map((row) => {
             const category = row.categoryId ? categoryById.get(row.categoryId) : undefined;
-            const offsetMs = utcOffsetOf(row.day, zone?.(row.day));
+            const offsetMs = utcOffsetOf(row.day, zone?.(row.day), row.month);
             return {
                 account: row.accountId ? (accountNames.get(row.accountId) ?? null) : null,
                 amount: row.amount,
@@ -298,7 +300,8 @@ export function recentTransactions(
                 id: row.localId,
                 imageKey: row.imageKey,
                 kind: entryKind(row.income),
-                note: row.note,
+                note: merchantNote(row, category?.name),
+                timestamp: new Date(row.date).toISOString(),
                 time: new Date(row.date + (zone?.(row.date) ?? offsetMs)).toISOString().slice(11, 16),
             };
         });
@@ -547,6 +550,50 @@ export function accountBalances(
     };
 }
 
+// The card view and the web's balance check add up the same cells in the same order, so a half cent rounds the same
+// way here.
+const legsBalance = (
+    account: Pick<Account, "currency" | "initialBalance">,
+    legs: readonly LegEntry[],
+    rates: RateTable
+) =>
+    accountBalance(
+        account,
+        groupCells(
+            legs,
+            (entry) => `${entry.leg}|${entry.currency}|${utcDateString(entry.date.getTime())}|${entry.income}`
+        ),
+        rates
+    );
+
+/**
+ * What the ledger holds today for the moment each account was last checked, by account ID. It is derived, not stored,
+ * so a row logged after the check with an earlier date moves it.
+ */
+export function balancesAtCheck(
+    books: AccountMoves & {
+        accounts: readonly (Pick<Account, "currency" | "initialBalance" | "localId"> & { checkedAt?: number | null })[];
+    },
+    rates: RateTable,
+    now: number
+) {
+    const checked = books.accounts.flatMap(({ checkedAt, ...account }) =>
+        checkedAt == null ? [] : [{ ...account, checkedAt }]
+    );
+    const ledger = checked.length === 0 ? null : accountLegs(books, checked, now);
+    return new Map(
+        checked.map((account) => {
+            const legs = (ledger?.get(account.localId) ?? [])
+                .filter((entry) => entry.date.getTime() <= account.checkedAt)
+                .sort((a, b) => a.date.getTime() - b.date.getTime());
+            return [
+                account.localId,
+                roundMoney(legsBalance(account, legs, rates).total, decimalsFor(account.currency)),
+            ] as const;
+        })
+    );
+}
+
 type PlanRowOf<Key extends keyof PlanBooks> = PlanBooks[Key][number];
 
 interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "installments"> {
@@ -557,6 +604,16 @@ interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "ins
     transfers: readonly (PlanRowOf<"transfers"> & Transfer)[];
 }
 
+interface StatementSummary {
+    currency: string;
+    dueDate: string;
+    exact: boolean;
+    periodEnd: string;
+    periodStart: string;
+    remainingDue: number | null;
+    statementAmount: number | null;
+}
+
 /**
  * The last closed statement of one card. `statementAmount` is what it asked for at its close; `remainingDue` takes off
  * what came in since, as the card view does. Null amounts mean the card opened after the close.
@@ -564,13 +621,14 @@ interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "ins
 export function statementSummary(
     books: StatementBooks,
     account: Pick<Account, "currency" | "deletedAt" | "initialBalance" | "localId"> & { initialBalanceDate: number },
-    days: { paymentDay: number; statementDay: number },
+    days: { paymentDay: number; statementDay: number; statementDue: string | null },
     rates: RateTable,
-    { now, offsetAt }: LedgerClock
-) {
+    clock: LedgerClock
+): StatementSummary {
+    const { now, offsetAt } = clock;
     const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
     const today = dayOf(now);
-    const cycle = statementCycle(days.statementDay, days.paymentDay, today);
+    const cycle = statementCycle(days.statementDay, days.paymentDay, today, days.statementDue);
     const { currency } = account;
     const decimals = decimalsFor(currency);
     const legs = [...(accountLegs(books, [account], now).get(account.localId) ?? [])].sort(
@@ -578,15 +636,7 @@ export function statementSummary(
     );
     const billed = legs.filter((entry) => dayOf(entry.date.getTime()) <= cycle.closedOn);
     const after = legs.filter((entry) => dayOf(entry.date.getTime()) > cycle.closedOn);
-    // The card view adds up the same cells in the same order, so a half cent rounds the same way here.
-    const atClose = accountBalance(
-        account,
-        groupCells(
-            billed,
-            (entry) => `${entry.leg}|${entry.currency}|${utcDateString(entry.date.getTime())}|${entry.income}`
-        ),
-        rates
-    );
+    const atClose = legsBalance(account, billed, rates);
     const flows = after.flatMap((entry) =>
         toCells([entry]).map((cell) => ({
             day: dayOf(entry.date.getTime()),
@@ -616,13 +666,16 @@ export function statementSummary(
     // A zero opening balance has no real date, so a card with movements before it was already open then.
     const openedDay =
         account.initialBalance === 0 && billed.length > 0 ? cycle.closedOn : dayOf(account.initialBalanceDate);
-    const due =
-        cardStatement(
-            { ...days, currency, openedDay },
-            { flows, start },
-            today,
-            plansBy((row) => row.date <= now)
-        )?.due ?? null;
+    const statement = cardStatement(
+        { ...days, currency, openedDay },
+        { flows, start },
+        today,
+        plansBy((row) => row.date <= now)
+    );
+    if (statement !== null && statement.cycle.closedOn !== cycle.closedOn) {
+        return statementSummary(books, account, { ...days, statementDue: null }, rates, clock);
+    }
+    const due = statement?.due ?? null;
     const plansAtClose = plansBy((row) => dayOf(row.date) <= cycle.closedOn);
     return {
         currency,
@@ -823,19 +876,24 @@ export function upcomingCharges(
     const { categories, charges, monthlyCost } = scheduleOf(books, currency, rates, clock);
     const { offsetAt } = clock;
     return {
-        charges: charges.map(({ landsOn, row }) => ({
-            amount: row.amount,
-            category: row.categoryId ? (categories.get(row.categoryId)?.name ?? null) : null,
-            currency: row.currency,
-            endsOn: row.recurringEndDate === null ? null : isoDay(row.recurringEndDate, offsetAt(row.recurringEndDate)),
-            kind: entryKind(row.income),
-            nextCharge: wallDay(landsOn),
-            note: row.note,
-            repeats:
-                row.recurringType === RECURRING_TYPE.none
-                    ? null
-                    : { cadence: cadenceOf(row.recurringType), every: row.recurringCoefficient },
-        })),
+        charges: charges.map(({ landsOn, row }) => {
+            const category = row.categoryId ? (categories.get(row.categoryId)?.name ?? null) : null;
+            return {
+                amount: row.amount,
+                category,
+                currency: row.currency,
+                endsOn:
+                    row.recurringEndDate === null ? null : isoDay(row.recurringEndDate, offsetAt(row.recurringEndDate)),
+                kind: entryKind(row.income),
+                nextCharge: wallDay(landsOn),
+                note: merchantNote(row, category),
+                repeats:
+                    row.recurringType === RECURRING_TYPE.none
+                        ? null
+                        : { cadence: cadenceOf(row.recurringType), every: row.recurringCoefficient },
+                scheduleId: row.recurringType === RECURRING_TYPE.none ? null : row.localId,
+            };
+        }),
         currency,
         monthlyCost,
     };

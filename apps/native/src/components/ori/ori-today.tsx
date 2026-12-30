@@ -1,12 +1,11 @@
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import type { Href } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { AccessibilityInfo, Keyboard, Pressable, ScrollView, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
@@ -14,12 +13,13 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSetting } from "@/contexts/display-settings-context";
+import type { DuePayment } from "@/data/due-payments";
 import { daysLeftInWindow } from "@/domain/budget-math";
 import { formatSentenceDate, monthAbbrevTitle, paymentDay } from "@/domain/dates";
 import type { Dismissal, OriToday, TodayChange, TodayMatter } from "@/domain/ori-today";
 import {
     LARGEST_TITLE_FONT_SCALE,
-    useCappedLineHeight,
+    useTitleLineHeight,
     useAccessibilityTextSize,
 } from "@/hooks/use-accessibility-text-size";
 import { useKeyboardHeight, useArrivingKeyboardHeight } from "@/hooks/use-keyboard-height";
@@ -59,6 +59,31 @@ interface Words {
     summary?: string;
     leading?: string;
     detail?: string;
+}
+
+export function dueHref(due: DuePayment): Href {
+    return due.kind === "cuota"
+        ? { params: { planId: due.planId }, pathname: "/installments/[planId]" }
+        : { params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" };
+}
+
+/** Where what the matter is about lives in the app. */
+export function matterHref(matter: TodayMatter): Href {
+    switch (matter.kind) {
+        case "short": {
+            return "/runway";
+        }
+        case "due": {
+            return dueHref(matter.due);
+        }
+        case "charge": {
+            return { params: { id: matter.charge.bill.id }, pathname: "/transactions/[id]" };
+        }
+        default: {
+            const { budget } = matter;
+            return budget.main ? "/balances/overall" : { params: { id: budget.id }, pathname: "/balances/[id]" };
+        }
+    }
 }
 
 const weekdays = [
@@ -214,11 +239,10 @@ function MatterActions({
     onChange,
 }: { matter: TodayMatter; words: Wording } & Actions) {
     const { t, shown, weekday, dated, nameOf, hidden } = words;
-    const large = useAccessibilityTextSize();
     const links: { label: string; press: () => void }[] = [];
     let primary: { label: string; press: () => void } | null = null;
     if (matter.kind === "short") {
-        const runway = { label: t("today.runway"), press: () => onOpen("/runway") };
+        const runway = { label: t("today.runway"), press: () => onOpen(matterHref(matter)) };
         const { move, payday, row } = matter;
         if (move) {
             primary = {
@@ -235,18 +259,10 @@ function MatterActions({
         }
     } else if (matter.kind === "due") {
         const { due } = matter;
-        links.push({
-            label: t(`today.${due.kind}`),
-            press: () =>
-                onOpen(
-                    due.kind === "cuota"
-                        ? { params: { planId: due.planId }, pathname: "/installments/[planId]" }
-                        : { params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" }
-                ),
-        });
+        primary = { label: t(`today.${due.kind}`), press: () => onOpen(matterHref(matter)) };
     } else if (matter.kind === "charge") {
         const { bill, name } = matter.charge;
-        if (bill.recurringType !== RECURRING_TYPE.none) {
+        if (bill.canEnd) {
             links.push({
                 label: t("today.cancel"),
                 press: () => onChange({ kind: "cancel", bill }, t("today.ended", { name: nameOf(name) })),
@@ -254,23 +270,22 @@ function MatterActions({
         }
     } else {
         const { budget } = matter;
+        const purchases = { label: t("today.purchases"), press: () => onOpen(matterHref(matter)) };
         if (matter.kind === "budget" && matter.raise !== null && !hidden) {
             const amount = matter.raise;
             const label = shown(amount, budget.currency);
-            links.push({
+            primary = {
                 label: t("today.raise", { amount: label }),
                 press: () =>
                     onChange(
                         { kind: "raise", budget, amount },
                         t("today.raised", { name: budget.name, amount: label })
                     ),
-            });
+            };
+            links.push(purchases);
+        } else {
+            primary = purchases;
         }
-        links.push({
-            label: t("today.purchases"),
-            press: () =>
-                onOpen(budget.main ? "/balances/overall" : { params: { id: budget.id }, pathname: "/balances/[id]" }),
-        });
     }
     const quiet = matter.kind === "budget" || matter.kind === "charge";
     links.push({ label: t(quiet ? "today.got" : "today.later"), press: () => onDismiss(matter.dismiss) });
@@ -286,23 +301,31 @@ function MatterActions({
                     size="lg"
                     variant="primary"
                 >
-                    {primary.label}
+                    <Text
+                        adjustsFontSizeToFit
+                        className="font-sans-medium text-primary-foreground shrink text-[18px]"
+                        numberOfLines={1}
+                    >
+                        {primary.label}
+                    </Text>
                 </Button>
             ) : null}
-            <View className={cn("items-center justify-center", large ? "gap-1" : "flex-row gap-3")}>
+            <View className="flex-row flex-wrap justify-center gap-x-6">
                 {links.map(({ label, press }, index) => (
                     <Pressable
                         accessibilityLabel={label}
                         accessibilityRole="button"
                         key={label}
                         onPress={press}
-                        className="min-h-11 min-w-11 shrink justify-center active:opacity-60"
+                        className="min-h-11 max-w-full min-w-11 justify-center active:opacity-60"
                     >
                         <Detail
+                            adjustsFontSizeToFit
                             className={cn(
                                 "text-center",
                                 index === links.length - 1 ? "text-muted" : "font-sans-semibold"
                             )}
+                            numberOfLines={1}
                         >
                             {label}
                         </Detail>
@@ -350,7 +373,7 @@ function Breakdown({ matter, words }: { matter: Short; words: Wording }) {
 }
 
 function Headline({ title, highlight }: Words) {
-    const lineHeight = useCappedLineHeight(34, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(34);
     useMirror([title], ([sentence]) => {
         AccessibilityInfo.announceForAccessibility(sentence);
         return undefined;
@@ -387,6 +410,8 @@ interface ContentProps extends Actions {
     /** What is left under Ori. */
     room: number;
     inset: number;
+    /** What follows everything, scrolled with it, as wide as the screen. */
+    foot?: ReactNode;
 }
 
 function Content({
@@ -398,6 +423,7 @@ function Content({
     keyboard,
     room,
     inset,
+    foot,
     ...actions
 }: ContentProps) {
     const words = useWording(result, zone);
@@ -514,6 +540,7 @@ function Content({
                             />
                         ) : null}
                     </Animated.View>
+                    {foot ? <View className="-mx-6">{foot}</View> : null}
                 </>
             )}
         </ScrollView>
@@ -555,17 +582,23 @@ const ROOMY_HEIGHT = 480;
 export function OriTodayView({
     result,
     noticeShown = false,
+    underBar = false,
     ...content
 }: Omit<ContentProps, "inset" | "keyboard" | "result" | "room"> &
-    Pick<TodayProps, "noticeShown"> & { result: Opening | null }) {
+    Pick<TodayProps, "noticeShown"> & {
+        result: Opening | null;
+        /** Under a native bar, which leaves no room beside its button. */
+        underBar?: boolean;
+    }) {
     const measure = useOriMeasure();
     const large = useAccessibilityTextSize();
     const [height, setHeight] = useState(0);
     const arriving = useArrivingKeyboardHeight();
     const settled = useKeyboardHeight();
     const keyboard = arriving > 0 || settled > 0;
-    const roomy = height >= ROOMY_HEIGHT && !large && !keyboard;
-    const top = roomy ? Math.round(height * 0.13) : BESIDE_CLOSE;
+    const roomy = height >= ROOMY_HEIGHT && !large && !keyboard && content.foot === undefined;
+    const tight = underBar ? 0 : BESIDE_CLOSE;
+    const top = roomy ? Math.round(height * 0.13) : tight;
     return (
         <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
             {height === 0 ? null : (

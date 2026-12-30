@@ -180,6 +180,8 @@ export interface FirstRunProps {
     links?: readonly FirstRunLink[];
     ori?: FirstRunOri;
     progress?: number;
+    /** For more text than a small phone holds. Large text always scrolls. */
+    scrolls?: boolean;
     skip?: FirstRunSkip;
     /** The children bring their own entrances, row by row. */
     staggered?: boolean;

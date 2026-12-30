@@ -6,10 +6,13 @@ import * as Schema from "effect/Schema";
 export default Table.make(() =>
     Schema.Struct({
         bytes: Schema.Number,
+        /** Set once an erase let go of it. Past this moment the store is asked whether it is really gone. */
+        goneBy: Schema.optional(Schema.Number),
         key: Schema.String,
         userId: Schema.String,
     })
 )
     .index("by_user", ["userId"])
     .index("by_user_and_bytes", ["userId", "bytes"])
-    .index("by_key", ["key"]);
+    .index("by_key", ["key"])
+    .index("by_goneBy", ["goneBy"]);

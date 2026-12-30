@@ -22,6 +22,7 @@ import type { ToolId } from "@/domain/explore";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { useAuthSession } from "@/lib/auth-session";
 import { trackExploreItem } from "@/navigation/analytics";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { useBarInset } from "@/navigation/tab-bar";
@@ -199,7 +200,8 @@ export function Tools() {
     const sections = useExploreSections(query);
     const featured = query.trim() === "";
     const settings = t("settings.screenTitle");
-    const results = matchingSettings(t, query).filter(
+    const hasSession = useAuthSession().billingId !== null;
+    const results = matchingSettings(t, query, hasSession).filter(
         (entry) => !sections.some((section) => section.tools.some((item) => item.title === t(entry.title)))
     );
     const currency = useGlobalCurrency(db);

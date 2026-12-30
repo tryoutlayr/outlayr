@@ -81,7 +81,8 @@ export const make = Effect.gen(function* make() {
 
     const run = Effect.fn("DueReminderSync.run")(function* run(db: Database) {
         yield* Stream.merge(
-            listen(watchTableWrites, (tableName) => tableName === "transactions"),
+            // Accounts too: a card's due date can move on another device.
+            listen(watchTableWrites, (tableName) => tableName === "transactions" || tableName === "accounts"),
             signals((listener) => subscribeToSettingChanges(db, listener, DUE_REMINDER_SETTINGS))
         ).pipe(
             Stream.debounce(RESYNC_DEBOUNCE),

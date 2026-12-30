@@ -12,7 +12,7 @@ import { useOpenAccounts, useOverviewOf } from "./accounts";
 import type { SettledCell } from "./accounts";
 import type { Account } from "./accounts-core";
 import { useGlobalCurrency } from "./app-meta";
-import { cardStatement } from "./card-statement";
+import { cardStatements } from "./card-statement";
 import type { CardDueInput, DuePayment, PayoffDueInput } from "./due-payments";
 import { duePayments, listedPayments } from "./due-payments";
 import { useInstallmentPlans } from "./installments";
@@ -67,7 +67,7 @@ function cardsIn(
         }
         const own = byAccount.get(account.id) ?? [];
         const ownPlans = plans.filter(({ plan }) => plan.accountId === account.id);
-        return [{ account, statement: cardStatement(account, own, rates, ownPlans, nowMs, zone) }];
+        return cardStatements(account, own, rates, ownPlans, nowMs, zone).map((statement) => ({ account, statement }));
     });
 }
 

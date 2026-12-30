@@ -7,18 +7,20 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { findLogo } from "../../../apps/logos/src/sources";
 import { runGroundedLookupCall } from "./groundedLookup";
+import type { LogoCheck } from "./lib/merchantLogo";
 import { runEdge } from "./lib/runEdge";
 
 const model = await liveModel(route({ feature: "grounded_lookup" }));
 
 // The deployed Worker fills the production bucket on a cache miss.
 const localLogo = (domain: string) =>
-    Effect.promise(async () => {
+    Effect.promise(async (): Promise<LogoCheck> => {
         const result = await findLogo(fetch, domain);
-        return result.kind === "found" && isRealLogo(200, result.logo.contentType, result.logo.bytes).ok;
+        const isLogo = result.kind === "found" && isRealLogo(200, result.logo.contentType, result.logo.bytes).ok;
+        return isLogo ? "found" : "none";
     }).pipe(
         Effect.timeout(5000),
-        Effect.orElseSucceed(() => false)
+        Effect.orElseSucceed((): LogoCheck => "none")
     );
 
 describe.skipIf(model?.webSearch === undefined)(

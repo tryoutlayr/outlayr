@@ -12,6 +12,10 @@ const here = (file: string): string => fileURLToPath(new URL(file, import.meta.u
 const REACT_NATIVE_PACKAGES =
     /\/node_modules\/(?:@material\/material-color-utilities|drizzle-orm|expo[^/]*|@expo(?:-google-fonts)?\/[^/]+|react-native[^/]*|@react-native[^/]*\/[^/]+|@shopify\/react-native-skia|@hugeicons\/react-native|@legendapp\/list|@better-auth\/expo|@revenuecat\/[^/]+|panelui-native|uniwind|posthog-react-native|number-flow-react-native|thinking-orbs)\//;
 
+// Tests that run the real backend load these. OpenTelemetry's `module` build has no file extensions, so Node can't
+// import it under Metro's conditions, and only what is bundled with its importer escapes Node.
+const BACKEND_PACKAGES = /\/node_modules\/(?:@tanstack\/ai-anthropic|@anthropic-ai\/sdk|@opentelemetry\/api)\//;
+
 const REANIMATED_WEB_ONLY = new Set([
     "initializers",
     "mutables",
@@ -207,7 +211,7 @@ export default defineConfig({
         fsModuleCache: true,
         testTimeout: 30_000,
         globalSetup: "test/global-setup.ts",
-        server: { deps: { inline: [REACT_NATIVE_PACKAGES] } },
+        server: { deps: { inline: [REACT_NATIVE_PACKAGES, BACKEND_PACKAGES] } },
         setupFiles: ["test/setup.ts"],
         projects: [
             {

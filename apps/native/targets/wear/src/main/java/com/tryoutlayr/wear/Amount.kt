@@ -1,5 +1,6 @@
 package com.tryoutlayr.wear
 
+import java.io.Serializable
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
@@ -9,7 +10,7 @@ data class Money(
   val group: String,
   val minorUnits: Int,
   val cents: Boolean,
-) {
+) : Serializable {
   val scale = 10.0.pow(minorUnits).toLong()
 
   fun grouped(whole: String) = whole.reversed().chunked(3).asReversed()
@@ -23,7 +24,7 @@ data class Money(
   }
 }
 
-data class AmountEntry(val whole: String = "", val fraction: String? = null) {
+data class AmountEntry(val whole: String = "", val fraction: String? = null) : Serializable {
   fun units(money: Money): Long =
     (whole.toLongOrNull() ?: 0) * money.scale +
       (fraction.orEmpty().padEnd(money.minorUnits, '0').toLongOrNull() ?: 0)

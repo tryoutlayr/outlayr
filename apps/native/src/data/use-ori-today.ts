@@ -23,6 +23,7 @@ import { budgetReadStart, expenseContributionsFrom } from "./budgets";
 import { trimmedBudgetName } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
 import { withoutBilledCuotas } from "./due-payments";
+import { useTakesOthers } from "./entry-ownership";
 import { useSchedules } from "./installment-schedules";
 import { NO_READ, useLiveQuery } from "./live-query";
 import { useRunwayLedger } from "./runway";
@@ -35,6 +36,7 @@ import { useWeekRecap } from "./use-week-recap";
 export function useOriToday(db: Database, nowMs: number, about?: OriAbout) {
     const t = useTranslation();
     const now = new Date(nowMs);
+    const takesOthers = useTakesOthers(db);
     const { runway, zone, accounts, scheduled, dues: forecast } = useRunwayLedger(db, nowMs);
     const firstWeekday = useSetting("firstWeekday");
     const recap = useWeekRecap(db, nowMs, previousWeek(now, firstWeekday, zone));
@@ -126,6 +128,7 @@ export function useOriToday(db: Database, nowMs: number, about?: OriAbout) {
         }
         const account = accounts.find((item) => item.id === row.accountId)?.name ?? null;
         const bill = {
+            canEnd: row.recurringType !== RECURRING_TYPE.none && !takesOthers("row", row.id),
             date: row.date,
             id: row.id,
             updatedAt: row.updatedAt,

@@ -30,19 +30,27 @@ const isPaidStore = (store: string | undefined): store is PaidStore =>
     store !== undefined && Object.hasOwn(STORE_NAMES, store);
 
 function manageUrl(store: PaidStore, productId: string | undefined) {
-    if (store === "STRIPE") {
-        return WEB_PLAN_URL;
+    switch (store) {
+        case "STRIPE": {
+            return WEB_PLAN_URL;
+        }
+        case "APP_STORE":
+        case "MAC_APP_STORE": {
+            return "https://apps.apple.com/account/subscriptions";
+        }
+        case "PLAY_STORE": {
+            const url = new URL("https://play.google.com/store/account/subscriptions");
+            const sku = productId?.split(":")[0];
+            if (sku) {
+                url.searchParams.set("sku", sku);
+                url.searchParams.set("package", ANDROID_PACKAGE);
+            }
+            return url.toString();
+        }
+        default: {
+            return store satisfies never;
+        }
     }
-    if (store !== "PLAY_STORE") {
-        return "https://apps.apple.com/account/subscriptions";
-    }
-    const url = new URL("https://play.google.com/store/account/subscriptions");
-    const sku = productId?.split(":")[0];
-    if (sku) {
-        url.searchParams.set("sku", sku);
-        url.searchParams.set("package", ANDROID_PACKAGE);
-    }
-    return url.toString();
 }
 
 export function billing({ expiresAtMs, familyShared, productId, store }: Entitlement): Billing {

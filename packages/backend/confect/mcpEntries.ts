@@ -63,9 +63,10 @@ export const LogEntryInput = {
     idempotencyKey: Schema.optional(Schema.String),
     kind: EntryKind,
     merchantId: Schema.optional(Schema.String),
-    note: Schema.optional(Schema.String),
+    note: Schema.optional(Schema.NullOr(Schema.String)),
     repeat: Schema.optional(RepeatInput),
     tags: Schema.optional(Schema.Array(Schema.String)),
+    timestamp: Schema.optional(Schema.String),
 };
 
 const MerchantArtwork = {
@@ -86,10 +87,11 @@ export const LoggedEntry = Schema.Struct({
     details: Schema.NullOr(Schema.String),
     id: Schema.String,
     kind: EntryKind,
-    merchant: Schema.Struct({ ...MerchantArtwork, name: Schema.String }),
+    merchant: Schema.Struct({ ...MerchantArtwork, name: Schema.NullOr(Schema.String) }),
     note: Schema.String,
     repeat: Schema.NullOr(LoggedRepeat),
     tags: Schema.mutable(Schema.Array(Schema.String)),
+    timestamp: Schema.String,
     version: Schema.Number,
 });
 
@@ -112,7 +114,8 @@ export const UpdateEntryInput = {
     expectedVersion: Schema.Number,
     kind: Schema.optional(EntryKind),
     merchantId: Schema.optional(Schema.String),
-    note: Schema.optional(Schema.String),
+    note: Schema.optional(Schema.NullOr(Schema.String)),
+    timestamp: Schema.optional(Schema.String),
 };
 
 export const DeleteEntryInput = {

@@ -209,9 +209,9 @@ const indexBudgets = Effect.fn("Spotlight.indexBudgets")(function* indexBudgets(
     );
 });
 
-export const clearSpotlight = Effect.fn("Spotlight.clear")(function* clearSpotlight() {
-    if (Platform.OS !== "ios") {
-        return;
+/** Fails when the index is still there, for a caller that asks again. */
+export const emptySpotlight = Effect.fn("Spotlight.empty")(function* emptySpotlight() {
+    if (Platform.OS === "ios" && (yield* attempt("availability", () => Spotlight.isAvailable()))) {
+        yield* attempt("clear", () => Spotlight.removeAllItems());
     }
-    yield* attempt("clear", () => Spotlight.removeAllItems()).pipe(warnAndContinue("[outlayr] spotlight clear failed"));
 });

@@ -1,96 +1,14 @@
 import { entryRow } from "@outlayr/money/entry-row";
-import {
-    draftSchedule,
-    EVERY_OPTIONS,
-    newInstallmentDraft,
-    overPrice,
-    paidBeforeCount,
-} from "@outlayr/money/installment-draft";
-import type { EveryOption, InstallmentDraft } from "@outlayr/money/installment-draft";
-import { generateSchedule } from "@outlayr/money/installments";
+import type { settleParts } from "@outlayr/money/installment-purchase";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
 import { zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import * as Effect from "effect/Effect";
 
-import { frozenUsd, ratesLookup } from "./account-writes";
+import { ratesLookup } from "./account-writes";
+import { allocatedPayment, outsidePayment } from "./installment-writes";
 import type { LedgerBooks } from "./ledger-books";
 import type { CommitRow } from "./ledger-committer";
-
-export interface PurchaseChoices {
-    count: number;
-    currency: string;
-    /** Null while each installment is the price split evenly. */
-    each: number | null;
-    edits?: InstallmentDraft["edits"];
-    every: EveryOption;
-    firstDue: Date | null;
-    now: Date;
-    paidBefore?: number | null;
-    price: number;
-    purchaseDay?: Date | null;
-    upfront: number;
-}
-
-/**
- * The schedule the form shows and saves. An old purchase recorded late starts on its first due day, and whatever fell
- * due before today counts as already paid, as on native, so a plan does not open overdue.
- */
-export function planPurchase({
-    count,
-    currency,
-    each,
-    edits = {},
-    every,
-    firstDue,
-    now,
-    paidBefore: paid = null,
-    price,
-    purchaseDay: scanned = null,
-    upfront,
-}: PurchaseChoices) {
-    const backdated = firstDue !== null && firstDue < now;
-    const purchaseDay = scanned ?? (backdated ? firstDue : now);
-    const draft = {
-        ...newInstallmentDraft(null),
-        count,
-        each,
-        edits,
-        every,
-        firstDue,
-        paidBefore: paid,
-        upfront: { amount: upfront },
-    };
-    const schedule = price > 0 ? draftSchedule(draft, price, purchaseDay, currency) : null;
-    const installments = schedule?.filter((row) => row.sequence > 0) ?? [];
-    const paidBefore = schedule ? paidBeforeCount(draft, schedule, now) : 0;
-    // A typed amount that overshoots already reads as over the price.
-    const upfrontTooHigh = price > 0 && schedule === null && each === null && upfront >= price;
-    const settled = installments.slice(0, paidBefore).reduce((sum, row) => sum + row.amount, 0);
-    const [fallback] = generateSchedule({
-        amount: { each: 1 },
-        count: 1,
-        currency,
-        firstDue: firstDue ?? undefined,
-        interval: EVERY_OPTIONS[every],
-        purchaseDay,
-    });
-    return {
-        ahead: installments.slice(paidBefore),
-        backdated,
-        // No schedule because an installment would be zero: typed as 0, or too small a price to give each a cent.
-        eachTooSmall: price > 0 && schedule === null && !upfrontTooHigh,
-        firstDue: installments[0]?.dueDate ?? fallback?.dueDate ?? now,
-        over: schedule ? overPrice(schedule, price, currency) : 0,
-        paidBefore,
-        paidNow: upfront + settled,
-        purchasedOn: scanned ?? (backdated ? firstDue : null),
-        schedule,
-        split: each === null ? (installments[0]?.amount ?? null) : null,
-        total: schedule?.reduce((sum, row) => sum + row.amount, 0) ?? 0,
-        upfrontTooHigh,
-    };
-}
 
 export interface PurchaseDraft {
     accountId: string;
@@ -98,8 +16,8 @@ export interface PurchaseDraft {
     categoryName: string | null;
     currency: string;
     name: string;
-    /** Installments 1..k already settled before this was recorded. */
-    paidBefore: number;
+    /** What was already paid: by transfers the ledger has, and outside it. */
+    paid: ReturnType<typeof settleParts>;
     price: number;
     purchasedAt: number;
     /** `dueDate` is the start of the due day in the ledger's zone. */
@@ -108,7 +26,7 @@ export interface PurchaseDraft {
 
 /**
  * The rows native's `createOrder` writes when the upfront comes from outside: the charge, the plan, its schedule, and
- * an outside payment for the upfront and each installment already settled. Nothing leaves another account.
+ * what was already paid. Nothing leaves another account, so a payment the ledger already has is linked, not written.
  */
 export function purchaseInInstallments(
     { books, offsetAt }: { books: Pick<LedgerBooks, "exchangeRates">; offsetAt: OffsetAt },
@@ -142,13 +60,6 @@ export function purchaseInInstallments(
             }
         )
     );
-    const paid = (amount: number, paidAt: number): CommitRow => ({
-        ...synced,
-        fields: { amount, amountUsd: frozenUsd(books, amount, draft.currency, paidAt), date: paidAt, planId },
-        localId: newId(),
-        table: "outsidePayments",
-    });
-    const installments = draft.schedule.filter((row) => row.sequence > 0).toSorted((a, b) => a.sequence - b.sequence);
     return [
         {
             ...synced,
@@ -191,7 +102,9 @@ export function purchaseInInstallments(
             localId: newId(),
             table: "installments",
         })),
-        ...draft.schedule.filter((row) => row.sequence === 0).map((row) => paid(row.amount, draft.purchasedAt)),
-        ...installments.slice(0, draft.paidBefore).map((row) => paid(row.amount, Math.min(row.dueDate.getTime(), at))),
+        ...draft.paid.outside.map((payment) =>
+            outsidePayment(books, { currency: draft.currency, id: planId }, payment, newId(), at)
+        ),
+        ...draft.paid.linked.map((payment) => allocatedPayment({ id: planId }, payment, newId(), at)),
     ];
 }

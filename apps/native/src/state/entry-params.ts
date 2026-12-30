@@ -1,8 +1,11 @@
+import { toAccountKind } from "@outlayr/money/account-kind";
 import { isPickableCurrency } from "@outlayr/money/currency";
 import { parseReceipt } from "@outlayr/money/receipt";
 import { SELECTABLE_RECURRING_TYPES } from "@outlayr/money/recurrence";
 
 import type { TransactionSeed } from "@/components/transaction-form/form-values";
+import type { Account } from "@/data/accounts-core";
+import type { OriSeed } from "@/data/ori-changes-core";
 import { encodeInstallmentSeed, parseInstallmentSeed } from "@/domain/installment-scan";
 import { AMOUNT_CEILING } from "@/domain/numpad";
 
@@ -25,6 +28,8 @@ export interface EntryParams {
     newCategory?: LinkParam;
     newCategoryParent?: LinkParam;
     note?: LinkParam;
+    oriChange?: LinkParam;
+    oriThread?: LinkParam;
     receipt?: LinkParam;
     recurringCoefficient?: LinkParam;
     recurringType?: LinkParam;
@@ -54,6 +59,14 @@ function seededNewCategory(name: string | undefined, parentName: string | undefi
     return categoryName === null ? undefined : { name: categoryName, parentName: categoryNameParam(parentName) };
 }
 
+export const oriParams = (seed: OriSeed | undefined) => ({ oriChange: seed?.changeId, oriThread: seed?.threadId });
+
+export function oriSeed({ oriChange, oriThread }: Pick<EntryParams, "oriChange" | "oriThread">): OriSeed | undefined {
+    const changeId = single(oriChange);
+    const threadId = single(oriThread);
+    return changeId && threadId ? { changeId, threadId } : undefined;
+}
+
 export function entryHref(seed: TransactionSeed) {
     const { recurrence } = seed;
     const params = {
@@ -72,11 +85,49 @@ export function entryHref(seed: TransactionSeed) {
         newCategory: seed.newCategory?.name,
         newCategoryParent: seed.newCategory?.parentName ?? undefined,
         note: seed.note,
+        ...oriParams(seed.ori),
         receipt: seed.receipt,
         recurringCoefficient: recurrence === undefined ? undefined : String(recurrence.coefficient),
         recurringType: recurrence === undefined ? undefined : String(recurrence.type),
     } satisfies Record<keyof EntryParams, string | undefined>;
     return { params, pathname: "/transactions/create" } as const;
+}
+
+/** An expense that turned out to be an exchange, carried over with the change it was opened to finish. */
+export function exchangeHref({
+    account,
+    amount,
+    currency,
+    date,
+    merchant,
+    ori,
+}: {
+    account: Account | null;
+    amount: number;
+    currency: string;
+    date: Date;
+    merchant: string;
+    ori: OriSeed | undefined;
+}) {
+    const note = merchant.trim();
+    const held =
+        account !== null && account.currency === currency && toAccountKind(account.kind) !== "liability"
+            ? account
+            : null;
+    return {
+        params: {
+            amount: amount > 0 ? String(amount) : undefined,
+            currency,
+            date: String(date.getTime()),
+            exchange: "1",
+            fromAccountId: held !== null && held.currency !== "VES" ? held.id : undefined,
+            note: note === "" ? undefined : note,
+            ...oriParams(ori),
+            // A sale in bolívares names what arrived, so that account receives.
+            toAccountId: held !== null && held.currency === "VES" ? held.id : undefined,
+        },
+        pathname: "/transactions/transfers/create",
+    } as const;
 }
 
 export function entrySeed({
@@ -94,6 +145,8 @@ export function entrySeed({
     newCategory,
     newCategoryParent,
     note,
+    oriChange,
+    oriThread,
     receipt,
     recurringCoefficient,
     recurringType,
@@ -121,6 +174,7 @@ export function entrySeed({
         installments: installments === "1",
         newCategory: seededNewCategory(single(newCategory), single(newCategoryParent)),
         note: single(note),
+        ori: oriSeed({ oriChange, oriThread }),
         receipt: parseReceipt(seededReceipt) === null ? undefined : seededReceipt,
         recurrence:
             cadence === undefined

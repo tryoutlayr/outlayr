@@ -30,11 +30,13 @@ export function CategoryEditScreen({ id }: { id: string }) {
     // screen. The toast spells out the cascade, so the children are counted first.
     const countChildren = useAtomAction(countCategoryChildrenCommand, {
         onSuccess: ({ children, id: deleted }) => {
-            haptics("warning");
-            requestDelete(deleted, {
+            const held = requestDelete(deleted, {
                 body: t(children > 0 ? "categories.undo.bodyWithChildren" : "categories.undo.body"),
             });
-            router.back();
+            if (held) {
+                haptics("warning");
+                router.back();
+            }
         },
     });
     const deleteCategory = () => {

@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { Text } from "@/components/text";
-import { LARGEST_TITLE_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_TITLE_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 
 export function OriNotice({ body, children, title }: { body?: string; children?: ReactNode; title?: string }) {
-    const lineHeight = useCappedLineHeight(35, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(35);
     return (
         <View className="gap-3 pt-4">
             {title ? (

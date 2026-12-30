@@ -32,7 +32,6 @@ const WORRIED = 40;
 const THINK_FRAME_MS = 100;
 const LIT_FRAME_MS = 1000 / 12;
 const LIT_MS = LIT_FRAMES * LIT_FRAME_MS;
-export const ORI_GOT_IT_MS = LIT_MS;
 const HAPPY_FRAME_MS = 1000 / 30;
 const SETTLE_MS = LIT_MS + HAPPY_FRAMES * HAPPY_FRAME_MS;
 const BLINK_MS = 110;

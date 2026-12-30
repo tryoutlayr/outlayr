@@ -2,7 +2,7 @@ import { buildRateTable } from "@outlayr/money/valuation";
 import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
-import { dueWindow, installmentsByAccount } from "./debts-due";
+import { dueWindow, installmentsByAccount, planGap } from "./debts-due";
 import { duePayments } from "./due-payments";
 import { assemblePlans } from "./installments-core";
 
@@ -110,5 +110,25 @@ describe("installmentsByAccount", () => {
         const cashea = installmentsByAccount(plans).get("cashea");
         expect(cashea?.next.row.id).toBe("phone-1");
         expect(cashea?.open.map(({ plan: { id } }) => id)).toStrictEqual(["shoes", "phone"]);
+    });
+});
+
+describe("planGap", () => {
+    const app = { currency: "USD", exact: true, installmentApp: true };
+
+    it("is what an app owes above or below its plans", () => {
+        expect(planGap({ ...app, owed: 24, remaining: [10, 12] })).toBe(2);
+        expect(planGap({ ...app, owed: 18, remaining: [10, 12] })).toBe(-4);
+    });
+
+    it("ignores one minor unit of conversion noise per open plan", () => {
+        expect(planGap({ ...app, owed: 22.02, remaining: [10, 12] })).toBe(0);
+        expect(planGap({ ...app, owed: 22.03, remaining: [10, 12] })).toBe(0.03);
+    });
+
+    it("stays quiet without an exact balance, without open plans, or on a card", () => {
+        expect(planGap({ ...app, exact: false, owed: 24, remaining: [22] })).toBe(0);
+        expect(planGap({ ...app, owed: 24, remaining: [] })).toBe(0);
+        expect(planGap({ ...app, installmentApp: false, owed: 24, remaining: [22] })).toBe(0);
     });
 });

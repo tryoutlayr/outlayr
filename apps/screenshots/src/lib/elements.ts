@@ -50,3 +50,10 @@ export function imageElementKey(id: ImageElementId | ElementId): string {
 export function cardElementKey(id: CardElementId | ElementId): string {
   return isCardElementId(id) ? id.slice(CARD_ELEMENT_PREFIX.length) : id;
 }
+
+export function overlayOf(id: ElementId): { list: "textElements" | "imageElements" | "cardElements"; key: string } | null {
+  if (isTextElementId(id)) return { list: "textElements", key: textElementKey(id) };
+  if (isImageElementId(id)) return { list: "imageElements", key: imageElementKey(id) };
+  if (isCardElementId(id)) return { list: "cardElements", key: cardElementKey(id) };
+  return null;
+}

@@ -21,6 +21,7 @@ import {
     BackgroundProgramMount,
     EnrichmentSyncMount,
     JoinedProfilesMount,
+    OriOutcomesMount,
     PhotoSyncMount,
 } from "./background-work-mount";
 import { useOnboardingSettled } from "./onboarding";
@@ -76,23 +77,29 @@ export function BackgroundWork() {
     const proEntitled = useProEntitled();
     const cloudAuthenticated = useCloudAuthenticated();
     const { accountId } = useAuthSession();
+    // A ledger can open before its account is confirmed, and the photos it holds go up once that turns sync on.
+    const syncEnabled = useMeta(db, "syncEnabled");
+    const syncSubject = useMeta(db, "syncAccountSubject");
 
     if (!started) {
         return null;
     }
     // Held down without a session: the server refuses a request with no token. A guest's purchase opens enrichment,
     // but sync needs an account to restore the ledger to, and a free account syncs like any other.
-    const cloudPaused = !cloudAuthenticated || accountId === null;
+    // A ledger still syncing as another account keeps its outbox for that account.
+    const anothers = syncSubject !== null && syncSubject !== accountId;
+    const cloudPaused = !cloudAuthenticated || accountId === null || anothers;
     const enrichmentOn = cloudAuthenticated && (accountId !== null || proEntitled);
 
     return (
         <>
             <BackgroundProgramMount db={db} />
+            <OriOutcomesMount db={db} />
             {onboarded ? <ShortReminderMount db={db} /> : null}
             {enrichmentOn ? <EnrichmentSyncMount db={db} /> : null}
             {cloudAuthenticated && accountId !== null ? <JoinedProfilesMount /> : null}
             {cloudAuthenticated && accountId !== null ? <BankBalanceRefreshMount /> : null}
-            {cloudPaused ? null : <PhotoSyncMount db={db} />}
+            {cloudPaused || !syncEnabled ? null : <PhotoSyncMount db={db} />}
             {cloudPaused ? null : <SyncEngineMount db={db} />}
             {cloudPaused ? null : <SyncLimitReleaseMount db={db} />}
         </>

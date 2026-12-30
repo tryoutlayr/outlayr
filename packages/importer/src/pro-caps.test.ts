@@ -33,7 +33,11 @@ function account(name: string, currency: string, existingId: string | null = nul
 function plan(accounts: PlannedAccount[], budgets = 0): ImportPlan {
     return {
         accounts,
-        budgets: Array.from({ length: budgets }, (_, index) => ({ amount: 10, categoryKey: `mm:${index}` })),
+        budgets: Array.from({ length: budgets }, (_, index) => ({
+            amount: 10,
+            categoryKey: `mm:${index}`,
+            currency: "USD",
+        })),
         categories: [],
         entries: [],
         ledgerCurrency: null,

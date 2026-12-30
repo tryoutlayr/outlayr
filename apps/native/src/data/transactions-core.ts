@@ -334,7 +334,7 @@ const writeFee = Effect.fn("Transactions.writeFee")(function* writeFee(
         return;
     }
     if (existing === null) {
-        yield* query(operation, () => db.insert(transactions).values({ ...values, id: newId(), updatedAt: now }));
+        yield* query(operation, () => db.insert(transactions).values({ ...values, id: newId("fees"), updatedAt: now }));
         return;
     }
     yield* query(operation, () =>
@@ -402,6 +402,8 @@ export interface CreateOptions<E = never> {
     logoCandidate?: boolean;
     /** A Wallet capture files under the id the server keyed its merchant answer to. */
     id?: string;
+    /** When the person made the entry, if it is only filed now: an erase since then covers it. */
+    writtenAt?: Date;
     inSameTransaction?: (id: string) => Effect.Effect<void, E>;
 }
 
@@ -410,11 +412,14 @@ const insertEntry = Effect.fn("Transactions.insertEntry")(function* insertEntry<
     input: TransactionInput,
     options: CreateOptions<E>
 ) {
-    const id = options.id ?? newId();
-    const row = yield* toRow(db, id, input);
+    const id = options.id ?? newId("transactions");
+    const made = yield* toRow(db, id, input);
+    const row = { ...made, updatedAt: options.writtenAt ?? made.updatedAt };
     const fee = input.fee == null ? null : yield* cardFeeValues(db, id, feePurchase(row, input.paidTotal), input.fee);
     yield* query("create", () =>
-        db.insert(transactions).values(fee === null ? [row] : [row, { ...fee, id: newId(), updatedAt: row.updatedAt }])
+        db
+            .insert(transactions)
+            .values(fee === null ? [row] : [row, { ...fee, id: newId("fees"), updatedAt: row.updatedAt }])
     );
     if (options.inSameTransaction) {
         yield* options.inSameTransaction(id);

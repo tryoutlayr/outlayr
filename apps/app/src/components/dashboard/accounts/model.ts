@@ -4,6 +4,7 @@ import { toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
 import { restate } from "@outlayr/money/account-overview";
 import { cardStatement, statementCycle, yearMonth } from "@outlayr/money/card-statement";
+import type { CardStatement } from "@outlayr/money/card-statement";
 import { decimalsFor } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
 import { planStandings } from "@outlayr/money/installment-books";
@@ -51,6 +52,7 @@ export interface AccountRow {
     openedDay: string;
     paymentDay: number | null;
     statementDay: number | null;
+    statementDue: string | null;
     /** The balance in the main currency. */
     value: number;
 }
@@ -87,6 +89,7 @@ export function accountRows(ledger: Ledger, overview: Overview): AccountRow[] {
                 openedDay: openedOn(ledger, row),
                 paymentDay: row.paymentDay ?? null,
                 statementDay: row.statementDay ?? null,
+                statementDue: row.statementDue ?? null,
                 value: shown.balanceInMainCurrency,
             },
         ];
@@ -442,13 +445,13 @@ export function openCycle(statementDay: number, paymentDay: number, today: strin
 
 export function statementOf(
     ledger: Ledger,
-    row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay">
-) {
+    row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDue">
+): CardStatement | null {
     if (row.statementDay === null || row.paymentDay === null) {
         return null;
     }
-    const { closedOn } = statementCycle(row.statementDay, row.paymentDay, ledger.today);
-    return cardStatement(
+    const { closedOn } = statementCycle(row.statementDay, row.paymentDay, ledger.today, row.statementDue);
+    const statement = cardStatement(
         row,
         {
             flows: flowsOf(ledger, row.id).filter((flow) => flow.day > closedOn),
@@ -457,6 +460,10 @@ export function statementOf(
         ledger.today,
         plansOn(ledger, row.id)
     );
+    // A held statement gave way to the next one, which adds up from its own close.
+    return statement !== null && statement.cycle.closedOn !== closedOn
+        ? statementOf(ledger, { ...row, statementDue: null })
+        : statement;
 }
 
 export interface CardPayAmounts {
@@ -467,7 +474,7 @@ export interface CardPayAmounts {
 
 export function cardPayAmounts(
     ledger: Ledger,
-    row: Pick<AccountRow, "balance" | "currency" | "id" | "openedDay" | "paymentDay" | "statementDay">
+    row: Pick<AccountRow, "balance" | "currency" | "id" | "openedDay" | "paymentDay" | "statementDay" | "statementDue">
 ): CardPayAmounts {
     return {
         full: roundMoney(Math.max(0, -row.balance), decimalsFor(row.currency)),
@@ -614,7 +621,7 @@ export function accountsCovered(ledger: Ledger) {
             (row) =>
                 row.statementDay == null ||
                 row.paymentDay == null ||
-                reaches(statementCycle(row.statementDay, row.paymentDay, ledger.today).closedOn)
+                reaches(statementCycle(row.statementDay, row.paymentDay, ledger.today, row.statementDue).closedOn)
         ) &&
         ledger.books.installmentPlans.every((plan) => {
             const purchase = bought.get(plan.transactionId);

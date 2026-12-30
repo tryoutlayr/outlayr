@@ -320,7 +320,7 @@ export const features = {
     },
     "installment-purchase": {
         link: "/installments/new",
-        proves: "A purchase can be split into payments: pick where, enter the total, review the plan, save it to the log.",
+        proves: "A purchase can be split into payments: pick where, enter the total, review the plan and its purchase date, save it to the log.",
         says: ["buy in installments", "add a Cashea purchase", "pay in cuotas"],
         steps: [
             { see: "Where?" },
@@ -331,6 +331,7 @@ export const features = {
             { press: 'label="0"' },
             { press: 'label="Next"' },
             { see: "Your plan" },
+            { see: "Purchase date" },
             { press: 'label="Category"' },
             { see: "Search categories" },
             { press: 'label="Groceries"' },
@@ -353,6 +354,12 @@ export const features = {
             { press: 'label="Save" role="button"' },
             { see: "Left to pay" },
         ],
+    },
+    "installment-debt": {
+        link: "/balances?view=accounts",
+        proves: "An installment app keeps its row under Going out with its open payment nested under it. Needs the purchase from installment-purchase.",
+        says: ["installment purchase under going out", "installment app row on balances", "nested installment payment"],
+        steps: [{ see: "Going out" }, { see: "Affirm" }, { see: "Samsung A16" }],
     },
     "installment-purchase-said": {
         link: "/installments/new?name=TV&amount=300&currency=USD&count=6&every=days14&upfrontShare=0.4",
@@ -387,7 +394,7 @@ export const features = {
         ],
     },
     dictate: {
-        link: "/dev/ori?sheet=dictate",
+        link: "/dev/dictate",
         proves: "Replay two live expenses, a correction and a third expense before saving.",
         says: ["dictate several expenses", "voice list", "say more"],
         steps: [
@@ -399,16 +406,56 @@ export const features = {
             { see: "Save 3 expenses" },
         ],
     },
-    "voice-entry": {
-        link: "/dev/ori?sheet=ori-flow",
-        proves: "Replay a spoken expense and tap the mic to correct it while the entry stays visible.",
-        says: ["add by voice", "dictate an expense", "voice entry", "ask Ori", "Ori"],
-        steps: [
-            { see: "Which account?" },
-            { press: 'label="Talk to Ori" role="button"' },
-            { see: "Pagué con Banesco" },
-            { see: "Farmatodo" },
+    "ori-chat": {
+        link: "/dev/ori-chat?state=first",
+        proves: "Ori says what she is doing from the first moment, and each change appears in the draft as she writes it.",
+        says: [
+            "ask Ori",
+            "Ori",
+            "add by voice",
+            "voice entry",
+            "Ori several changes",
+            "create an account with Ori",
+            "change a saved expense with Ori",
+            "account logo with Ori",
         ],
+        steps: [{ press: 'label="Send" role="button"' }, { see: "Preparing the changes" }, { see: "Save 2 changes" }],
+    },
+    "ori-chat-new": {
+        link: "/dev/ori-chat?state=new",
+        proves: "A new chat opens with Ori's news, one way to log by hand, and the unsaved changes of another chat.",
+        says: ["Ori first screen", "what can Ori do", "Ori today", "Ori shortage notice", "new chat with Ori"],
+        steps: [{ see: "Log it by hand" }, { see: "2 unsaved changes in another chat" }],
+    },
+    "ori-chat-queue": {
+        link: "/dev/ori-chat?state=queue",
+        proves: "Messages written while Ori works wait their turn, and each can be taken out.",
+        says: ["write to Ori while she works", "messages waiting", "stop Ori"],
+        steps: [{ see: "Waiting" }, { see: "Eso es todo." }],
+    },
+    "ori-chat-failed": {
+        link: "/dev/ori-chat?state=failed",
+        proves: "A correction that fails leaves the draft as it was and offers to try again.",
+        says: ["Ori failed", "Ori took too long", "try again with Ori"],
+        steps: [{ see: "The correction couldn't be made" }, { see: "Try Again" }],
+    },
+    "ori-chat-answer": {
+        link: "/dev/ori-chat?state=answered",
+        proves: "A question gets its answer in the chat, with nothing to save.",
+        says: ["ask Ori a question", "how much did I spend", "how much do I have", "what is due this month"],
+        steps: [{ see: "Vas bien este mes" }],
+    },
+    "ori-chat-offline": {
+        link: "/dev/ori-chat?state=offline",
+        proves: "A chat that can't be loaded says why, and logging it by hand stays at hand.",
+        says: ["Ori offline", "voice offline", "Ori without internet"],
+        steps: [{ see: "This chat couldn't be loaded" }, { see: "Log it by hand" }],
+    },
+    "ori-chats": {
+        link: "/transactions/ori-chats?fixture=many",
+        proves: "The chat history names what each chat left behind, marks the open one, and warns about unsaved changes before a delete.",
+        says: ["my earlier chats with Ori", "the chat history", "delete a chat with Ori"],
+        steps: [{ see: "2 changes not saved" }, { see: "1 change saved" }],
     },
     "ori-from-add": {
         link: "/",
@@ -417,7 +464,6 @@ export const features = {
         steps: [
             { press: 'label="Add a transaction"' },
             { press: 'label="Ask Ori" role="button"' },
-            { see: "Tell me" },
             { see: "Log it by hand" },
             { see: "Talk to Ori" },
         ],
@@ -432,159 +478,53 @@ export const features = {
             { see: "Create and save" },
         ],
     },
-    "ori-review": {
-        link: "/dev/ori?sheet=ori-review",
-        proves: "The Ori review card shows the merchant, amount, category, account and suggested date, then Save.",
-        says: ["Ori review card", "review a spoken expense", "suggested by Ori"],
-        steps: [
-            { see: "Farmatodo" },
-            { see: "Banesco" },
-            { see: "Save" },
-            { scroll: "down" },
-            { see: "Suggested by Ori" },
-        ],
-    },
-    "ori-amount": {
-        link: "/dev/ori?sheet=ori-amount",
-        proves: "A request that lacked its amount says so and offers speaking again or fixing the text.",
-        says: ["Ori missing amount", "didn't get the amount", "fix the text"],
-        steps: [
-            { see: "I didn't get the amount" },
-            { see: "How much was it?" },
-            { see: "Speak again" },
-            { see: "Fix the text" },
-        ],
-    },
-    "ori-answer": {
-        link: "/dev/ori?sheet=ori-answer&state=upcoming",
-        proves: "A question about money gets one figure and what makes it up, read from the ledger on the device.",
-        says: ["ask Ori a question", "how much did I spend", "how much do I have", "what is due this month"],
-        steps: [{ see: "Upcoming" }, { see: "Write to Ori" }],
-    },
-    "ori-photo": {
-        link: "/dev/ori?sheet=ori-nopurchase",
-        proves: "A photo with no purchase in it says what Ori can read and asks for another one.",
-        says: ["send Ori a photo", "read this receipt", "screenshot of a payment", "photo of an order"],
-        steps: [{ see: "I didn't find a purchase or a payment" }, { see: "Choose another photo" }],
-    },
-    "ori-plan": {
-        link: "/dev/ori?sheet=ori-plan",
-        proves: "Several changes come as one list, each can be left out, and the button counts what it will save.",
+    "ledger-choice": {
+        link: "/dev/sheets?sheet=adopt",
+        proves: "Signing in with entries on both sides says that keeping only the account's also deletes the phone's chats with Ori.",
         says: [
-            "Ori several changes",
-            "change a saved expense with Ori",
-            "delete an expense with Ori",
-            "set a budget with Ori",
-            "tell Ori who owes me",
-            "pay an installment with Ori",
-            "create an account with Ori",
-            "change a setting with Ori",
-            "list of changes",
+            "keep only the account's",
+            "this phone and your account both hold entries",
+            "choose a ledger at sign in",
         ],
         steps: [
-            { see: "7 changes to save" },
-            { press: 'label="Almuerzo, Delete · Yesterday, $8.50"' },
-            { see: "Save 6 changes" },
-        ],
-    },
-    "ori-brands": {
-        link: "/dev/ori?sheet=ori-plan&state=accounts",
-        proves: "New accounts come with their logo, and a name that only sounds like a brand asks before it takes it.",
-        says: ["account logo with Ori", "Ori got the bank name wrong", "change the logo Ori picked"],
-        steps: [
-            { see: "3 accounts to save" },
-            { see: "Did you mean UglyCash?" },
-            { press: 'label="Use UglyCash"' },
-            { see: "Save 3 accounts" },
-        ],
-    },
-    "ori-brand": {
-        link: "/dev/ori?sheet=ori-plan&state=account",
-        proves: "One new account with an unsure brand is the whole question, and any other brand can be found by name.",
-        says: ["did you mean this bank", "choose another brand with Ori"],
-        steps: [{ see: "Did you mean UglyCash?" }, { press: 'label="Choose another brand"' }, { see: "No brand" }],
-    },
-    "ori-guide": {
-        link: "/dev/ori?sheet=ori-guide",
-        proves: "Asked how to do something, Ori gives the steps by hand and starts the sentence to do it herself.",
-        says: ["how do I create an account", "ask Ori for help", "how to do something", "guide me", "app help"],
-        steps: [
-            { see: "Add a money account" },
+            { see: "Keep only the account's" },
             { scroll: "down" },
-            { see: "I can do it here." },
-            { see: "Open Balances" },
-            { press: 'label="Create It Here" role="button"' },
-            { see: "Send" },
-        ],
-    },
-    "ori-today": {
-        link: "/dev/ori?sheet=ori-today",
-        proves: "Ori leads with the rent shortfall and keeps manual entry in reach.",
-        says: ["Ori today", "Ori rent shortfall"],
-        steps: [{ see: "$225.99" }, { see: "I'll pay it Friday" }, { see: "Log it by hand" }],
-    },
-    "ori-today-notice": {
-        link: "/dev/ori?sheet=ori-today-notice",
-        proves: "The shortage notice opens Ori in place with the math already visible.",
-        says: ["Ori shortage notice"],
-        steps: [{ see: "You have today" }, { see: "Before payday" }, { see: "Log it by hand" }],
-    },
-    "ori-today-math": {
-        link: "/dev/ori?sheet=ori-today-math",
-        proves: "The shortfall includes Netflix and rent before payday.",
-        says: ["Ori shortfall math"],
-        steps: [{ see: "You have today" }, { see: "Before payday" }],
-    },
-    "ori-today-quiet": {
-        link: "/dev/ori?sheet=ori-today-quiet",
-        proves: "Ori shows the next subscription with last week's spending.",
-        says: ["Ori quiet day", "Ori Spotify"],
-        steps: [{ see: "Spotify" }, { see: "I canceled it" }, { see: "$312" }],
-    },
-    "ori-today-clear": {
-        link: "/dev/ori?sheet=ori-today-clear",
-        proves: "Ori shows the next bill when nothing needs attention.",
-        says: ["Ori clear", "Ori nothing to do"],
-        steps: [{ see: "All good." }, { see: "Internet is next." }],
-    },
-    "ori-opening": {
-        link: "/dev/ori?sheet=ori-opening",
-        proves: "Ori opens with one example of each thing she does, and logging by hand stays one tap away.",
-        says: ["what can Ori do", "Ori examples", "Ori first screen"],
-        steps: [
-            { see: "Tell me" },
-            { see: "Create a cash account with 200" },
-            { see: "How do I set a budget?" },
-            { see: "Log it by hand" },
-        ],
-    },
-    "ori-offtopic": {
-        link: "/dev/ori?sheet=ori-offtopic",
-        proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
-        says: ["Ori off topic", "only helps with money", "off topic reply"],
-        steps: [{ see: "I only help with your money." }, { see: "How much did I spend this week?" }],
-    },
-    "ori-unsupported": {
-        link: "/dev/ori?sheet=ori-unsupported",
-        proves: "A request this version cannot do says what Ori handles and keeps example requests in reach.",
-        says: ["Ori unsupported request", "can't do that yet", "what Ori can log"],
-        steps: [
-            { see: "I can't do that yet." },
             {
-                see: "I log and change your money, budgets, goals, debts, accounts and settings, answer questions about them, and open any part of the app.",
+                press: "label=\"03, Keep only the account's, Deletes every entry and Ori chat on this phone and replaces them with your account's ledger.\"",
+            },
+            {
+                see: "This phone's entries and chats with Ori will be deleted and cannot be recovered. Your account's ledger is what remains.",
             },
         ],
     },
-    "ori-offline": {
-        link: "/dev/ori?sheet=ori-offline",
-        proves: "An unsent request shows Offline, retries, and offers logging it by hand.",
-        says: ["Ori offline", "voice offline", "message wasn't sent"],
+    "ledger-of-another-account": {
+        link: "/dev/sheets?sheet=adopt&state=anothers",
+        proves: "Signing in to an empty account over another account's entries offers to add them, start empty or sign out, and Back from the confirmation only returns to the question.",
+        says: ["this phone has entries from another account", "start empty", "a second account on the same phone"],
         steps: [
-            { see: "Offline" },
-            { see: "Your message wasn't sent." },
-            { see: "Try Again" },
-            { see: "Log it by hand" },
+            { see: "Add them to this account" },
+            { see: "Changes nothing on this phone." },
+            {
+                press: 'label="02, Start empty, Deletes these entries. The other account keeps what it already synced."',
+            },
+            {
+                see: "Anything the other account had not synced will be lost, and so will chats with Ori started here while signed out.",
+            },
+            { press: 'label="Back" role="button"' },
+            { see: "Add them to this account" },
         ],
+    },
+    "ledger-choice-over-another-account": {
+        link: "/dev/sheets?sheet=adopt&state=both-anothers",
+        proves: "Over another account's entries, the choice between two ledgers can also be left by signing out.",
+        says: ["leave the ledger question", "sign out of the ledger choice"],
+        steps: [{ see: "Keep both" }, { scroll: "down" }, { see: "Changes nothing on this phone." }],
+    },
+    "log-sync-off": {
+        link: "/dev/sheets?sheet=sync-off",
+        proves: "The Log says that sync is off in Personal, with turning it on and keeping it off as equal choices.",
+        says: ["the sync is off row", "sync off notice in the Log", "turn on sync from the Log"],
+        steps: [{ see: "Sync is off" }, { see: "Turn on sync" }, { press: 'label="Keep it off"' }],
     },
     "voice-consent": {
         link: "/dev/sheets?sheet=voice-consent",
@@ -815,10 +755,17 @@ export const features = {
         ],
     },
     "free-accounts": {
-        link: "/balances",
+        link: "/balances?view=accounts",
         proves: "A Free ledger shows how many of its 4 free accounts and people it uses before the paywall.",
         says: ["how many free accounts I have", "the free account limit", "accounts left on Free"],
-        steps: [{ see: "4 of 4 accounts and people" }],
+        steps: [
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { see: "4 of 4 accounts and people" },
+        ],
     },
     "last-free-account": {
         link: "/accounts/create",
@@ -1000,6 +947,16 @@ export const features = {
             { press: 'id="import-source-money-pro"' },
             { see: "Export your transactions first" },
             { see: "The Transactions report, saved as a PDF" },
+        ],
+    },
+    "import-churupitos": {
+        link: "/import",
+        proves: "Churupitos is an import source and its intro explains how to export the JSON file.",
+        says: ["import from Churupitos", "bring my Churupitos data", "move from Churupitos"],
+        steps: [
+            { press: 'id="import-source-churupitos"' },
+            { see: "Export your data first" },
+            { see: "The file starts with churupitos and ends in .json" },
         ],
     },
     categories: {
@@ -1209,6 +1166,12 @@ export const features = {
         says: ["change the theme", "make the app dark", "appearance settings"],
         steps: [{ see: "Appearance" }],
     },
+    "erase-everything": {
+        link: "/settings/erase",
+        proves: "Erasing everything says what goes, where and what stays, before it is confirmed.",
+        says: ["erase all data", "delete everything", "erase my chats with Ori"],
+        steps: [{ press: 'label="Everything"' }, { see: "app settings and shared profiles are kept" }],
+    },
     "app-tour": {
         link: "/settings",
         proves: "Take the tour restarts the guided tour on Log, walks its three stops to Done, and Settings then shows its spotlight.",
@@ -1332,6 +1295,12 @@ export const features = {
             { see: "Next charge" },
             { see: "Manage subscription" },
         ],
+    },
+    "pro-status-renamed": {
+        link: "/dev/sheets?sheet=pro&state=renamed",
+        proves: "Someone who bought Pro before it became Pro + Banking reads the plan's old name, with bank sync listed last.",
+        says: ["why does my plan say Pro + Banking", "I never bought banking", "my plan changed name"],
+        steps: [{ see: "Pro + Banking monthly" }, { see: "Used to be called Pro" }, { see: "Keep Pro" }],
     },
     "pro-status-unconfirmed": {
         link: "/dev/sheets?sheet=pro&state=unconfirmed",

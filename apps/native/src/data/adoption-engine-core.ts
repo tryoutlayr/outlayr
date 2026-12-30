@@ -4,13 +4,15 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
+import { oriOutcomes } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 
 import { Meta } from "./app-meta-core";
+import { unlessWiped } from "./erased-traces";
 import { refreshLogoCandidate } from "./logo-backfill-state";
 import { PULL_PAGE_LIMIT, PUSH_BATCH_LIMIT, withForeignKeysOff, writePulledRows } from "./sync-engine-core";
 import type { LocalValue, PulledRow, PullFn, PushFn, WireRow } from "./sync-engine-core";
-import { getOrCreateDeviceId, setSyncCursor } from "./sync-outbox-core";
+import { enableSyncForAccount, getOrCreateDeviceId, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 import type { SyncedTable } from "./sync-tables";
 
@@ -25,11 +27,17 @@ export class AdoptionEngineError extends Schema.TaggedError<AdoptionEngineError>
     }
 }
 
+export class LedgerFilledError extends Schema.TaggedError<LedgerFilledError>()("LedgerFilledError", {}) {
+    override get message(): string {
+        return "This ledger got entries of its own while the account's were on their way";
+    }
+}
+
 const attempt = <A>(operation: typeof AdoptionEngineOperation.Type, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new AdoptionEngineError({ cause, operation }), try: run });
 
-const pullPage = (pull: PullFn, cursor: number) =>
-    pull({ cursor, limit: PULL_PAGE_LIMIT }).pipe(
+const pullPage = (pull: PullFn, cursor: number, tables?: readonly SyncedTable[]) =>
+    pull({ cursor, limit: PULL_PAGE_LIMIT, ...(tables && { tables }) }).pipe(
         Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "pull" }))
     );
 
@@ -37,15 +45,19 @@ type Row = Record<string, LocalValue>;
 
 const isRowId = Schema.is(Schema.String);
 
-function rowKey(table: SyncedTable, localId: string): string {
+export function rowKey(table: SyncedTable, localId: string): string {
     return `${table}\0${localId}`;
 }
 
-const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* readAccountLog(pull: PullFn) {
+export const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* readAccountLog(
+    pull: PullFn,
+    tables?: readonly SyncedTable[],
+    enough: (row: PulledRow) => boolean = () => false
+) {
     const latest = new Map<string, PulledRow>();
     let cursor = 0;
     for (;;) {
-        const page = yield* pullPage(pull, cursor);
+        const page = yield* pullPage(pull, cursor, tables);
         // A null answer means the session died, not that the account is empty: adoption must stop, not wipe.
         if (page === null) {
             return yield* new AdoptionEngineError({ cause: new Error("signed out"), operation: "pull" });
@@ -53,7 +65,7 @@ const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* read
         for (const row of page.rows) {
             latest.set(rowKey(row.table, row.localId), row);
         }
-        if (page.rows.length === 0 || page.cursor <= cursor) {
+        if (page.rows.length === 0 || page.cursor <= cursor || page.rows.some(enough)) {
             return latest;
         }
         ({ cursor } = page);
@@ -63,21 +75,18 @@ const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* read
     }
 });
 
-// A tombstone is not content: an account whose every row was deleted has nothing to preserve, and calling it
-// `populated` would ask the user to choose between their ledger and an empty one.
+// Tombstones and settings are not content: a first sync writes the time zone on its own, and calling that `populated`
+// would replace an untouched phone's categories with none, or ask to choose between a ledger and an empty one.
+const isContent = (row: PulledRow) => row.deletedAt === null && row.table !== "appMeta";
+
 export const accountLedgerState = Effect.fn("AdoptionEngine.accountLedgerState")(function* accountLedgerState(
     pull: PullFn
 ) {
-    const log = yield* readAccountLog(pull);
-    for (const row of log.values()) {
-        if (row.deletedAt === null) {
-            return "populated";
-        }
-    }
-    return "empty";
+    const log = yield* readAccountLog(pull, undefined, isContent);
+    return [...log.values()].some(isContent) ? "populated" : "empty";
 });
 
-const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: Database, table: SyncedTable) {
+export const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: Database, table: SyncedTable) {
     const spec = SYNCED_SPECS[table];
     // SAFETY: the runtime table name erases the row type; this file reads rows by column name as `Row`.
     const rows = (yield* attempt("read", () => db.select().from(spec.table))) as Row[];
@@ -92,11 +101,18 @@ const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: 
     return byId;
 });
 
-// Only account-scoped `appMeta` keys are cleared: `syncDeviceId`, `syncCursor` and `onboardingComplete` never come
-// back from a pull. The log is read whole before the wipe, and the wipe commits with the write, so a failed pull or
-// write leaves the phone as it was.
+// Only account-scoped `appMeta` keys are cleared: the others never come back from a pull. Read whole before the wipe,
+// which commits with the write, so a failure leaves the phone as it was. Whose rows they are commits with them too: in
+// between, an erase the last account still owes would take the profiles of this one.
 export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFromAccount")(
-    function* replaceLocalFromAccount(db: Database, pull: PullFn, now: Date = new Date()) {
+    function* replaceLocalFromAccount(
+        db: Database,
+        pull: PullFn,
+        accountId?: string,
+        replaceable: Effect.Effect<void, AdoptionEngineError | LedgerFilledError> = Effect.void,
+        now: Date = new Date()
+    ) {
+        const check = yield* unlessWiped(db);
         const rows = [...(yield* readAccountLog(pull)).values()];
         const cursor = rows.reduce((last, row) => Math.max(last, row.seq), 0);
 
@@ -105,17 +121,26 @@ export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFro
             transaction(
                 db,
                 Effect.gen(function* replace() {
+                    yield* check;
+                    yield* replaceable;
                     // `transaction` holds one SQLite connection, so the wipe's statements are issued on it one at a
                     // time.
                     for (const table of SYNCED_TABLES) {
                         const spec = SYNCED_SPECS[table];
                         yield* attempt("replace", () => db.delete(spec.table).where(spec.scope));
                     }
+                    // What was saved from Ori went with the rows it made.
+                    yield* attempt("replace", () => db.delete(oriOutcomes));
                     yield* setSyncCursor(db, 0);
                     // The write below covers the whole log under the merge that knows `restoredAt`.
                     yield* Meta.remove(db, ["syncRestoresReread", "autologWaiting", "notificationDebts"]);
                     if (rows.length > 0) {
                         yield* writePulledRows(db, { cursor, rows }, now, false);
+                    }
+                    // Last, so the triggers queue none of it.
+                    if (accountId !== undefined) {
+                        yield* enableSyncForAccount(db, accountId);
+                        yield* Meta.set(db, "ledgerAdoption", accountId);
                     }
                 }),
                 (cause) => new AdoptionEngineError({ cause, operation: "replace" })
@@ -184,6 +209,27 @@ export const discardAccountLedger = Effect.fn("AdoptionEngine.discardAccountLedg
         }
     }
 
+    // The backend hands out `seq` one per accepted row in arrival order (`packages/backend/confect/sync.ts`), so
+    // overlapping batches would interleave the account's change log.
+    for (let i = 0; i < tombstones.length; i += PUSH_BATCH_LIMIT) {
+        yield* transport
+            .push({
+                deviceId,
+                rows: tombstones.slice(i, i + PUSH_BATCH_LIMIT),
+            })
+            .pipe(
+                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "push" })),
+                // Null means nothing was accepted, so continuing would tombstone the rest of the log behind a
+                // dead session.
+                Effect.flatMap((answer) =>
+                    answer === null
+                        ? Effect.fail(new AdoptionEngineError({ cause: new Error("signed out"), operation: "push" }))
+                        : Effect.void
+                )
+            );
+    }
+
+    // Last: until the account took the deletes nothing was chosen, and a ledger of another account would queue these.
     if (lifts.size > 0) {
         yield* transaction(
             db,
@@ -211,25 +257,5 @@ export const discardAccountLedger = Effect.fn("AdoptionEngine.discardAccountLedg
             }),
             (cause) => new AdoptionEngineError({ cause, operation: "lift" })
         );
-    }
-
-    // The backend hands out `seq` one per accepted row in arrival order (`packages/backend/confect/sync.ts`), so
-    // overlapping batches would interleave the account's change log.
-    for (let i = 0; i < tombstones.length; i += PUSH_BATCH_LIMIT) {
-        yield* transport
-            .push({
-                deviceId,
-                rows: tombstones.slice(i, i + PUSH_BATCH_LIMIT),
-            })
-            .pipe(
-                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "push" })),
-                // Null means nothing was accepted, so continuing would tombstone the rest of the log behind a
-                // dead session.
-                Effect.flatMap((answer) =>
-                    answer === null
-                        ? Effect.fail(new AdoptionEngineError({ cause: new Error("signed out"), operation: "push" }))
-                        : Effect.void
-                )
-            );
     }
 });

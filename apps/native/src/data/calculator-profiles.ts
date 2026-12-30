@@ -90,3 +90,6 @@ export function updateCalculatorProfiles(change: (profiles: CalculatorProfile[])
         readProfiles.pipe(Effect.map(change), Effect.tap(writeProfiles), serial, Effect.provide(layer))
     );
 }
+
+/** Without reading them first, so a list that can't be opened goes too. */
+export const clearCalculatorProfiles = writeProfiles([]).pipe(serial, Effect.provide(layer));

@@ -50,7 +50,16 @@ interface Filters {
     span: Span;
 }
 
-const SOURCES: readonly ImportSource[] = ["csv", "pdf", "notion", "moneyManager", "tuCaja", "bluecoins", "moneyPro"];
+const SOURCES: readonly ImportSource[] = [
+    "csv",
+    "pdf",
+    "notion",
+    "moneyManager",
+    "tuCaja",
+    "churupitos",
+    "bluecoins",
+    "moneyPro",
+];
 
 const EMPTY_FILTERS: Filters = { account: null, source: null, span: "all" };
 
@@ -245,6 +254,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
     );
     const sourceName: Record<ImportSource, string> = {
         bluecoins: sources.bluecoins.value,
+        churupitos: sources.churupitos.value,
         csv: sources.csv.value,
         moneyManager: sources.moneyManager.value,
         moneyPro: sources.moneyPro.value,

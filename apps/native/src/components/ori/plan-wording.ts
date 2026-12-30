@@ -13,6 +13,7 @@ import { THEME_OPTIONS } from "@/theme/theme-preference";
 import { scheduleLabel } from "./ori-card";
 
 const PROBLEM_KEY = {
+    addedByOthers: "log.delete.others",
     byHand: "voice.plan.problem.byHand",
     incomplete: "voice.plan.problem.incomplete",
     nameTaken: "voice.plan.problem.nameTaken",

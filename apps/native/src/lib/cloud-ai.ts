@@ -10,7 +10,7 @@ import type {
     ReceiptItem as ReceiptItemSchema,
     ScanStatus as ScanStatusSchema,
 } from "@outlayr/backend/confect/receiptScan.spec";
-import { OpenStreamResult, SpeakResult, StartThreadResult } from "@outlayr/backend/confect/voiceEntry.spec";
+import { HearResult, OpenStreamResult, SpeakResult, StartThreadResult } from "@outlayr/backend/confect/voiceEntry.spec";
 import type { SpeakStatus, StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Effect from "effect/Effect";
@@ -289,8 +289,18 @@ export type ThreadOutcome =
 
 export type PreviewTextRequest = Omit<SpeakTextRequest, "captureId"> & { takeId: string };
 
+export type HearOutcome =
+    | { readonly ok: true; readonly transcript: string }
+    | { readonly ok: false; readonly reason: SpeakRefusal };
+
 export interface VoiceThreadTransport {
     end: (threadId: string) => Effect.Effect<null, CloudError>;
+    /** Only the words of a clip, for a chat that sends them itself. */
+    hear: (args: {
+        audio: ArrayBuffer;
+        captureId: string;
+        language?: string;
+    }) => Effect.Effect<HearOutcome, CloudError>;
     look: (args: LookRequest) => Effect.Effect<SpeakOutcome, CloudError>;
     openStream: (args: {
         captureId: string;
@@ -303,11 +313,20 @@ export interface VoiceThreadTransport {
     start: () => Effect.Effect<ThreadOutcome, CloudError>;
 }
 
+const decodeHearResult = Schema.decodeUnknownOption(HearResult);
+
 const decodeSpeakResult = Schema.decodeUnknownOption(SpeakResult);
 
 const decodeOpenStreamResult = Schema.decodeUnknownOption(OpenStreamResult);
 
 const decodeStartThreadResult = Schema.decodeUnknownOption(StartThreadResult);
+
+function hearOutcome({ status, transcript }: HearResult): HearOutcome {
+    if (status !== "ok") {
+        return { ok: false, reason: status };
+    }
+    return transcript === null ? INVALID_RESPONSE : { ok: true, transcript };
+}
 
 function speakOutcome({ order, status, transcript }: SpeakResult): SpeakOutcome {
     if (status !== "ok") {
@@ -339,6 +358,12 @@ function threadOutcome({ status, threadId }: StartThreadResult): ThreadOutcome {
 export function voiceThreadTransport(): VoiceThreadTransport {
     return {
         end: (threadId) => cloudMutation(api.voiceEntry.endThread, { threadId }),
+        hear: (args) =>
+            cloudAction(api.voiceEntry.hear, { ...args, ...aiConsentArgs() }).pipe(
+                Effect.map((reply) =>
+                    Option.match(decodeHearResult(reply), { onNone: () => INVALID_RESPONSE, onSome: hearOutcome })
+                )
+            ),
         look: (args) =>
             cloudAction(api.voiceEntry.look, { ...args, ...aiConsentArgs() }).pipe(
                 Effect.map((reply) =>

@@ -2,8 +2,12 @@ import type { KnownFeature } from "@outlayr/backend/confect/featureFinder";
 import type { UnknownError } from "effect/Cause";
 import * as Effect from "effect/Effect";
 
+import type { AppMetaError, CorruptMetaError } from "@/data/app-meta-core";
+import { belongsToAnotherAccount, noteDeletedAccount } from "@/data/ledger-adoption";
+import { forgetOutcomes } from "@/data/ori-outcomes-core";
+import type { OriOutcomesError } from "@/data/ori-outcomes-core";
 import type { ProfilesError } from "@/data/profiles-core";
-import { setSyncEnabled } from "@/data/sync-outbox-core";
+import { endSync, pauseSync } from "@/data/sync-outbox-core";
 import type { SyncOutboxError } from "@/data/sync-outbox-core";
 import type { Database, CloseDatabaseError } from "@/db/client";
 import { closeDatabase } from "@/db/client";
@@ -38,6 +42,8 @@ import type { SecureStorageError } from "@/lib/secure-storage";
 import { SecureStorage } from "@/lib/secure-storage";
 
 import { createCommand, createRuntimeCommand } from "./atom-command";
+import { sendOutcomes } from "./ori-outcomes";
+import { forgetAllUnsent } from "./ori-unsent";
 import { reopenDrainsIfStillInLedger, settleBeforeSignOut, signOutToPersonal } from "./profiles-commands";
 
 type AuthClient = NonNullable<typeof authClient>;
@@ -75,16 +81,29 @@ const cloudConfigured = Effect.suspend(() =>
     convex === null ? Effect.fail(new DeletionResumeError({ reason: "unavailable" })) : Effect.void
 );
 
-const quiesce = (db: Database) => () => setSyncEnabled(db, false);
+// An account can leave while the ledger still syncs as another one, whose queue exists only here.
+const unlessAnothers = <A, E, R>(db: Database, accountId: string, stop: Effect.Effect<A, E, R>) =>
+    belongsToAnotherAccount(db, accountId).pipe(
+        Effect.flatMap((anothers) => (anothers ? Effect.void : Effect.asVoid(stop)))
+    );
 
 export const signOutCommand = createRuntimeCommand(appRuntime, {
-    execute: (input: { allowLocal: () => void; client: AuthClient; db: Database; navigateToLedger: () => void }) =>
+    execute: (input: {
+        accountId: string;
+        allowLocal: () => void;
+        client: AuthClient;
+        db: Database;
+        navigateToLedger: () => void;
+    }) =>
         settleBeforeSignOut(input.db).pipe(
             Effect.flatMap((ownsDrains) =>
-                runAccountLifecycle<ProfilesError | SyncOutboxError | UnknownError, never>("signOut", {
+                runAccountLifecycle<
+                    AppMetaError | CorruptMetaError | OriOutcomesError | ProfilesError | SyncOutboxError | UnknownError,
+                    never
+                >("signOut", {
                     allowLocal: input.allowLocal,
                     navigateToLedger: input.navigateToLedger,
-                    quiesce: quiesce(input.db),
+                    quiesce: () => unlessAnothers(input.db, input.accountId, pauseSync(input.db)),
                     signOut: () =>
                         Effect.suspend(() => {
                             const release = holdPushRegistration();
@@ -93,7 +112,10 @@ export const signOutCommand = createRuntimeCommand(appRuntime, {
                                     Effect.andThen(forgetReviewPush()),
                                     Effect.andThen(forgetBudgetPush()),
                                     Effect.andThen(forgetAnalyticsChoice),
+                                    Effect.andThen(sendOutcomes(input.db).pipe(Effect.timeoutOption("3 seconds"))),
                                     Effect.andThen(Effect.tryPromise(() => input.client.signOut())),
+                                    Effect.andThen(forgetOutcomes(input.db)),
+                                    Effect.tap(() => Effect.sync(forgetAllUnsent)),
                                     Effect.asVoid
                                 )
                             ).pipe(
@@ -124,8 +146,10 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
         const deleteAll = input.action === "deleteAll";
         const resetGate = deleteAll
             ? createDeviceResetGate<
+                  | AppMetaError
                   | CloseDatabaseError
                   | CloudError
+                  | CorruptMetaError
                   | DeletionResumeError
                   | DeviceResetMarkerError
                   | ProviderRevocationError
@@ -138,8 +162,10 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
               })
             : null;
         yield* runAccountLifecycle<
+            | AppMetaError
             | CloseDatabaseError
             | CloudError
+            | CorruptMetaError
             | DeletionResumeError
             | DeviceResetMarkerError
             | ProviderRevocationError
@@ -158,7 +184,11 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
                 ),
             allowLocal: input.allowLocal,
             beginDeviceReset: deleteAll ? () => writeDeviceResetMarker({ phase: "cloud", userId, v: 1 }) : undefined,
-            clearDeletionSecret: () => storage.remove(deletionResumeSecretKey),
+            // The note goes first: once the secret is gone, no later launch would write it.
+            clearDeletionSecret: () =>
+                (deleteAll ? Effect.void : noteDeletedAccount(userId)).pipe(
+                    Effect.andThen(storage.remove(deletionResumeSecretKey))
+                ),
             eraseBilling: (resumeSecret) =>
                 cloudConfigured.pipe(
                     Effect.andThen(
@@ -172,12 +202,17 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
             navigateToOnboarding: input.navigateToOnboarding,
             persistDeletionSecret: (preparation) => storage.set(deletionResumeSecretKey, JSON.stringify(preparation)),
             prepareDeletion: () => cloudConfigured.pipe(Effect.andThen(prepareDeletion(userId))),
-            quiesce: quiesce(db),
+            quiesce: () => unlessAnothers(db, userId, endSync(db)),
             resetDevice: resetGate ? () => resetGate.recover() : undefined,
             revokeProvider: (preparation) =>
                 // SAFETY: `prepareDeletion` is the only producer and adds the pair `StoredDeletionPreparation` needs.
                 resumeProviderRevocation(preparation as StoredDeletionPreparation),
         });
+        yield* Effect.sync(forgetAllUnsent);
+        // With the whole device reset, the file they were in is gone.
+        if (!deleteAll) {
+            yield* forgetOutcomes(db);
+        }
     }),
     label: "cloud:delete-account",
 });

@@ -15,7 +15,10 @@ interface OutboxTrigger {
     readonly sql: string;
 }
 
-const SYNC_ENABLED = "(SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'";
+const meta = (key: string) => `(SELECT \`value\` FROM \`appMeta\` WHERE \`key\` = '${key}')`;
+
+// With sync off, a ledger its account has confirmed still queues, so what that account has not sent is never lost.
+const QUEUES = `(${meta("syncEnabled")} = '1' OR ${meta("ledgerAdoption")} = ${meta("syncAccountSubject")})`;
 
 const ENQUEUED_AT = "CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)";
 
@@ -55,7 +58,7 @@ function updateEvent(table: SQLiteTable): string {
 
 function tableTriggers(table: string, { id, syncedIds, table: source }: OutboxTriggerSpec): OutboxTrigger[] {
     const allowed = syncedIds?.map((syncedId) => `'${syncedId}'`).join(", ");
-    const when = allowed === undefined ? SYNC_ENABLED : `\`new\`.\`${id.name}\` IN (${allowed}) AND ${SYNC_ENABLED}`;
+    const when = allowed === undefined ? QUEUES : `\`new\`.\`${id.name}\` IN (${allowed}) AND ${QUEUES}`;
     const enqueue = (["insert", "update"] as const).map((event) => ({
         name: `outbox_after_${event}_${table}`,
         sql: fill(ENQUEUE, {

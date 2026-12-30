@@ -1,8 +1,10 @@
 import ImageAdd01Icon from "@hugeicons/core-free-icons/ImageAdd01Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { freeLimitUsage, fullAccountCaps } from "@outlayr/money/free-limits";
+import { freePayments } from "@outlayr/money/installment-books";
 import { EVERY_ORDER, MAX_INSTALLMENT_COUNT, newInstallmentDraft } from "@outlayr/money/installment-draft";
 import type { EveryOption } from "@outlayr/money/installment-draft";
+import { matchingPayments, paidParts, planPurchase, settleParts } from "@outlayr/money/installment-purchase";
 import type { InstallmentApp } from "@outlayr/money/institution-map";
 import { roundMoney } from "@outlayr/money/round";
 import { useOnChange } from "@outlayr/shared/lifecycle";
@@ -25,13 +27,13 @@ import { createdAccount } from "@/lib/account-writes";
 import { openAccounts, startOfDay } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { PurchaseSeed } from "@/lib/installment-scan";
-import { feeRows, outsidePayment } from "@/lib/installment-writes";
+import { feeRows } from "@/lib/installment-writes";
 import { track } from "@/lib/launch-analytics";
 import type { CommitRow } from "@/lib/ledger-committer";
 import { tagBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { openPaywall } from "@/lib/paywall-trigger";
-import { planPurchase, purchaseInInstallments } from "@/lib/plan-writes";
+import { purchaseInInstallments } from "@/lib/plan-writes";
 import type { PurchaseDraft } from "@/lib/plan-writes";
 import { draftTagRows } from "@/lib/tag-draft";
 import type { DraftTag } from "@/lib/tag-draft";
@@ -43,8 +45,9 @@ import { Glyph } from "./glyph";
 import { logoIdentity } from "./identity-picker";
 import { AccountChip, CategoryChip, TagsChip } from "./purchase-chips";
 import { PurchaseAmountField } from "./purchase-money";
+import { PurchasePayments } from "./purchase-payments";
 import { PurchaseSchedule } from "./purchase-schedule";
-import { dayKey, placeholderDueDays, purchaseDates } from "./purchase-schedule-math";
+import { dayKey, fromKey, placeholderDueDays } from "./purchase-schedule-math";
 import { PurchaseShell } from "./purchase-shell";
 
 export const PRESET_COUNTS = [3, 4, 6, 12, 18] as const;
@@ -138,29 +141,55 @@ export function InstallmentsControl({
     );
 }
 
-function purchaseRows(
+/** The plan on the ledger's calendar, with the payments that settle what was already paid. */
+function settledPlan(
     ledger: Ledger,
     {
-        categoryId,
-        purchasedOn,
-        schedule,
-        ...draft
-    }: Omit<PurchaseDraft, "categoryName" | "purchasedAt"> & { purchasedOn: Date | null }
+        accountId,
+        currency,
+        fees,
+        links,
+        plan,
+        purchaseDayKey,
+    }: {
+        accountId: string;
+        currency: string;
+        fees: PurchaseSeed["fees"];
+        /** Null until payments are picked by hand: until then, the ones that match an amount paid. */
+        links: readonly string[] | null;
+        plan: ReturnType<typeof planPurchase>;
+        purchaseDayKey: string;
+    },
+    at: number
 ) {
-    const at = Date.now();
-    return purchaseInInstallments(
-        ledger,
-        {
-            ...draft,
-            categoryId,
-            categoryName: ledger.books.categories.find((row) => row.localId === categoryId)?.name ?? null,
-            purchasedAt: purchasedOn ? startOfDay(ledger, dayKey(purchasedOn)) : at,
-            // Due days are walls in the ledger's zone, which the browser's may not share.
-            schedule: schedule.map((row) => ({ ...row, dueDate: new Date(startOfDay(ledger, dayKey(row.dueDate))) })),
-        },
-        () => crypto.randomUUID(),
-        at
+    // Due days are walls in the ledger's zone, which the browser's may not share.
+    const schedule = (plan.schedule ?? []).map((row) => ({
+        ...row,
+        dueDate: new Date(startOfDay(ledger, dayKey(row.dueDate))),
+    }));
+    const since = startOfDay(ledger, purchaseDayKey);
+    const purchasedAt = purchaseDayKey === ledger.today ? at : since;
+    const parts = paidParts(schedule, { at, fees, paidBefore: plan.paidBefore, purchasedAt });
+    const payments = parts.length > 0 ? freePayments(ledger.books, accountId, { since, until: at }) : [];
+    const picked = links ?? matchingPayments(parts, payments, currency);
+    const paid = settleParts(
+        parts,
+        payments.filter((payment) => picked.includes(payment.transferId)),
+        currency
     );
+    return {
+        paid,
+        payments,
+        purchasedAt,
+        schedule,
+        // A light load leaves out older transfers, and one of them may be a payment this would write again.
+        waiting: parts.length > 0 && ledger.opening !== null && since < ledger.opening.cutoff,
+    };
+}
+
+function purchaseRows(ledger: Ledger, draft: Omit<PurchaseDraft, "categoryName">, at: number) {
+    const categoryName = ledger.books.categories.find((row) => row.localId === draft.categoryId)?.name ?? null;
+    return purchaseInInstallments(ledger, { ...draft, categoryName }, () => crypto.randomUUID(), at);
 }
 
 function seededFees(
@@ -171,14 +200,13 @@ function seededFees(
         currency,
         fees,
         note,
-        paidBefore,
-    }: { categoryId: string | null; currency: string; fees: PurchaseSeed["fees"]; note: string; paidBefore: number }
+    }: { categoryId: string | null; currency: string; fees: PurchaseSeed["fees"]; note: string },
+    at: number
 ) {
     const plan = rows.find((row) => row.table === "installmentPlans");
     if (plan?.table !== "installmentPlans") {
         return [];
     }
-    const at = Date.now();
     const view = { account: { id: plan.fields.accountId }, categoryId, currency, id: plan.localId };
     return fees.flatMap((fee) => {
         const due = rows.find((row) => row.table === "installments" && row.fields.sequence === fee.sequence);
@@ -186,10 +214,7 @@ function seededFees(
             return [];
         }
         const date = Math.min(due.fields.dueDate, at);
-        const charged = feeRows(ledger, view, due.localId, { amount: fee.amount, date, note }, at);
-        return fee.sequence <= paidBefore
-            ? [...charged, outsidePayment(ledger.books, view, { amount: fee.amount, date }, crypto.randomUUID(), at)]
-            : charged;
+        return feeRows(ledger, view, due.localId, { amount: fee.amount, date, note }, at);
     });
 }
 
@@ -199,8 +224,13 @@ export interface PurchaseValues {
     each?: number | null;
     every: EveryOption;
     firstDueKey: string | null;
+    /** Payments picked by hand to settle what was paid; null while the matching ones are. */
+    links: readonly string[] | null;
     name: string;
+    paidBefore: number;
     picked: string | null;
+    /** Null while it is today. */
+    purchaseDayKey: string | null;
     tags: readonly DraftTag[];
     total: number | null;
     upfront: number | null;
@@ -212,8 +242,11 @@ function startFields(seed: PurchaseSeed | undefined, picked: string | null): Pur
         count: seed?.count ?? newInstallmentDraft(null).count,
         every: seed?.every ?? "days14",
         firstDueKey: seed ? dayKey(seed.firstDue) : null,
+        links: null,
         name: "",
+        paidBefore: seed?.paidBefore ?? 0,
         picked,
+        purchaseDayKey: seed ? dayKey(seed.purchaseDay) : null,
         tags: [],
         total: seed?.price ?? null,
         upfront: seed?.upfront || null,
@@ -461,16 +494,23 @@ function PurchaseAmounts({
 }
 
 export function PurchaseTiming({
+    after,
+    before,
     dueLabel,
     every,
     firstDue,
+    firstDueMin,
     id,
     onEvery,
     onFirstDue,
 }: {
+    /** Fields that share the grid, on each side of these two. */
+    after?: ReactNode;
+    before?: ReactNode;
     dueLabel?: ReactNode;
     every: EveryOption;
     firstDue: string;
+    firstDueMin?: string;
     id: string;
     onEvery: (every: EveryOption) => void;
     onFirstDue: (day: string) => void;
@@ -478,7 +518,8 @@ export function PurchaseTiming({
     const { purchase } = useIntlayer("dashboard-accounts");
     const everyLabels = everyLabelsOf(purchase);
     return (
-        <div className="grid grid-cols-2 gap-3 max-sm:gap-2.5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 max-sm:gap-x-2.5 max-sm:gap-y-3">
+            {before}
             <Field className="min-w-0 gap-1.5">
                 <FieldLabel className="text-app-label" id={`${id}-every`}>
                     {purchase.every}
@@ -509,9 +550,47 @@ export function PurchaseTiming({
                 <FieldLabel className="text-app-label" id={`${id}-first-due`}>
                     {dueLabel ?? purchase.firstDue}
                 </FieldLabel>
-                <DateField labelledBy={`${id}-first-due`} onValue={onFirstDue} value={firstDue} />
+                <DateField labelledBy={`${id}-first-due`} min={firstDueMin} onValue={onFirstDue} value={firstDue} />
             </Field>
+            {after}
         </div>
+    );
+}
+
+function PaidBeforeField({
+    count,
+    id,
+    onPaid,
+    paid,
+}: {
+    count: number;
+    id: string;
+    onPaid: (paid: number) => void;
+    paid: number;
+}) {
+    const { alreadyPaid, nonePaid } = useIntlayer("dashboard-purchase");
+    const choices = Array.from({ length: count + 1 }, (_, value) => ({
+        label: value === 0 ? nonePaid.value : String(value),
+        value,
+    }));
+    return (
+        <Field className="min-w-0 gap-1.5">
+            <FieldLabel className="text-app-label" id={`${id}-paid`}>
+                {alreadyPaid}
+            </FieldLabel>
+            <Select items={choices} onValueChange={(next) => next !== null && onPaid(next)} value={paid}>
+                <SelectTrigger aria-labelledby={`${id}-paid`}>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {choices.map(({ label, value }) => (
+                        <SelectItem className={cn(value > 0 && "font-mono tabular-nums")} key={value} value={value}>
+                            {label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </Field>
     );
 }
 
@@ -562,6 +641,9 @@ export function PurchaseForm({
     const [eachAmount, setEachAmount] = useState(start.each);
     const [every, setEvery] = useState(start.every);
     const [firstDueKey, setFirstDueKey] = useState(start.firstDueKey);
+    const [boughtKey, setBoughtKey] = useState(start.purchaseDayKey);
+    const [paidBefore, setPaidBefore] = useState(start.paidBefore);
+    const [links, setLinks] = useState(start.links);
     const [attempted, setAttempted] = useState(false);
     const [appBlocked, setAppBlocked] = useState(false);
     const priceDraft = useAmountDraft();
@@ -591,7 +673,9 @@ export function PurchaseForm({
         price,
         upfront,
     });
-    const { firstDue, now: today } = purchaseDates(ledger.today, firstDueKey);
+    const purchaseDayKey = boughtKey ?? ledger.today;
+    const purchaseDay = fromKey(purchaseDayKey);
+    const firstDue = firstDueKey === null ? null : fromKey(firstDueKey);
     const plan = planPurchase({
         count: countField.value,
         currency,
@@ -599,12 +683,15 @@ export function PurchaseForm({
         edits: scanned?.edits,
         every,
         firstDue,
-        now: today,
-        paidBefore: scanned?.paidBefore ?? null,
+        paidBefore,
         price,
-        purchaseDay: scanned?.purchaseDay ?? null,
+        purchaseDay,
         upfront,
     });
+    const fees = scanned?.fees ?? [];
+    const settled = account
+        ? settledPlan(ledger, { accountId: account.localId, currency, fees, links, plan, purchaseDayKey }, ledger.now)
+        : null;
     const nameMissing = name.trim() === "";
     const { blocked, eachInvalid, nameInvalid, totalInvalid, upfrontInvalid } = flagsOf({
         attempted,
@@ -616,7 +703,7 @@ export function PurchaseForm({
         upfrontDraftPending: upfrontDraft.pending,
     });
     const showSchedule = !pending && !blocked && !plan.eachTooSmall;
-    const saveDisabled = !showSchedule;
+    const saveDisabled = !showSchedule || settled?.waiting === true;
     const empty = price <= 0;
     const placeholderDays = empty
         ? placeholderDueDays({
@@ -624,7 +711,7 @@ export function PurchaseForm({
               currency,
               every,
               firstDue,
-              purchaseDay: today,
+              purchaseDay,
           })
         : [];
 
@@ -676,53 +763,69 @@ export function PurchaseForm({
         if (pending || nameMissing || !account || !plan.schedule || blocked || plan.eachTooSmall) {
             return;
         }
-        const rows = purchaseRows(ledger, {
-            accountId: account.localId,
-            categoryId,
-            currency,
-            name: name.trim(),
-            paidBefore: plan.paidBefore,
-            price,
-            purchasedOn: plan.purchasedOn,
-            schedule: plan.schedule,
-        });
-        const fees = scanned
-            ? seededFees(ledger, rows, {
-                  categoryId,
-                  currency,
-                  fees: scanned.fees,
-                  note: fee.note({ order: name.trim() }).value,
-                  paidBefore: plan.paidBefore,
-              })
-            : [];
+        const current = committer.current();
+        const at = Date.now();
+        const { paid, purchasedAt, schedule, waiting } = settledPlan(
+            current,
+            { accountId: account.localId, currency, fees, links, plan, purchaseDayKey },
+            at
+        );
+        if (waiting) {
+            return;
+        }
+        const rows = purchaseRows(
+            current,
+            {
+                accountId: account.localId,
+                categoryId,
+                currency,
+                name: name.trim(),
+                paid,
+                price,
+                purchasedAt,
+                schedule,
+            },
+            at
+        );
+        const charges = seededFees(
+            current,
+            rows,
+            { categoryId, currency, fees, note: fee.note({ order: name.trim() }).value },
+            at
+        );
         const charge = rows.find((row) => row.table === "transactions");
-        const links = charge ? draftTagRows(tagBooks(db), charge.localId, tags, Date.now()) : [];
-        void committer.commit([...rows, ...fees, ...links], { failed: purchase.saveFailed.value }).then((saved) => {
-            if (saved) {
-                track({
-                    event: "installment_plan_saved",
-                    properties: { mode: "create", source: seed ? "scan" : "form" },
+        const tagLinks = charge ? draftTagRows(tagBooks(db), charge.localId, tags, at) : [];
+        void committer
+            .commit([...rows, ...charges, ...tagLinks], { failed: purchase.saveFailed.value })
+            .then((saved) => {
+                if (saved) {
+                    track({
+                        event: "installment_plan_saved",
+                        properties: { mode: "create", source: seed ? "scan" : "form" },
+                    });
+                    return;
+                }
+                reopen({
+                    accountId,
+                    draft: {
+                        categoryId,
+                        count: countField.value,
+                        each: eachAmount,
+                        every,
+                        firstDueKey,
+                        links,
+                        name,
+                        paidBefore,
+                        picked,
+                        purchaseDayKey: boughtKey,
+                        tags,
+                        total: totalAmount,
+                        upfront: upfrontAmount,
+                    },
+                    kind: "purchase",
+                    seed,
                 });
-                return;
-            }
-            reopen({
-                accountId,
-                draft: {
-                    categoryId,
-                    count: countField.value,
-                    each: eachAmount,
-                    every,
-                    firstDueKey,
-                    name,
-                    picked,
-                    tags,
-                    total: totalAmount,
-                    upfront: upfrontAmount,
-                },
-                kind: "purchase",
-                seed,
             });
-        });
         onClose();
     };
 
@@ -789,6 +892,7 @@ export function PurchaseForm({
                             onOther={createCard}
                             onPick={(next) => {
                                 setPicked(next);
+                                setLinks(null);
                                 setAppBlocked(false);
                             }}
                             value={picked}
@@ -848,17 +952,53 @@ export function PurchaseForm({
                     upfrontInvalid={upfrontInvalid}
                 />
                 <PurchaseTiming
+                    after={
+                        <PaidBeforeField
+                            count={countField.value}
+                            id={id}
+                            onPaid={setPaidBefore}
+                            paid={Math.min(paidBefore, countField.value)}
+                        />
+                    }
+                    before={
+                        <Field className="min-w-0 gap-1.5">
+                            <FieldLabel className="text-app-label" id={`${id}-bought`}>
+                                {copy.purchaseDate}
+                            </FieldLabel>
+                            <DateField
+                                labelledBy={`${id}-bought`}
+                                max={ledger.today}
+                                onValue={(next) => {
+                                    setBoughtKey(next === ledger.today ? null : next);
+                                    // Nothing is due before it is bought, so a due day left behind follows again.
+                                    setFirstDueKey((last) => (last !== null && last < next ? null : last));
+                                }}
+                                value={purchaseDayKey}
+                            />
+                        </Field>
+                    }
                     every={every}
                     firstDue={dayKey(plan.firstDue)}
+                    firstDueMin={purchaseDayKey}
                     id={id}
                     onEvery={setEvery}
                     onFirstDue={setFirstDueKey}
                 />
+                {showSchedule && settled && settled.payments.length > 0 ? (
+                    <PurchasePayments
+                        covered={settled.paid.outside.length === 0}
+                        currency={currency}
+                        onPick={setLinks}
+                        payments={settled.payments}
+                        picked={settled.paid.linked.map((payment) => payment.transferId)}
+                    />
+                ) : null}
                 {showSchedule ? (
                     <PurchaseSchedule
                         count={countField.value}
                         currency={currency}
                         empty={empty}
+                        paidLabel={plan.paidBefore > 0 || boughtKey !== null ? copy.edit.paid.value : undefined}
                         placeholderDays={placeholderDays}
                         plan={plan}
                         price={price}

@@ -7,8 +7,8 @@ import * as Scheduler from "effect/Scheduler";
 
 const edgeLayer = Layer.merge(ConvexConfigProvider.layer, ConvexLogger.layer);
 
-export const runEdge = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
-    Effect.runPromise(Effect.provide(effect, edgeLayer));
+export const runEdge = <A, E>(effect: Effect.Effect<A, E>, options?: { signal: AbortSignal }): Promise<A> =>
+    Effect.runPromise(Effect.provide(effect, edgeLayer), options);
 
 export const runTransactionEdge = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
     Effect.runPromise(

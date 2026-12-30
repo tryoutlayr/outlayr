@@ -10,16 +10,37 @@ export type WireFields = Record<string, WireValue>;
 
 // Replicated tables follow docs/internals/convex-sync.md: foreign keys hold `localId`s, never Convex Ids.
 // Shared by tables/ and sync.ts so they cannot drift: a column in only one would replicate as silently missing data.
+/**
+ * Only on what the server took in after an erase, and never sent: which erase that was, and when the row was written,
+ * by the server's clock. `updatedAt` can't say, since it also rises to win a conflict.
+ */
+export const erasureStamps = {
+    sinceErase: Schema.optional(Schema.Number),
+    writtenAt: Schema.optional(Schema.Number),
+};
+
+/**
+ * Never sent: the members a delete of this row was refused for. `eras` beat the tombstones their phones may still hold,
+ * the newest last, and `seq` is where the row was handed back.
+ */
+const handedBack = Schema.Array(
+    Schema.Struct({ eras: Schema.Array(Schema.Number), memberId: Schema.String, seq: Schema.Number })
+);
+
+export type HandedBack = typeof handedBack.Type;
+
 export const replicated = {
     /** Soft-delete tombstone; rows are never removed. */
     deletedAt: Schema.NullOr(Schema.Number),
     deviceId: Schema.String,
+    handedBack: Schema.optional(handedBack),
     localId: Schema.String,
     restoredAt: Schema.optional(Schema.NullOr(Schema.Number)),
     seq: Schema.Number,
     /** Client wall clock at the edit. */
     updatedAt: Schema.Number,
     userId: Schema.String,
+    ...erasureStamps,
 };
 
 export const categoryFields = {
@@ -131,6 +152,8 @@ export const accountFields = {
     paymentDay: Schema.optional(Schema.NullOr(Schema.Number)),
     sortOrder: Schema.Number,
     statementDay: Schema.optional(Schema.NullOr(Schema.Number)),
+    /** The day the bank set for one statement: `movedDue` in `@outlayr/money/card-statement`. */
+    statementDue: Schema.optional(Schema.NullOr(Schema.String)),
 };
 
 // `imageUri` is a device-local path that must never replicate; it stays here only so older documents validate.

@@ -1,5 +1,5 @@
 import { DEVICES, canvasSize, creativeSpec, duoCompanion, duoDisplay, isCreative, isDuoDevice, type DuoDevice } from "./devices";
-import { cardElementKey, isCardElementId, imageElementKey, isImageElementId, isTextElementId, textElementKey } from "./elements";
+import { overlayOf } from "./elements";
 import { LIGHT_ASPECT, lightFrame, duoGeometry, frameLayout } from "./frame-assets";
 import type { BuiltInElementId, Device, ElementId, ElementTransform, Orientation, Scene, Slide, SlideLayout } from "./types";
 
@@ -395,17 +395,9 @@ export function getElementTransform(
   id: ElementId,
   scene?: Scene,
 ): ElementTransform | undefined {
-  if (isTextElementId(id)) {
-    const textId = textElementKey(id);
-    return slide.textElements?.find((element) => element.id === textId)?.transform;
-  }
-  if (isImageElementId(id)) {
-    const imageId = imageElementKey(id);
-    return slide.imageElements?.find((element) => element.id === imageId)?.transform;
-  }
-  if (isCardElementId(id)) {
-    const cardId = cardElementKey(id);
-    return slide.cardElements?.find((element) => element.id === cardId)?.transform;
+  const overlay = overlayOf(id);
+  if (overlay) {
+    return slide[overlay.list]?.find((element) => element.id === overlay.key)?.transform;
   }
   const { defaults } = getSlideGeometry(slide, device, orientation, scene);
   const rect = rectFor(id as BuiltInElementId, slide, defaults);
@@ -431,17 +423,11 @@ function defaultElementZ(id: BuiltInElementId): number {
 
 /** Where an element sits in the stack: its saved zIndex, or its default. */
 export function elementZ(slide: Slide, id: ElementId): number {
-  if (isTextElementId(id)) {
-    const index = (slide.textElements || []).findIndex((element) => element.id === textElementKey(id));
-    return slide.textElements?.[index]?.transform.zIndex ?? 5 + Math.max(0, index);
-  }
-  if (isImageElementId(id)) {
-    const index = (slide.imageElements || []).findIndex((element) => element.id === imageElementKey(id));
-    return slide.imageElements?.[index]?.transform.zIndex ?? 5 + Math.max(0, index);
-  }
-  if (isCardElementId(id)) {
-    const index = (slide.cardElements || []).findIndex((element) => element.id === cardElementKey(id));
-    return slide.cardElements?.[index]?.transform.zIndex ?? 5 + Math.max(0, index);
+  const overlay = overlayOf(id);
+  if (overlay) {
+    const list = slide[overlay.list] || [];
+    const index = list.findIndex((element) => element.id === overlay.key);
+    return list[index]?.transform.zIndex ?? 5 + Math.max(0, index);
   }
   return slide.transforms?.[id as BuiltInElementId]?.zIndex ?? defaultElementZ(id as BuiltInElementId);
 }

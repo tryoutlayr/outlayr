@@ -184,6 +184,13 @@ export type CategoriesDoc = Document.Document<typeof schemaDefinition, "categori
  */
 export type ConvertedPaymentsDoc = Document.Document<typeof schemaDefinition, "convertedPayments">;
 /**
+ * Decoded document from `dataErasures`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type DataErasuresDoc = Document.Document<typeof schemaDefinition, "dataErasures">;
+/**
  * Decoded document from `emailEntries`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -218,6 +225,13 @@ export type FeatureRequestsDoc = Document.Document<typeof schemaDefinition, "fea
  * @category models
  */
 export type GroundedSpendDoc = Document.Document<typeof schemaDefinition, "groundedSpend">;
+/**
+ * Decoded document from `guestLinks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type GuestLinksDoc = Document.Document<typeof schemaDefinition, "guestLinks">;
 /**
  * Decoded document from `inboundWrites`, including the system fields `_id` and
  * `_creationTime`.
@@ -282,6 +296,13 @@ export type MainBudgetDoc = Document.Document<typeof schemaDefinition, "mainBudg
  */
 export type McpCreateRequestsDoc = Document.Document<typeof schemaDefinition, "mcpCreateRequests">;
 /**
+ * Decoded document from `mcpPhotoLinks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type McpPhotoLinksDoc = Document.Document<typeof schemaDefinition, "mcpPhotoLinks">;
+/**
  * Decoded document from `merchantKnowledge`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -302,6 +323,62 @@ export type MerchantRulesDoc = Document.Document<typeof schemaDefinition, "merch
  * @category models
  */
 export type OpenStatsDoc = Document.Document<typeof schemaDefinition, "openStats">;
+/**
+ * Decoded document from `oriChatChanges`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatChangesDoc = Document.Document<typeof schemaDefinition, "oriChatChanges">;
+/**
+ * Decoded document from `oriChatDrains`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatDrainsDoc = Document.Document<typeof schemaDefinition, "oriChatDrains">;
+/**
+ * Decoded document from `oriChatRows`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatRowsDoc = Document.Document<typeof schemaDefinition, "oriChatRows">;
+/**
+ * Decoded document from `oriChatRuns`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatRunsDoc = Document.Document<typeof schemaDefinition, "oriChatRuns">;
+/**
+ * Decoded document from `oriChats`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatsDoc = Document.Document<typeof schemaDefinition, "oriChats">;
+/**
+ * Decoded document from `oriStreamChunks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamChunksDoc = Document.Document<typeof schemaDefinition, "oriStreamChunks">;
+/**
+ * Decoded document from `oriStreamErasures`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamErasuresDoc = Document.Document<typeof schemaDefinition, "oriStreamErasures">;
+/**
+ * Decoded document from `oriStreamRuns`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamRunsDoc = Document.Document<typeof schemaDefinition, "oriStreamRuns">;
 /**
  * Decoded document from `outboundEmails`, including the system fields `_id` and
  * `_creationTime`.
@@ -560,11 +637,13 @@ export interface Docs {
   captureReservations: CaptureReservationsDoc;
   categories: CategoriesDoc;
   convertedPayments: ConvertedPaymentsDoc;
+  dataErasures: DataErasuresDoc;
   emailEntries: EmailEntriesDoc;
   enrichmentJobs: EnrichmentJobsDoc;
   exchangeRates: ExchangeRatesDoc;
   featureRequests: FeatureRequestsDoc;
   groundedSpend: GroundedSpendDoc;
+  guestLinks: GuestLinksDoc;
   inboundWrites: InboundWritesDoc;
   installmentAllocations: InstallmentAllocationsDoc;
   installmentPlans: InstallmentPlansDoc;
@@ -574,9 +653,18 @@ export interface Docs {
   mailState: MailStateDoc;
   mainBudget: MainBudgetDoc;
   mcpCreateRequests: McpCreateRequestsDoc;
+  mcpPhotoLinks: McpPhotoLinksDoc;
   merchantKnowledge: MerchantKnowledgeDoc;
   merchantRules: MerchantRulesDoc;
   openStats: OpenStatsDoc;
+  oriChatChanges: OriChatChangesDoc;
+  oriChatDrains: OriChatDrainsDoc;
+  oriChatRows: OriChatRowsDoc;
+  oriChatRuns: OriChatRunsDoc;
+  oriChats: OriChatsDoc;
+  oriStreamChunks: OriStreamChunksDoc;
+  oriStreamErasures: OriStreamErasuresDoc;
+  oriStreamRuns: OriStreamRunsDoc;
   outboundEmails: OutboundEmailsDoc;
   outsideMoves: OutsideMovesDoc;
   outsidePayments: OutsidePaymentsDoc;

@@ -21,11 +21,11 @@ import { namesWithinBudget } from "./lib/ledgerPrompt";
 import { fixedBurst, perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
 import { MAX_DICTATION_PREVIEWS } from "./lib/voiceDraft";
+import { DELETE_BATCH } from "./lib/voiceThreads";
 import { reader } from "./limits";
 import { authenticatedAs, seedAuthUser } from "./test.helpers";
 import {
     CONTEXT_TURNS,
-    DELETE_BATCH,
     ENDED_THREAD_GRACE_MS,
     MAX_DICTATION_TAKES,
     normalizeDraft,

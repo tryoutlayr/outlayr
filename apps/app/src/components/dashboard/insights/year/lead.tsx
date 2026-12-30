@@ -16,19 +16,13 @@ const partialTitle = (
     months: number,
     amount: string
 ) => {
-    if (measure === "kept") {
-        return months === 1
-            ? words.partialKeptOne({ amount }).value
-            : words.partialKeptMany({ amount, count: String(months) }).value;
-    }
-    if (measure === "spent") {
-        return months === 1
-            ? words.partialSpentOne({ amount }).value
-            : words.partialSpentMany({ amount, count: String(months) }).value;
-    }
-    return months === 1
-        ? words.partialIncomeOne({ amount }).value
-        : words.partialIncomeMany({ amount, count: String(months) }).value;
+    const titles: Record<Measure, { many: typeof words.partialKeptMany; one: typeof words.partialKeptOne }> = {
+        income: { many: words.partialIncomeMany, one: words.partialIncomeOne },
+        kept: { many: words.partialKeptMany, one: words.partialKeptOne },
+        spent: { many: words.partialSpentMany, one: words.partialSpentOne },
+    };
+    const title = titles[measure];
+    return months === 1 ? title.one({ amount }).value : title.many({ amount, count: String(months) }).value;
 };
 
 /** The Year headline: a best or short-year finding with its supporting figures, or the empty-year fallback. */
@@ -107,44 +101,21 @@ export function YearLead({
             );
     } else {
         const best = monthStart(fact.month);
-        const titleText = (() => {
-            if (fact.measure === "kept") {
-                return words.keptBest({ month: best }).value;
-            }
-            if (fact.measure === "spent") {
-                return words.spentBest({ month: best }).value;
-            }
-            return words.incomeBest({ month: best }).value;
-        })();
-        title = titleText;
+        title = {
+            income: words.incomeBest({ month: best }).value,
+            kept: words.keptBest({ month: best }).value,
+            spent: words.spentBest({ month: best }).value,
+        }[fact.measure];
         if (fact.selected !== null) {
             const bestValue = token("best");
             const selectedValue = token("value");
             const month = monthName(fact.selected.key);
-            const template = (() => {
-                if (fact.measure === "kept") {
-                    return words.keptCompare({
-                        best: bestValue,
-                        bestMonth: best,
-                        month,
-                        value: selectedValue,
-                    }).value;
-                }
-                if (fact.measure === "spent") {
-                    return words.spentCompare({
-                        best: bestValue,
-                        bestMonth: best,
-                        month,
-                        value: selectedValue,
-                    }).value;
-                }
-                return words.incomeCompare({
-                    best: bestValue,
-                    bestMonth: best,
-                    month,
-                    value: selectedValue,
-                }).value;
-            })();
+            const values = { best: bestValue, bestMonth: best, month, value: selectedValue };
+            const template = {
+                income: words.incomeCompare(values).value,
+                kept: words.keptCompare(values).value,
+                spent: words.spentCompare(values).value,
+            }[fact.measure];
             support = marked(template, {
                 [bestValue]: figure(fmt.whole(fact.value)),
                 [selectedValue]: figure(fmt.whole(fact.selected.value)),
@@ -152,15 +123,11 @@ export function YearLead({
         } else if (phone) {
             const average = token("average");
             const amount = token("amount");
-            const template = (() => {
-                if (fact.measure === "kept") {
-                    return words.keptBestPhone({ average, kept: amount, month: best }).value;
-                }
-                if (fact.measure === "spent") {
-                    return words.spentBestPhone({ average, month: best, spent: amount }).value;
-                }
-                return words.incomeBestPhone({ average, income: amount, month: best }).value;
-            })();
+            const template = {
+                income: words.incomeBestPhone({ average, income: amount, month: best }).value,
+                kept: words.keptBestPhone({ average, kept: amount, month: best }).value,
+                spent: words.spentBestPhone({ average, month: best, spent: amount }).value,
+            }[fact.measure];
             support = marked(template, {
                 [amount]: figure(fmt.whole(fact.value)),
                 [average]: figure(fmt.whole(fact.average)),

@@ -17,6 +17,7 @@ import { useBankAccounts } from "@/data/accounts";
 import { getAccountById } from "@/data/accounts-core";
 import type { Account } from "@/data/accounts-core";
 import { useLedgerZone } from "@/data/ledger-zone";
+import type { OriSeed } from "@/data/ori-changes-core";
 import { useAiConsent } from "@/data/settings";
 import { matchedAccount, PLAN_SCREENSHOT_LIMIT, planImport } from "@/domain/installment-scan";
 import { paywallHref } from "@/domain/paywall-trigger";
@@ -70,10 +71,11 @@ function useLiabilities() {
 
 interface Handed {
     captureId: string | null;
+    ori: OriSeed | undefined;
     photos: readonly ScanPhoto[];
 }
 
-function ScanFlow({ account, captureId, photos }: Handed & { account: Account }) {
+function ScanFlow({ account, captureId, ori, photos }: Handed & { account: Account }) {
     const router = useRouter();
     const liabilities = useLiabilities();
     const t = useTranslation();
@@ -100,6 +102,7 @@ function ScanFlow({ account, captureId, photos }: Handed & { account: Account })
                         date: order.purchaseDay,
                         installmentDraft: order,
                         installments: true,
+                        ori,
                     })
                 );
             }
@@ -148,6 +151,7 @@ function ScanFlow({ account, captureId, photos }: Handed & { account: Account })
                 fallback={account}
                 onClose={close}
                 onDone={close}
+                ori={ori}
                 plans={scan.plans}
                 skipped={scan.skipped}
             />
@@ -233,7 +237,7 @@ function Intro() {
 }
 
 // A link without a usable `accountId` (the bare URL scheme, or a deleted account) asks which liability owns the plan.
-function AccountChoice({ captureId, photos }: Handed) {
+function AccountChoice({ captureId, ori, photos }: Handed) {
     const router = useRouter();
     const t = useTranslation();
     const db = useDatabase();
@@ -258,7 +262,7 @@ function AccountChoice({ captureId, photos }: Handed) {
         </ScanShell>
     );
     if (account) {
-        body = <ScanFlow account={account} captureId={captureId} photos={photos} />;
+        body = <ScanFlow account={account} captureId={captureId} ori={ori} photos={photos} />;
     } else if (liabilities.length > 1) {
         const pick: BarAction = { label: t("installments.scan.pickAccount"), onPress: () => sheet.current?.present() };
         body = (
@@ -286,7 +290,15 @@ function AccountChoice({ captureId, photos }: Handed) {
     );
 }
 
-export function InstallmentScanScreen({ accountId, photo }: { accountId?: string; photo?: string }) {
+export function InstallmentScanScreen({
+    accountId,
+    ori,
+    photo,
+}: {
+    accountId?: string;
+    ori?: OriSeed;
+    photo?: string;
+}) {
     const db = useDatabase();
     const gate = useAiGate();
     const consent = useAiConsent(db, "aiConsentPlanScan");
@@ -299,7 +311,7 @@ export function InstallmentScanScreen({ accountId, photo }: { accountId?: string
         return <AiConsentGate ask="plan" />;
     }
     if (account === null) {
-        return <AccountChoice {...picked} />;
+        return <AccountChoice {...picked} ori={ori} />;
     }
-    return <ScanFlow account={account} {...picked} />;
+    return <ScanFlow account={account} {...picked} ori={ori} />;
 }

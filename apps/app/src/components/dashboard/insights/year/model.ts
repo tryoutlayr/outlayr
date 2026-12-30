@@ -141,24 +141,14 @@ export function yearOfSpan(key: string, today: string) {
     return YEAR_KEY.test(year) ? year : today.slice(0, 4);
 }
 
-export function monthValue(month: YearMonth, measure: Measure) {
-    if (measure === "kept") {
-        return month.net;
-    }
-    if (measure === "income") {
-        return month.income;
-    }
-    return month.spent;
-}
+const MONTH_FIELD: Record<Measure, "income" | "net" | "spent"> = {
+    income: "income",
+    kept: "net",
+    spent: "spent",
+};
 
-function totalOf(totals: YearTableTotals, measure: Measure) {
-    if (measure === "kept") {
-        return totals.kept;
-    }
-    if (measure === "spent") {
-        return totals.spent;
-    }
-    return totals.income;
+export function monthValue(month: YearMonth, measure: Measure) {
+    return month[MONTH_FIELD[measure]];
 }
 
 const sumValues = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
@@ -319,7 +309,7 @@ export function headlineOf(
             measure,
             months: active.length,
             rate: totals.income > 0 ? totals.kept / totals.income : null,
-            total: totalOf(totals, measure),
+            total: totals[measure],
         };
     }
     const best = bestMonthOf(active, measure);
@@ -341,7 +331,7 @@ export function headlineOf(
                 ? { key: selectedMonth.key, value: monthValue(selectedMonth, measure) }
                 : null,
         spent: best.spent,
-        total: totalOf(totals, measure),
+        total: totals[measure],
         value: monthValue(best, measure),
     };
 }
