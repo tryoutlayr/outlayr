@@ -42,7 +42,14 @@ import { useCanGoBack } from "@/components/slot-error";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
-import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
+import {
+    emailSourcesQuery,
+    joinedProfilesQuery,
+    limitsQuery,
+    moveQuestionsQuery,
+    offerProfile,
+    profileMembersQuery,
+} from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures, overviewOf } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
 import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions, usePurchaseBusy } from "@/lib/billing";
@@ -146,6 +153,11 @@ export const Route = createFileRoute("/_account/_app")({
                     serverLedger(token, path ? { asOf, path } : null, requestedProfileId),
                     context.queryClient.prefetchQuery(limitsQuery),
                     news,
+                    // Both change what the first paint counts and names, so they load beside the ledger too.
+                    context.queryClient.prefetchQuery(moveQuestionsQuery),
+                    ...(location.pathname === "/transactions"
+                        ? [context.queryClient.prefetchQuery(emailSourcesQuery)]
+                        : []),
                 ]);
                 productNewsChecked = checked;
                 ({ opening, profileId: activeProfileId, lostProfileId, profileLocked, ratesPublic } = seed);

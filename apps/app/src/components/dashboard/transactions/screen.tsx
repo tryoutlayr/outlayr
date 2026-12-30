@@ -386,7 +386,8 @@ function queueChromeOf(
     queue: ReviewQueue,
     kind: "review" | "uncategorized",
     label: string,
-    onExit: () => void
+    onExit: () => void,
+    question: QueueChromeProps["question"]
 ): QueueChromeProps | undefined {
     if (!queuing) {
         return undefined;
@@ -404,6 +405,7 @@ function queueChromeOf(
         onReviewSkipped: queue.reviewSkipped,
         onSkip: queue.skip,
         position: queue.done ? queue.total : queue.position,
+        question,
         skippedCount: queue.skippedCount,
         total: queue.total,
     };
@@ -1127,7 +1129,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const params = listParamsOf(query, filters.accounts, filters.categories);
     const queried = list.rows(params);
     const all = byAuthor(queried, query, authors);
-    const rows = all.filter((row) => inTab(query.tab, row, list.review));
+    const { questions } = list;
+    const filed = all.filter((row) => inTab(query.tab, row, list.review));
+    const rows = questions.withHeld(filed, reviewing);
     const queue = useReviewQueue({
         activeId: search.entry,
         dirty: reviewDirty,
@@ -1145,7 +1149,14 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         rows,
     });
     const queueLabel = queueLabelOf(reviewing, words.review.tag.value, words.tabs.uncategorized.value);
-    const queueChrome = queueChromeOf(queuing, queue, queueKind, queueLabel, () => onTab("all"));
+    const queueChrome = queueChromeOf(
+        queuing,
+        queue,
+        queueKind,
+        queueLabel,
+        () => onTab("all"),
+        questions.askAbout(queue.active ?? null, queue.answered, writes.reviewed)
+    );
     const merchants = useMerchantView(byMerchant, rows, list, filterKey, search.entry);
     const upcomingRows = byMerchant ? NO_ROWS : upcomingRowsOf(query, params, list, authors);
     const page = pageOf(rows.length, paging.key === filterKey ? paging.page : 0, PAGE_SIZE);
@@ -1165,13 +1176,18 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         selectedOf(search.entry, browsed, selectedIndex, ledger, list.text)
     );
     const pick = useHandler((id: string, range = false) => {
+        if (questions.isHeld(id)) {
+            return;
+        }
         const anchor = lastPick.current;
         const start = range && anchor && pickedIds.has(anchor) ? rows.findIndex((row) => row.id === anchor) : -1;
         const end = start < 0 ? -1 : rows.findIndex((row) => row.id === id);
         const next = new Set(pickedIds);
         if (start >= 0 && end >= 0) {
             for (const row of rows.slice(Math.min(start, end), Math.max(start, end) + 1)) {
-                next.add(row.id);
+                if (!questions.isHeld(row.id)) {
+                    next.add(row.id);
+                }
             }
         } else {
             lastPick.current = id;
@@ -1216,7 +1232,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         onReview: reviewEntry,
         onRule: ruleEntry,
         pickedCount: pickedIds.size,
-        selected,
+        selected: questions.entryOnly(selected),
     });
     const step = (by: 1 | -1) => {
         // Nothing open: J starts at the first row the list shows, K at its first overall row.
@@ -1290,7 +1306,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
 
     const view = saved.views.find((each) => each.id === search.view) ?? null;
     const grouped = groupsByDay(query.sort);
-    const counts = tabCounts(all, list.review);
+    const listedCounts = tabCounts(all, list.review);
+    const counts = { ...listedCounts, review: listedCounts.review + questions.heldCount };
     const viewCounts = viewCountsOf(saved.views, list, authors);
 
     const tagOptions = tagOptionsOf(all, list, words.filters.noTag.value);
@@ -1540,12 +1557,12 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         words,
     });
 
-    const picked = rows.filter((row) => pickedIds.has(row.id));
+    const picked = filed.filter((row) => pickedIds.has(row.id));
     const selectionTotals = tally(ledger, picked);
     const selectionNet = amountsHidden ? "•••" : cash(selectionTotals.in - selectionTotals.out, "always");
-    const exportRows = exporting === "selected" ? picked : rows;
+    const exportRows = exporting === "selected" ? picked : filed;
     const exportTotals = exporting === "selected" ? selectionTotals : totals;
-    const reviewIds = reviewing ? rows.map((row) => row.id) : [];
+    const reviewIds = reviewing ? questions.unasked(rows) : [];
     const count = (value: number) => value.toLocaleString(locale);
     const activeFilters =
         filters.accounts.length +
@@ -1639,7 +1656,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
     const notices = () => (
         <>
-            <LeftOutNote count={rows.flatMap((row) => [row, ...row.fees]).filter((row) => row.unvalued).length} />
+            <LeftOutNote count={filed.flatMap((row) => [row, ...row.fees]).filter((row) => row.unvalued).length} />
             {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
                     <Button onClick={allReview} size="sm" variant="link">
@@ -2011,10 +2028,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                     scope={
                         <SelectionScope
                             count={picked.length}
-                            matchCount={rows.length}
+                            matchCount={filed.length}
                             net={selectionNet}
                             onSelectAll={() => {
-                                setPickedIds(new Set(rows.map((row) => row.id)));
+                                setPickedIds(new Set(filed.map((row) => row.id)));
                                 setAction(null);
                             }}
                             onSelectPage={() => {

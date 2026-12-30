@@ -160,6 +160,9 @@ export function useWholeMoney(currency: string) {
     return { compact: (amount: number) => compact.format(amount), whole: (amount: number) => whole.format(amount) };
 }
 
+/** A time never splits before its AM or PM. */
+export const unbroken = (time: string) => time.replaceAll(" ", "\u00A0");
+
 export const timeOfDay = (instant: number, offset: number) => new Date(instant + offset).toISOString().slice(11, 16);
 
 export interface PeriodName {

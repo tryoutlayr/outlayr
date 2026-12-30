@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import { useIntlayer } from "react-intlayer";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import type { MoveQuestion } from "@/lib/email-questions";
 import type { EntryDraft } from "@/lib/entry-writes";
 
 import type { FoldedRow } from "../home/rows";
@@ -116,6 +117,14 @@ export interface QueuePaneProps {
     onPrimary: () => void;
     onSkip: () => void;
     busy: boolean;
+    /** What a bank email left open about the entry on screen. */
+    question: QueueQuestion | null;
+}
+
+export interface QueueQuestion {
+    onAnswered: (question: MoveQuestion, kind: "move" | "notMove") => void;
+    onAnswering: (question: MoveQuestion | null) => void;
+    question: MoveQuestion;
 }
 
 export interface QueueChromeProps extends QueuePaneProps {
@@ -373,6 +382,19 @@ export function useReviewQueue({
         onDirtyChange(false);
         advanceFrom(nextId);
     };
+    /** The answer is already saved, so the row leaves whatever else happened to the queue meanwhile. */
+    const answered = (rowId: string, commit: () => void) => {
+        if (active?.id !== rowId) {
+            commit();
+            return;
+        }
+        const nextId = nextOf(rows, pass.skipped, rowId);
+        markLeaving(active, nextId);
+        commit();
+        allowed.current = true;
+        onDirtyChange(false);
+        advanceFrom(nextId);
+    };
     const reviewSkipped = () => {
         const first = rows.find((row) => pass.skipped.has(row.id));
         if (first === undefined) {
@@ -396,6 +418,7 @@ export function useReviewQueue({
 
     return {
         active,
+        answered,
         busy,
         categorize,
         categoryCreated,

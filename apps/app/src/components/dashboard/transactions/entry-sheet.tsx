@@ -39,10 +39,11 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 
 import { catalogOf } from "../home/catalog";
-import { timeOfDay, useCategoryName } from "../home/format";
+import { timeOfDay, unbroken, useCategoryName } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useWide } from "../insights/use-wide";
+import { QuestionPane } from "./email-parts";
 import { EntryEditor } from "./entry-editor-lazy";
 import { useRepeatNames } from "./entry-form-parts";
 import { planOf } from "./entry-links";
@@ -448,7 +449,20 @@ export function EntryDetail({
     });
     const canEditAll = canDeskPane(ledger, row);
     let content: ReactNode;
-    if (row && canEditAll) {
+    if (row && "income" in row && queue?.question) {
+        content = (
+            <QuestionPane
+                busy={queue.busy}
+                key={row.id}
+                keys="inline"
+                {...queue.question}
+                onClose={onClose}
+                onSkip={queue.onSkip}
+                onStep={onStep}
+                row={row}
+            />
+        );
+    } else if (row && canEditAll) {
         content = (
             <EntryPane
                 active
@@ -494,7 +508,7 @@ export function EntryDetail({
         <div className="app-tx-detail flex min-h-0 flex-1 flex-col">
             <DetailBar
                 more={
-                    row ? (
+                    row && (canEditAll || !queue?.question) ? (
                         <EntryMore
                             onClose={onClose}
                             onDelete={() => askDelete(row)}
@@ -586,7 +600,7 @@ export function EntrySheet({
         ) ?? null;
     const open = openProp ?? row !== null;
     const deskPane = deskBody && canDeskPane(ledger, shown);
-    const moreRow = queue ? row : (row ?? null);
+    const moreRow = queue?.question && !canDeskPane(ledger, row) ? null : row;
     const more = moreRow ? (
         <EntryMore
             onClose={onClose}
@@ -611,6 +625,19 @@ export function EntrySheet({
                         skipped={queue.skippedCount}
                     />
                 </div>
+            );
+        } else if (row && "income" in row && queue.question) {
+            body = (
+                <QuestionPane
+                    busy={queue.busy}
+                    key={row.id}
+                    keys="sheet"
+                    {...queue.question}
+                    onClose={onClose}
+                    onSkip={queue.onSkip}
+                    onStep={onStep}
+                    row={row}
+                />
             );
         } else if (row && canDeskPane(ledger, row)) {
             body = (
@@ -1019,7 +1046,7 @@ function EntryBody({
     const catalog = catalogOf(ledger);
     const raw = "fromId" in row ? undefined : catalog.transaction(row.id);
     const figure = figureOf(ledger, row);
-    const time = clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)));
+    const time = unbroken(clockTime(timeOfDay(row.at, ledger.offsetAt(row.at))));
     const when = `${weekday(row.day)}, ${time}`;
     if ("fromId" in row) {
         const stored = ledger.books.transfers.some((each) => each.localId === row.id);

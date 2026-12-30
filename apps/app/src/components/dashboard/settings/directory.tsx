@@ -55,6 +55,7 @@ export type SettingsPath =
     | "/settings/email"
     | "/settings/categories"
     | "/settings/connections"
+    | "/settings/connections/bank-emails"
     | "/settings/connections/webhooks"
     | "/settings/sync"
     | "/settings/data"

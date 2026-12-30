@@ -3,6 +3,63 @@ import type { Dictionary } from "intlayer";
 
 const dashboardTransactions = {
     content: {
+        emails: {
+            bolivares: t({
+                en: "Bolívares sent",
+                de: "Bolívares gesendet",
+                es: "Bolívares enviados",
+                fr: "Bolivars envoyés",
+                pt: "Bolívares enviados",
+                it: "Bolívar inviati",
+                nl: "Bolívares verstuurd",
+                ja: "送金したボリバル",
+                ko: "보낸 볼리바르",
+            }),
+            transfer: t({
+                en: "Bank transfer",
+                de: "Banküberweisung",
+                es: "Transferencia bancaria",
+                fr: "Virement bancaire",
+                pt: "Transferência bancária",
+                it: "Bonifico bancario",
+                nl: "Bankoverschrijving",
+                ja: "銀行振込",
+                ko: "은행 이체",
+            }),
+            card: t({
+                en: "Card purchase",
+                de: "Kartenzahlung",
+                es: "Compra con tarjeta",
+                fr: "Achat par carte",
+                pt: "Compra com cartão",
+                it: "Acquisto con carta",
+                nl: "Kaartaankoop",
+                ja: "カード利用",
+                ko: "카드 결제",
+            }),
+            needsDetails: t({
+                en: "Needs details",
+                de: "Angaben fehlen",
+                es: "Faltan datos",
+                fr: "Détails requis",
+                pt: "Faltam detalhes",
+                it: "Servono dettagli",
+                nl: "Details nodig",
+                ja: "詳細が必要",
+                ko: "정보 필요",
+            }),
+            chooseType: t({
+                en: "Choose a type",
+                de: "Art wählen",
+                es: "Elige el tipo",
+                fr: "Choisir le type",
+                pt: "Escolha o tipo",
+                it: "Scegli il tipo",
+                nl: "Kies een type",
+                ja: "種類を選択",
+                ko: "유형 선택",
+            }),
+        },
         amount: {
             chip: t({
                 en: "Amount",

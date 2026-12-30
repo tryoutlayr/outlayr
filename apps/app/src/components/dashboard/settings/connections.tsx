@@ -29,6 +29,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { connectionsQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
 
+import { BankEmailSection } from "./bank-emails/connection-row";
 import { Banks } from "./banks";
 import { SettingsConfirmDialog, SettingsDialogFrame } from "./dialog-footer";
 import { SectionHead, SettingsSection, Tray } from "./parts";
@@ -387,6 +388,7 @@ export function Connections() {
                     )}
                 </SettingsSection>
                 <Banks />
+                <BankEmailSection />
                 <SettingsSection field="connections.webhooks" title={webhooks.webhooks}>
                     <Link
                         className="hover:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm -mx-2 flex min-h-11 min-w-0 items-center gap-3 px-2 py-3 text-left outline-none focus-visible:ring-2"

@@ -2,7 +2,6 @@ import { lastBy } from "@outlayr/money/memo";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { reviewIdsOf } from "@/components/dashboard/shell/review-count";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import { useTagBooks } from "@/lib/ledger-db";
 import type { Tag } from "@/lib/ledger-db";
@@ -13,9 +12,11 @@ import { titled } from "../home/format";
 import type { FoldedRow, TableRow } from "../home/rows";
 import { importStore, useImportHistory } from "../import/store";
 import type { ImportRecord } from "../import/store";
+import { usePreloadEmailParts } from "./email-parts";
 import { narrowed, querySort, rangeOf, rowSearch, sortedRows, taggedIds } from "./model";
 import type { Range, Sort, Span } from "./options";
 import type { SavedView } from "./saved-views";
+import { useEmailNames, useEmailQuestions } from "./use-email-questions";
 
 export interface ListParams {
     accounts: readonly string[];
@@ -53,7 +54,10 @@ export function useLedgerList(userId: string | undefined, batchId: string | unde
         }
     }
     const tagsOf = (id: string) => linked.get(id) ?? NO_TAGS;
-    const review = reviewIdsOf(ledger);
+    const questions = useEmailQuestions(ledger);
+    const { review } = questions;
+    usePreloadEmailParts(questions.byRow.size > 0);
+    const emailName = useEmailNames();
     const books = new Map(ledger.books.categories.map((row) => [row.localId, row]));
     const account = (id: string | null) => (id === null ? "" : (ledger.accounts.get(id)?.name ?? ""));
     const category = (id: string | null) => {
@@ -69,7 +73,7 @@ export function useLedgerList(userId: string | undefined, batchId: string | unde
         merchant: (row: TableRow) =>
             "fromId" in row
                 ? transferName({ from: account(row.fromId), to: account(row.toId) }).value
-                : row.note.trim() || category(row.topId),
+                : emailName(row, books.get(row.categoryId ?? "")?.name) || category(row.topId),
     };
     const transferNotes = new Map(ledger.books.transfers.map((move) => [move.localId, move.note]));
     const text = (row: FoldedRow) =>
@@ -145,7 +149,7 @@ export function useLedgerList(userId: string | undefined, batchId: string | unde
             "oldest"
         );
     const transferNote = (id: string) => transferNotes.get(id) ?? "";
-    return { batchOf, catalog, names, review, rows, tags, tagsOf, text, transferNote, upcoming };
+    return { batchOf, catalog, names, questions, review, rows, tags, tagsOf, text, transferNote, upcoming };
 }
 
 export type LedgerList = ReturnType<typeof useLedgerList>;

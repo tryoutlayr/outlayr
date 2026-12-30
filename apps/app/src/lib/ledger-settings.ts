@@ -34,7 +34,7 @@ export const metaFlag = (meta: ReadonlyMap<string, string | null>, key: string, 
     return raw === undefined || raw === null ? fallback : raw === "true";
 };
 
-export function writeSettings(db: DbClient, changes: Readonly<Record<string, string>>) {
+export function writeSettings(db: DbClient, changes: Readonly<Record<string, string | null>>) {
     const updatedAt = Date.now();
     // One transaction, so every setting reaches the server in one push and a refusal rolls back together.
     const transaction = createTransaction<MetaRow>({

@@ -487,6 +487,27 @@ export function prepareLedger(books: LedgerBooks, now: number, opening: LedgerOp
     };
 }
 
+export function reviewIdsOf(ledger: Pick<Ledger, "books" | "now">) {
+    const ids = new Set<string>();
+    for (const row of ledger.books.transactions) {
+        if (row.unreviewed && row.deletedAt === null && row.date <= ledger.now && !row.feeForId && !row.transferId) {
+            ids.add(row.localId);
+        }
+    }
+    return ids;
+}
+
+/** Questions with no entry to open. One about an entry that has not synced yet also counts. */
+export function heldQuestions<Question extends { entryId: string | null }>(
+    questions: readonly Question[],
+    ledger: Pick<Ledger, "books">
+) {
+    const live = new Set(
+        ledger.books.transactions.flatMap(({ deletedAt, localId }) => (deletedAt === null ? [localId] : []))
+    );
+    return questions.filter(({ entryId }) => entryId === null || !live.has(entryId));
+}
+
 export interface Scope {
     accounts: readonly string[];
 }

@@ -13,8 +13,12 @@ import * as Schema from "effect/Schema";
 
 import {
     accountsQuery,
+    bankEmailQuery,
+    bankEmailRecentQuery,
+    bankEmailSendersQuery,
     bankOverviewQuery,
     connectionsQuery,
+    emailSourcesQuery,
     limitsQuery,
     notionQuery,
     planQuery,
@@ -580,7 +584,7 @@ const SignIns = Schema.Array(
 
 // Settings pages read these at once, so the server answers them before it renders instead of the browser after.
 export const serverAccountState = createIsomorphicFn()
-    .server(async (client: QueryClient, convex: ConvexHttpClient | undefined, webhooks: boolean) => {
+    .server(async (client: QueryClient, convex: ConvexHttpClient | undefined, path: string) => {
         const { convexSiteUrl } = convexUrls();
         const plan = convex
             ? [client.prefetchQuery({ ...planQuery, queryFn: () => convex.action(api.billing.plan, {}) })]
@@ -611,6 +615,14 @@ export const serverAccountState = createIsomorphicFn()
                   }),
               ]
             : [];
+        const bankEmails =
+            path === "/settings/connections" || path === "/settings/connections/bank-emails"
+                ? [
+                      client.prefetchQuery(bankEmailRecentQuery),
+                      client.prefetchQuery(bankEmailSendersQuery),
+                      client.prefetchQuery(emailSourcesQuery),
+                  ]
+                : [];
         await timed("account", () =>
             Promise.all([
                 client.prefetchQuery(limitsQuery),
@@ -618,8 +630,10 @@ export const serverAccountState = createIsomorphicFn()
                 client.prefetchQuery(referralsQuery),
                 client.prefetchQuery(connectionsQuery),
                 client.prefetchQuery(bankOverviewQuery),
+                client.prefetchQuery(bankEmailQuery),
                 ...pushConfig,
-                ...(webhooks ? [client.prefetchQuery(webhooksQuery)] : []),
+                ...(path === "/settings/connections/webhooks" ? [client.prefetchQuery(webhooksQuery)] : []),
+                ...bankEmails,
                 ...plan,
                 ...members,
                 ...sharing,
