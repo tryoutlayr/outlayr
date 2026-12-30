@@ -64,3 +64,29 @@ export const endBankEmails = Effect.fn("BankEmail.endBankEmails")(function* endB
         "dropped"
     );
 });
+
+/**
+ * The first step of erasing everything. Senders and open questions go now, not with the rest: until they are gone, an
+ * answer would file an erased email, and a new email would wait for a sender that is about to disappear.
+ */
+export const eraseBankEmails = Effect.fn("BankEmail.eraseBankEmails")(function* eraseBankEmails(
+    userId: string,
+    at: number
+) {
+    yield* endBankEmails(userId, at);
+    const { db } = yield* MutationCtx;
+    const [senders, asked] = yield* Effect.promise(() =>
+        Promise.all([
+            db
+                .query("bankEmailSenders")
+                .withIndex("by_userId", (q) => q.eq("userId", userId))
+                .collect(),
+            db
+                .query("emailEntries")
+                .withIndex("by_userId_and_askedAt", (q) => q.eq("userId", userId).gt("askedAt", 0))
+                .collect(),
+        ])
+    );
+    const old = [...senders, ...asked].filter(({ _creationTime }) => _creationTime < at);
+    yield* Effect.promise(() => Promise.all(old.map(({ _id }) => db.delete(_id))));
+});

@@ -556,6 +556,30 @@ describe("erasing everything", () => {
             await deliver(t, to, { from: BANK, id: "bank" });
             await deliver(t, to, { from: SHOP, id: "shop" });
         }
+        await t.run((ctx) =>
+            ctx.db.insert("emailEntries", {
+                accountId: null,
+                askedAt: NOW,
+                bank: "Banesco",
+                date: NOW,
+                elsewhere: false,
+                fee: 0,
+                key: "asked",
+                kind: "out",
+                localId: null,
+                localTime: null,
+                money: { amount: 5, currency: "USD" },
+                origin: "filed",
+                otherId: null,
+                person: false,
+                received: null,
+                reference: null,
+                toSelf: null,
+                trust: "verified",
+                userId: owner.userId,
+            })
+        );
+        await expect(authenticatedAs(t, owner).query(api.emailFiling.moveQuestions, {})).resolves.toHaveLength(1);
         vi.setSystemTime(NOW + HOUR);
 
         await authenticatedAs(t, owner).mutation(api.dataErasure.erase, {
@@ -565,9 +589,11 @@ describe("erasing everything", () => {
         });
         await expect(setupOf(t, owner)).resolves.toStrictEqual({ kind: "off" });
         await expect(removals(t)).resolves.toMatchObject([{ code: address.slice(0, 10) }]);
-        await expect(deliver(t, address, { from: BANK, id: "late" })).resolves.not.toBe(200);
-        // Turned on again while the erase still runs, it is a new address and stays.
+        // Nothing asked before it can be answered, even while the rest is still being erased.
+        await expect(authenticatedAs(t, owner).query(api.emailFiling.moveQuestions, {})).resolves.toStrictEqual([]);
+        // Turned on again meanwhile, it is a new address, and its emails and their senders stay.
         const again = await turnOn(t, owner);
+        await deliver(t, again, { from: SHOP, id: "new" });
         const jobs = () => t.run((ctx) => ctx.db.query("dataErasures").collect());
         for (let [job] = await jobs(); job !== undefined; [job] = await jobs()) {
             await t.mutation(internal.dataErasure.step, { jobId: job._id, run: job.run });
@@ -579,7 +605,10 @@ describe("erasing everything", () => {
             ...(await ctx.db.query("bankEmailMessages").collect()),
             ...(await ctx.db.query("bankEmailSenders").collect()),
         ]);
-        expect(new Set(left.map(({ userId }) => userId))).toStrictEqual(new Set([stranger.userId]));
+        const count = (id: string) => left.filter(({ userId }) => userId === id).length;
+        // The shop's new email, its raw copy and its sender.
+        expect(count(owner.userId)).toBe(3);
+        expect(count(stranger.userId)).toBe(5);
     });
 });
 

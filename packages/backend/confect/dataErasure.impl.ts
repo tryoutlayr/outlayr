@@ -31,7 +31,7 @@ import { configuredClients, isAlreadyDisconnected } from "./banking";
 import spec from "./dataErasure.spec";
 import { dropMapped, PURGE_BATCH } from "./lib/account";
 import { refuseOther, requireUserId } from "./lib/auth";
-import { endBankEmails } from "./lib/bankEmailRows";
+import { eraseBankEmails } from "./lib/bankEmailRows";
 import { tryOpenGrant } from "./lib/bankGrant";
 import { decryptStoredToken } from "./lib/betterAuth";
 import { notionConfig } from "./lib/config";
@@ -269,7 +269,7 @@ const erase = FunctionImpl.make(
             const { bankRows, banks } = yield* takeBanks(userId, at);
             const notionTokens = yield* takeNotion(userId, at);
             yield* closeWebhooks(userId, at);
-            yield* endBankEmails(userId, at);
+            yield* eraseBankEmails(userId, at);
             const identity = yield* Effect.promise(() => ctx.auth.getUserIdentity());
             const start = {
                 after: 0,
@@ -514,6 +514,7 @@ const dropAccountRecords = Effect.fn("DataErasure.dropAccountRecords")(function*
         "inboundWrites",
         "mcpCreateRequests",
         "mcpPhotoLinks",
+        "bankEmailRaw",
     ] as const) {
         const rows = yield* takePage<{ _id: Id<typeof table> }>(
             db.query(table).withIndex("by_userId", (q) => q.eq("userId", userId).lt("_creationTime", at))
@@ -523,7 +524,7 @@ const dropAccountRecords = Effect.fn("DataErasure.dropAccountRecords")(function*
             return false;
         }
     }
-    for (const table of ["bankEmailRaw", "bankEmailMessages", "bankEmailSenders", "emailEntries"] as const) {
+    for (const table of ["bankEmailMessages", "emailEntries"] as const) {
         const rows = yield* takePage<{ _id: Id<typeof table> }>(
             db
                 .query(table)
