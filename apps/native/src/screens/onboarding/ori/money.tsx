@@ -12,6 +12,7 @@ import { oriProgress } from "@/domain/onboarding-steps";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
+import { useReopening } from "@/state/onboarding-reopen";
 
 import { currencyName, useMoneyStep } from "../money";
 
@@ -20,6 +21,7 @@ export function OriMoney() {
     const { language } = useLanguage();
     const haptics = useHaptics();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const largeText = useAccessibilityTextSize();
     const { code, failed, isChecked, isHeld, openCurrencies, overFree, picker, picks, save, saving, slow, toggle } =
         useMoneyStep("ori");
@@ -45,7 +47,7 @@ export function OriMoney() {
                 className="-mx-6 flex-1"
                 contentContainerClassName="flex-row flex-wrap justify-between gap-y-3 px-6 pb-2"
             >
-                <Animated.View className="w-full" entering={riseEntering(2, reduced)}>
+                <Animated.View className="w-full" entering={riseEntering(2, reduced, reopening)}>
                     <ChoiceCard
                         accessibilityHint={t("onboarding.currency.openHint")}
                         accessibilityRole="button"
@@ -71,7 +73,7 @@ export function OriMoney() {
                     const selected = isChecked(pick);
                     return (
                         <Animated.View
-                            entering={riseEntering(3 + Math.floor(index / 2), reduced)}
+                            entering={riseEntering(3 + Math.floor(index / 2), reduced, reopening)}
                             key={pick.id}
                             style={{ width: largeText ? "100%" : "48.2%" }}
                         >

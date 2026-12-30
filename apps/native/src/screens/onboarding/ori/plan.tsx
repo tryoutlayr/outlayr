@@ -28,7 +28,7 @@ import { useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { saveOnboardingPlanCommand } from "@/state/onboarding-commands";
-import { useReopened } from "@/state/onboarding-reopen";
+import { useReopened, useReopening } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
@@ -72,11 +72,12 @@ interface PlanSlotProps {
 function PlanSlot({ card, onPress, shown, wide }: PlanSlotProps) {
     const t = useTranslation();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     return (
         <View className="min-h-23" style={{ width: wide ? "100%" : "48.4%" }}>
             <View className="border-fr-on-brand absolute inset-0 rounded-[18px] border-2 border-dashed opacity-45" />
             {shown ? (
-                <Animated.View className="grow" entering={reduced ? undefined : CARD_IN}>
+                <Animated.View className="grow" entering={reduced || reopening ? undefined : CARD_IN}>
                     <Pressable
                         accessibilityLabel={
                             card.href === null

@@ -33,6 +33,7 @@ import { firstLocale } from "@/i18n/device-language";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { saveOnboardingMoneyCommand } from "@/state/onboarding-commands";
+import { useReopening } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { LiveReceipt } from "./live-receipt";
@@ -219,6 +220,7 @@ export function OnboardingMoney() {
     const { language } = useLanguage();
     const t = useTranslation();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const {
         code,
         failed,
@@ -281,7 +283,7 @@ export function OnboardingMoney() {
             title={t("onboarding.accounts.title")}
         >
             <View className="flex-1">
-                <Animated.View entering={riseEntering(2, reduced)}>
+                <Animated.View entering={riseEntering(2, reduced, reopening)}>
                     <Pressable
                         accessibilityHint={t("onboarding.currency.openHint")}
                         accessibilityRole="button"
@@ -296,7 +298,7 @@ export function OnboardingMoney() {
                 </Animated.View>
                 <ScrollView alwaysBounceVertical={false} className="flex-1">
                     {picks.map((pick, index) => (
-                        <Animated.View entering={riseEntering(3 + index, reduced)} key={pick.id}>
+                        <Animated.View entering={riseEntering(3 + index, reduced, reopening)} key={pick.id}>
                             <PickRow
                                 checked={isChecked(pick)}
                                 disabled={isHeld(pick) || saving}

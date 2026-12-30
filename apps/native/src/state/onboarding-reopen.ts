@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react/Hooks";
 import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 
@@ -13,4 +14,12 @@ export const onboardingReopeningAtom = Atom.make(false).pipe(Atom.keepAlive, Ato
 export function useReopened(): boolean {
     const [reopened] = useState(() => appAtomRegistry.get(onboardingReopeningAtom));
     return reopened;
+}
+
+/**
+ * True while the steps are being put back. What mounts then takes no `entering`. Reanimated's `skipEntering` is
+ * not enough: a render that lands before iOS mounts the view brings the entrance back.
+ */
+export function useReopening(): boolean {
+    return useAtomValue(onboardingReopeningAtom);
 }

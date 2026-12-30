@@ -5,6 +5,7 @@ import { useCSSVariable } from "uniwind";
 import type { FirstRunOri } from "@/components/first-run-parts";
 import { Ori, ORI_HEADROOM } from "@/components/ori";
 import { useTranslation } from "@/i18n/context";
+import { useReopening } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -38,6 +39,7 @@ const PAPER_GROW = LinearTransition.duration(240).easing(EASE_OUT);
 /** The plan's receipt, printed up to the step being answered, with its last line still live. */
 export function LiveReceipt({ live, month = 0, ori, through }: LiveReceiptProps) {
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const dark = useIsDark();
     const t = useTranslation();
     const lines = useReceiptLines({ amount: month });
@@ -92,7 +94,7 @@ export function LiveReceipt({ live, month = 0, ori, through }: LiveReceiptProps)
                         ))}
                     </LayoutAnimationConfig>
                     {through === "done" ? null : (
-                        <Animated.View entering={reduced ? undefined : LIVE_IN}>
+                        <Animated.View entering={reduced || reopening ? undefined : LIVE_IN}>
                             <ReceiptRow
                                 iconColor={ink}
                                 label={live?.label ?? labels[through]}

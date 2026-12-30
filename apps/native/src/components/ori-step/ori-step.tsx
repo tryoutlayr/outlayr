@@ -4,19 +4,13 @@ import { Stack, useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, {
-    LayoutAnimationConfig,
-    useAnimatedStyle,
-    useReducedMotion,
-    useSharedValue,
-    withTiming,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useOnMount } from "@/lib/lifecycle";
-import { useReopened } from "@/state/onboarding-reopen";
+import { useReopened, useReopening } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -107,7 +101,7 @@ export function OriStep({
     tone = "ground",
 }: OriStepProps) {
     const reduced = useReducedMotion();
-    const reopened = useReopened();
+    const reopening = useReopening();
     const dark = useIsDark();
     const focused = useIsFocused();
     const largeText = useAccessibilityTextSize();
@@ -120,7 +114,7 @@ export function OriStep({
             <View className={cn("gap-2", compact ? "pt-2 pb-4" : "pt-4 pb-6")}>
                 <MarkedTitle compact={compact} key={title} title={title} tone={tone} />
                 {body === undefined ? null : (
-                    <Animated.View entering={riseEntering(1, reduced)}>
+                    <Animated.View entering={riseEntering(1, reduced, reopening)}>
                         <Text className={cn("text-body leading-snug", brand ? "text-fr-on-brand" : "text-fr-muted")}>
                             {body}
                         </Text>
@@ -129,7 +123,7 @@ export function OriStep({
             </View>
         );
     const step = (
-        <Animated.View className="flex-1" entering={staggered ? undefined : riseEntering(2, reduced)}>
+        <Animated.View className="flex-1" entering={staggered ? undefined : riseEntering(2, reduced, reopening)}>
             {children}
         </Animated.View>
     );
@@ -141,7 +135,7 @@ export function OriStep({
                     aria-hidden={actionHidden}
                     className={cn(actionHidden && "pointer-events-none opacity-0")}
                     // Only a button that was held back arrives; elsewhere it is there from the first frame.
-                    entering={actionHidden === false ? riseEntering(0, reduced) : undefined}
+                    entering={actionHidden === false ? riseEntering(0, reduced, reopening) : undefined}
                     key={actionHidden ? "held" : "shown"}
                 >
                     <InkButton action={action} tone={tone} />
@@ -160,25 +154,23 @@ export function OriStep({
                 style={{ maxWidth: COLUMN_MAX_WIDTH }}
             >
                 {progress === undefined ? null : <StepHeader progress={progress} tone={tone} />}
-                <LayoutAnimationConfig skipEntering={reopened}>
-                    {largeText ? (
-                        <ScrollView
-                            alwaysBounceVertical={false}
-                            className="-mx-6 flex-1"
-                            contentContainerClassName="grow px-6"
-                        >
-                            {head}
-                            {step}
-                            {dock}
-                        </ScrollView>
-                    ) : (
-                        <>
-                            {head}
-                            {step}
-                            {dock}
-                        </>
-                    )}
-                </LayoutAnimationConfig>
+                {largeText ? (
+                    <ScrollView
+                        alwaysBounceVertical={false}
+                        className="-mx-6 flex-1"
+                        contentContainerClassName="grow px-6"
+                    >
+                        {head}
+                        {step}
+                        {dock}
+                    </ScrollView>
+                ) : (
+                    <>
+                        {head}
+                        {step}
+                        {dock}
+                    </>
+                )}
             </View>
         </View>
     );

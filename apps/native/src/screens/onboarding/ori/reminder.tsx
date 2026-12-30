@@ -14,6 +14,7 @@ import { formatTimeOfDay, REMINDER_EVENING, reminderTime } from "@/domain/remind
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { askForReminderCommand } from "@/state/onboarding-commands";
+import { useReopening } from "@/state/onboarding-reopen";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import { useSavePicks } from "./use-save-picks";
@@ -26,6 +27,7 @@ export function OriReminder() {
     const { language } = useLanguage();
     const haptics = useHaptics();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const { use24Hour } = useDisplaySettings().state;
     const { busy, error, save } = useSavePicks("/onboarding/analytics");
     const askReminder = useAtomCommand(askForReminderCommand);
@@ -66,7 +68,7 @@ export function OriReminder() {
                 <OriScene scene="notifications" width={ORI_WIDTH} />
                 <Animated.View
                     className="bg-fr-on-brand w-full flex-row items-center gap-3 rounded-[22px] p-4"
-                    entering={riseEntering(6, reduced)}
+                    entering={riseEntering(6, reduced, reopening)}
                 >
                     <Image source={appIcon} style={{ borderRadius: 9, height: 38, width: 38 }} />
                     <View className="flex-1">

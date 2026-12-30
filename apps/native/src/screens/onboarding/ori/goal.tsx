@@ -19,6 +19,7 @@ import { oriProgress } from "@/domain/onboarding-steps";
 import { useTranslation } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
+import { useReopening } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 
 import { GOALS, useChooseGoal } from "../goal";
@@ -30,6 +31,7 @@ export function OriGoal() {
     const t = useTranslation();
     const haptics = useHaptics();
     const reduced = useReducedMotion();
+    const reopening = useReopening();
     const { edit } = useLocalSearchParams<{ edit?: string }>();
     const stored = useMeta(db, "moneyGoal");
     const [picked, setPicked] = useState<MoneyGoal | null>(stored);
@@ -66,7 +68,7 @@ export function OriGoal() {
                     const selected = picked === goal.value;
                     return (
                         <Animated.View
-                            entering={riseEntering(2 + index, reduced)}
+                            entering={riseEntering(2 + index, reduced, reopening)}
                             key={goal.value}
                             layout={reduced ? undefined : CARD_MOVE}
                             // Android draws siblings in order, so without this the next card covers her paw.
