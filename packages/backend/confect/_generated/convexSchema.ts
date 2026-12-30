@@ -6,6 +6,11 @@ import accountsTable from "./tables/accounts";
 import analyticsChoicesTable from "./tables/analyticsChoices";
 import appMetaTable from "./tables/appMeta";
 import bankAccountsTable from "./tables/bankAccounts";
+import bankEmailAddressesTable from "./tables/bankEmailAddresses";
+import bankEmailMessagesTable from "./tables/bankEmailMessages";
+import bankEmailRawTable from "./tables/bankEmailRaw";
+import bankEmailRemovalsTable from "./tables/bankEmailRemovals";
+import bankEmailSendersTable from "./tables/bankEmailSenders";
 import bankEntriesTable from "./tables/bankEntries";
 import bankHoldersTable from "./tables/bankHolders";
 import bankInstitutionLogosTable from "./tables/bankInstitutionLogos";
@@ -23,6 +28,7 @@ import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
 import dataErasuresTable from "./tables/dataErasures";
+import emailEntriesTable from "./tables/emailEntries";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
 import exchangeRatesTable from "./tables/exchangeRates";
 import featureRequestsTable from "./tables/featureRequests";
@@ -99,6 +105,11 @@ export default defineSchema_({
   analyticsChoices: Table_.tableDefinition(analyticsChoicesTable),
   appMeta: Table_.tableDefinition(appMetaTable),
   bankAccounts: Table_.tableDefinition(bankAccountsTable),
+  bankEmailAddresses: Table_.tableDefinition(bankEmailAddressesTable),
+  bankEmailMessages: Table_.tableDefinition(bankEmailMessagesTable),
+  bankEmailRaw: Table_.tableDefinition(bankEmailRawTable),
+  bankEmailRemovals: Table_.tableDefinition(bankEmailRemovalsTable),
+  bankEmailSenders: Table_.tableDefinition(bankEmailSendersTable),
   bankEntries: Table_.tableDefinition(bankEntriesTable),
   bankHolders: Table_.tableDefinition(bankHoldersTable),
   bankInstitutionLogos: Table_.tableDefinition(bankInstitutionLogosTable),
@@ -116,6 +127,7 @@ export default defineSchema_({
   categories: Table_.tableDefinition(categoriesTable),
   convertedPayments: Table_.tableDefinition(convertedPaymentsTable),
   dataErasures: Table_.tableDefinition(dataErasuresTable),
+  emailEntries: Table_.tableDefinition(emailEntriesTable),
   enrichmentJobs: Table_.tableDefinition(enrichmentJobsTable),
   exchangeRates: Table_.tableDefinition(exchangeRatesTable),
   featureRequests: Table_.tableDefinition(featureRequestsTable),

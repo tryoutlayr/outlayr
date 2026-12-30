@@ -1307,6 +1307,28 @@ describe("auth deletion", () => {
                 key: "sq blue bottle",
                 userId: owner.userId,
             });
+            for (const userId of [owner.userId, "someone-else"]) {
+                await ctx.db.insert("emailEntries", {
+                    accountId: null,
+                    bank: "Banesco",
+                    date: 1,
+                    elsewhere: false,
+                    fee: 0,
+                    key: "message",
+                    kind: "out",
+                    localId: "entry",
+                    localTime: null,
+                    money: { amount: 5, currency: "USD" },
+                    origin: "filed",
+                    otherId: null,
+                    person: false,
+                    received: null,
+                    reference: "778812",
+                    toSelf: null,
+                    trust: "verified",
+                    userId,
+                });
+            }
             await ctx.db.insert("enrichmentJobs", {
                 categoryTree: [],
                 grounded: false,
@@ -1341,6 +1363,7 @@ describe("auth deletion", () => {
         await t.mutation(api.accountDeletion.advance, { resumeSecret });
         await t.mutation(api.accountDeletion.advance, { resumeSecret });
         await t.mutation(api.accountDeletion.advance, { resumeSecret });
+        await t.mutation(api.accountDeletion.advance, { resumeSecret });
         await expect(t.mutation(api.accountDeletion.advance, { resumeSecret })).resolves.toMatchObject({
             phase: "purged",
         });
@@ -1354,6 +1377,9 @@ describe("auth deletion", () => {
         vi.useRealTimers();
 
         await expect(t.run((ctx) => ctx.db.query("merchantRules").collect())).resolves.toHaveLength(0);
+        await expect(t.run((ctx) => ctx.db.query("emailEntries").collect())).resolves.toMatchObject([
+            { userId: "someone-else" },
+        ]);
         await expect(t.run((ctx) => ctx.db.query("analyticsChoices").collect())).resolves.toHaveLength(0);
         await expect(t.run(async (ctx) => await ctx.db.query("enrichmentJobs").collect())).resolves.toHaveLength(0);
         await expect(t.run(async (ctx) => await ctx.db.query("mailState").collect())).resolves.toHaveLength(0);

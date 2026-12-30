@@ -4,6 +4,7 @@ import accountDeletionSpec from "../accountDeletion.spec";
 import accountStatusSpec from "../accountStatus.spec";
 import analyticsChoicesSpec from "../analyticsChoices.spec";
 import appVersionSpec from "../appVersion.spec";
+import bankEmailSpec from "../bankEmail.spec";
 import bankGrantsSpec from "../bankGrants.spec";
 import bankingSpec from "../banking.spec";
 import billingSpec from "../billing.spec";
@@ -13,6 +14,7 @@ import captureLookupSpec from "../captureLookup.spec";
 import cotizaveSpec from "../cotizave.spec";
 import csvImportSpec from "../csvImport.spec";
 import dataErasureSpec from "../dataErasure.spec";
+import emailFilingSpec from "../emailFiling.spec";
 import emailOutboxSpec from "../emailOutbox.spec";
 import enrichmentQueueSpec from "../enrichmentQueue.spec";
 import enrichmentSpec from "../enrichment.spec";
@@ -68,6 +70,7 @@ const spec: Spec.Spec<{
   readonly accountStatus: GroupSpec_.NamedAt<typeof accountStatusSpec, "accountStatus">;
   readonly analyticsChoices: GroupSpec_.NamedAt<typeof analyticsChoicesSpec, "analyticsChoices">;
   readonly appVersion: GroupSpec_.NamedAt<typeof appVersionSpec, "appVersion">;
+  readonly bankEmail: GroupSpec_.NamedAt<typeof bankEmailSpec, "bankEmail">;
   readonly bankGrants: GroupSpec_.NamedAt<typeof bankGrantsSpec, "bankGrants">;
   readonly banking: GroupSpec_.NamedAt<typeof bankingSpec, "banking">;
   readonly billing: GroupSpec_.NamedAt<typeof billingSpec, "billing">;
@@ -77,6 +80,7 @@ const spec: Spec.Spec<{
   readonly cotizave: GroupSpec_.NamedAt<typeof cotizaveSpec, "cotizave">;
   readonly csvImport: GroupSpec_.NamedAt<typeof csvImportSpec, "csvImport">;
   readonly dataErasure: GroupSpec_.NamedAt<typeof dataErasureSpec, "dataErasure">;
+  readonly emailFiling: GroupSpec_.NamedAt<typeof emailFilingSpec, "emailFiling">;
   readonly emailOutbox: GroupSpec_.NamedAt<typeof emailOutboxSpec, "emailOutbox">;
   readonly enrichment: GroupSpec_.NamedAt<typeof enrichmentSpec, "enrichment">;
   readonly enrichmentQueue: GroupSpec_.NamedAt<typeof enrichmentQueueSpec, "enrichmentQueue">;
@@ -124,6 +128,7 @@ const spec: Spec.Spec<{
   ["accountStatus"]: accountStatusSpec,
   ["analyticsChoices"]: analyticsChoicesSpec,
   ["appVersion"]: appVersionSpec,
+  ["bankEmail"]: bankEmailSpec,
   ["bankGrants"]: bankGrantsSpec,
   ["banking"]: bankingSpec,
   ["billing"]: billingSpec,
@@ -133,6 +138,7 @@ const spec: Spec.Spec<{
   ["cotizave"]: cotizaveSpec,
   ["csvImport"]: csvImportSpec,
   ["dataErasure"]: dataErasureSpec,
+  ["emailFiling"]: emailFilingSpec,
   ["emailOutbox"]: emailOutboxSpec,
   ["enrichment"]: enrichmentSpec,
   ["enrichmentQueue"]: enrichmentQueueSpec,

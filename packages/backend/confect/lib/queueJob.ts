@@ -19,6 +19,7 @@ import {
 import { pool } from "../enrichmentQueue";
 import { isPro } from "../revenuecat";
 import { hasAiConsent } from "./aiGate";
+import { namesPerson } from "./emailSource";
 import { liveUser } from "./syncGuards";
 
 export interface JobArgs {
@@ -63,7 +64,9 @@ export const insertJob = Effect.fn("EnrichmentQueue.insertJob")(function* insert
             Effect.map((row) => row.value === "false"),
             Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(false) })
         );
-    const grounded = args.groundedLookup && !groundedOff && pro;
+    // A bank email's mobile payment or transfer names a person, whom no web search may be asked about.
+    const person = yield* namesPerson(userId, args.localId);
+    const grounded = args.groundedLookup && !groundedOff && pro && !person;
     const existing = yield* reader
         .table(enrichmentJobsTable)
         .get("by_user_and_localId", userId, args.localId)
@@ -80,6 +83,7 @@ export const insertJob = Effect.fn("EnrichmentQueue.insertJob")(function* insert
         localId: args.localId,
         locale: sanitizeLocale(args.locale),
         name,
+        ...(person && { person }),
         regionCode: sanitizeRegionCode(args.regionCode),
         shareAnalytics: args.shareAnalytics,
         status: "queued",

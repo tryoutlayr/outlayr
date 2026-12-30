@@ -5,6 +5,11 @@ import accountsTable from "./tables/accounts";
 import analyticsChoicesTable from "./tables/analyticsChoices";
 import appMetaTable from "./tables/appMeta";
 import bankAccountsTable from "./tables/bankAccounts";
+import bankEmailAddressesTable from "./tables/bankEmailAddresses";
+import bankEmailMessagesTable from "./tables/bankEmailMessages";
+import bankEmailRawTable from "./tables/bankEmailRaw";
+import bankEmailRemovalsTable from "./tables/bankEmailRemovals";
+import bankEmailSendersTable from "./tables/bankEmailSenders";
 import bankEntriesTable from "./tables/bankEntries";
 import bankHoldersTable from "./tables/bankHolders";
 import bankInstitutionLogosTable from "./tables/bankInstitutionLogos";
@@ -22,6 +27,7 @@ import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
 import dataErasuresTable from "./tables/dataErasures";
+import emailEntriesTable from "./tables/emailEntries";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
 import exchangeRatesTable from "./tables/exchangeRates";
 import featureRequestsTable from "./tables/featureRequests";
@@ -98,6 +104,11 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly analyticsChoices: typeof analyticsChoicesTable;
   readonly appMeta: typeof appMetaTable;
   readonly bankAccounts: typeof bankAccountsTable;
+  readonly bankEmailAddresses: typeof bankEmailAddressesTable;
+  readonly bankEmailMessages: typeof bankEmailMessagesTable;
+  readonly bankEmailRaw: typeof bankEmailRawTable;
+  readonly bankEmailRemovals: typeof bankEmailRemovalsTable;
+  readonly bankEmailSenders: typeof bankEmailSendersTable;
   readonly bankEntries: typeof bankEntriesTable;
   readonly bankHolders: typeof bankHoldersTable;
   readonly bankInstitutionLogos: typeof bankInstitutionLogosTable;
@@ -115,6 +126,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly categories: typeof categoriesTable;
   readonly convertedPayments: typeof convertedPaymentsTable;
   readonly dataErasures: typeof dataErasuresTable;
+  readonly emailEntries: typeof emailEntriesTable;
   readonly enrichmentJobs: typeof enrichmentJobsTable;
   readonly exchangeRates: typeof exchangeRatesTable;
   readonly featureRequests: typeof featureRequestsTable;
@@ -179,6 +191,11 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   analyticsChoices: analyticsChoicesTable,
   appMeta: appMetaTable,
   bankAccounts: bankAccountsTable,
+  bankEmailAddresses: bankEmailAddressesTable,
+  bankEmailMessages: bankEmailMessagesTable,
+  bankEmailRaw: bankEmailRawTable,
+  bankEmailRemovals: bankEmailRemovalsTable,
+  bankEmailSenders: bankEmailSendersTable,
   bankEntries: bankEntriesTable,
   bankHolders: bankHoldersTable,
   bankInstitutionLogos: bankInstitutionLogosTable,
@@ -196,6 +213,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   categories: categoriesTable,
   convertedPayments: convertedPaymentsTable,
   dataErasures: dataErasuresTable,
+  emailEntries: emailEntriesTable,
   enrichmentJobs: enrichmentJobsTable,
   exchangeRates: exchangeRatesTable,
   featureRequests: featureRequestsTable,

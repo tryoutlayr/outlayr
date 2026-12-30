@@ -42,6 +42,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Publishing a policy change](./operations/policy-change.md)
 - [Site content](./operations/site-content.md)
 - [Web billing](./operations/web-billing.md)
+- [Bank emails](./operations/bank-emails.md)
 - [Merchant logos](./operations/merchant-logos.md)
 - [Photo files](./operations/photo-files.md)
 - [Stuck guest retirement](./operations/guest-retirement.md)

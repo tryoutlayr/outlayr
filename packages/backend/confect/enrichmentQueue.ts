@@ -46,6 +46,9 @@ export const share = Effect.fn("EnrichmentQueue.share")(function* share(
     modelId: string
 ) {
     const { categoryName, domain, merchantName } = answer;
+    if (row.person === true) {
+        return answer;
+    }
     if (categoryName === null || domain === null || merchantName === null || !CANONICAL_CATEGORIES.has(categoryName)) {
         return answer;
     }
@@ -111,7 +114,8 @@ export const resolveJob = Effect.fn("EnrichmentQueue.resolveJob")(function* reso
     };
     if (cached !== null && (!row.grounded || (cached.source === "web" && cached.merchantName !== undefined))) {
         const answer = applyToTree(row.categoryTree, cached);
-        if (!tagsMissing(cached, row.locale)) {
+        // Filling in the missing tags would write them to the shared row.
+        if (row.person === true || !tagsMissing(cached, row.locale)) {
             return answer;
         }
         const model = yield* resolve(route({ feature: "background_suggest" }));

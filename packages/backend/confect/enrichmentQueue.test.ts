@@ -88,6 +88,46 @@ describe("enqueue", () => {
         expect(job?.grounded).toBeFalsy();
     });
 
+    it("keeps the person behind a bank email's transfer off the web, and only that entry", async () => {
+        const t = setup();
+        const seeded = await seedProUser(t);
+        const asUser = authenticatedAs(t, seeded);
+        await t.run((ctx) =>
+            ctx.db.insert("emailEntries", {
+                accountId: null,
+                bank: "Banesco",
+                date: 1,
+                elsewhere: false,
+                fee: 0,
+                key: "m1",
+                kind: "out",
+                localId: "from-email",
+                localTime: null,
+                money: { amount: 5, currency: "USD" },
+                origin: "filed",
+                otherId: null,
+                person: true,
+                received: null,
+                reference: null,
+                toSelf: null,
+                trust: "verified",
+                userId: seeded.userId,
+            })
+        );
+
+        await asUser.mutation(api.enrichmentQueue.enqueue, {
+            ...ENQUEUE_ARGS,
+            localId: "from-email",
+            name: "Ana Prueba",
+        });
+        await asUser.mutation(api.enrichmentQueue.enqueue, { ...ENQUEUE_ARGS, localId: "by-hand", name: "Ana Prueba" });
+
+        const [email, typed] = await t.run((ctx) => ctx.db.query("enrichmentJobs").collect());
+        expect(email).toMatchObject({ grounded: false, localId: "from-email", person: true });
+        expect(typed).toMatchObject({ grounded: true, localId: "by-hand" });
+        expect(typed?.person).toBeUndefined();
+    });
+
     it("queues nothing from a build that asked about other AI providers", async () => {
         const t = setup();
         const asUser = authenticatedAs(t, await seedProUser(t));
@@ -279,6 +319,24 @@ describe("shared answers", () => {
             now: Date.now(),
         });
         expect(later).toMatchObject({ domain: "airbnb.com", merchantName: "Airbnb", source: "model" });
+    });
+
+    it("categorizes a person's transfer without publishing the name", async () => {
+        const t = setup();
+        const payload = {
+            brand: "Ana Prueba",
+            categoryName: "Travel",
+            domain: "ana.example",
+            domainConfidence: "high",
+            isNewCategory: false,
+            tags: ["friend"],
+        };
+        const row = queuedRow({ name: "Ana Prueba", person: true });
+
+        const answer = await t.action((ctx) => Effect.runPromise(resolveJob(ctx, row, { fast: fastModel(payload) })));
+
+        expect(answer).toMatchObject({ categoryName: "Travel" });
+        await expect(t.run((ctx) => ctx.db.query("merchantKnowledge").collect())).resolves.toStrictEqual([]);
     });
 
     it("keeps an answer filed under a category of the owner's own off the shared table", async () => {

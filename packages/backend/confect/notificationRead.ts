@@ -53,7 +53,7 @@ function cleanInstallment(installment: DebtInstallment | null): DebtInstallment 
 }
 
 // Keep a decimal intact so 22.99 cannot support 22, 99 or 2299.
-const FIGURE = /(?:\d{1,3}(?:[ '\u2019\u00A0\u202F]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*/gu;
+export const FIGURE = /(?:\d{1,3}(?:[ '\u2019\u00A0\u202F]\d{3}(?!\d))+|\d+)(?:[.,]\d+)*/gu;
 const AMBIGUOUS_GROUP = /^[1-9]\d{0,2}[.,]\d{3}$/;
 const IDENTIFIER_BEFORE =
     /(?:\b(?:ref(?:erence|erencia)?|ending(?: in| with)?|terminad[ao] en|(?:card|tarjeta)(?:\s+(?:visa|mastercard|amex|nro))?|(?:cuota|installment)(?:\s+\d+\s+(?:de|of))?)\b\s*[:.#=-]?|[*•x]{2,})\s*$/iu;
@@ -62,7 +62,7 @@ const BALANCE_BEFORE =
 const NON_PAYMENT_AFTER =
     /^\s*(?:%|(?:available(?:\s+(?:balance|credit))?|balance|saldo(?:\s+disponible)?|solde|disponible)\b\s*(?:[.!?,;]|$))/iu;
 
-function printedAmount(text: string, amount: number | null, currency: string | null): number | null {
+export function printedAmount(text: string, amount: number | null, currency: string | null): number | null {
     if (amount === null || amount <= 0 || amount > MAX_AMOUNT) {
         return null;
     }

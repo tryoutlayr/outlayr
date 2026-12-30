@@ -8,6 +8,7 @@ export const Feature = Schema.Literals([
     "installment_scan",
     "voice_entry",
     "notification_read",
+    "email_read",
     "csv_import",
     "pdf_import",
 ]);
@@ -39,6 +40,7 @@ const DEFAULTS = {
     background_suggest: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
     category_suggest: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
     csv_import: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
+    email_read: { effort: "low", grounded: false, maxTokens: null, model: "fast" },
     // Haiku 5.5 thinks by default when no effort is sent, which doubled lookup time for no better answers.
     grounded_lookup: { effort: "off", grounded: true, maxTokens: null, model: "fast" },
     installment_scan: { effort: "low", grounded: false, maxTokens: null, model: "standard" },

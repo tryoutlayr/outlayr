@@ -11,12 +11,14 @@ import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { receiveBankEmail } from "../confect/bankEmailReceive";
 import { receiveBankEvent } from "../confect/banking";
 import { captureEnrich } from "../confect/captureLookup";
 import { CampaignTags, CheckoutTrigger, decodeCheckoutFailure } from "../confect/checkout";
 import { errorRelay } from "../confect/errorRelay";
 import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
 import { authUserById } from "../confect/lib/authUser";
+import { BANK_EMAIL_PATH } from "../confect/lib/bankEmailWire";
 import { authComponent, createAuth } from "../confect/lib/betterAuth";
 import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
 import { runEdge, runEdgeSync } from "../confect/lib/runEdge";
@@ -318,6 +320,13 @@ http.route({
     handler: httpAction((ctx, request) => runEdge(errorRelay(ctx, request, "events"))),
     method: "POST",
     path: "/i/v0/e/",
+});
+
+// Only the Email Worker in apps/inbox calls this, with a signature over the address and the whole message.
+http.route({
+    handler: httpAction((ctx, request) => runEdge(receiveBankEmail(ctx, request))),
+    method: "POST",
+    path: BANK_EMAIL_PATH,
 });
 
 http.route({

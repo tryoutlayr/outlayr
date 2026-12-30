@@ -16,6 +16,14 @@ interface PerUserBurst {
 }
 
 const BURSTS = {
+    // Each one creates a rule at the provider, one user at a time.
+    bankEmailAddress: { base: { capacity: 10, rate: 10 } },
+    // Three busy banks send a few dozen emails a day. Everyone else's mail counts apart, so junk sent to a leaked
+    // address cannot use up what the banks need.
+    bankEmailKnown: { base: { capacity: 60, rate: 60 } },
+    bankEmailOther: { base: { capacity: 20, rate: 10 } },
+    // Each read is a model call: 100 at once, then 100 a day.
+    bankEmailRead: { base: { capacity: 100, rate: 100 / 24 } },
     csvImport: { base: { capacity: 10, rate: 30 }, env: "CSV_IMPORT_CAPACITY" },
     enrichment: { base: { capacity: 30, rate: 120 } },
     enrichmentBackground: { base: { capacity: 6, rate: 30 } },
