@@ -390,7 +390,21 @@ function RootStack() {
             <ProTutorialOpener db={db} ready={tapsReady} />
             <PendingProfileJoin ready={tapsReady} />
             <PendingInviteLink ready={tapsReady} />
-            <Stack screenLayout={screenFrameLayout} screenListeners={reminderTransitions}>
+            <Stack
+                screenLayout={screenFrameLayout}
+                screenListeners={({ navigation, route }) => ({
+                    ...reminderTransitions,
+                    transitionEnd: (event) => {
+                        reminderTransitions.transitionEnd();
+                        // A reopened first run stays covered until the step on top has arrived. The welcome
+                        // screen under the steps reports arriving too, before they are drawn.
+                        const { index, routes } = navigation.getState();
+                        if (!event.data.closing && index > 0 && routes[index]?.key === route.key) {
+                            appAtomRegistry.set(onboardingReopeningAtom, false);
+                        }
+                    },
+                })}
+            >
                 {ROOT_STACK.map(({ group: name, screens }) => (
                     <Stack.Protected guard={group === name} key={name} redirectTo={GROUP_ENTRY[group]}>
                         {screens.map((screen) => (

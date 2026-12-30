@@ -12,9 +12,9 @@ import { setOnboardingPathCommand } from "@/state/onboarding-commands";
 import { onboardingReopeningAtom } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 
-// Outlasts the push that brings the reopened step in. The stack sets the step below without a transition and
-// fades the top one in over it, so the cover stays until that is done.
-const COVERED_MS = 700;
+// The root stack lifts the cover when the step on top has arrived. This bounds the wait if it never says so;
+// a slow phone takes seconds to draw the steps back.
+const COVERED_MAX_MS = 5000;
 
 /**
  * The welcome screen sits under every step. It saves the open steps and puts them back when it mounts alone: after
@@ -61,12 +61,15 @@ export function useOnboardingResume({ ready, fresh }: { ready: boolean; fresh: b
             return undefined;
         }
         appAtomRegistry.set(onboardingReopeningAtom, true);
-        const lift = timers.after(COVERED_MS, () => {
-            appAtomRegistry.set(onboardingReopeningAtom, false);
-            setSettled(true);
+        const heard = appAtomRegistry.subscribe(onboardingReopeningAtom, (reopening) => {
+            if (!reopening) {
+                setSettled(true);
+            }
         });
+        const bound = timers.after(COVERED_MAX_MS, () => appAtomRegistry.set(onboardingReopeningAtom, false));
         return () => {
-            lift();
+            heard();
+            bound();
             appAtomRegistry.set(onboardingReopeningAtom, false);
         };
     });
