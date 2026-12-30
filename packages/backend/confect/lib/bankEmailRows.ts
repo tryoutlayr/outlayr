@@ -12,6 +12,9 @@ import { refsTo } from "./refsTo";
 
 const refs = refsTo({ bankEmail: spec });
 
+/** More than anyone should have, and few enough for one transaction. The erase deletes any others in later steps. */
+const ERASE_NOW = 400;
+
 export const addressOfUser = Effect.fn("BankEmail.addressOfUser")(function* addressOfUser(userId: string) {
     return yield* (yield* DatabaseReader)
         .table(bankEmailAddressesTable)
@@ -80,11 +83,12 @@ export const eraseBankEmails = Effect.fn("BankEmail.eraseBankEmails")(function* 
             db
                 .query("bankEmailSenders")
                 .withIndex("by_userId", (q) => q.eq("userId", userId))
-                .collect(),
+                .take(ERASE_NOW),
             db
                 .query("emailEntries")
                 .withIndex("by_userId_and_askedAt", (q) => q.eq("userId", userId).gt("askedAt", 0))
-                .collect(),
+                .order("desc")
+                .take(ERASE_NOW),
         ])
     );
     const old = [...senders, ...asked].filter(({ _creationTime }) => _creationTime < at);
