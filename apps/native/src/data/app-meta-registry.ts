@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { analyticsOnByDefault } from "@/domain/analytics-consent";
 import { AutomaticLedger } from "@/domain/automatic-entries";
+import { BankEmailGuideText } from "@/domain/bank-email-guide";
 import { Selection, ToolId } from "@/domain/explore";
 import { INSTALLMENT_REMINDERS_DEFAULT } from "@/domain/installment-reminder";
 import {
@@ -134,6 +135,10 @@ const SETTINGS = defineMeta({
 });
 
 const BOOKKEEPING = defineMeta({
+    // The person chose to keep forwarding by hand, so the first email stops offering a rule.
+    bankEmailByHand: { default: false, schema: BoolText, scope: "device" },
+    // The web app reads and writes it too, so a guide started on one can finish on the other.
+    bankEmailGuide: { default: null, schema: BankEmailGuideText, scope: "synced" },
     shortReminders: {
         elements: Schema.Struct({ bill: Schema.String, day: Schema.String, fireAt: Schema.Finite }),
         scope: "device",

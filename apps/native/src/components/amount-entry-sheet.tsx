@@ -16,13 +16,24 @@ interface AmountEntrySheetProps {
     code: string;
     minorUnits: number;
     onChange: (next: string) => void;
+    /** The close button, for a sheet whose amount only counts once Done is pressed. Closes as Done does otherwise. */
+    onClose?: () => void;
     onDone: () => void;
     ref?: Ref<BottomSheetModal>;
     toneClass?: string;
     value: string;
 }
 
-export function AmountEntrySheet({ value, minorUnits, code, toneClass, onChange, onDone, ref }: AmountEntrySheetProps) {
+export function AmountEntrySheet({
+    value,
+    minorUnits,
+    code,
+    toneClass,
+    onChange,
+    onDone,
+    onClose = onDone,
+    ref,
+}: AmountEntrySheetProps) {
     const colors = useColors();
     const t = useTranslation();
     const symbol = currencySymbol(code);
@@ -44,7 +55,7 @@ export function AmountEntrySheet({ value, minorUnits, code, toneClass, onChange,
                         <GlassButton
                             accessibilityLabel={t("common.close")}
                             className="size-11 rounded-[22px]"
-                            onPress={onDone}
+                            onPress={onClose}
                         >
                             <SymbolView
                                 name="xmark"

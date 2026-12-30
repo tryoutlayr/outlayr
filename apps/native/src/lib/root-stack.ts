@@ -145,6 +145,44 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 titleKey: "settings.banks.linkTitle",
             },
             {
+                chrome: "titled",
+                name: "settings/integrations/emails/computer",
+                titleKey: "settings.bankEmails.nav.computer",
+            },
+            {
+                chrome: "titled",
+                name: "settings/integrations/emails/forwarding",
+                titleKey: "settings.bankEmails.nav.forwarding",
+            },
+            {
+                chrome: "titled",
+                name: "settings/integrations/emails/guide",
+                titleKey: "settings.bankEmails.nav.forwarding",
+            },
+            { chrome: "titled", name: "settings/integrations/emails/index", titleKey: "nav.settings.bankEmails" },
+            { chrome: "titled", name: "settings/integrations/emails/review", titleKey: "settings.bankEmails.toReview" },
+            {
+                chrome: "titled",
+                name: "settings/integrations/emails/sender",
+                titleKey: "settings.bankEmails.nav.sender",
+            },
+            {
+                chrome: "titled",
+                name: "settings/integrations/emails/senders",
+                titleKey: "settings.bankEmails.nav.senders",
+            },
+            {
+                chrome: "titled",
+                name: "settings/integrations/emails/trouble",
+                titleKey: "settings.bankEmails.nav.trouble",
+            },
+            { chrome: "titled", name: "settings/integrations/emails/unverified", titleKey: "nav.settings.bankEmails" },
+            {
+                chrome: "titled",
+                name: "settings/integrations/emails/watch",
+                titleKey: "settings.bankEmails.nav.forwarding",
+            },
+            {
                 chrome: "sheet",
                 detent: "guide",
                 name: "settings/integrations/guide",

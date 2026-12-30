@@ -6,6 +6,7 @@ import { usePurchaseListener } from "@/lib/use-purchase-listener";
 
 import type { HubAutologRow, useHubAutologRows as useIosHubAutologRows } from "./hub-autolog-rows";
 import { useBanksRow } from "./hub-banks-row";
+import { useEmailsRow } from "./hub-emails-row";
 
 export const useHubAutologRows: typeof useIosHubAutologRows = () => {
     const router = useRouter();
@@ -27,6 +28,10 @@ export const useHubAutologRows: typeof useIosHubAutologRows = () => {
     const banksRow = useBanksRow();
     if (banksRow !== null) {
         rows.push(banksRow);
+    }
+    const emailsRow = useEmailsRow();
+    if (emailsRow !== null) {
+        rows.push(emailsRow);
     }
     return rows;
 };

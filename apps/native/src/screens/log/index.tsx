@@ -39,7 +39,6 @@ import {
     useSparklineRows,
 } from "@/data/log-totals";
 import type { LogPeriod } from "@/data/log-totals";
-import { useReviewQueue } from "@/data/review-queue";
 import { useAiConsent } from "@/data/settings";
 import type { AiConsent } from "@/data/settings-core";
 import { useSubscriptionSuggestions } from "@/data/subscription-suggestions";
@@ -73,6 +72,7 @@ import { mergeByRecency } from "@/domain/transfer-log-rows";
 import type { TransferLogRow } from "@/domain/transfer-log-rows";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useReviewAsk } from "@/hooks/use-review-ask";
+import { useToReview } from "@/hooks/use-to-review";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { shareDayCard } from "@/lib/day-card-share";
 import { isPad } from "@/lib/is-pad";
@@ -502,7 +502,8 @@ export function Log() {
         "subscriptions",
         !noRows && listFilter === "all" && upcomingRows.some((row) => row.recurringType !== RECURRING_TYPE.none)
     );
-    const reviewRows = useReviewQueue(db).filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
+    const toReview = useToReview(db);
+    const reviewRows = toReview.rows.filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
     const { authorKey, authorOf } = useEntryAuthors([
         ...reviewRows,
         ...head,
@@ -656,6 +657,8 @@ export function Log() {
             <LogTravelZone db={db} />
             {listFilter === "all" ? (
                 <LogReview
+                    db={db}
+                    questions={toReview.questions.filter(({ entryId }) => entryId === null || entryId !== pendingId)}
                     zone={zone}
                     authorOf={authorOf}
                     currency={currency}

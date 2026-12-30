@@ -16,10 +16,12 @@ export function useReviewQueue(db: Database): ReviewRow[] {
     );
 }
 
-export function useReviewCount(db: Database): number {
+/** `except` holds the entries something else already stands in for. */
+export function useReviewCount(db: Database, except: readonly string[]): number {
     return useLiveValue(
         transactions,
-        () => reviewCountQuery(db),
-        (rows) => rows[0]?.waiting ?? 0
+        () => reviewCountQuery(db, except),
+        (rows) => rows[0]?.waiting ?? 0,
+        [except.join(",")]
     );
 }

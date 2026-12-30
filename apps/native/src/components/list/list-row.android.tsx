@@ -117,13 +117,22 @@ export function LinkRow({
  * The switch has no handler: a tap on it also reaches the row's Pressable, and two handlers would run the
  * change twice (the app lock would ask for a fingerprint twice).
  */
-export function ToggleRow({ icon, title, detail, value, onValueChange, testID }: ComponentProps<typeof IosToggleRow>) {
+export function ToggleRow({
+    icon,
+    leading,
+    title,
+    detail,
+    value,
+    onValueChange,
+    testID,
+}: ComponentProps<typeof IosToggleRow>) {
     return (
         <MaterialListItem
             accessibilityLabel={detail ? `${title}, ${detail}` : title}
             accessibilityRole="switch"
             accessibilityState={{ checked: value }}
             icon={icon}
+            leading={leading}
             onPress={() => onValueChange(!value)}
             supporting={[detail]}
             testID={testID}

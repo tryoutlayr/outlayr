@@ -359,6 +359,37 @@ describe("applyPendingWrites", () => {
         await expect(undeleted(db)).resolves.toStrictEqual([]);
     });
 
+    it("adds no second entry for a charge its bank email already filed and another device reviewed", async () => {
+        await seedAccounts(db);
+        await db.insert(transactions).values({
+            accountId: "acc-chase",
+            amount: 12.4,
+            categoryId: "cat-expense",
+            currency: "USD",
+            date: NOW,
+            day: NOW,
+            id: "email-1",
+            income: false,
+            month: NOW,
+            // The server names an entry after its category when the email named no shop.
+            note: "Coffee",
+            unreviewed: false,
+            updatedAt: NOW,
+        });
+        const job = walletWrite("push", {
+            amount: 0,
+            amountText: null,
+            card: "Chase",
+            dedupeKey: "notification:expense:x",
+            note: "",
+            text: "Purchase alert\nYou made a $12.40 purchase at STARBUCKS with your card ending in 4321.",
+        });
+
+        await Effect.runPromise(applyPendingWrites(db, [job], NOW));
+
+        await expect(liveRows(db)).resolves.toStrictEqual([{ id: "email-1", note: "Coffee" }]);
+    });
+
     it("reads a notification job's amount and merchant, and files it by account", async () => {
         await seedAccounts(db);
         const job = walletWrite("push", {

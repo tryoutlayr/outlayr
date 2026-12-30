@@ -8,10 +8,13 @@ import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { ReviewRow } from "@/data/review-queue";
 import type { TransactionWithCategory } from "@/data/transactions";
+import type { Database } from "@/db/client";
+import type { BankEmailQuestion } from "@/domain/bank-email-questions";
 import { latestSync, SHELF_ROWS, syncedWhen } from "@/domain/review-queue";
 import { useBankOverview } from "@/hooks/use-bank-overview";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { BANKING_READY } from "@/lib/banking-providers";
+import { EmailQuestions } from "@/screens/settings/bank-emails/mail-list";
 
 import { useLogSelectedId } from "./log-selection";
 import { SwipeableTransactionRow } from "./swipeable-transaction-row";
@@ -20,29 +23,38 @@ interface LogReviewProps {
     zone: LedgerZone;
     authorOf: (createdBy: string | null | undefined, unsent: boolean) => string | null;
     currency: string;
+    db: Database;
     menuItems: (transaction: TransactionWithCategory) => readonly ActionMenuItem[];
     nowMs: number;
     onConfirm: (ids: readonly string[]) => void;
     onDelete: (id: string) => void;
     onOpenAll: () => void;
     onPress: (id: string) => void;
+    /** Bank emails only the user can settle. No swipe or Confirm all may answer one. */
+    questions: readonly BankEmailQuestion[];
     rates: RateTable;
     rows: readonly ReviewRow[];
 }
 
 export function LogReview(props: LogReviewProps) {
-    return props.rows.length === 0 ? <ReviewedLine nowMs={props.nowMs} /> : <ReviewShelf {...props} />;
+    return props.rows.length === 0 && props.questions.length === 0 ? (
+        <ReviewedLine nowMs={props.nowMs} />
+    ) : (
+        <ReviewShelf {...props} />
+    );
 }
 
 function ReviewShelf({
     zone,
     authorOf,
     currency,
+    db,
     menuItems,
     onConfirm,
     onDelete,
     onOpenAll,
     onPress,
+    questions,
     rates,
     rows,
 }: LogReviewProps) {
@@ -55,21 +67,24 @@ function ReviewShelf({
             <View className="gap-1.5">
                 <View className="flex-row items-baseline justify-between gap-2">
                     <MonoLabel accessibilityRole="header" className="text-tint">
-                        {t("log.review.title", { count: rows.length })}
+                        {t("log.review.title", { count: rows.length + questions.length })}
                     </MonoLabel>
-                    <Pressable
-                        accessibilityRole="button"
-                        className="active:opacity-60"
-                        onPress={() => onConfirm(rows.map((row) => row.id))}
-                    >
-                        <Text className="text-tint text-subtitle font-sans-semibold">
-                            {t("log.autolog.confirmAll")}
-                        </Text>
-                    </Pressable>
+                    {rows.length === 0 ? null : (
+                        <Pressable
+                            accessibilityRole="button"
+                            className="active:opacity-60"
+                            onPress={() => onConfirm(rows.map((row) => row.id))}
+                        >
+                            <Text className="text-tint text-subtitle font-sans-semibold">
+                                {t("log.autolog.confirmAll")}
+                            </Text>
+                        </Pressable>
+                    )}
                 </View>
                 {/* A 1.3 stroke with round caps, like the Log's own section rules. */}
                 <View className="bg-border" style={{ borderRadius: 0.65, height: 1.3 }} />
             </View>
+            <EmailQuestions db={db} questions={questions} />
             {shown.map((row, index) => (
                 <View key={row.id}>
                     {index > 0 ? <View className="bg-border ml-11 h-px" /> : null}

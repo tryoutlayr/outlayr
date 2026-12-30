@@ -35,6 +35,7 @@ import type { BankGate, BankInstitution, LinkedBankAccount } from "@/domain/link
 import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankOverview } from "@/hooks/use-bank-overview";
 import { useLongWait } from "@/hooks/use-long-wait";
+import { useOpenPersonal } from "@/hooks/use-open-personal";
 import { useCreateAccount, useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
@@ -51,7 +52,6 @@ import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { unlinkBankCommand } from "@/state/banking-commands";
-import { switchProfileCommand } from "@/state/profiles-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
@@ -216,17 +216,8 @@ function Intro({ body, eyebrow, title }: { body: string; eyebrow?: string; title
 function BankGateView({ gate }: { gate: BankGate }) {
     const t = useTranslation();
     const router = useRouter();
-    const db = useDatabase();
-    const { accountId } = useAuthSession();
     const openPaywall = useOpenPaywall();
-    const [switching, setSwitching] = useState(false);
-    const switchProfile = useAtomAction(switchProfileCommand, {
-        onFailure: (cause) => {
-            setSwitching(false);
-            console.warn("[outlayr] profile switch failed", Cause.pretty(cause));
-            notifyFailure({ title: t("profiles.error.switchFailed") });
-        },
-    });
+    const { openPersonal, switching } = useOpenPersonal();
     const copy = GATE_COPY[gate];
     // The other gates ask for sync or the Personal profile, not for a bank.
     const trackBankClick = useBankConnectEntry("settings_banks", gate === "free");
@@ -238,8 +229,7 @@ function BankGateView({ gate }: { gate: BankGate }) {
                 return;
             }
             case "personal": {
-                setSwitching(true);
-                switchProfile({ accountId, from: db, profileId: undefined });
+                openPersonal();
                 return;
             }
             case "free": {

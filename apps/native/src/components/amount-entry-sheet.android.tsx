@@ -24,6 +24,7 @@ export const AmountEntrySheet: typeof AmountEntrySheetBase = ({
     toneClass,
     onChange,
     onDone,
+    onClose = onDone,
     ref,
 }) => {
     const m3 = useMaterialColors();
@@ -49,7 +50,7 @@ export const AmountEntrySheet: typeof AmountEntrySheetBase = ({
                                 radius: 20,
                             }}
                             className="size-12 items-center justify-center"
-                            onPress={onDone}
+                            onPress={onClose}
                         >
                             <HugeiconsIcon color={m3.onSurfaceVariant} icon={Cancel01Icon} size={24} />
                         </Pressable>

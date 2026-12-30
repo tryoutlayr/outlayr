@@ -61,6 +61,8 @@ const STORED_TODAY = {
         "[]",
     ],
     balancesView: ["1"],
+    bankEmailByHand: BOOL,
+    bankEmailGuide: [JSON.stringify({ at: 1, senders: ["banesco.com"], service: "gmail", step: 2 }), ""],
     biometricLock: BOOL,
     budgetViewStyle: BOOL,
     categoryLanguage: ["es-MX"],

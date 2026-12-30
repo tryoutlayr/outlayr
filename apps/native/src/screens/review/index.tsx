@@ -12,19 +12,20 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
 import { useLedgerZone } from "@/data/ledger-zone";
-import { useReviewQueue } from "@/data/review-queue";
 import type { ReviewRow } from "@/data/review-queue";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
 import { groupByAccount, lastSyncInto, syncedWhen } from "@/domain/review-queue";
 import { useBankOverview } from "@/hooks/use-bank-overview";
+import { useToReview } from "@/hooks/use-to-review";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { BANKING_READY } from "@/lib/banking-providers";
 import { useWhen } from "@/lib/lifecycle";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { SwipeableTransactionRow } from "@/screens/log/components/swipeable-transaction-row";
 import { useEntryAuthors } from "@/screens/log/use-entry-authors";
+import { EmailQuestions } from "@/screens/settings/bank-emails/mail-list";
 import { markReviewedCommand } from "@/state/review-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -39,7 +40,9 @@ export function Review() {
     const markReviewed = useAtomCommand(markReviewedCommand);
     const { pendingId, requestDelete } = useDeferredDelete("row");
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
-    const rows = useReviewQueue(db).filter((row) => !goesWithPendingDelete(row, pendingId));
+    const toReview = useToReview(db);
+    const rows = toReview.rows.filter((row) => !goesWithPendingDelete(row, pendingId));
+    const questions = toReview.questions.filter(({ entryId }) => entryId === null || entryId !== pendingId);
     const { authorOf } = useEntryAuthors(rows);
     const amountsHidden = useSetting("hideAmounts");
     const accountNames = new Map(useAccounts(db).map((account) => [account.id, account.name]));
@@ -50,7 +53,7 @@ export function Review() {
     // Waiting for focus keeps back from popping an editor opened over the sheet instead.
     const [confirmed, setConfirmed] = useState(false);
     const focused = useIsFocused();
-    useWhen(confirmed && focused && rows.length === 0, () => {
+    useWhen(confirmed && focused && rows.length === 0 && questions.length === 0, () => {
         router.back();
     });
 
@@ -62,6 +65,12 @@ export function Review() {
         }
         // A toast would sit under this modal sheet.
         Alert.alert(t("log.review.confirmFailed"));
+    };
+
+    // The stepper is a page, which cannot sit on top of this sheet.
+    const openEmail = (start: string) => {
+        router.back();
+        router.push({ params: { start }, pathname: "/settings/integrations/emails/review" });
     };
 
     const confirmAll = () => {
@@ -83,6 +92,9 @@ export function Review() {
                     contentContainerStyle={{ paddingBottom: 24, paddingHorizontal: 20 }}
                     contentInsetAdjustmentBehavior="automatic"
                 >
+                    <View className="pt-2">
+                        <EmailQuestions db={db} onOpen={openEmail} questions={questions} />
+                    </View>
                     {groupByAccount(rows).map((group) => (
                         <View className="pt-5" key={group.accountId ?? "none"}>
                             <GroupHeader

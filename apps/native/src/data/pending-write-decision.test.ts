@@ -267,6 +267,39 @@ describe("a bank push for a Wallet tap", () => {
     });
 });
 
+describe("a bank push for a charge its email already filed", () => {
+    const banks = [
+        { currency: "USD", id: "acc-payoneer", name: "Payoneer" },
+        { currency: "USD", id: "acc-chase", name: "Chase" },
+    ];
+    const paid = (id: string) => push(id, "You paid $6.40 at Blue Bottle", { card: "Payoneer" });
+    const beside = (filed: FiledRow, known = banks) =>
+        decidePendingWrite(paid("push"), facts({ banks: known, filed: [filed] }));
+
+    it("merges into the emailed entry once, even after the user reviewed it on another phone", () => {
+        const emailed = row("email-1", { unreviewed: false });
+        expect(beside(emailed)).toMatchObject({ kind: "merge", txId: "email-1" });
+
+        const fed = filedAs("first", "email-1", { source: "notification:payoneer" });
+        const second = decidePendingWrite(paid("second"), facts({ filed: [emailed], ledger: [fed] }));
+        expect(second.kind).toBe("file");
+    });
+
+    it("takes the account as proof when the email named no merchant", () => {
+        expect(beside(row("email-1", { accountId: "acc-payoneer", note: "" })).kind).toBe("merge");
+    });
+
+    it.each([
+        ["one another phone logged", row("tx-synced")],
+        ["another merchant at the same price", row("email-1", { accountId: "acc-payoneer", note: "Corner Deli" })],
+        ["the same merchant from another account", row("email-1", { accountId: "acc-chase" })],
+        ["the same merchant in another currency", row("email-1", { amount: 5.9, currency: "EUR" })],
+        ["no merchant and no account", row("email-1", { note: "" })],
+    ])("stays its own purchase beside %s", (_, filed) => {
+        expect(beside(filed).kind).toBe("file");
+    });
+});
+
 describe("a push that reverses an earlier charge", () => {
     const MINUTE = 60 * 1000;
     const DAY = 24 * HOUR;

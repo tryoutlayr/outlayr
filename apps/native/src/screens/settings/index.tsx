@@ -44,6 +44,7 @@ import { formatAmount, minorUnitsFor } from "@/domain/money";
 import type { MoneyGoal } from "@/domain/money-goal";
 import { ORI_CHATS_FROM_SETTINGS } from "@/domain/ori-open";
 import { coverageNote } from "@/domain/valuation-coverage";
+import { useBankEmailsOn } from "@/hooks/use-bank-emails";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { languageLabel } from "@/i18n/languages";
@@ -88,6 +89,7 @@ import { useTourAutoStart } from "@/tour/use-tour-auto-start";
 import { useTourScrollReveal } from "@/tour/use-tour-scroll-reveal";
 import { useTourTarget } from "@/tour/use-tour-target";
 
+import { useBankEmailConsent } from "./bank-emails/use-bank-email-consent";
 import { useIntegrationsOn } from "./integrations-on";
 import type { SettingsSearchEntry } from "./search-index";
 import { matchingSettings, SETTINGS_SEARCH_ENTRIES } from "./search-index";
@@ -169,6 +171,7 @@ export function Settings() {
     const setBool = useAtomAction(setBoolSettingCommand);
     const setNumber = useAtomAction(setNumberSettingCommand);
     const saveAiConsent = useAtomAction(saveAiConsentCommand);
+    const bankEmailConsent = useBankEmailConsent();
     const setMoneyGoal = useAtomAction(
         setMoneyGoalCommand,
         {
@@ -203,7 +206,7 @@ export function Settings() {
     const categoryCount = useCategoryCount(db);
     const deletedCount = useDeletedCount(db);
     const coverage = useValuationCoverage(db);
-    const integrationsOn = useIntegrationsOn(db);
+    const integrationsOn = useIntegrationsOn(db) + Number(useBankEmailsOn());
     const { state: settings } = useAppSettings();
     const { showCents } = useDisplaySettings().state;
     const moneyGoal = settings.get("moneyGoal");
@@ -627,10 +630,11 @@ export function Settings() {
                                 setConsentFor("sendToAi");
                             } else {
                                 saveAiConsent({ allowed: false, db });
+                                bankEmailConsent.withdraw();
                             }
                         }}
                         title={t("settings.row.sendToAi")}
-                        value={aiConsent || consentFor === "sendToAi"}
+                        value={aiConsent || bankEmailConsent.given || consentFor === "sendToAi"}
                     />
                 </RowAnchor>
                 {hasSession ? (

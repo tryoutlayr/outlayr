@@ -21,6 +21,7 @@ import {
     lt,
     lte,
     min,
+    notInArray,
     or,
     sql,
     sum,
@@ -257,8 +258,11 @@ export function reviewQueueQuery(db: SpendDb) {
         .orderBy(desc(transactions.date));
 }
 
-export function reviewCountQuery(db: SpendDb) {
-    return db.select({ waiting: count() }).from(transactions).where(waitingReview());
+export function reviewCountQuery(db: SpendDb, except: readonly string[]) {
+    return db
+        .select({ waiting: count() })
+        .from(transactions)
+        .where(and(waitingReview(), notInArray(transactions.id, [...except])));
 }
 
 export type Transaction = typeof transactions.$inferSelect;
