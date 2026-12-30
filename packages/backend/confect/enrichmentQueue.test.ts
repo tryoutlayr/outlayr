@@ -321,6 +321,42 @@ describe("shared answers", () => {
         expect(later).toMatchObject({ domain: "airbnb.com", merchantName: "Airbnb", source: "model" });
     });
 
+    it.each([false, true])(
+        "gives a private note the site filed under its business (web lookup: %s)",
+        async (grounded) => {
+            const t = setup();
+            await t.mutation(internal.merchantKnowledge.record, {
+                categoryName: "Travel",
+                domain: "care4bag.gr",
+                emoji: null,
+                keys: ["care4bag|eur"],
+                merchantName: "Care4Bag",
+                modelId: "test",
+                parentCategoryName: null,
+                resolvedAt: Date.now(),
+                source: "web",
+                tags: [],
+            });
+            const noSite = { categoryName: "Travel", domain: null, domainConfidence: "low", tags: [] };
+            const fast = fastModel({ ...noSite, brand: "Care4Bag", isNewCategory: false });
+            const web = fakeModel([searched(JSON.stringify({ ...noSite, merchantName: "Care4Bag" }), [])], {
+                feature: "grounded_lookup",
+                webSearch: true,
+            });
+
+            const answer = await t.action((ctx) =>
+                Effect.runPromise(
+                    resolveJob(ctx, queuedRow({ grounded, name: "Care4Bag con Pedro" }), { fast, grounded: web.model })
+                )
+            );
+
+            expect(web.requests).toHaveLength(grounded ? 1 : 0);
+            expect(answer).toMatchObject({ domain: "care4bag.gr" });
+            const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+            expect(rows.map(({ key }) => key)).toStrictEqual(["care4bag|eur"]);
+        }
+    );
+
     it("categorizes a person's transfer without publishing the name", async () => {
         const t = setup();
         const payload = {

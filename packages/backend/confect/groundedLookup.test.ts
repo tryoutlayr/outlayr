@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import schema from "../convex/schema";
 import { rateLimiter } from "./enrichment";
-import { runGroundedLookup, runGroundedLookupCall } from "./groundedLookup";
+import { runGroundedLookup, runGroundedLookupCall, searchCountry } from "./groundedLookup";
 import type { GroundedLookupCtx, GroundedRunArgs } from "./groundedLookup";
 import { runEdge } from "./lib/runEdge";
 import { logoResponse, modules } from "./test.helpers";
@@ -40,6 +40,7 @@ const CONFIDENT_PAYLOAD = {
     domainConfidence: "high",
     emoji: "💊",
     merchantName: "Farmatodo",
+    privateWords: false,
     tags: ["pharmacy"],
 };
 
@@ -301,7 +302,74 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
     });
 });
 
+describe("a business named without a search", () => {
+    const named = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: null, domainConfidence: "low", privateWords: true });
+
+    it("searches once more for the business alone, never the rest of the note", async () => {
+        const site = searched(JSON.stringify({ ...CONFIDENT_PAYLOAD, categoryName: null }), ["https://farmatodo.com/"]);
+        const grounding = searchModel({ text: named }, site);
+
+        const outcome = await callLookup(grounding, { ...BASE_ARGS, name: "Farmatodo, pastillas de Andrea" });
+
+        expect(outcome.answer).toMatchObject({ categoryName: "Healthcare", domain: "farmatodo.com" });
+        expect(JSON.stringify(grounding.requests[1]?.messages)).not.toContain("Andrea");
+        expect(outcome.candidate.key).toBe("farmatodo");
+    });
+
+    it("drops a site the second look found for another business", async () => {
+        const other = JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: "lunacafe.com", merchantName: "Luna Café" });
+        const grounding = searchModel({ text: named }, searched(other, ["https://lunacafe.com/"]));
+
+        const outcome = await callLookup(grounding, BASE_ARGS);
+
+        expect(outcome.answer).toMatchObject({ domain: null, merchantName: "Farmatodo" });
+        expect(outcome.candidate.domain).toBeNull();
+    });
+
+    it("does not look again for a person or a plain purchase", async () => {
+        const grounding = searchModel({
+            text: JSON.stringify({ ...CONFIDENT_PAYLOAD, domain: null, merchantName: null }),
+        });
+
+        await callLookup(grounding, { ...BASE_ARGS, name: "Andrea" });
+
+        expect(grounding.requests).toHaveLength(1);
+    });
+});
+
+describe("searchCountry", () => {
+    it.each([
+        ["MXN", "VE", "MX"],
+        ["VES", undefined, "VE"],
+        ["USD", "VE", "VE"],
+        ["EUR", "ES", "ES"],
+        ["USDT", undefined, undefined],
+        ["XOF", "SN", "SN"],
+    ])("searches a %s charge on a phone from %s in %s", (currency, regionCode, country) => {
+        expect(searchCountry({ currency, regionCode })).toBe(country);
+    });
+});
+
 describe("runGroundedLookup guards (ADR-11 order)", () => {
+    it.each([true, undefined])(
+        "shares a note under the business alone when privateWords is %s",
+        async (privateWords) => {
+            const t = convexTest(schema, modules);
+            rateLimiterTest.register(t);
+            revenuecatTest.register(t);
+            const name = "Farmatodo pastillas de Andrea";
+            const answer = JSON.stringify({ ...CONFIDENT_PAYLOAD, privateWords });
+            const grounding = searchModel(searched(answer, ["https://farmatodo.com/about"]));
+
+            await t.action(async (ctx) =>
+                callRun(ctx, { ...BASE_ARGS, key: "farmatodo pastillas de andrea", name }, grounding)
+            );
+
+            const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+            expect(rows.map(({ key }) => key)).toStrictEqual(["farmatodo"]);
+        }
+    );
+
     it("performs no model work when groundedPerKey is already exhausted for this key", async () => {
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);

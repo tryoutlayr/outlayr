@@ -26,6 +26,7 @@ import {
     sanitizeMerchantName,
     sanitizeRegionCode,
     tagsForHit,
+    withSharedSite,
 } from "./enrichment";
 import spec from "./enrichment.spec";
 import type { Suggestion } from "./enrichment.spec";
@@ -214,6 +215,7 @@ const suggest = FunctionImpl.make(
                 : Effect.succeed(false);
 
             const result = yield* runSuggest(model, suggestArgs).pipe(
+                Effect.flatMap((suggestion) => withSharedSite(ctx, suggestion, currency)),
                 Effect.catchTags({
                     ModelCallError: ({ reason }) =>
                         Console.warn("[enrichment] model call failed", reason).pipe(Effect.as(null)),

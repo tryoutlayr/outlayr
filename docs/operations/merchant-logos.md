@@ -19,6 +19,17 @@ node apps/logos/scripts/seed.mjs
 
 The seed asks for every merchant in `packages/money/src/merchant-catalog.ts`.
 
+## Filling the shared merchant list
+
+Web lookups save each shop to `merchantKnowledge` for 90 days, so the next person gets its logo and category at once. `packages/backend/scripts/seed-merchants.ts` does those lookups ahead of time for known brands in Venezuela, Mexico, Argentina and Colombia. It skips shops that are still saved, so run it again after 90 days.
+
+It spends up to 8 Firecrawl credits a shop, usually 4, from the plan production uses, and stops when fewer than `--reserve` credits are left (10,000 by default). Without `--write` it only prints the counts. Deploy the backend first.
+
+```sh
+cd packages/backend
+CONVEX_SELF_HOSTED_URL=... CONVEX_SELF_HOSTED_ADMIN_KEY=... FIRECRAWL_API_KEY=... vpx scripts/seed-merchants.ts --write --limit 20
+```
+
 ## Replacing a logo
 
 A lookup never overwrites an object, so a logo placed by hand stays. Overwrite it, then purge `https://logos.tryoutlayr.com/merchants/<domain>` from the Cloudflare cache so people get it before the 30 days run out:

@@ -4,7 +4,7 @@ import { resolveTextModel } from "@outlayr/ai/model";
 import type { TextModel } from "@outlayr/ai/model";
 import { route } from "@outlayr/model-router/route";
 import { CANONICAL_CATEGORY_NAMES } from "@outlayr/money/contract";
-import { knowledgeKeys, merchantKey } from "@outlayr/money/merchant-key";
+import { knowledgeKey, knowledgeKeys, merchantKey } from "@outlayr/money/merchant-key";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -35,7 +35,7 @@ import { checkLogo } from "./lib/merchantLogo";
 import type { LogoCheck } from "./lib/merchantLogo";
 import { corroborates, isKnowledgeKey, shouldPublish } from "./lib/merchantTrust";
 import type { KnowledgeCandidate } from "./lib/merchantTrust";
-import { budgetConfig, estimateMicros, measureMicros, WORST_CASE_SEARCH_CALLS } from "./lib/spend";
+import { budgetConfig, estimateMicros, measureMicros, SEARCHES_PER_LOOK } from "./lib/spend";
 import { tagLanguage } from "./merchantKnowledge";
 
 const FENCED_JSON = /```(?:json)?\s*([\s\S]*?)```/i;
@@ -58,6 +58,7 @@ const GroundedOutput = Schema.Struct({
     emoji: Schema.optional(Schema.NullOr(Schema.String)),
     merchantName: Schema.optional(Schema.NullOr(Schema.String)),
     parentCategoryName: Schema.optional(Schema.NullOr(Schema.String)),
+    privateWords: Schema.optional(Schema.NullOr(Schema.Boolean)),
     tags: Schema.Array(Schema.String),
 });
 
@@ -71,7 +72,7 @@ const UNPARSEABLE_GROUNDED_OUTPUT: typeof GroundedOutput.Type = {
 };
 
 const JSON_CONTRACT =
-    '{"merchantName": string | null, "domain": string | null, "domainConfidence": "high" | "medium" | "low", "alternateDomain": string | null, "categoryName": string | null, "parentCategoryName": string | null, "canonicalCategory": string | null, "emoji": string | null, "tags": string[]}';
+    '{"merchantName": string | null, "domain": string | null, "domainConfidence": "high" | "medium" | "low", "alternateDomain": string | null, "categoryName": string | null, "parentCategoryName": string | null, "canonicalCategory": string | null, "emoji": string | null, "tags": string[], "privateWords": boolean}';
 
 function categoryLines(tree: readonly CategoryBranch[] | undefined): string[] {
     if (tree === undefined) {
@@ -86,10 +87,18 @@ function categoryLines(tree: readonly CategoryBranch[] | undefined): string[] {
     ];
 }
 
-function searchLines({ regionCode, currency }: MerchantInput, hasHint: boolean) {
+// The euro, the X codes and dollars, which half of Latin America also pays in, belong to no single country.
+const SHARED_CURRENCY = /^(?:EU|US|X)/;
+
+/** The country to search in: the charge's own, since the phone may be travelling, or else the phone's. */
+export function searchCountry({ currency, regionCode }: Pick<MerchantInput, "currency" | "regionCode">) {
+    // An ISO 4217 code starts with its country's ISO 3166 code.
+    return currency === undefined || SHARED_CURRENCY.test(currency) ? regionCode : currency.slice(0, 2);
+}
+
+function searchLines(data: MerchantInput, hasHint: boolean) {
     // Broad Venezuelan searches often return only directories, even when the storefront is indexed.
-    const venezuela = regionCode === "VE" || (regionCode === undefined && currency === "VES");
-    if (venezuela && !hasHint) {
+    if (searchCountry(data) === "VE" && !hasHint) {
         return [
             "For a named business, first search site: on the likely customer storefront or booking domain. If uncertain, combine plausible hosts with OR and no other terms. Try the full trading name joined without accents and its short form. Consider .com and local endings, including the short country suffix, e.g. site:ferreterialunanorte.com OR site:lunanorte.com OR site:lunanorte.com.ve in Venezuela.",
             "Check the seller, spelling and market. Reject parked sites, obsolete sites and namesakes. Stop after one search when the active customer site is confirmed. A billing portal, invoice or directory alone does not establish the storefront.",
@@ -102,11 +111,16 @@ function searchLines({ regionCode, currency }: MerchantInput, hasHint: boolean) 
     ];
 }
 
-function groundedInstructions(data: MerchantInput, hasHint: boolean): string {
+const SECOND_LOOK_LINE = "name is already confirmed to be a business, so always search.";
+
+function groundedInstructions(data: MerchantInput, hasHint: boolean, secondLook: boolean): string {
     return [
         "Identify the real business, venue or organisation behind name. The transaction is income when income is true, otherwise an expense.",
         ...MERCHANT_RULES,
-        "For a personal payment, private note, bare reference, or a name that only describes what was bought (carne, helados, aceite del carro), skip search and return null for merchantName and domain. You may still categorize the stated purpose. Never search for a person's name, private text, category labels, account numbers or reference codes.",
+        ...(secondLook ? [SECOND_LOOK_LINE] : []),
+        "Decide first whether name mentions a business. Skip search and return null for merchantName and domain only when it mentions none: a personal payment, a private person's name, a private note, a bare reference, or a plain word for what was bought (carne, helados, aceite del carro). You may still categorize the stated purpose.",
+        "Search for every business, even a brand you already know, since only a result URL can confirm its site. Its name can be a designer's or founder's (Carolina Herrera), an everyday word that is a known chain in this market (Olímpica in Colombia), misspelled, or part of a note: for 'cena en El Corral con Pedro' search only El Corral. A first name beside a trade (taxi Miguel, Rosa limpieza) is a private person.",
+        "Never put a private person's name, private text, category labels, account numbers or reference codes in a query.",
         ...(hasHint
             ? [
                   "catalogSite is a search lead only. If the seller and market match, search site:<domain> with the brand name first. Verify the site from a result URL and its content. If verified, prefer the catalog storefront over old corporate sites and return its bare domain. Ignore the lead for other sellers and personal payments. If a purchase names only a marketplace, verify the marketplace itself. If it names a specific seller, a marketplace listing cannot prove that seller's website.",
@@ -117,6 +131,7 @@ function groundedInstructions(data: MerchantInput, hasHint: boolean): string {
         "Use the result URLs from both searches. A domain in the query or snippet is never proof. Prefer a customer storefront over a corporate site. Product, support, location and legal pages on the brand's site count. Exclude directories, social networks, articles, resellers, charities and parent groups.",
         `Respond with ONLY one JSON object, no markdown fence, no other text, shaped exactly as: ${JSON_CONTRACT}.`,
         "Set merchantName to the clean display name of the business or place, written the way it writes its own name, or null when the text names neither (a person, a private note).",
+        "Set privateWords to true when name says more than the business, its branch and bank codes, such as what was bought, why, or with whom ('cena en El Corral con Pedro').",
         "Copy the bare domain from the official result, keeping its full country suffix. For a public attraction without a website, its official operator's page can qualify. Use high confidence for a clear match. Use medium when the distinctive brand and country match but the branch is unconfirmed. Never claim a branch exists based on the brand site. If sellers compete for the same name, the market conflicts or no official URL appears, return domain null and low confidence. Keep the identified brand and classify the purchase independently.",
         "If the results already show another confirmed official site of the same merchant in this market, include its distinct bare domain in alternateDomain. For example, a retailer may have separate storefront and company sites. Otherwise use null. Never search just for an alternate or include a directory, logo service or unrelated seller.",
         ...categoryLines(data.categoryTree),
@@ -216,13 +231,17 @@ function merchantParent(site: string, merchantName: string) {
         : null;
 }
 
-export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(function* runGroundedLookupCall(
+type LogoChecker = (domain: string) => Effect.Effect<LogoCheck>;
+
+/** One model call with its searches, and the site its results prove. */
+const askForSite = Effect.fn("GroundedLookup.askForSite")(function* askForSite(
     model: TextModel,
     args: GroundedRunArgs,
-    check: (domain: string) => Effect.Effect<LogoCheck> = checkLogo
+    canonicalCategories: readonly string[],
+    check: LogoChecker,
+    secondLook: boolean
 ) {
     const forAccount = args.accountScope !== undefined;
-    const canonicalCategories = CANONICAL_CATEGORY_NAMES[args.income ? "income" : "expense"];
     const data = {
         ...merchantData(args),
         canonicalCategories,
@@ -230,13 +249,15 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     };
     const { locale, name: company, regionCode } = data;
     const called = yield* generateGrounded(model, {
-        maxSearches: WORST_CASE_SEARCH_CALLS,
+        maxSearches: SEARCHES_PER_LOOK,
         maxTurns: GROUNDED_MAX_TURNS,
         messages: [
             { content: encodePromptData(forAccount ? { locale, name: company, regionCode } : data), role: "user" },
         ],
-        regionCode: args.regionCode,
-        system: forAccount ? ACCOUNT_INSTRUCTIONS : groundedInstructions(data, data.catalogSite !== undefined),
+        regionCode: searchCountry(args),
+        system: forAccount
+            ? ACCOUNT_INSTRUCTIONS
+            : groundedInstructions(data, data.catalogSite !== undefined, secondLook),
         timeout: GROUNDED_REQUEST_TIMEOUT_MS,
     }).pipe(Effect.mapError((cause) => new GroundedLookupError({ cause })));
     if (Option.isNone(called)) {
@@ -287,18 +308,54 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
         // The phone asks for the picture itself, so a check that failed is no reason to drop the site.
         answerSite = domain ?? answerSite;
     }
+    return { answerSite, domain, merchantName, output, result };
+});
+
+const compactName = (name: string | null) => merchantKey(name ?? "").replaceAll(" ", "");
+
+function sameBusiness(asked: string | null, found: string | null): boolean {
+    const name = compactName(asked);
+    return name !== "" && name === compactName(found);
+}
+
+export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(function* runGroundedLookupCall(
+    model: TextModel,
+    args: GroundedRunArgs,
+    check: LogoChecker = checkLogo
+) {
+    const forAccount = args.accountScope !== undefined;
+    const canonicalCategories = CANONICAL_CATEGORY_NAMES[args.income ? "income" : "expense"];
+    const first = yield* askForSite(model, args, canonicalCategories, check, false);
+    const { merchantName, output } = first;
+    // The model often names a brand it knows without searching, which proves no site. Only that name goes out again,
+    // never the rest of what the person wrote. A second look after a real search found nothing more in tests.
+    const retried =
+        forAccount || merchantName === null || first.result.searches > 0
+            ? null
+            : yield* askForSite(model, { ...args, name: merchantName }, canonicalCategories, check, true).pipe(
+                  Effect.catchTags({ GroundedLookupError: () => Effect.succeed(null) })
+              );
+    // The category is the first look's, so a site the second found for another business is no answer.
+    const { answerSite, domain } =
+        retried !== null && sameBusiness(merchantName, retried.merchantName) ? retried : first;
+    const looks = retried === null ? [first.result] : [first.result, retried.result];
+    const searchCalls = looks.reduce((total, { searches }) => total + searches, 0);
     const categoryName = sanitizeCategoryName(output.categoryName);
     const emoji = sanitizeEmoji(output.emoji ?? null);
     const tags = sanitizeTags(output.tags);
 
     // A scheduled lookup has no tree. An empty tree still belongs to a person choosing their first category.
-    const canonical = data.categoryTree === undefined ? categoryName : sanitizeCategoryName(output.canonicalCategory);
+    const canonical = args.categoryTree === undefined ? categoryName : sanitizeCategoryName(output.canonicalCategory);
     const candidate = {
         categoryName: forAccount ? ACCOUNT_CATEGORY : (canonicalCategories.find((name) => name === canonical) ?? null),
         // The shared list only takes a merchant's site once its logo was seen.
         domain: forAccount ? answerSite : domain,
         emoji,
-        key: args.key,
+        // Other people's lookups read this key, so only a name the model called free of private words is one.
+        key:
+            output.privateWords !== false && merchantName !== null
+                ? knowledgeKey(merchantName, args.currency)
+                : args.key,
         merchantName,
         parentCategoryName: null,
         tags,
@@ -314,12 +371,12 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
 
     return {
         answer,
-        answered: output !== UNPARSEABLE_GROUNDED_OUTPUT && result.searches > 0,
+        answered: output !== UNPARSEABLE_GROUNDED_OUTPUT && searchCalls > 0,
         candidate,
-        inputTokens: result.inputTokens,
-        outputTokens: result.outputTokens,
-        searchCalls: result.searches,
-        sources: result.sources,
+        inputTokens: looks.reduce((total, look) => total + look.inputTokens, 0),
+        outputTokens: looks.reduce((total, look) => total + look.outputTokens, 0),
+        searchCalls,
+        sources: looks.flatMap(({ sources }) => sources),
     };
 });
 
@@ -402,7 +459,14 @@ export const groundedAnswer: (
     const published = isPublic && shouldPublish(candidate, outcome.sources);
     const keys =
         accountScope === undefined
-            ? [candidate.key, ...knowledgeKeys(args.name, args.currency, candidate.merchantName)]
+            ? [
+                  candidate.key,
+                  ...knowledgeKeys(
+                      candidate.key === args.key ? args.name : (candidate.merchantName ?? ""),
+                      args.currency,
+                      candidate.merchantName
+                  ),
+              ]
             : knowledgeKeys(candidate.merchantName ?? "", accountScope);
     if (published && domain !== null && categoryName !== null) {
         const resolvedAt = yield* Clock.currentTimeMillis;
