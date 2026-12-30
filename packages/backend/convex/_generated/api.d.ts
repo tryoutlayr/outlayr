@@ -23,6 +23,7 @@ import type * as captureLookup from "../captureLookup.js";
 import type * as cotizave from "../cotizave.js";
 import type * as crons from "../crons.js";
 import type * as csvImport from "../csvImport.js";
+import type * as emailFiling from "../emailFiling.js";
 import type * as dataErasure from "../dataErasure.js";
 import type * as emailFiling from "../emailFiling.js";
 import type * as emailOutbox from "../emailOutbox.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   cotizave: typeof cotizave;
   crons: typeof crons;
   csvImport: typeof csvImport;
+  emailFiling: typeof emailFiling;
   dataErasure: typeof dataErasure;
   emailFiling: typeof emailFiling;
   emailOutbox: typeof emailOutbox;
