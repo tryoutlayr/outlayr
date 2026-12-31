@@ -8,7 +8,11 @@ import { FontScaleCapContext, Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { amountHeroLength } from "@/domain/amount-hero-size";
 import { amountDigits, amountParts, maskedAmount, symbolPrefix, withCurrencySymbol } from "@/domain/money";
-import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import {
+    LARGEST_TITLE_FONT_SCALE,
+    useAccessibilityTextSize,
+    useTitleLineHeight,
+} from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
 import { useArea } from "./area-context";
@@ -24,11 +28,12 @@ const LARGEST_CAPTION_FONT_SCALE = 2;
 
 function Caption({ centered = false, children }: { centered?: boolean; children: string }) {
     const { ink } = useArea();
+    const lineHeight = useTitleLineHeight(19);
     return (
         <Text
             className={centered ? "text-caption font-sans-semibold text-center" : "text-caption font-sans-semibold"}
             maxFontSizeMultiplier={centered ? undefined : LARGEST_CAPTION_FONT_SCALE}
-            style={{ color: ink }}
+            style={{ color: ink, lineHeight }}
         >
             {children}
         </Text>
@@ -134,13 +139,14 @@ export interface AreaPictureProps {
 export function AreaPicture({ art, caption, size, title }: AreaPictureProps) {
     const { area, ink } = useArea();
     const large = (size ?? (area === "account" ? "large" : "small")) === "large";
+    const lineHeight = useTitleLineHeight(large ? 32 : 26);
     return (
         <BesideArt art={art}>
             <Text
                 accessibilityRole="header"
                 className={large ? "font-sans-bold text-2xl" : "font-sans-bold text-title"}
                 maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
-                style={{ color: ink }}
+                style={{ color: ink, lineHeight }}
             >
                 {title}
             </Text>

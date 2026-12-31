@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { Text } from "@/components/text";
-import { LARGEST_TITLE_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_TITLE_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 
 export interface StepListProps {
     /** Words: a string, or `Text` when part of a step is styled. */
@@ -11,6 +11,7 @@ export interface StepListProps {
 
 /** Numbered instructions. Goes in a `SettingsCard`. */
 export function StepList({ steps }: StepListProps) {
+    const lineHeight = useTitleLineHeight(16);
     return (
         <View className="py-2">
             {steps.map((step, index) => (
@@ -19,6 +20,7 @@ export function StepList({ steps }: StepListProps) {
                         <Text
                             className="text-label font-sans-bold text-foreground"
                             maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                            style={{ lineHeight }}
                         >
                             {index + 1}
                         </Text>

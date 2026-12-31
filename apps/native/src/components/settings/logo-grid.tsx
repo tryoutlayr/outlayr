@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { Text } from "@/components/text";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useAccessibilityTextSize, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import { useScreenSize } from "@/navigation/screen-frame";
 
 import { fittingSize, longestWord } from "./fitting-size";
@@ -37,6 +37,8 @@ const AROUND_GRID = 56;
 
 function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
     const { fontScale } = useWindowDimensions();
+    const fontSize = fittingSize(LINE_SIZE, longestWord(item.label), width - LINE_LOGO, fontScale);
+    const lineHeight = useTitleLineHeight(fontSize * 1.4);
     return (
         <Pressable
             accessibilityLabel={item.label}
@@ -45,10 +47,7 @@ function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
             onPress={item.onPress}
         >
             {item.logo}
-            <Text
-                className="text-subtitle font-sans-semibold text-foreground flex-1"
-                style={{ fontSize: fittingSize(LINE_SIZE, longestWord(item.label), width - LINE_LOGO, fontScale) }}
-            >
+            <Text className="text-subtitle font-sans-semibold text-foreground flex-1" style={{ fontSize, lineHeight }}>
                 {item.label}
             </Text>
         </Pressable>
@@ -57,6 +56,8 @@ function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
 
 function LogoButton({ item, width }: { item: LogoGridItem; width: number }) {
     const { fontScale } = useWindowDimensions();
+    const fontSize = fittingSize(LABEL_SIZE, longestWord(item.label), width, fontScale);
+    const lineHeight = useTitleLineHeight(fontSize * 1.33);
     return (
         <Pressable
             accessibilityLabel={item.label}
@@ -69,7 +70,7 @@ function LogoButton({ item, width }: { item: LogoGridItem; width: number }) {
             <Text
                 className="text-label font-sans-semibold text-foreground text-center"
                 numberOfLines={3}
-                style={{ fontSize: fittingSize(LABEL_SIZE, longestWord(item.label), width, fontScale) }}
+                style={{ fontSize, lineHeight }}
             >
                 {item.label}
             </Text>
