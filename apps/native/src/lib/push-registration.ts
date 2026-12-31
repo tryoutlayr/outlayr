@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
+import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
 import { apnsTarget } from "./apns-target";
@@ -51,16 +52,28 @@ export function createPushRegistration<E, Input = void>({
 
     const alertsOn = (): boolean => sharedStore === null || sharedStore.get(offKey) === null;
 
+    const watchers = new Set<() => void>();
+    const watchAlerts = (notify: () => void) => {
+        watchers.add(notify);
+        return () => {
+            watchers.delete(notify);
+        };
+    };
+    const useAlertsOn = (): boolean => useSyncExternalStore(watchAlerts, alertsOn);
+
     const setAlerts = (on: boolean): void => {
         if (sharedStore === null) {
             return;
         }
         if (on) {
             sharedStore.remove(offKey);
-            return;
+        } else {
+            removals += 1;
+            sharedStore.set(offKey, "1");
         }
-        removals += 1;
-        sharedStore.set(offKey, "1");
+        for (const notify of watchers) {
+            notify();
+        }
     };
 
     const registeredElsewhere = (store: Store, address: string, deviceId: string) =>
@@ -176,5 +189,5 @@ export function createPushRegistration<E, Input = void>({
         )
     );
 
-    return { alertsOn, forget, removalCount, setAlerts, sync };
+    return { alertsOn, forget, removalCount, setAlerts, sync, useAlertsOn };
 }

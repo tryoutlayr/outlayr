@@ -16,6 +16,7 @@ type RowPage =
     | "/settings/integrations"
     | "/settings/log"
     | "/settings/money"
+    | "/settings/notifications"
     | "/settings/privacy";
 
 interface SettingsSearchEntryFields {
