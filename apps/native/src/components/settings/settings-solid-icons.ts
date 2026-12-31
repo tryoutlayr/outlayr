@@ -29,11 +29,10 @@ import CurrencyIcon from "@hugeicons-pro/core-solid-rounded/CurrencyIcon";
 import DashboardSquare01Icon from "@hugeicons-pro/core-solid-rounded/DashboardSquare01Icon";
 import Delete02Icon from "@hugeicons-pro/core-solid-rounded/Delete02Icon";
 import DollarCircleIcon from "@hugeicons-pro/core-solid-rounded/DollarCircleIcon";
+import Download01Icon from "@hugeicons-pro/core-solid-rounded/Download01Icon";
 import FaceIdIcon from "@hugeicons-pro/core-solid-rounded/FaceIdIcon";
 import FavouriteIcon from "@hugeicons-pro/core-solid-rounded/FavouriteIcon";
-import FileExportIcon from "@hugeicons-pro/core-solid-rounded/FileExportIcon";
 import FileImportIcon from "@hugeicons-pro/core-solid-rounded/FileImportIcon";
-import FileInputIcon from "@hugeicons-pro/core-solid-rounded/FileInputIcon";
 import FingerprintPatternIcon from "@hugeicons-pro/core-solid-rounded/FingerprintPatternIcon";
 import FlaskConicalIcon from "@hugeicons-pro/core-solid-rounded/FlaskConicalIcon";
 import GiftIcon from "@hugeicons-pro/core-solid-rounded/GiftIcon";
@@ -59,6 +58,7 @@ import Notification03Icon from "@hugeicons-pro/core-solid-rounded/Notification03
 import PaintBoardIcon from "@hugeicons-pro/core-solid-rounded/PaintBoardIcon";
 import PercentIcon from "@hugeicons-pro/core-solid-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-solid-rounded/PlugIcon";
+import Refresh01Icon from "@hugeicons-pro/core-solid-rounded/Refresh01Icon";
 import RepeatIcon from "@hugeicons-pro/core-solid-rounded/RepeatIcon";
 import SaleTag01Icon from "@hugeicons-pro/core-solid-rounded/SaleTag01Icon";
 import Share08Icon from "@hugeicons-pro/core-solid-rounded/Share08Icon";
@@ -73,6 +73,8 @@ import Tap01Icon from "@hugeicons-pro/core-solid-rounded/Tap01Icon";
 import Target02Icon from "@hugeicons-pro/core-solid-rounded/Target02Icon";
 import TextFontIcon from "@hugeicons-pro/core-solid-rounded/TextFontIcon";
 import TrashIcon from "@hugeicons-pro/core-solid-rounded/TrashIcon";
+import UndoIcon from "@hugeicons-pro/core-solid-rounded/UndoIcon";
+import Upload01Icon from "@hugeicons-pro/core-solid-rounded/Upload01Icon";
 import UserCircleIcon from "@hugeicons-pro/core-solid-rounded/UserCircleIcon";
 import UserGroupIcon from "@hugeicons-pro/core-solid-rounded/UserGroupIcon";
 import VibrateIcon from "@hugeicons-pro/core-solid-rounded/VibrateIcon";
@@ -131,10 +133,9 @@ const SOLID = {
     DashboardSquare01: { glyph: DashboardSquare01Icon, tint: "orange" },
     Delete02: { glyph: Delete02Icon, tint: "red" },
     DollarCircle: { glyph: DollarCircleIcon, tint: "green" },
+    Download01: { glyph: Download01Icon, tint: "blue" },
     Favourite: { glyph: FavouriteIcon, tint: "pink" },
-    FileExport: { glyph: FileExportIcon, tint: "blue" },
     FileImport: { glyph: FileImportIcon, tint: "green" },
-    FileInput: { glyph: FileInputIcon, tint: "green" },
     FingerprintPattern: { glyph: FingerprintPatternIcon, tint: "green" },
     FlaskConical: { glyph: FlaskConicalIcon, tint: "purple" },
     Gift: { glyph: GiftIcon, tint: "pink" },
@@ -160,6 +161,7 @@ const SOLID = {
     PaintBoard: { glyph: PaintBoardIcon, tint: "pink" },
     Percent: { glyph: PercentIcon, tint: "green" },
     Plug: { glyph: PlugIcon, tint: "purple" },
+    Refresh01: { glyph: Refresh01Icon, tint: "teal" },
     Repeat: { glyph: RepeatIcon, tint: "teal" },
     SaleTag01: { glyph: SaleTag01Icon, tint: "orange" },
     ScanFace: { glyph: FaceIdIcon, tint: "green" },
@@ -175,6 +177,8 @@ const SOLID = {
     Target02: { glyph: Target02Icon, tint: "red" },
     TextFont: { glyph: TextFontIcon, tint: "blue" },
     Trash: { glyph: TrashIcon, tint: "red" },
+    Undo: { glyph: UndoIcon, tint: "teal" },
+    Upload01: { glyph: Upload01Icon, tint: "green" },
     UserCircle: { glyph: UserCircleIcon, tint: "graphite" },
     UserGroup: { glyph: UserGroupIcon, tint: "purple" },
     Vibrate: { glyph: VibrateIcon, tint: "pink" },

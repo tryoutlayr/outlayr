@@ -8,6 +8,7 @@ import { accounts, exchangeRates, outbox, transactions, transfers } from "@/db/s
 import { migratedDatabase, migratedSqlite, testDatabase, transactionalDatabase } from "@/db/test-database";
 
 import { Meta } from "./app-meta-core";
+import { categoriesRepo } from "./categories-core";
 import { dismissedLogoIds } from "./logo-backfill-state";
 import { setSyncEnabled } from "./sync-outbox-core";
 import {
@@ -602,6 +603,22 @@ describe("the fee on a transfer the user deleted", () => {
             .from(transactions)
             .where(eq(transactions.id, feeId));
         expect(row?.deletedAt?.getTime()).toBe(DELETED_AT.getTime());
+    });
+});
+
+describe("an entry deleted before its category was", () => {
+    it("stays in Recently deleted, and comes back from there", async () => {
+        const db = syncedDb();
+        const id = await Effect.runPromise(transactionsRepo.create(db, DRAFT));
+        await Effect.runPromise(transactionsRepo.remove(db, id));
+        await Effect.runPromise(categoriesRepo.remove(db, "cat-1"));
+
+        const listed = (await deletedTransactionsQuery(db)).map((row) => row.id);
+        await Effect.runPromise(transactionsRepo.restore(db, id));
+
+        expect(listed).toStrictEqual([id]);
+        await expect(deletedTransactionsQuery(db)).resolves.toStrictEqual([]);
+        expect((await ledgerSizeQuery(db))[0]?.live).toBe(1);
     });
 });
 

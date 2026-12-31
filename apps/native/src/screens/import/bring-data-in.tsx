@@ -14,7 +14,6 @@ import { useProEntitled } from "@/hooks/use-pro-locked";
 import { useTranslation } from "@/i18n/context";
 import { appImportSession } from "@/lib/app-import-session";
 import { useAuthSession } from "@/lib/auth-session";
-import { importDraftStore } from "@/lib/import-draft-store";
 import { emailSupport } from "@/lib/support-link";
 import { notionConnectionAtom } from "@/state/notion-commands";
 import { useColors } from "@/theme/use-colors";
@@ -24,6 +23,7 @@ import { SourceLogo } from "./components/parts";
 import { NotionSheet, notionWorkspace } from "./notion-sheet";
 import type { NotionSheetHandle } from "./notion-sheet";
 import { useImportPaths } from "./paths";
+import { startFileImport, startNotionImport } from "./start-file-import";
 
 export function BringDataIn() {
     const router = useRouter();
@@ -39,22 +39,12 @@ export function BringDataIn() {
     const workspace = notionWorkspace(notion);
 
     const openFileImport = (sourceId: ImportSourceId) => {
-        if (importDraftStore.getSnapshot().flow.sourceId !== sourceId) {
-            importDraftStore.clear();
-        }
-        const resume = importDraftStore.getResumeStep();
-        if (resume === "source") {
-            importDraftStore.dispatch({ sourceId, type: "sourceSelected" });
-        }
-        importDraftStore.setStep(resume === "source" ? "file" : resume);
+        startFileImport(sourceId);
         csvSheet.current?.present();
     };
 
     const importFromNotion = (event: ImportFlowEvent) => {
-        importDraftStore.clear();
-        importDraftStore.dispatch({ sourceId: "notion", type: "sourceSelected" });
-        importDraftStore.dispatch(event);
-        importDraftStore.setStep("file");
+        startNotionImport(event);
         csvSheet.current?.present();
     };
 

@@ -1393,11 +1393,34 @@ export const features = {
         says: ["budget alerts", "tell me when I'm close to my budget", "notify me when I go over budget"],
         steps: [{ scroll: "down" }, { see: "Budget alerts" }, { see: "When one reaches 80% and when it goes over." }],
     },
+    "settings-data": {
+        link: "/settings/data",
+        proves: "Data opens on the entry count, the apps to import from, and a guide one tap away.",
+        says: ["my data settings", "back up my data", "bring data from another app"],
+        steps: [
+            { see: "Bring from another app" },
+            { see: "Erase all data" },
+            { press: 'label="Churupitos"' },
+            { see: "Export your data first" },
+        ],
+    },
+    "restore-copy": {
+        link: "/settings/restore",
+        proves: "Restoring says that it replaces the ledger before it asks for a file.",
+        says: ["restore a backup", "move to a new phone", "load my archive"],
+        steps: [{ see: "Restore everything" }, { see: "Restore from an archive" }],
+    },
+    "recently-deleted": {
+        link: "/settings/deleted",
+        proves: "Recently deleted opens and says where deleted entries go.",
+        says: ["recently deleted", "get a deleted expense back", "the trash"],
+        steps: [{ see: "Deleted entries" }],
+    },
     export: {
         link: "/settings/export",
-        proves: "The export screen opens and reports the ledger is ready to export.",
+        proves: "The export screen opens and offers the CSV and the full archive.",
         says: ["export my data", "make a backup", "download a CSV"],
-        steps: [{ see: "Ready to export" }],
+        steps: [{ see: "Export CSV" }],
     },
     "plan-usage": {
         link: "/settings/usage",

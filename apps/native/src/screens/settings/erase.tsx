@@ -1,21 +1,24 @@
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Alert, View } from "react-native";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
-import { SettingsScreen } from "@/components/settings/settings-screen";
-import { Text } from "@/components/text";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaPage } from "@/components/settings/area-page";
+import { FailureCard } from "@/components/settings/failure-card";
+import { LedgerCount } from "@/components/settings/ledger-count";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { EraseScope } from "@/data/erase";
+import { useOpenProfile } from "@/data/open-profile";
 import { ownsActiveLedger } from "@/data/profile-registry";
 import { useTransactionCount } from "@/data/transactions";
+import { usePageFailure } from "@/hooks/use-page-failure";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
 import { residueStores } from "@/lib/erase-residue";
-import { notifyFailure } from "@/lib/notify";
 import { useInDetailPane } from "@/navigation/list-detail";
 import { SILENT } from "@/state/atom-command";
 import { eraseDataCommand, eraseEverythingCommand } from "@/state/lifecycle-commands";
@@ -37,14 +40,18 @@ export function EraseData() {
     const count = useTransactionCount(db);
     const owned = ownsActiveLedger();
     const inPersonal = activeProfileId() === undefined;
+    const profile = useOpenProfile();
+    const [erasing, setErasing] = useState<EraseScope | null>(null);
+    const { clear, fail, failure } = usePageFailure();
     const outcome = {
         onFailure: (cause: Cause.Cause<unknown>) => {
             console.error("Erase failed", Cause.squash(cause));
-            notifyFailure({
+            fail({
                 body: t("settings.erase.failedBody"),
                 title: t("settings.erase.failedTitle"),
             });
         },
+        onSettled: () => setErasing(null),
         onSuccess: () => {
             // A detail pane has no screen to pop: it stays, with the counts it now shows.
             if (!inDetailPane) {
@@ -61,25 +68,37 @@ export function EraseData() {
             { onPress: erase, style: "destructive", text: t("settings.erase.action") },
         ]);
     };
-    const eraseScope = (scope: EraseScope) => () => eraseData({ db, scope, stores: residueStores(db) });
+    const started = (scope: EraseScope) => {
+        clear();
+        setErasing(scope);
+    };
+    const eraseScope = (scope: EraseScope) => () => {
+        eraseData({ db, scope, stores: residueStores(db) });
+        started(scope);
+    };
 
     return (
-        <SettingsScreen>
-            <View className="gap-1 pt-6">
-                <MonoLabel>{t("settings.erase.onThisDevice")}</MonoLabel>
-                <Text className="font-sans-semibold text-foreground text-hero tabular-nums">{count}</Text>
-                <Text className="text-muted text-subtitle">
-                    {count === 1 ? t("settings.erase.transactionLogged") : t("settings.erase.transactionsLogged")}
-                </Text>
-            </View>
-
-            <SettingsSection footer={t(footerOf(owned, inPersonal))} title={t("settings.erase.section")}>
-                <LinkRow
-                    destructive={owned}
-                    icon="Delete02"
-                    noChevron
+        <AreaPage
+            area="data"
+            header={
+                <LedgerCount
+                    caption={
+                        count === 1 ? t("settings.erase.transactionLogged") : t("settings.erase.transactionsLogged")
+                    }
+                    count={count}
+                />
+            }
+            title={t("nav.settings.erase")}
+        >
+            <FailureCard failure={failure} />
+            <SettingsCard
+                footer={t(footerOf(owned, inPersonal))}
+                title={profile?.name ?? t("settings.erase.onThisDevice")}
+            >
+                <EraseRow
+                    erasing={erasing === "transactions"}
                     onPress={
-                        owned
+                        owned && erasing === null
                             ? () =>
                                   confirm(
                                       eraseScope("transactions"),
@@ -88,29 +107,38 @@ export function EraseData() {
                                   )
                             : undefined
                     }
+                    owned={owned}
                     title={t("settings.erase.transactionsOnly")}
                 />
                 {inPersonal ? (
-                    <LinkRow
-                        destructive
-                        icon="Delete02"
-                        noChevron
-                        onPress={() =>
-                            confirm(
-                                () => eraseEverything({ accountId, billingId, db, stores: residueStores(db) }),
-                                "settings.erase.confirmEverythingTitle",
-                                "settings.erase.confirmEverythingBody"
-                            )
+                    <EraseRow
+                        erasing={erasing === "everything"}
+                        onPress={
+                            erasing === null
+                                ? () =>
+                                      confirm(
+                                          () => {
+                                              eraseEverything({
+                                                  accountId,
+                                                  billingId,
+                                                  db,
+                                                  stores: residueStores(db),
+                                              });
+                                              started("everything");
+                                          },
+                                          "settings.erase.confirmEverythingTitle",
+                                          "settings.erase.confirmEverythingBody"
+                                      )
+                                : undefined
                         }
+                        owned
                         title={t("settings.erase.everything")}
                     />
                 ) : (
-                    <LinkRow
-                        destructive={owned}
-                        icon="Delete02"
-                        noChevron
+                    <EraseRow
+                        erasing={erasing === "everything"}
                         onPress={
-                            owned
+                            owned && erasing === null
                                 ? () =>
                                       confirm(
                                           eraseScope("everything"),
@@ -119,10 +147,33 @@ export function EraseData() {
                                       )
                                 : undefined
                         }
+                        owned={owned}
                         title={t("settings.erase.transactionsAndBudgets")}
                     />
                 )}
-            </SettingsSection>
-        </SettingsScreen>
+            </SettingsCard>
+        </AreaPage>
+    );
+}
+
+interface EraseRowProps {
+    erasing: boolean;
+    onPress: (() => void) | undefined;
+    owned: boolean;
+    title: string;
+}
+
+function EraseRow({ erasing, onPress, owned, title }: EraseRowProps) {
+    return (
+        <View accessibilityState={{ busy: erasing }} style={erasing ? { opacity: 0.5 } : undefined}>
+            <LinkRow
+                destructive={owned}
+                icon="Trash"
+                noChevron
+                onPress={onPress}
+                tint={owned ? undefined : "stone"}
+                title={title}
+            />
+        </View>
     );
 }

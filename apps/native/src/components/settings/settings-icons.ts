@@ -29,10 +29,9 @@ import CurrencyIcon from "@hugeicons-pro/core-stroke-rounded/CurrencyIcon";
 import DashboardSquare01Icon from "@hugeicons-pro/core-stroke-rounded/DashboardSquare01Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import DollarCircleIcon from "@hugeicons-pro/core-stroke-rounded/DollarCircleIcon";
+import Download01Icon from "@hugeicons-pro/core-stroke-rounded/Download01Icon";
 import FavouriteIcon from "@hugeicons-pro/core-stroke-rounded/FavouriteIcon";
-import FileExportIcon from "@hugeicons-pro/core-stroke-rounded/FileExportIcon";
 import FileImportIcon from "@hugeicons-pro/core-stroke-rounded/FileImportIcon";
-import FileInputIcon from "@hugeicons-pro/core-stroke-rounded/FileInputIcon";
 import FingerprintPatternIcon from "@hugeicons-pro/core-stroke-rounded/FingerprintPatternIcon";
 import FlaskConicalIcon from "@hugeicons-pro/core-stroke-rounded/FlaskConicalIcon";
 import GiftIcon from "@hugeicons-pro/core-stroke-rounded/GiftIcon";
@@ -58,6 +57,7 @@ import Notification03Icon from "@hugeicons-pro/core-stroke-rounded/Notification0
 import PaintBoardIcon from "@hugeicons-pro/core-stroke-rounded/PaintBoardIcon";
 import PercentIcon from "@hugeicons-pro/core-stroke-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-stroke-rounded/PlugIcon";
+import Refresh01Icon from "@hugeicons-pro/core-stroke-rounded/Refresh01Icon";
 import RepeatIcon from "@hugeicons-pro/core-stroke-rounded/RepeatIcon";
 import SaleTag01Icon from "@hugeicons-pro/core-stroke-rounded/SaleTag01Icon";
 import ScanFaceIcon from "@hugeicons-pro/core-stroke-rounded/ScanFaceIcon";
@@ -73,6 +73,8 @@ import Tap01Icon from "@hugeicons-pro/core-stroke-rounded/Tap01Icon";
 import Target02Icon from "@hugeicons-pro/core-stroke-rounded/Target02Icon";
 import TextFontIcon from "@hugeicons-pro/core-stroke-rounded/TextFontIcon";
 import TrashIcon from "@hugeicons-pro/core-stroke-rounded/TrashIcon";
+import UndoIcon from "@hugeicons-pro/core-stroke-rounded/UndoIcon";
+import Upload01Icon from "@hugeicons-pro/core-stroke-rounded/Upload01Icon";
 import UserCircleIcon from "@hugeicons-pro/core-stroke-rounded/UserCircleIcon";
 import UserGroupIcon from "@hugeicons-pro/core-stroke-rounded/UserGroupIcon";
 import VibrateIcon from "@hugeicons-pro/core-stroke-rounded/VibrateIcon";
@@ -83,6 +85,10 @@ import type { IconSvgElement } from "@hugeicons/react-native";
 
 const REGISTRY = {
     AlertCircle: AlertCircleIcon,
+    Download01: Download01Icon,
+    Refresh01: Refresh01Icon,
+    Undo: UndoIcon,
+    Upload01: Upload01Icon,
     ArchiveRestore: ArchiveRestoreIcon,
     ArrowDataTransferHorizontal: ArrowDataTransferHorizontalIcon,
     ArrowReloadHorizontal: ArrowReloadHorizontalIcon,
@@ -135,8 +141,6 @@ const REGISTRY = {
     ChartBarIncreasing: ChartBarIncreasingIcon,
     ChartLine: ChartLineIcon,
     Coins01: Coins01Icon,
-    FileInput: FileInputIcon,
-    FileExport: FileExportIcon,
     FingerprintPattern: FingerprintPatternIcon,
     FlaskConical: FlaskConicalIcon,
     Gift: GiftIcon,

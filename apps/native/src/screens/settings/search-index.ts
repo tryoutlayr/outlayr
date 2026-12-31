@@ -376,7 +376,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "import",
         title: "settings.controls.import",
-        icon: "FileInput",
+        icon: "Download01",
         section: "settings.section.data",
         keywords: "settings.search.keywords.import",
         target: { page: "/settings/data", row: true },
@@ -384,7 +384,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "export",
         title: "settings.controls.export",
-        icon: "FileExport",
+        icon: "Upload01",
         section: "settings.section.data",
         keywords: "settings.search.keywords.export",
         target: { page: "/settings/export" },
@@ -392,7 +392,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "restore",
         title: "settings.controls.restore",
-        icon: "ArchiveRestore",
+        icon: "Refresh01",
         section: "settings.section.data",
         keywords: "settings.search.keywords.restore",
         target: { page: "/settings/restore" },
