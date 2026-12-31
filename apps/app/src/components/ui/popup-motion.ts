@@ -240,7 +240,7 @@ const EDGE = new Map([
     ["end", 1],
 ]);
 
-/** Each menu and tooltip is its own Base UI root, so the arriving one takes over the leaving neighbour's place. */
+/** Each menu and tooltip is a root of its own, so the arriving one takes over the leaving neighbour's place. */
 export function glideFromNeighbour(popup: HTMLElement | null) {
     if (!popup) {
         return;
@@ -273,13 +273,13 @@ export function glideFromNeighbour(popup: HTMLElement | null) {
         glide.jump({ x, y });
         glide.to({ x: 0, y: 0 });
     };
-    // The first size report comes after Base UI has placed the popup and before it paints.
+    // The first size report comes after the popup is placed and before it paints.
     const arrival = new ResizeObserver(() => {
         arrival.disconnect();
         arrive();
     });
     arrival.observe(popup);
-    // Base UI keeps the element when a popup reopens before its exit ends, so no ref runs again. One still on its way
+    // The element stays when a popup reopens before its exit ends, so no ref runs again. One still on its way
     // to its anchor carries on from there.
     const reopened = new MutationObserver(() => {
         if (popup.dataset.open !== undefined) {

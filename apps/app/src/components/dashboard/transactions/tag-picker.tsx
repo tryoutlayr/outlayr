@@ -262,6 +262,16 @@ export function TagMenu({
                         <ComboboxSearch
                             aria-label={bulk.searchTags.value}
                             autoFocus
+                            onKeyDown={(event) => {
+                                // The kit's Backspace in an empty field takes the last tag off the entry, and its
+                                // Enter would still toggle a tag that matches the part of the name within the limit.
+                                if (
+                                    (event.key === "Backspace" && needle === "") ||
+                                    (event.key === "Enter" && tooLong)
+                                ) {
+                                    event.preventDefault();
+                                }
+                            }}
                             placeholder={bulk.searchTags.value}
                             render={<InputGroupInput />}
                         />

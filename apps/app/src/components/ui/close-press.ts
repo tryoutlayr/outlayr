@@ -3,8 +3,8 @@ const DOUBLE_PRESS_MS = 500;
 
 const SURFACE = '[role="dialog"], [role="alertdialog"]';
 const CONTROL = 'button, a[href], input[type="submit"], [role="button"], [role="menuitem"]';
-/** Base UI portals every overlay (dialog, sheet, menu, select, toast) into its own container. */
-const LAYER = "[data-base-ui-portal]";
+/** Base UI portals every overlay (dialog, sheet, toast) into its own container. A UI SDK popup is its own layer. */
+const LAYER = "[data-base-ui-portal], [popover]";
 const BACKDROP = '[role="presentation"]';
 /** How far a double click's second press may drift from the first, in CSS pixels. */
 const SLOP = 8;

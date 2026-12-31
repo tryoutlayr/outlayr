@@ -292,7 +292,9 @@ export function Pick({
         ref: triggerRef,
     };
     const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing && create && empty) {
+        // Safari ends a composition before its Enter arrives, and only the key code still tells them apart.
+        const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+        if (event.key === "Enter" && !composing && create && empty) {
             event.preventDefault();
             create();
         }
