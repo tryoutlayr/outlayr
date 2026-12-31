@@ -5,7 +5,7 @@ import { ConvexError } from "convex/values";
 import { IMPORTED_KEY } from "./app-import/extras";
 import { forgetBarCounts } from "./bar-counts";
 import { convexClient } from "./convex";
-import { hasJobs, isMark, markErasure, noteErased } from "./erasure-mark";
+import { hasJobs, hearErasure, isErasing, isMark, markErasure, noteErased } from "./erasure-mark";
 import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, ledgerSync } from "./ledger-db";
 import { HISTORY_COOKIE } from "./ledger-history";
@@ -132,9 +132,12 @@ function watchTyping() {
 function watchPage(db: DbClient, userId: string) {
     const typing = watchTyping();
     const committer = ledgerCommitter(db, userId);
-    const failedBefore = committer.getSnapshot().failed;
+    // What a later erase holds back does not count either: it cannot be sent, so waiting for it would never end.
+    const failed = () => committer.getSnapshot().failed - committer.heldBack();
+    const failedBefore = failed();
     const isBusy = () => typing.isTyping() || hasJobs();
     return {
+        release: committer.release,
         stop: typing.stop,
         untilQuiet: async () => {
             while (!isDialogUp()) {
@@ -142,7 +145,7 @@ function watchPage(db: DbClient, userId: string) {
                     !isBusy() &&
                     // oxlint-disable-next-line no-await-in-loop -- each look waits on the one before it.
                     (await committer.flushAll()) &&
-                    committer.getSnapshot().failed <= failedBefore &&
+                    failed() <= failedBefore &&
                     !isBusy()
                 ) {
                     return;
@@ -275,6 +278,10 @@ async function follow(follower: Follower) {
                 done = at;
             }
         }
+        // The page can hear of a later erase before anything here follows it.
+        if (!isErasing()) {
+            page.release();
+        }
     } finally {
         page.stop();
     }
@@ -285,6 +292,8 @@ async function follow(follower: Follower) {
  * only if the page stays as it is.
  */
 export function followErasure(at: number, cameWhileOpen: boolean, follower: Follower): Promise<void> {
+    // Before the count of failed saves is taken: this can run ahead of the page's own note of the erase.
+    hearErasure(at);
     target = Math.max(target, at);
     isNews ||= cameWhileOpen;
     following ??= follow(follower).finally(() => {

@@ -14,11 +14,17 @@ export const hearErasure = (at: number) => {
 /** What this page shows may be erased by now, so nothing on it can be offered back. */
 export const isErasing = () => heardOf > settledHere;
 
+/** Whether this page heard of an erase after this call. */
+export const watchErasure = () => {
+    const from = heardOf;
+    return () => heardOf !== from;
+};
+
 /** An Undo offered before an erase would bring back what went. */
 export const unlessErased = (undo: () => void) => {
-    const offeredAt = heardOf;
+    const erasedSince = watchErasure();
     return () => {
-        if (heardOf === offeredAt) {
+        if (!erasedSince()) {
             undo();
         }
     };
