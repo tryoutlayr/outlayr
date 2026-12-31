@@ -738,6 +738,12 @@ html:has(.app-sheet-phone) body::after {
     }
 }
 
+@keyframes bar-chart-rise {
+    from {
+        transform: translateY(var(--baseline));
+    }
+}
+
 .app-days-in > button,
 .app-days-in > span > span {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
