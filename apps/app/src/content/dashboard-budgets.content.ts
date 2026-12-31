@@ -967,16 +967,16 @@ const dashboardBudgets = {
                 ja: "未分類",
                 ko: "미분류",
             }),
-            usedToday: t({
-                en: "Used │ Today",
-                de: "Verbraucht │ Heute",
-                es: "Usado │ Hoy",
-                fr: "Utilisé │ Aujourd'hui",
-                pt: "Usado │ Hoje",
-                it: "Usato │ Oggi",
-                nl: "Gebruikt │ Vandaag",
-                ja: "使用済み │ 今日",
-                ko: "사용 │ 오늘",
+            used: t({
+                en: "Used",
+                de: "Verbraucht",
+                es: "Usado",
+                fr: "Utilisé",
+                pt: "Usado",
+                it: "Usato",
+                nl: "Gebruikt",
+                ja: "使用済み",
+                ko: "사용",
             }),
             viewAll: insert(
                 t({

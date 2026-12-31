@@ -901,11 +901,13 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     }
 }
 
-.app-home-meter [data-slot="progress-indicator"] {
+.app-home-meter [data-slot="progress-indicator"],
+.app-meter-in {
     animation: app-progress-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) backwards;
 }
 
-.app-home-meter [data-slot="progress-indicator"]:dir(rtl) {
+.app-home-meter [data-slot="progress-indicator"]:dir(rtl),
+.app-meter-in:dir(rtl) {
     animation-name: app-progress-in-rtl;
 }
 
@@ -913,7 +915,8 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     .app-home-figure-in,
     .app-home-chart-in,
     .app-home-row-in,
-    .app-home-meter [data-slot="progress-indicator"] {
+    .app-home-meter [data-slot="progress-indicator"],
+    .app-meter-in {
         animation: none;
     }
 }

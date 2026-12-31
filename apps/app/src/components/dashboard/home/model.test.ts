@@ -14,7 +14,7 @@ import {
     transactionRow,
     transactionSplitRow,
 } from "../../../lib/test-ledger";
-import { budgetRows, categorySpend, everyDay, rangeBudgets, setupState, spendSplit } from "./model";
+import { budgetRows, budgetTodayShare, categorySpend, everyDay, rangeBudgets, setupState, spendSplit } from "./model";
 import { paceCallouts, spendingPace } from "./pace";
 
 const NOW = Date.parse("2026-10-10T15:00:00Z");
@@ -262,6 +262,18 @@ describe("rangeBudgets", () => {
     it("reads every budget month a custom range touches up to the range end, so limit and spending cover the same days", () => {
         expect(food("2026-08-15..2026-09-12")).toMatchObject({ limit: 200, spent: 170 });
         expect(food("2026-08-15..2026-09-09")).toMatchObject({ limit: 200, spent: 50 });
+    });
+
+    it("marks Today on a running month only, since a quarter's summed limit has no single window", () => {
+        const at = (key: string) => {
+            const read = prepareLedger(books, NOW);
+            const range = periodOf(key, 1);
+            const standing = rangeBudgets(read, range).get("food");
+            return standing && budgetTodayShare(read, range, standing);
+        };
+        expect(at("2026-10")).toBeCloseTo(10 / 31, 10);
+        expect(at("2026-10/quarter")).toBeNull();
+        expect(at("2026-10-01..2026-10-05")).toBeNull();
     });
 });
 

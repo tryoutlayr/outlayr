@@ -8,19 +8,17 @@ import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useSearch } from "@tanstack/react-router";
 import { Suspense, lazy, useContext, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
-import { ChartSpan } from "@/components/ui/chart-motion";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { Progress } from "@/components/ui/progress";
 import { periodKeyOf, periodKindOf, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { daysBetween, money } from "@/lib/ledger";
+import { money } from "@/lib/ledger";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
@@ -208,72 +206,6 @@ export function useMoney() {
 export const Dot = ({ color, size = 8 }: { color: string; size?: number }) => (
     <i aria-hidden className="block flex-none rounded-full" style={{ background: color, height: size, width: size }} />
 );
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-
-/** Share of the window elapsed through today, inclusive, for the meter's today tick. */
-export function todayShareOf(from: string, to: string, today: string) {
-    if (today < from || today > to) {
-        return null;
-    }
-    return (daysBetween(from, today) + 1) / (daysBetween(from, to) + 1);
-}
-
-/** Used against the effective limit; past it the rest reads in danger ink. */
-export function Meter({
-    color,
-    label,
-    limit,
-    spent,
-    todayShare = null,
-    className,
-}: {
-    color: string;
-    label?: string;
-    limit: number;
-    spent: number;
-    todayShare?: number | null;
-    className?: string;
-}) {
-    const over = spent > limit;
-    let share = 0;
-    if (limit > 0) {
-        share = over ? limit / spent : spent / limit;
-    }
-    const fill = clamp(share);
-    const overShare = over ? 1 - fill : 0;
-    // SAFETY: --bar is a custom property the meter styles read; CSSProperties does not list it.
-    const style = { "--bar": color } as CSSProperties;
-    return (
-        <span
-            aria-hidden={label === undefined ? true : undefined}
-            className={cn("relative block h-2 w-full overflow-hidden rounded-full", className)}
-            style={{ backgroundColor: `color-mix(in oklab, ${color} 22%, transparent)` }}
-        >
-            <Progress
-                aria-label={label}
-                className="app-home-meter absolute inset-0 m-0 h-full w-full gap-0 [&_[data-slot=progress-indicator]]:rounded-full [&_[data-slot=progress-indicator]]:bg-(--bar) [&>[data-slot=progress-track]]:h-full [&>[data-slot=progress-track]]:bg-transparent"
-                style={style}
-                value={fill * PERCENT}
-            />
-            {overShare > 0 ? (
-                <ChartSpan
-                    aria-hidden
-                    className="bg-app-danger-text absolute inset-y-0 end-0 block rounded-e-full"
-                    value={overShare * PERCENT}
-                />
-            ) : null}
-            {todayShare === null ? null : (
-                <ChartSpan
-                    aria-hidden
-                    className="bg-app-ink absolute inset-y-0 block w-px -translate-x-1/2 motion-safe:animate-[app-dissolve-in_var(--duration-app-dissolve)_var(--ease-app-dissolve)_both]"
-                    dimension="left"
-                    value={clamp(todayShare) * PERCENT}
-                />
-            )}
-        </span>
-    );
-}
 
 /** On track, near limit, out on a day or over, as text so it reads without color. */
 export function StatusText({
