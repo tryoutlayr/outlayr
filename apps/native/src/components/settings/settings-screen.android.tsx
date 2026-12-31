@@ -7,16 +7,26 @@ import { Text } from "@/components/text";
 interface SettingsScreenProps {
     children: ReactNode;
     footer?: string;
+    /** iOS's rows sit further in than its cards. Here both keep the same 16dp. */
+    gutter?: number;
+    keyboardShouldPersistTaps?: "always" | "handled" | "never";
     onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
     scrollRef?: Ref<ScrollViewInstance>;
 }
 
 // No inset to adjust: Android's opaque app bar already starts the content below it.
-export function SettingsScreen({ children, footer, onScroll, scrollRef }: SettingsScreenProps) {
+export function SettingsScreen({
+    children,
+    footer,
+    keyboardShouldPersistTaps,
+    onScroll,
+    scrollRef,
+}: SettingsScreenProps) {
     return (
         <ScrollView
             className="bg-m3-surface flex-1"
             contentContainerClassName="px-4 pb-safe-offset-10"
+            keyboardShouldPersistTaps={keyboardShouldPersistTaps}
             onScroll={onScroll}
             ref={scrollRef}
             scrollEventThrottle={16}

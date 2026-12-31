@@ -23,6 +23,11 @@ export function curtainShade(hex: string, isDark: boolean): string {
     return `#${byteToHex(mix(parsed.r))}${byteToHex(mix(parsed.g))}${byteToHex(mix(parsed.b))}`;
 }
 
+/** The lit top of an icon tile's gradient, over its flat colour at the foot. */
+export function tileHighlight(hex: string): string {
+    return rgbToHex(mixRgb(hexToRgb(hex), [1, 1, 1], 0.16));
+}
+
 /** `CategoryTileShading.washOpacity`: the tint's alpha behind a category glyph. */
 export const TILE_WASH_OPACITY = 0.22;
 

@@ -3,7 +3,7 @@ import type { MenuAction, MenuComponentRef, NativeActionEvent } from "@expo/ui/c
 import { useRef } from "react";
 import { View } from "react-native";
 
-import { ListItemFrame, ListItemIcon, ListItemText } from "@/components/list/material-list-item";
+import { ListItemBody, ListItemFrame, ListItemIcon, ListItemText } from "@/components/list/material-list-item";
 import type { PickerRowProps, PickerValue } from "@/components/list/picker-row";
 import { useIsDark } from "@/theme/use-is-dark";
 
@@ -48,19 +48,20 @@ export function PickerRow<T extends PickerValue>({
             onPress={() => menu.current?.show()}
             twoLine
         >
-            <ListItemIcon icon={icon} />
-            <View className="flex-1 items-start">
-                <MenuView
-                    actions={actions}
-                    colorScheme={isDark ? "dark" : "light"}
-                    onPressAction={onPressAction}
-                    ref={menu}
-                >
-                    <View importantForAccessibility="no-hide-descendants">
-                        <ListItemText attention={attention} supporting={[selected?.label, detail]} title={title} />
-                    </View>
-                </MenuView>
-            </View>
+            <ListItemBody leading={<ListItemIcon icon={icon} />}>
+                <View className="items-start">
+                    <MenuView
+                        actions={actions}
+                        colorScheme={isDark ? "dark" : "light"}
+                        onPressAction={onPressAction}
+                        ref={menu}
+                    >
+                        <View importantForAccessibility="no-hide-descendants">
+                            <ListItemText attention={attention} supporting={[selected?.label, detail]} title={title} />
+                        </View>
+                    </MenuView>
+                </View>
+            </ListItemBody>
         </ListItemFrame>
     );
 }

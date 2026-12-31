@@ -1,0 +1,211 @@
+import * as Schema from "effect/Schema";
+import { Image } from "expo-image";
+import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { View } from "react-native";
+
+import oriHappy from "@/assets/images/ori/happy.webp";
+import oriPoint from "@/assets/images/ori/point.webp";
+import { AssistantMark } from "@/components/assistant-mark";
+import { ASSISTANT_MARKS } from "@/components/assistant-marks";
+import type { AssistantMarkId } from "@/components/assistant-marks";
+import { ChoiceRow, LinkRow, ToggleRow } from "@/components/list/list-row";
+import { AreaAmount, AreaCentered, AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { AreaTile, AreaTileBadge, AreaTilePair } from "@/components/settings/area-tile";
+import { IconTile } from "@/components/settings/icon-tile";
+import { LogoGrid } from "@/components/settings/logo-grid";
+import { LogoStack, LogoTile } from "@/components/settings/logo-tile";
+import { SegmentedRow } from "@/components/settings/segmented-row";
+import { SettingsCard } from "@/components/settings/settings-card";
+import { StepList } from "@/components/settings/step-list";
+import { SETTINGS_AREAS } from "@/theme/contrast-pairs";
+
+const noop = () => undefined;
+
+const isArea = Schema.is(Schema.Literals(SETTINGS_AREAS));
+
+const MARKS = [
+    ["claude", "Claude"],
+    ["chatgpt", "ChatGPT"],
+    ["gemini", "Gemini"],
+    ["grok", "Grok"],
+    ["codex", "Codex"],
+    ["vscode", "VS Code"],
+] as const satisfies readonly (readonly [AssistantMarkId, string])[];
+
+function Mark({ id, size }: { id: AssistantMarkId; size: number }) {
+    return (
+        <LogoTile background={ASSISTANT_MARKS[id].background} size={size}>
+            <AssistantMark id={id} size={size} />
+        </LogoTile>
+    );
+}
+
+const point = <Image accessible={false} contentFit="contain" source={oriPoint} style={{ height: 112, width: 112 }} />;
+
+const HEADERS = {
+    amount: <AreaAmount amount={1234.56} art={point} caption="This is how your amounts look" code="USD" />,
+    centered: (
+        <AreaCentered caption="Unlock Outlayr with Face ID" title="Face ID">
+            <IconTile icon="Shield01" size={64} />
+        </AreaCentered>
+    ),
+    picture: <AreaPicture art={point} caption="alex@example.com" title="Alex Medina" />,
+} as const;
+
+const isHeader = Schema.is(Schema.Literals(["amount", "centered", "picture"]));
+
+/** Every shared Settings piece on one page: `?area=<name>&header=<amount|picture|centered>&long=1`. */
+export default function SettingsPiecesFixture() {
+    const params = useLocalSearchParams<{ area?: string; header?: string; long?: string }>();
+    const area = isArea(params.area) ? params.area : "money";
+    const long = params.long === "1";
+    const [on, setOn] = useState(true);
+    const [segment, setSegment] = useState(0);
+    const [choice, setChoice] = useState("claude");
+
+    return (
+        <AreaPage
+            area={area}
+            footer="Page footer: one line under the last card."
+            header={HEADERS[isHeader(params.header) ? params.header : "amount"]}
+            title={long ? "Benachrichtigungseinstellungen" : area}
+        >
+            <SettingsCard footer="A footer under the card." title="Rows">
+                <LinkRow icon="Coins01" onPress={noop} title="Link with a value" value="USD" />
+                <LinkRow
+                    detail={
+                        long
+                            ? "Automatische Sicherungen werden täglich auf diesem Gerät gespeichert"
+                            : "A detail under the title"
+                    }
+                    icon="Calendar01"
+                    onPress={noop}
+                    title={long ? "Zusammenfassung der Haushaltsausgaben" : "Link with a detail"}
+                    value={long ? "Jeden Montag" : "Monday"}
+                />
+                <LinkRow
+                    leading={<Mark id="claude" size={29} />}
+                    onPress={noop}
+                    title="A logo and a strong value"
+                    value="$45.00"
+                    valueTone="strong"
+                />
+                <ToggleRow icon="Bell" onValueChange={setOn} title="Switch" value={on} />
+                <SegmentedRow
+                    icon="Clock01"
+                    onChange={setSegment}
+                    options={[
+                        { label: "Day", value: 0 },
+                        { label: "Week", value: 1 },
+                        { label: "Month", value: 2 },
+                    ]}
+                    title="Segments"
+                    value={segment}
+                />
+                <LinkRow icon="Globe" external onPress={noop} title="External link" />
+                <LinkRow destructive icon="Delete02" onPress={noop} title="Destructive" />
+            </SettingsCard>
+            <SettingsCard title="Choice">
+                {MARKS.slice(0, 3).map(([id, label]) => (
+                    <ChoiceRow
+                        key={id}
+                        label={label}
+                        leading={<Mark id={id} size={29} />}
+                        onPress={() => {
+                            setChoice(id);
+                        }}
+                        selected={choice === id}
+                    />
+                ))}
+            </SettingsCard>
+            <SettingsCard title="Logo grid">
+                <LogoGrid
+                    items={MARKS.map(([id, label]) => ({
+                        id,
+                        label,
+                        logo: <Mark id={id} size={40} />,
+                        onPress: noop,
+                    }))}
+                />
+            </SettingsCard>
+            <SettingsCard title="Logo rail">
+                <LogoGrid
+                    items={MARKS.map(([id, label]) => ({
+                        id,
+                        label,
+                        logo: <Mark id={id} size={40} />,
+                        onPress: noop,
+                    }))}
+                    layout="rail"
+                />
+            </SettingsCard>
+            <SettingsCard title="Steps">
+                <StepList steps={["Open Settings on your iPhone", "Tap Apple Pay, then Outlayr", "Turn it on"]} />
+            </SettingsCard>
+            <View className="gap-2.5">
+                <AreaTile
+                    area="account"
+                    art={
+                        <Image
+                            accessible={false}
+                            contentFit="contain"
+                            source={oriHappy}
+                            style={{ height: 64, width: 64 }}
+                        />
+                    }
+                    detail="alex@example.com"
+                    icon="UserCircle"
+                    onPress={noop}
+                    title="Your account"
+                    wide
+                />
+                <AreaTilePair>
+                    <AreaTile amount="$1,234.56" area="money" icon="Coins01" onPress={noop} title="Currency" />
+                    <AreaTile
+                        area="ledger"
+                        detail={long ? "Konten, Kategorien und Zeiträume" : "4 accounts"}
+                        icon="Wallet01"
+                        onPress={noop}
+                        title={long ? "Konten und Verlauf" : "Accounts and log"}
+                    />
+                </AreaTilePair>
+                <AreaTilePair>
+                    <AreaTile
+                        area="automation"
+                        art={
+                            <LogoStack
+                                logos={MARKS.slice(0, 3).map(([id]) => ({ id, logo: <Mark id={id} size={25} /> }))}
+                            />
+                        }
+                        icon="WandSparkles"
+                        onPress={noop}
+                        title="Automation"
+                    />
+                    <AreaTile
+                        area="notifications"
+                        art={<AreaTileBadge label="On" on />}
+                        icon="Bell"
+                        onPress={noop}
+                        title="Notifications"
+                    />
+                </AreaTilePair>
+                <AreaTilePair>
+                    <AreaTile area="appearance" detail="System" icon="PaintBoard" onPress={noop} title="Appearance" />
+                    <AreaTile area="privacy" detail="Face ID" icon="Shield01" onPress={noop} title="Privacy" />
+                </AreaTilePair>
+                <AreaTilePair>
+                    <AreaTile
+                        area="data"
+                        detail="Backed up today"
+                        icon="ArchiveRestore"
+                        onPress={noop}
+                        title="Your data"
+                    />
+                    <AreaTile area="help" detail="Chat with us" icon="HelpCircle" onPress={noop} title="Help" />
+                </AreaTilePair>
+            </View>
+        </AreaPage>
+    );
+}

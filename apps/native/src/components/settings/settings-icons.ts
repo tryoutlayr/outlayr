@@ -21,9 +21,11 @@ import CloudIcon from "@hugeicons-pro/core-stroke-rounded/CloudIcon";
 import Coins01Icon from "@hugeicons-pro/core-stroke-rounded/Coins01Icon";
 import ComputerPhoneSyncIcon from "@hugeicons-pro/core-stroke-rounded/ComputerPhoneSyncIcon";
 import CreditCardIcon from "@hugeicons-pro/core-stroke-rounded/CreditCardIcon";
+import CrownIcon from "@hugeicons-pro/core-stroke-rounded/CrownIcon";
 import CurrencyIcon from "@hugeicons-pro/core-stroke-rounded/CurrencyIcon";
 import DashboardSquare01Icon from "@hugeicons-pro/core-stroke-rounded/DashboardSquare01Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
+import DollarCircleIcon from "@hugeicons-pro/core-stroke-rounded/DollarCircleIcon";
 import FavouriteIcon from "@hugeicons-pro/core-stroke-rounded/FavouriteIcon";
 import FileExportIcon from "@hugeicons-pro/core-stroke-rounded/FileExportIcon";
 import FileImportIcon from "@hugeicons-pro/core-stroke-rounded/FileImportIcon";
@@ -33,6 +35,7 @@ import FlaskConicalIcon from "@hugeicons-pro/core-stroke-rounded/FlaskConicalIco
 import GiftIcon from "@hugeicons-pro/core-stroke-rounded/GiftIcon";
 import GlobeIcon from "@hugeicons-pro/core-stroke-rounded/GlobeIcon";
 import HandIcon from "@hugeicons-pro/core-stroke-rounded/HandIcon";
+import HelpCircleIcon from "@hugeicons-pro/core-stroke-rounded/HelpCircleIcon";
 import HistoryIcon from "@hugeicons-pro/core-stroke-rounded/HistoryIcon";
 import InformationCircleIcon from "@hugeicons-pro/core-stroke-rounded/InformationCircleIcon";
 import Key01Icon from "@hugeicons-pro/core-stroke-rounded/Key01Icon";
@@ -50,10 +53,14 @@ import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
 import Moon02Icon from "@hugeicons-pro/core-stroke-rounded/Moon02Icon";
 import NewTwitterIcon from "@hugeicons-pro/core-stroke-rounded/NewTwitterIcon";
 import Notification03Icon from "@hugeicons-pro/core-stroke-rounded/Notification03Icon";
+import PaintBoardIcon from "@hugeicons-pro/core-stroke-rounded/PaintBoardIcon";
 import PercentIcon from "@hugeicons-pro/core-stroke-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-stroke-rounded/PlugIcon";
+import RepeatIcon from "@hugeicons-pro/core-stroke-rounded/RepeatIcon";
+import SaleTag01Icon from "@hugeicons-pro/core-stroke-rounded/SaleTag01Icon";
 import ScanFaceIcon from "@hugeicons-pro/core-stroke-rounded/ScanFaceIcon";
 import Share08Icon from "@hugeicons-pro/core-stroke-rounded/Share08Icon";
+import Shield01Icon from "@hugeicons-pro/core-stroke-rounded/Shield01Icon";
 import SmartphoneIcon from "@hugeicons-pro/core-stroke-rounded/SmartphoneIcon";
 import SourceCodeIcon from "@hugeicons-pro/core-stroke-rounded/SourceCodeIcon";
 import SparklesIcon from "@hugeicons-pro/core-stroke-rounded/SparklesIcon";
@@ -62,6 +69,7 @@ import Sun01Icon from "@hugeicons-pro/core-stroke-rounded/Sun01Icon";
 import SunriseIcon from "@hugeicons-pro/core-stroke-rounded/SunriseIcon";
 import SwatchBookIcon from "@hugeicons-pro/core-stroke-rounded/SwatchBookIcon";
 import Tap01Icon from "@hugeicons-pro/core-stroke-rounded/Tap01Icon";
+import Target02Icon from "@hugeicons-pro/core-stroke-rounded/Target02Icon";
 import TextFontIcon from "@hugeicons-pro/core-stroke-rounded/TextFontIcon";
 import TrashIcon from "@hugeicons-pro/core-stroke-rounded/TrashIcon";
 import UserCircleIcon from "@hugeicons-pro/core-stroke-rounded/UserCircleIcon";
@@ -143,6 +151,14 @@ const REGISTRY = {
     Trash: TrashIcon,
     Vibrate: VibrateIcon,
     WandSparkles: WandSparklesIcon,
+    Crown: CrownIcon,
+    DollarCircle: DollarCircleIcon,
+    HelpCircle: HelpCircleIcon,
+    PaintBoard: PaintBoardIcon,
+    Repeat: RepeatIcon,
+    SaleTag01: SaleTag01Icon,
+    Shield01: Shield01Icon,
+    Target02: Target02Icon,
 } satisfies Record<string, IconSvgElement>;
 
 export type SettingsIconName = keyof typeof REGISTRY;

@@ -197,6 +197,30 @@
             --fr-brand-ink: #17150f;
             --fr-marker: #f3bd52;
 
+            /* The Settings areas, each a ground and the one ink written on it. A colour is how an area is recognised, so
+               it is the same on both platforms and the wallpaper never moves it. `area-account` also carries the
+               brand's vermilion. `token-contrast.test.ts` proves the inks and the dimmed cents. */
+            --area-money: #d2e8d8;
+            --area-money-ink: #0b5a39;
+            --area-ledger: #d3e3f1;
+            --area-ledger-ink: #1a5486;
+            --area-automation: #e4daf2;
+            --area-automation-ink: #5f3591;
+            --area-appearance: #f8d9d6;
+            --area-appearance-ink: #9c2f3f;
+            --area-notifications: #fae3a6;
+            --area-notifications-ink: #704f00;
+            --area-privacy: #17150f;
+            --area-privacy-ink: #f2f0ea;
+            --area-data: #cfe7e6;
+            --area-data-ink: #135a5b;
+            --area-help: #e9e4d6;
+            --area-help-ink: #5a5240;
+            --area-account: #c2371b;
+            --area-account-ink: #ffffff;
+            /* The rounded cards Settings groups its rows in. */
+            --settings-card: #fbfaf6;
+
             /* Material 3 colour roles, the vocabulary Android screens are
                written in (`bg-m3-primary`, `text-m3-on-surface`). These are
                the iOS answers: each role names the brand token that plays its
@@ -362,6 +386,27 @@
             --fr-brand-ink: #17150f;
             --fr-marker: #f3bd52;
 
+            /* See the light-mode note. */
+            --area-money: #1e4231;
+            --area-money-ink: #8fe0b6;
+            --area-ledger: #1d3850;
+            --area-ledger-ink: #9fcdf2;
+            --area-automation: #3a2b52;
+            --area-automation-ink: #cfb2f5;
+            --area-appearance: #512a30;
+            --area-appearance-ink: #f6adb2;
+            --area-notifications: #4a3a14;
+            --area-notifications-ink: #f2cf73;
+            --area-privacy: #2f2a20;
+            --area-privacy-ink: #f2efe8;
+            --area-data: #1b4041;
+            --area-data-ink: #94dcdb;
+            --area-help: #332d21;
+            --area-help-ink: #d8cdb4;
+            --area-account: #8f2a16;
+            --area-account-ink: #ffffff;
+            --settings-card: #262118;
+
             /* See the light-mode note; the same token behind each role. The
                container ladder runs the other way here, as M3's does: lowest
                is the darkest plane the dark face paints. */
@@ -428,6 +473,7 @@
     --color-pro-wash: var(--pro-wash);
     --color-pro-wash-foreground: var(--pro-wash-foreground);
     --color-chip: var(--chip);
+    --color-settings-card: var(--settings-card);
     --color-rail-over: var(--rail-over);
     --color-rail-track: var(--rail-track);
     --color-fr-ground: var(--fr-ground);

@@ -6,11 +6,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { ACCENTS } from "@/domain/accent";
 
 import {
+    AREA_CENTS_ALPHA,
     FIRST_RUN_TEXT,
     GROUNDS,
     INVERSE_TOKENS,
     M3_TEXT_ON,
     ON_WASH,
+    SETTINGS_AREAS,
     TEXT_TOKENS,
     WASH_ALPHA,
     WHITE_TEXT_FILLS,
@@ -20,6 +22,8 @@ const nativeRoot = join(import.meta.dirname, "../..");
 
 /** WCAG 2.2 AA, normal text. */
 const AA_TEXT_CONTRAST = 4.5;
+/** WCAG 2.2 AA, large text. */
+const AA_LARGE_TEXT_CONTRAST = 3;
 const CHANNEL_WEIGHTS = [0.2126, 0.7152, 0.0722] as const;
 const SIX_HEX_DIGITS = /^[0-9a-f]{6}$/i;
 
@@ -54,6 +58,7 @@ const NON_TEXT_TOKENS = [
     "surface",
     "surface-secondary",
     "grouped-background",
+    "settings-card",
     "border",
     "separator",
     "warning",
@@ -262,22 +267,39 @@ describe("wCAG AA for text on every ground its theme paints", () => {
     });
 });
 
-describe("verdict badge text over its own wash", () => {
-    const over = (tone: string, ground: string) => {
-        const channel = (hex: string, offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16);
-        return `#${[1, 3, 5]
-            .map((offset) =>
-                Math.round(WASH_ALPHA * channel(tone, offset) + (1 - WASH_ALPHA) * channel(ground, offset))
-                    .toString(16)
-                    .padStart(2, "0")
-            )
-            .join("")}`;
-    };
+function over(tone: string, ground: string, alpha: number): string {
+    const channel = (hex: string, offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16);
+    return `#${[1, 3, 5]
+        .map((offset) =>
+            Math.round(alpha * channel(tone, offset) + (1 - alpha) * channel(ground, offset))
+                .toString(16)
+                .padStart(2, "0")
+        )
+        .join("")}`;
+}
 
+describe("the Settings areas", () => {
+    it.each(THEMES)("keeps every ink and its dimmed cents readable in %s", (theme) => {
+        const failures: string[] = [];
+        for (const area of SETTINGS_AREAS) {
+            const ground = tokenValue(theme, `area-${area}`);
+            const ink = tokenValue(theme, `area-${area}-ink`);
+            if (contrastRatio(ink, ground) < AA_TEXT_CONTRAST) {
+                failures.push(`${theme}: ${area} ink`);
+            }
+            if (contrastRatio(over(ink, ground, AREA_CENTS_ALPHA), ground) < AA_LARGE_TEXT_CONTRAST) {
+                failures.push(`${theme}: ${area} cents`);
+            }
+        }
+        expect(failures).toStrictEqual([]);
+    });
+});
+
+describe("verdict badge text over its own wash", () => {
     it.each(THEMES)(`holds ${AA_TEXT_CONTRAST}:1 in %s`, (theme) => {
         const failures: string[] = [];
         for (const [text, tone] of Object.entries(ON_WASH)) {
-            const wash = over(tokenValue(theme, tone), tokenValue(theme, "background"));
+            const wash = over(tokenValue(theme, tone), tokenValue(theme, "background"), WASH_ALPHA);
             const ratio = contrastRatio(tokenValue(theme, text), wash);
             if (ratio < AA_TEXT_CONTRAST) {
                 failures.push(`${theme}: --${text} on its wash = ${ratio.toFixed(2)}:1`);

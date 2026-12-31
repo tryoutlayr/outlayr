@@ -1,7 +1,7 @@
 /* Shared by `token-contrast.test.ts` and `material-scheme.ts`, which must agree. */
 
 /** Which token lands on which ground is not statically knowable, so text clears all of them. */
-export const GROUNDS = ["background", "surface", "surface-secondary", "grouped-background"] as const;
+export const GROUNDS = ["background", "surface", "surface-secondary", "grouped-background", "settings-card"] as const;
 
 export const TEXT_TOKENS = [
     "foreground",
@@ -75,3 +75,18 @@ export const ON_WASH = {
     "danger-on-wash": "danger",
     "income-on-wash": "income",
 } as const;
+
+export const SETTINGS_AREAS = [
+    "account",
+    "appearance",
+    "automation",
+    "data",
+    "help",
+    "ledger",
+    "money",
+    "notifications",
+    "privacy",
+] as const;
+
+/** A large amount's cents are its ink at this strength: dimmer than the units, and still over 3:1. */
+export const AREA_CENTS_ALPHA = 0.82;

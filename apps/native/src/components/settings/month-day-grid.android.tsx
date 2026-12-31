@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
 
-import { ListItemFrame, ListItemIcon, ListItemText } from "@/components/list/material-list-item";
+import { useInCard } from "@/components/list/card-rows";
+import { ListItemBody, ListItemFrame, ListItemIcon, ListItemText } from "@/components/list/material-list-item";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { monthDayRows, ordinalDay } from "@/data/settings-core";
@@ -58,18 +59,22 @@ export function MonthDayGrid({ onChange, value }: MonthDayGridProps) {
 }
 
 export function MonthRow({ icon, note, onChange, title, value }: MonthRowProps) {
+    const inCard = useInCard();
     const { language } = useLanguage();
     return (
         <ListItemFrame>
-            <View className="flex-1 gap-2 py-2">
-                <View className="flex-row items-center gap-4">
-                    <ListItemIcon icon={icon} />
-                    <View className="flex-1">
+            <View className={cn("flex-1", inCard ? "gap-1 pb-3" : "gap-2 py-2")}>
+                <View className={cn("flex-row items-center", inCard ? "gap-3" : "gap-4")}>
+                    <ListItemBody
+                        leading={<ListItemIcon icon={icon} />}
+                        trailing={
+                            <Text className="text-body text-m3-on-surface-variant tabular-nums">
+                                {ordinalDay(value, language)}
+                            </Text>
+                        }
+                    >
                         <ListItemText title={title} />
-                    </View>
-                    <Text className="text-body text-m3-on-surface-variant tabular-nums">
-                        {ordinalDay(value, language)}
-                    </Text>
+                    </ListItemBody>
                 </View>
                 <MonthDayGrid onChange={onChange} value={value} />
                 <Text className="text-caption text-m3-on-surface-variant leading-5">{note}</Text>

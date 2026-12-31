@@ -132,7 +132,11 @@ describe("the Android palette, across wallpapers and scheme styles", () => {
 
     it("rewrites every variable the stylesheet declares, so no component keeps paper and ink", () => {
         for (const { theme, variables } of cases.slice(0, 2)) {
-            const declared = [...themeTokens(theme).keys()].map((token) => `--${token}`).sort();
+            const declared = [...themeTokens(theme).keys()]
+                // A Settings area keeps its colour under any wallpaper.
+                .filter((token) => !token.startsWith("area-"))
+                .map((token) => `--${token}`)
+                .sort();
             expect(Object.keys(variables).sort()).toStrictEqual(declared);
         }
     });

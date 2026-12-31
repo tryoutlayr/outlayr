@@ -5,10 +5,12 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { useInCard } from "@/components/list/card-rows";
 import { MaterialListItem } from "@/components/list/material-list-item";
 import { MaterialHost } from "@/components/material-host";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 import type { ChoiceRow as IosChoiceRow, LinkRow as IosLinkRow, ToggleRow as IosToggleRow } from "./list-row";
@@ -65,10 +67,16 @@ export function SettingsSection({
     );
 }
 
+const VALUE_COLOR = {
+    danger: "text-m3-error",
+    muted: "text-m3-on-surface-variant",
+    strong: "text-m3-on-surface font-sans-bold tabular-nums",
+} as const satisfies Record<NonNullable<ComponentProps<typeof IosLinkRow>["valueTone"]>, string>;
+
 function Trailing({
     external,
     interactive,
-    tone,
+    tone = "muted",
     value,
 }: {
     external?: boolean;
@@ -77,20 +85,20 @@ function Trailing({
     value?: string;
 }) {
     const m3 = useMaterialColors();
-    if (!interactive && !value) {
+    const inCard = useInCard();
+    // Android's own Settings marks only a row that leaves the app.
+    const marked = interactive && (external || !inCard);
+    if (!marked && !value) {
         return null;
     }
     return (
-        <View className="flex-row items-center gap-1">
+        <View className="shrink flex-row items-center gap-1">
             {value ? (
-                <Text
-                    className={cn("text-body", tone === "danger" ? "text-m3-error" : "text-m3-on-surface-variant")}
-                    numberOfLines={1}
-                >
+                <Text className={cn(inCard ? "text-caption shrink" : "text-body", VALUE_COLOR[tone])} numberOfLines={1}>
                     {value}
                 </Text>
             ) : null}
-            {interactive ? (
+            {marked ? (
                 <HugeiconsIcon
                     color={m3.onSurfaceVariant}
                     icon={external ? ArrowUpRight01Icon : ArrowRight01Icon}
@@ -109,26 +117,32 @@ export function LinkRow({
     valueTone,
     detail,
     destructive,
+    divider,
     external,
     leading,
     noChevron,
     onPress,
+    tint,
 }: ComponentProps<typeof IosLinkRow>) {
+    const largeText = useAccessibilityTextSize();
+    const stacked = useInCard() && largeText;
     return (
         <MaterialListItem
             accessibilityRole="button"
             destructive={destructive}
+            divider={divider}
             icon={leading === undefined ? icon : undefined}
             leading={leading}
             onPress={onPress}
-            supporting={[detail]}
+            supporting={stacked ? [value, detail] : [detail]}
+            tint={tint}
             title={title}
             trailing={
                 <Trailing
                     external={external}
                     interactive={onPress != null && !noChevron}
                     tone={valueTone}
-                    value={value}
+                    value={stacked ? undefined : value}
                 />
             }
         />
@@ -140,8 +154,10 @@ export function LinkRow({
  * change twice (the app lock would ask for a fingerprint twice).
  */
 export function ToggleRow({
+    divider,
     icon,
     leading,
+    tint,
     title,
     detail,
     value,
@@ -153,11 +169,13 @@ export function ToggleRow({
             accessibilityLabel={detail ? `${title}, ${detail}` : title}
             accessibilityRole="switch"
             accessibilityState={{ checked: value }}
+            divider={divider}
             icon={icon}
             leading={leading}
             onPress={() => onValueChange(!value)}
             supporting={[detail]}
             testID={testID}
+            tint={tint}
             title={title}
             trailing={
                 <View importantForAccessibility="no-hide-descendants">
