@@ -207,8 +207,10 @@ function NavGroup({ children, label, separator = true }: { children: ReactNode; 
     return (
         <Collapsible
             className="group/collapsible"
-            onOpenChange={(next) => {
-                if (!iconOnly) {
+            onOpenChange={(next, details) => {
+                if (iconOnly) {
+                    details.cancel();
+                } else {
                     setOpen(next);
                 }
             }}
@@ -221,7 +223,7 @@ function NavGroup({ children, label, separator = true }: { children: ReactNode; 
                 >
                     <span>{label}</span>
                     <HugeiconsIcon
-                        className="ms-auto -rotate-90 transition-transform group-data-[panel-open]/label:rotate-0"
+                        className="ms-auto -rotate-90 transition-transform group-data-open/label:rotate-0"
                         icon={ArrowDown01Icon}
                         size={14}
                         strokeWidth={1.6}

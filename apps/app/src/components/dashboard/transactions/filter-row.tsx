@@ -7,7 +7,6 @@ import UserMultipleIcon from "@hugeicons/core-free-icons/UserMultipleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { currencyDisplayFor, decimalsFor } from "@outlayr/money/currency";
-import { Avatar } from "panelui-web/avatar";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -16,6 +15,7 @@ import { categoryChoices } from "@/components/dashboard/home/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { toggledAccounts } from "@/components/dashboard/shell/filters";
 import { MerchantTile } from "@/components/ledger/tiles";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -480,7 +480,7 @@ export function FilterPanel({
                         onChange={(ids) => setSearch({ by: ids.length === 0 ? null : ids.join(",") })}
                         options={people}
                         picked={by}
-                        renderTile={(option) => <Avatar name={option.name} size="xs" />}
+                        renderTile={(option) => <Avatar name={option.name} size={24} />}
                         searchLabel={words.searchPeople.value}
                     />
                 ) : null}

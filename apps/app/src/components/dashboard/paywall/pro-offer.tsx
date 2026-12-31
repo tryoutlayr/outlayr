@@ -9,7 +9,6 @@ import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import { useMutation } from "@tanstack/react-query";
 import { useLoaderData, useRouteContext } from "@tanstack/react-router";
-import { Alert } from "panelui-web/alert";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -41,12 +40,12 @@ type Prices = ReturnType<typeof paywallPrices>;
 /** A quiet line above a card's action: what went wrong, or what is still pending. */
 export function Notice({ icon = "warning", text }: { icon?: "time" | "warning"; text: ReactNode }) {
     return (
-        <Alert variant="plain">
-            <Alert.Icon className="text-muted-foreground">
+        <output className="bg-muted/50 flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-sm">
+            <span aria-hidden="true" className="text-muted-foreground flex h-5 shrink-0 items-center">
                 <HugeiconsIcon icon={icon === "time" ? Clock01Icon : AlertCircleIcon} size={16} strokeWidth={2} />
-            </Alert.Icon>
-            <Alert.Description className="text-foreground">{text}</Alert.Description>
-        </Alert>
+            </span>
+            <span className="text-foreground min-w-0 flex-1">{text}</span>
+        </output>
     );
 }
 

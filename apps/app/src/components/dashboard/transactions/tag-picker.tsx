@@ -1,13 +1,13 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Chip } from "panelui-web/chip";
 import { Menu } from "panelui-web/menu";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { Chip } from "@/components/ui/chip";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { MenuContent } from "@/components/ui/menu-content";
 import type { CommitRow, LedgerCommit } from "@/lib/ledger-committer";
@@ -116,7 +116,6 @@ export function TagPicker({
                                   }
                               }}
                               removeLabel={inline.removeTag({ name: tag.name }).value}
-                              size="sm"
                           >
                               <span className="min-w-0 wrap-anywhere whitespace-normal">#{tag.name}</span>
                           </Chip>

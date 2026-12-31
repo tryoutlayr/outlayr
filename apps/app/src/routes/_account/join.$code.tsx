@@ -6,7 +6,6 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { claimStatusKind } from "@outlayr/shared/profile-claim";
 import type { ClaimStatusKind } from "@outlayr/shared/profile-claim";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
-import { Avatar } from "panelui-web/avatar";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -15,6 +14,7 @@ import { AuthSplit, ContextPanel } from "@/components/account/auth";
 import { SessionEmail } from "@/components/brand-page";
 import { PERSONAL_LOOK, ProfileTile } from "@/components/dashboard/profile/tile";
 import { signOut } from "@/components/dashboard/shell/account-menu";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { convexClient } from "@/lib/convex";
@@ -160,7 +160,7 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
         <AuthSplit actions={<TopActions />} panel={<ProfilePanel look={look} name={name} ownerName={ownerName} />}>
             <div className="flex flex-col">
                 <div className="flex items-center gap-3">
-                    <Avatar name={inviter} size="sm" />
+                    <Avatar name={inviter} />
                     <p className="text-muted-foreground text-app-label">{copy.join.invited({ name: inviter })}</p>
                 </div>
                 <div className="mt-6 flex items-center gap-4">

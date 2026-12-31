@@ -343,7 +343,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     border-color: var(--color-app-edge);
 }
 
-.app-shell [data-slot="chip"].app-control[data-pressed],
 .app-control[aria-pressed="true"] {
     background-color: var(--color-app-selected);
     color: var(--color-app-tint);

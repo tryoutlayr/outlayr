@@ -1,10 +1,11 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
     return (
@@ -47,22 +48,18 @@ function Item({
     size = "default",
     render,
     ...props
-}: useRender.ComponentProps<"div"> & VariantProps<typeof itemVariants>) {
-    return useRender({
-        defaultTagName: "div",
-        props: mergeProps<"div">(
-            {
-                className: cn(itemVariants({ variant, size, className })),
-            },
-            props
-        ),
-        render,
-        state: {
-            slot: "item",
-            variant,
-            size,
+}: Styled<PartProps<"div">> & VariantProps<typeof itemVariants>) {
+    return renderElement(
+        "div",
+        {
+            "data-size": size,
+            "data-slot": "item",
+            "data-variant": variant,
+            className: cn(itemVariants({ variant, size, className })),
+            ...props,
         },
-    });
+        render
+    );
 }
 
 const itemMediaVariants = cva("flex shrink-0 items-center justify-center gap-2 [&_svg]:pointer-events-none", {

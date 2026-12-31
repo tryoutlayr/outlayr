@@ -11,8 +11,9 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { AuthHead, AuthSplit, ContextPanel, HeaderWho, TintAvatar } from "@/components/account/auth";
+import { AuthHead, AuthSplit, ContextPanel, HeaderWho } from "@/components/account/auth";
 import { LookTile } from "@/components/ledger/tiles";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
@@ -112,7 +113,7 @@ function ReferralPanel({ code, name }: { code: string; name: string | null }) {
                         <HugeiconsIcon icon={GiftIcon} size={20} strokeWidth={1.8} />
                     </span>
                 ) : (
-                    <TintAvatar name={name} size={40} />
+                    <Avatar name={name} size={40} tone="tint" />
                 )}
                 <div className="min-w-0">
                     <p className="text-app-title font-semibold wrap-anywhere">{name ?? copy.fromFriend}</p>
@@ -262,7 +263,7 @@ function ValidInvite({ code, name, signedIn }: { code: string; name: string | nu
                             <HugeiconsIcon icon={GiftIcon} size={16} strokeWidth={1.8} />
                         </span>
                     ) : (
-                        <TintAvatar name={name} size={FRIEND_AVATAR_SIZE} />
+                        <Avatar name={name} size={FRIEND_AVATAR_SIZE} tone="tint" />
                     )}
                     <p className="text-muted-foreground text-app-label">
                         {name === null ? copy.fromFriend : copy.from({ name })}

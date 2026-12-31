@@ -2,12 +2,12 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
 import ViewOffIcon from "@hugeicons/core-free-icons/ViewOffIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Avatar } from "panelui-web/avatar";
 import { useId, useState } from "react";
-import type { ComponentProps, CSSProperties, ReactNode, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
@@ -117,25 +117,11 @@ export function BackLink({ disabled, label, onClick }: { disabled?: boolean; lab
     );
 }
 
-type AvatarVars = CSSProperties & { "--avatar-color": string; "--avatar-size": string };
-
-const tintAvatarStyle = (size: number): AvatarVars => ({
-    "--avatar-color": "var(--color-app-tint)",
-    "--avatar-size": `${size}px`,
-});
-
-const TINT_INITIALS =
-    "flex-none [&_[data-slot=avatar-face]>span]:bg-[color-mix(in_oklab,var(--avatar-color)_24%,var(--color-app-group))] [&_[data-slot=avatar-face]>span]:text-[color-mix(in_oklab,var(--avatar-color),var(--foreground)_40%)] [&_[data-slot=avatar-face]>span]:text-app-caption [&_[data-slot=avatar-face]>span]:tracking-normal [&_[data-slot=avatar-face]]:after:hidden";
-
-export function TintAvatar({ name, size = 24 }: { name: string; size?: number }) {
-    return <Avatar className={TINT_INITIALS} name={name} style={tintAvatarStyle(size)} />;
-}
-
 export function HeaderWho({ children, email }: { children: ReactNode; email: string }) {
     return (
         <span className="ph-no-capture flex min-w-0 items-center gap-2">
             <span aria-hidden="true" className="flex">
-                <TintAvatar name={email} />
+                <Avatar name={email} size={24} tone="tint" />
             </span>
             <span className="text-muted-foreground text-app-label min-w-0 wrap-anywhere">{children}</span>
         </span>

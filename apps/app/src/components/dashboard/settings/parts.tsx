@@ -1,6 +1,5 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { ChoiceCards } from "panelui-web/choice-cards";
 import { Frame } from "panelui-web/frame";
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
@@ -11,6 +10,7 @@ import { toast } from "sonner";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SwapText } from "@/components/ui/swap-text";
 import { writeSettings } from "@/lib/ledger-settings";
@@ -421,7 +421,7 @@ export function useSaveSettings() {
 }
 
 const SWATCH =
-    "size-7 rounded-full p-0 data-checked:outline-current hover:not-data-checked:outline-2 hover:not-data-checked:outline-solid hover:not-data-checked:outline-current/35 [&>[data-slot=choice-cards-check]]:hidden";
+    "size-7 rounded-full border-0 outline-offset-2 focus-visible:ring-2 focus-visible:ring-ring data-checked:outline-2 data-checked:outline-solid data-checked:outline-current hover:not-data-checked:outline-2 hover:not-data-checked:outline-solid hover:not-data-checked:outline-current/35 [&>[data-slot=radio-indicator]]:hidden";
 
 export function Swatches<Value extends string>({
     className,
@@ -437,9 +437,9 @@ export function Swatches<Value extends string>({
     value: Value;
 }) {
     return (
-        <ChoiceCards
+        <RadioGroup
             aria-label={label}
-            className={className}
+            className={cn("flex-row", className)}
             onValueChange={(next) => {
                 const picked = options.find((option) => option.value === next);
                 if (picked) {
@@ -449,7 +449,7 @@ export function Swatches<Value extends string>({
             value={value}
         >
             {options.map((option) => (
-                <ChoiceCards.Item
+                <RadioGroupItem
                     aria-label={option.label}
                     className={SWATCH}
                     key={option.value}
@@ -457,6 +457,6 @@ export function Swatches<Value extends string>({
                     value={option.value}
                 />
             ))}
-        </ChoiceCards>
+        </RadioGroup>
     );
 }
