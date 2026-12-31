@@ -20,7 +20,7 @@ import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { assistantById, MCP_SERVER_URL, OTHER_ASSISTANTS } from "@/domain/assistants";
-import type { Assistant, AssistantSurface, ConnectedApp, McpConnection } from "@/domain/assistants";
+import type { Assistant, AssistantSurface, ConnectedApp } from "@/domain/assistants";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useMcpConnections, useRevokeMcpConnection } from "@/hooks/use-mcp-connections";
 import type { McpConnectionsResult, RevokeMcpConnection } from "@/hooks/use-mcp-connections";
@@ -31,7 +31,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useTimers } from "@/lib/lifecycle";
 import { useProviderSignIn } from "@/lib/use-provider-sign-in";
 
-import { AnyAssistantLogo, ConnectedAppLogo, ConnectedRow } from "./assistant-parts";
+import { AnyAssistantLogo, ConnectedAppLogo, ConnectedCard } from "./assistant-parts";
 
 const COPIED_MS = 1500;
 const ASSISTANT_LOGO = 40;
@@ -120,7 +120,14 @@ export function AssistantSheetView({
                 <Pair assistant={assistant} surface={surface} />
                 <AccountSection email={email} signedIn={signedIn} />
                 <InlineFailure message={result.kind === "error" ? t("settings.assistants.loadFailed") : null} />
-                {connected ? <ConnectedApps apps={apps} revoke={revoke} /> : null}
+                {connected ? (
+                    <ConnectedCard
+                        items={apps.flatMap(({ connections, label }) =>
+                            connections.map((connection) => ({ connection, label }))
+                        )}
+                        revoke={revoke}
+                    />
+                ) : null}
                 {connected ? (
                     <SettingsCard>
                         <LinkRow onPress={() => setStepsOpen(!stepsOpen)} title={t("settings.assistants.setupSteps")} />
@@ -207,20 +214,6 @@ function Pair({ assistant, surface }: { assistant: Assistant; surface: Assistant
             ))}
             <OutlayrLogo size={OUTLAYR_LOGO} />
         </View>
-    );
-}
-
-function ConnectedApps({ apps, revoke }: { apps: readonly ConnectedApp[]; revoke: RevokeMcpConnection }) {
-    const t = useTranslation();
-    const rows: readonly { connection: McpConnection; label: string }[] = apps.flatMap(({ connections, label }) =>
-        connections.map((connection) => ({ connection, label }))
-    );
-    return (
-        <SettingsCard title={t("settings.assistants.connectedSection")}>
-            {rows.map(({ connection, label }) => (
-                <ConnectedRow connection={connection} key={connection.id} label={label} revoke={revoke} />
-            ))}
-        </SettingsCard>
     );
 }
 

@@ -146,7 +146,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             },
             {
                 chrome: "titled",
-                name: "settings/integrations/connected/[key]",
+                name: "settings/integrations/connected/[id]",
                 titleKey: "settings.assistants.title",
             },
             { chrome: "titled", name: "settings/integrations/bank", titleKey: "settings.wallet.bankSection" },

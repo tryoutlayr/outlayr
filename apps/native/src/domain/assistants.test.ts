@@ -52,13 +52,18 @@ describe("connectedApps", () => {
 });
 
 describe("connectionAccess", () => {
-    it("claims only what the user approved, across an assistant's connections", () => {
-        expect(
-            connectionAccess([
-                { createdAt: 1, id: "a", scopes: ["ledger:read"] },
-                { createdAt: 2, id: "b", scopes: ["ledger:read", "ledger:write"] },
-            ])
-        ).toStrictEqual({ edits: false, logs: true, manages: false, reads: true, readsGoals: false });
+    const connection = (id: string, ...scopes: readonly string[]) => ({ createdAt: 1, id, scopes });
+
+    it("never adds up two connections that can only do half of something each", () => {
+        const access = connectionAccess([connection("a", "ledger:read"), connection("b", "ledger:manage")]);
+        expect(access).toMatchObject({ changesBudgets: false, changesCategories: true, reads: true });
+    });
+
+    it("needs both read scopes beside manage to change goals", () => {
+        expect(connectionAccess([connection("a", "ledger:read", "ledger:manage")])).toMatchObject({
+            changesBudgets: true,
+            changesGoals: false,
+        });
     });
 });
 
@@ -72,5 +77,6 @@ describe("surfaceForClient", () => {
         expect(surfaceForClient(claude, "claude-code")?.label).toBe("Claude Code");
         expect(surfaceForClient(claude, "Claude")?.label).toBe("Claude");
         expect(surfaceForClient(grok, "Grok Build CLI")?.label).toBe("Grok Build CLI");
+        expect(surfaceForClient(grok, "Cursor")?.label).toBe("Grok Build");
     });
 });

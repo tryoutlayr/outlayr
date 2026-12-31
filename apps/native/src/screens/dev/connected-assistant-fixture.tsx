@@ -12,9 +12,8 @@ export default function ConnectedAssistantFixture() {
     const { first, result, revoke } = useAssistantFixture(params);
     return (
         <ConnectedAssistantPage
-            appKey={first?.key ?? "assistant:claude"}
-            locked={free !== undefined}
-            name={first?.label ?? "Claude"}
+            connectionId={first?.connections[0]?.id ?? ""}
+            entitled={free === undefined}
             result={result}
             revoke={revoke}
         />

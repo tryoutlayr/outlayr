@@ -1,6 +1,7 @@
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useNavigation, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -13,16 +14,16 @@ import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { Text } from "@/components/text";
-import { ANY_APP, ASSISTANTS, connectionAccess, OTHER_ASSISTANTS, surfaceForClient } from "@/domain/assistants";
+import { ANY_APP, connectionAccess, OTHER_ASSISTANTS, surfaceForClient } from "@/domain/assistants";
 import type { ConnectedApp, ConnectionAccess, McpConnection } from "@/domain/assistants";
 import { useMcpConnections, useRevokeMcpConnection } from "@/hooks/use-mcp-connections";
 import type { McpConnectionsResult, RevokeMcpConnection } from "@/hooks/use-mcp-connections";
-import { useProLocked } from "@/hooks/use-pro-locked";
+import { useProEntitled } from "@/hooks/use-pro-locked";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-import { ConnectedAppLogo, ConnectedRow, useConnectionName, useDisconnect, useLastUsed } from "./assistant-parts";
+import { ConnectedAppLogo, ConnectedCard, useConnectionName, useDisconnect, useLastUsed } from "./assistant-parts";
 
 const HEADER_LOGO = 56;
 
@@ -69,34 +70,46 @@ function AccessRow({
     );
 }
 
-/** What the user approved, and what their plan lets it do now: the server refuses changes on the free plan. */
-function AccessCard({ access, locked }: { access: ConnectionAccess; locked: boolean }) {
+/** What the user approved, and what their plan lets it do now: the server refuses changes without Pro. */
+function AccessCard({ access, entitled }: { access: ConnectionAccess; entitled: boolean }) {
     const t = useTranslation();
-    const change = (granted: boolean): Grant => {
-        if (!granted) {
-            return "no";
-        }
-        return locked ? "needsPro" : "yes";
-    };
+    const changes: Grant = entitled ? "yes" : "needsPro";
+    const more = access.editsWhatItReads
+        ? "settings.assistants.access.editMore"
+        : "settings.assistants.access.editSome";
+    const budgets = access.changesGoals
+        ? "settings.assistants.access.budgetsAndGoals"
+        : "settings.assistants.access.budgets";
+    const managed = [
+        access.changesBudgets ? t(budgets) : null,
+        // The one change the server allows on the free plan.
+        entitled ? null : t("settings.assistants.access.removeRules"),
+    ].filter((part) => part !== null);
     return (
         <SettingsCard title={t("settings.assistants.whatItCanDo")}>
             <AccessRow
-                detail={access.readsGoals ? t("settings.assistants.access.readGoals") : undefined}
+                detail={access.reads ? t("settings.assistants.access.readMore") : undefined}
                 grant={access.reads ? "yes" : "no"}
                 icon="View"
                 title={t("settings.assistants.access.read")}
             />
+            {access.readsGoals ? (
+                <AccessRow grant="yes" icon="Target02" title={t("settings.assistants.access.readGoals")} />
+            ) : null}
             <AccessRow
-                detail={access.edits ? t("settings.assistants.access.editMore") : undefined}
-                grant={change(access.edits || access.logs)}
+                detail={access.edits ? t(more) : undefined}
+                grant={access.edits || access.logs ? changes : "no"}
                 icon="PencilEdit02"
                 title={t(entriesTitle(access))}
             />
-            <AccessRow
-                grant={change(access.manages)}
-                icon="DashboardSquare01"
-                title={t("settings.assistants.access.manage")}
-            />
+            {access.changesCategories ? (
+                <AccessRow
+                    detail={managed.length === 0 ? undefined : managed.join(" ")}
+                    grant={changes}
+                    icon="DashboardSquare01"
+                    title={t("settings.assistants.access.manage")}
+                />
+            ) : null}
             <AccessRow grant="never" icon="MoneySend01" title={t("settings.assistants.access.moveMoney")} />
         </SettingsCard>
     );
@@ -166,93 +179,106 @@ function DisconnectCard({
 
 function Connected({
     app,
-    locked,
+    entitled,
     onOpen,
     revoke,
 }: {
     app: ConnectedApp;
-    locked: boolean;
+    entitled: boolean;
     onOpen: (surface: string) => void;
     revoke: RevokeMcpConnection;
 }) {
-    const t = useTranslation();
     return (
         <>
-            <AccessCard access={connectionAccess(app.connections)} locked={locked} />
+            <AccessCard access={connectionAccess(app.connections)} entitled={entitled} />
             {app.connections.length > 1 ? (
-                <SettingsCard title={t("settings.assistants.connectedSection")}>
-                    {app.connections.map((connection) => (
-                        <ConnectedRow connection={connection} key={connection.id} label={app.label} revoke={revoke} />
-                    ))}
-                </SettingsCard>
+                <ConnectedCard
+                    items={app.connections.map((connection) => ({ connection, label: app.label }))}
+                    revoke={revoke}
+                />
             ) : null}
             <AlsoOn app={app} onOpen={onOpen} />
         </>
     );
 }
 
+function appWith(result: McpConnectionsResult, ids: readonly string[]): ConnectedApp | undefined {
+    return result.kind === "ready"
+        ? result.apps.find(({ connections }) => connections.some(({ id }) => ids.includes(id)))
+        : undefined;
+}
+
 export interface ConnectedAssistantPageProps {
-    /** `ConnectedApp.key`. */
-    appKey: string;
-    /** On the free plan, where an assistant can read but not change. */
-    locked: boolean;
-    /** Titles the page once the app is no longer connected. */
-    name: string;
+    /** Any connection of the app to show. */
+    connectionId: string;
+    /** The server knows this account has Pro. */
+    entitled: boolean;
     result: McpConnectionsResult;
     revoke: RevokeMcpConnection;
 }
 
-export function ConnectedAssistantPage({ appKey, locked, name, result, revoke }: ConnectedAssistantPageProps) {
+export function ConnectedAssistantPage({ connectionId, entitled, result, revoke }: ConnectedAssistantPageProps) {
     const t = useTranslation();
     const router = useRouter();
     const lastUsed = useLastUsed();
-    const app = result.kind === "ready" ? result.apps.find(({ key }) => key === appKey) : undefined;
-    const assistant = app?.assistant ?? ASSISTANTS.find(({ id }) => appKey === `assistant:${id}`) ?? null;
-    const id = assistant?.id ?? OTHER_ASSISTANTS;
-    const open = (surface: string) =>
-        router.push({ params: { id, surface }, pathname: "/settings/integrations/assistant/[id]" });
+    // As it was when the page opened: it names the page once the app is gone, and finds it if only one connection is.
+    const [opened] = useState(() => appWith(result, [connectionId]));
+    const app = appWith(result, opened?.connections.map(({ id }) => id) ?? [connectionId]);
+    const shown = app ?? opened;
+    const assistant = shown?.assistant ?? null;
     const [first, ...more] = app?.connections ?? [];
+    const title = shown === undefined ? t("settings.assistants.title") : shown.label || t("settings.hub.unnamedApp");
+    const caption = () => {
+        if (app !== undefined) {
+            return `${t("settings.hub.connected")}. ${lastUsed(app.lastUsedAt)}`;
+        }
+        return result.kind === "ready" ? t("settings.assistants.gone") : undefined;
+    };
+    const open = (surface: string) =>
+        router.push({
+            params: { id: assistant?.id ?? OTHER_ASSISTANTS, surface },
+            pathname: "/settings/integrations/assistant/[id]",
+        });
     const setUp = () => {
         const known = assistant === null ? undefined : surfaceForClient(assistant, first?.name);
         open(known?.label ?? ANY_APP);
     };
     return (
-        <AreaPage
-            area="automation"
-            footer={t("settings.assistants.footer")}
-            header={
-                <AreaCentered
-                    caption={
-                        app === undefined ? undefined : `${t("settings.hub.connected")}. ${lastUsed(app.lastUsedAt)}`
-                    }
-                >
-                    <ConnectedLogos
-                        logos={[{ id: appKey, logo: <ConnectedAppLogo assistant={assistant} size={HEADER_LOGO} /> }]}
-                    />
-                </AreaCentered>
-            }
-            title={app?.label || name || t("settings.hub.unnamedApp")}
-        >
-            <InlineFailure message={result.kind === "error" ? t("settings.assistants.loadFailed") : null} />
-            {app === undefined ? null : <Connected app={app} locked={locked} onOpen={open} revoke={revoke} />}
-            {result.kind === "loading" ? null : (
-                <SettingsCard>
-                    <LinkRow icon="Link01" onPress={setUp} title={t("settings.assistants.setupSteps")} />
-                </SettingsCard>
-            )}
-            {first !== undefined && more.length === 0 ? (
-                <DisconnectCard connection={first} label={app?.label ?? name} revoke={revoke} />
-            ) : null}
-        </AreaPage>
+        <>
+            <Stack.Screen.Title>{title}</Stack.Screen.Title>
+            <AreaPage
+                area="automation"
+                footer={t("settings.assistants.footer")}
+                header={
+                    <AreaCentered caption={caption()}>
+                        <ConnectedLogos
+                            logos={[{ id: "app", logo: <ConnectedAppLogo assistant={assistant} size={HEADER_LOGO} /> }]}
+                        />
+                    </AreaCentered>
+                }
+                title={title}
+            >
+                <InlineFailure message={result.kind === "error" ? t("settings.assistants.loadFailed") : null} />
+                {app === undefined ? null : <Connected app={app} entitled={entitled} onOpen={open} revoke={revoke} />}
+                {result.kind === "loading" ? null : (
+                    <SettingsCard>
+                        <LinkRow icon="Link01" onPress={setUp} title={t("settings.assistants.setupSteps")} />
+                    </SettingsCard>
+                )}
+                {first !== undefined && more.length === 0 ? (
+                    <DisconnectCard connection={first} label={title} revoke={revoke} />
+                ) : null}
+            </AreaPage>
+        </>
     );
 }
 
-export function ConnectedAssistant({ appKey, name }: { appKey: string; name: string }) {
+export function ConnectedAssistant({ connectionId }: { connectionId: string }) {
     return (
         <ConnectedAssistantPage
-            appKey={appKey}
-            locked={useProLocked()}
-            name={name}
+            connectionId={connectionId}
+            // Not `useProLocked`: right after a purchase the server still refuses changes.
+            entitled={useProEntitled()}
             result={useMcpConnections()}
             revoke={useRevokeMcpConnection()}
         />

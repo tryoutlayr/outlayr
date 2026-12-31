@@ -21,8 +21,9 @@ export function useAssistantSource(): ConnectionSource {
             logo: (size) => <ConnectedAppLogo assistant={app.assistant} size={size} />,
             onPress: () =>
                 router.push({
-                    params: { key: app.key, name: app.label },
-                    pathname: "/settings/integrations/connected/[key]",
+                    // Not the key: it holds a name the router would decode, and two apps could end up as one.
+                    params: { id: app.connections[0]?.id ?? "" },
+                    pathname: "/settings/integrations/connected/[id]",
                 }),
             state: "active",
             title: app.label === "" ? t("settings.hub.unnamedApp") : app.label,

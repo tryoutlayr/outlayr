@@ -8,12 +8,15 @@ export type AssistantSurface =
     | {
           readonly kind: "chat";
           readonly label: string;
+          /** The name it had when older connections were made. */
+          readonly formerly?: string;
           readonly openUrl?: string;
           readonly steps: readonly AssistantStep[];
       }
     | {
           readonly kind: "cli";
           readonly label: string;
+          readonly formerly?: undefined;
           /** Translated label, for a surface that isn't a product name. */
           readonly labelKey?: TranslationKey;
           readonly command?: string;
@@ -120,6 +123,7 @@ const ASSISTANT_LIST = [
                 ],
             },
             {
+                formerly: "Cursor",
                 kind: "chat",
                 label: "Grok Build",
                 steps: [
@@ -213,23 +217,38 @@ export interface McpConnection {
     readonly scopes: readonly string[];
 }
 
-/** What some connections may do between them. */
+/** What an assistant can do through at least one of its connections. */
 export interface ConnectionAccess {
+    readonly changesBudgets: boolean;
+    readonly changesCategories: boolean;
+    readonly changesGoals: boolean;
     readonly edits: boolean;
+    /** Repeating entries, installments and existing transfers, which it has to find first. */
+    readonly editsWhatItReads: boolean;
     readonly logs: boolean;
-    readonly manages: boolean;
     readonly reads: boolean;
     readonly readsGoals: boolean;
 }
 
+const READ = "ledger:read";
+const READ_GOALS = "ledger:goals:read";
+const LOG = "ledger:write";
+const EDIT = "ledger:edit";
+const MANAGE = "ledger:manage";
+
+/** The scopes each tool asks for are in the backend's `confect/mcp.ts`. One connection must hold all of them. */
 export function connectionAccess(connections: readonly McpConnection[]): ConnectionAccess {
-    const granted = new Set(connections.flatMap(({ scopes }) => scopes));
+    const can = (...needed: readonly string[]) =>
+        connections.some(({ scopes }) => needed.every((scope) => scopes.includes(scope)));
     return {
-        edits: granted.has("ledger:edit"),
-        logs: granted.has("ledger:write"),
-        manages: granted.has("ledger:manage"),
-        reads: granted.has("ledger:read"),
-        readsGoals: granted.has("ledger:goals:read"),
+        changesBudgets: can(MANAGE, READ),
+        changesCategories: can(MANAGE),
+        changesGoals: can(MANAGE, READ, READ_GOALS),
+        edits: can(EDIT),
+        editsWhatItReads: can(EDIT, READ),
+        logs: can(LOG),
+        reads: can(READ),
+        readsGoals: can(READ_GOALS),
     };
 }
 
@@ -238,7 +257,7 @@ export function surfaceForClient(assistant: Assistant, clientName: string | unde
     const name = clientName?.toLowerCase().replaceAll("-", " ") ?? "";
     // The longest label wins: "Claude Code" also contains "Claude".
     const [named] = assistant.surfaces
-        .filter(({ label }) => name.includes(label.toLowerCase()))
+        .filter(({ formerly, label }) => [label, formerly].some((words) => words && name.includes(words.toLowerCase())))
         .sort((a, b) => b.label.length - a.label.length);
     return named ?? assistant.surfaces[0];
 }

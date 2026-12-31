@@ -7,9 +7,11 @@ import { AssistantMark } from "@/components/assistant-mark";
 import { RowShell } from "@/components/list/row-shell";
 import { IconTile } from "@/components/settings/icon-tile";
 import { LogoTile } from "@/components/settings/logo-tile";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useNow } from "@/data/use-now";
 import type { Assistant, McpConnection } from "@/domain/assistants";
+import { formatSentenceDate } from "@/domain/dates";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { RevokeMcpConnection } from "@/hooks/use-mcp-connections";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -52,6 +54,17 @@ export function useConnectionName() {
         connection.name?.trim() || label || t("settings.hub.unnamedApp");
 }
 
+/** What tells apart connections that go by the same name. */
+function useTwinDetail() {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    return ({ createdAt, kind }: McpConnection) =>
+        [
+            kind === "apiKey" ? t("settings.assistants.apiKey") : null,
+            t("settings.assistants.connectedOn", { date: formatSentenceDate(new Date(createdAt), language) }),
+        ].filter((part) => part !== null);
+}
+
 export interface DisconnectOptions {
     connectionId: string;
     name: string;
@@ -78,25 +91,58 @@ export function useDisconnect({ connectionId, name, onDone, revoke }: Disconnect
     return { busy, confirm };
 }
 
-/** One of several connections, each with its own way out. Goes in a `SettingsCard`. */
-export function ConnectedRow({
-    connection,
-    label,
-    revoke,
-}: {
+export interface ConnectedItem {
     connection: McpConnection;
     /** For a connection with no name of its own. */
     label: string;
+}
+
+/** Every connection with its own way out. */
+export function ConnectedCard({ items, revoke }: { items: readonly ConnectedItem[]; revoke: RevokeMcpConnection }) {
+    const t = useTranslation();
+    const connectionName = useConnectionName();
+    const names = items.map(({ connection, label }) => connectionName(connection, label));
+    return (
+        <SettingsCard title={t("settings.assistants.connectedSection")}>
+            {items.map(({ connection }, index) => {
+                const name = names[index] ?? "";
+                return (
+                    <ConnectedRow
+                        connection={connection}
+                        key={connection.id}
+                        name={name}
+                        revoke={revoke}
+                        twin={names.filter((other) => other === name).length > 1}
+                    />
+                );
+            })}
+        </SettingsCard>
+    );
+}
+
+function ConnectedRow({
+    connection,
+    name,
+    revoke,
+    twin,
+}: {
+    connection: McpConnection;
+    name: string;
     revoke: RevokeMcpConnection;
+    /** Another connection has the same name. */
+    twin: boolean;
 }) {
     const t = useTranslation();
     const largeText = useAccessibilityTextSize();
     const lastUsed = useLastUsed();
-    const name = useConnectionName()(connection, label);
+    const twinDetail = useTwinDetail();
+    const detail = [...(twin ? twinDetail(connection) : []), lastUsed(connection.lastUsedAt)].join(" · ");
     const { busy, confirm } = useDisconnect({ connectionId: connection.id, name, revoke });
     const disconnect = (
         <Pressable
-            accessibilityLabel={`${t("settings.assistants.disconnect")}, ${name}`}
+            accessibilityLabel={[t("settings.assistants.disconnect"), name, twin ? detail : null]
+                .filter(Boolean)
+                .join(", ")}
             accessibilityRole="button"
             accessibilityState={{ busy, disabled: busy }}
             className="min-h-11 justify-center active:opacity-60"
@@ -108,7 +154,7 @@ export function ConnectedRow({
         </Pressable>
     );
     return (
-        <RowShell below={largeText ? disconnect : undefined} detail={lastUsed(connection.lastUsedAt)} title={name}>
+        <RowShell below={largeText ? disconnect : undefined} detail={detail} title={name}>
             {largeText ? null : disconnect}
         </RowShell>
     );

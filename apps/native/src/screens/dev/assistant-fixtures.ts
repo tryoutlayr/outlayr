@@ -14,6 +14,10 @@ const CONNECTIONS = {
     claude: [{ createdAt: NOW - 3 * DAY, id: "claude", lastUsedAt: NOW, name: "Claude", scopes: EVERYTHING }],
     none: [],
     readonly: [{ createdAt: NOW - DAY, id: "codex", name: "Codex", scopes: ["ledger:read"] }],
+    twins: [
+        { createdAt: NOW - 9 * DAY, id: "client", kind: "oauth", name: "VS Code", scopes: EVERYTHING },
+        { createdAt: NOW - DAY, id: "key", kind: "apiKey", name: "VS Code", scopes: ["ledger:manage"] },
+    ],
     two: [
         { createdAt: NOW - 9 * DAY, id: "claude", lastUsedAt: NOW, name: "Claude", scopes: EVERYTHING },
         {
@@ -45,7 +49,7 @@ export interface AssistantFixture {
     revoke: RevokeMcpConnection;
 }
 
-/** `?show=<none|claude|chatgpt|two|readonly|unknown|error|loading>&fail=1`: disconnecting takes a second, or fails. */
+/** `?show=<none|claude|chatgpt|two|twins|readonly|unknown|error|loading>&fail=1`: disconnecting is slow, or fails. */
 export function useAssistantFixture({ fail, show }: { fail?: string; show?: string }): AssistantFixture {
     const start: readonly McpConnection[] = isShow(show) ? CONNECTIONS[show] : [];
     const [connections, setConnections] = useState(start);
