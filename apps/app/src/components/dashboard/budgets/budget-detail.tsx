@@ -714,18 +714,20 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
     const top = maxSpent * 1.05;
     return (
         <Group aside={showLeft ? copy.spentLeft : copy.kpi.spent} title={copy.lastSix[cadence]}>
-            <div>
+            <div
+                className={cn(
+                    "grid gap-x-2",
+                    showLeft
+                        ? "grid-cols-[49px_minmax(0,1fr)_auto_auto] @[26rem]:grid-cols-[54px_minmax(0,1fr)_82px_82px]"
+                        : "grid-cols-[49px_minmax(0,1fr)_auto] @[26rem]:grid-cols-[54px_minmax(0,1fr)_82px]"
+                )}
+            >
                 {detail.history.map((window) => {
                     const left = window.limit === null ? null : round(ledger, window.limit - window.spent);
                     const rowLabel = label(window.from, cadence);
                     return (
                         <div
-                            className={cn(
-                                "border-app-rule text-app-label grid min-h-9 items-center gap-2 border-b last:border-b-0",
-                                showLeft
-                                    ? "grid-cols-[49px_minmax(0,1fr)_auto_auto] @[26rem]:grid-cols-[54px_minmax(0,1fr)_82px_82px]"
-                                    : "grid-cols-[49px_minmax(0,1fr)_auto] @[26rem]:grid-cols-[54px_minmax(0,1fr)_82px]"
-                            )}
+                            className="border-app-rule text-app-label col-span-full grid min-h-9 grid-cols-subgrid items-center border-b last:border-b-0"
                             key={window.from}
                         >
                             <span className="text-muted-foreground truncate">{rowLabel}</span>
