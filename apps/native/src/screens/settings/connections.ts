@@ -15,6 +15,12 @@ export interface Connection {
     readonly title: string;
 }
 
+/** For a picture with no room for all of them. */
+export const workingFirst = (connections: readonly Connection[]): readonly Connection[] => [
+    ...connections.filter(({ state }) => state === "active"),
+    ...connections.filter(({ state }) => state !== "active"),
+];
+
 /** Something the user can still connect. */
 export interface ConnectionOffer {
     readonly id: string;

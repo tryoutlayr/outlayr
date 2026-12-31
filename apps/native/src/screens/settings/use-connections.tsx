@@ -35,10 +35,19 @@ export interface Connections {
 
 /** Everything that can log for the user or read their ledger, and how each one is doing. */
 export function useConnections(db: Database): Connections {
+    return useSources(db, true);
+}
+
+/** Only what is connected, for a screen that does not offer the rest. */
+export function useConnected(db: Database): readonly Connection[] {
+    return useSources(db, false).connected;
+}
+
+function useSources(db: Database, offered: boolean): Connections {
     const router = useRouter();
     const t = useTranslation();
     const purchases = usePurchaseSource(db);
-    const banks = useBankSource();
+    const banks = useBankSource(offered);
     const emails = useEmailSource();
     const mercadoPago = useMercadoPagoSource();
     const assistants = useAssistantSource();

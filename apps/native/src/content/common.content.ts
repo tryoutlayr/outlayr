@@ -373,6 +373,7 @@ const common = {
             es: "Automatización e IA",
             fr: "Automatisation et IA",
             pt: "Automação e IA",
+            "pt-PT": "Automatização e IA",
         }),
         "nav.settings.notifications": t({
             en: "Notifications",

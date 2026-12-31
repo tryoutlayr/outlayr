@@ -38,8 +38,8 @@ function bankState(
     };
 }
 
-/** One row for each linked bank, and a tile to link the first or another. */
-export function useBankSource(): ConnectionSource {
+/** One row for each linked bank, and a tile to link the first or another. `offered` is false where no tile shows. */
+export function useBankSource(offered: boolean): ConnectionSource {
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -48,7 +48,7 @@ export function useBankSource(): ConnectionSource {
     const overview = useBankOverview();
     const accounts = overview.kind === "ready" ? overview.overview.accounts : NO_ACCOUNTS;
     const offersFirst = shown && accounts.length === 0;
-    const trackBankClick = useBankConnectEntry("settings_integrations", offersFirst);
+    const trackBankClick = useBankConnectEntry("settings_integrations", offered && offersFirst);
     if (!shown) {
         return NO_SOURCE;
     }

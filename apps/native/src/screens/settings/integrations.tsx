@@ -13,7 +13,7 @@ import { useAutologUsage } from "@/data/autolog-cap";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useTranslation } from "@/i18n/context";
 
-import type { Connection } from "./connections";
+import { workingFirst } from "./connections";
 import { HubAi } from "./hub-ai";
 import { HubAllowance } from "./hub-allowance";
 import type { HubAllowanceProps } from "./hub-allowance";
@@ -25,12 +25,6 @@ const THREE_WIDE: ReadonlySet<number> = new Set([3, 5, 6, 9]);
 
 /** As many as leave the last row even, or as full as it can be. */
 const columnsFor = (count: number) => (THREE_WIDE.has(count) ? 3 : 4);
-
-/** The working ones first, for a picture that has no room for all of them. */
-const byState = (connected: readonly Connection[]) => [
-    ...connected.filter(({ state }) => state === "active"),
-    ...connected.filter(({ state }) => state !== "active"),
-];
 
 export interface HubPageProps extends Connections {
     /** On the free plan, which counts what logs itself. */
@@ -54,7 +48,7 @@ export function HubPage({ apps, assistants, connected, locked, usage }: HubPageP
         // Only the free plan counts what logged itself.
         caption = locked
             ? t("settings.hub.loggedThisMonth", { count: usage.used })
-            : t("settings.hub.connectedCount", { count: connected.length });
+            : t("settings.home.connected", { count: connected.length });
     }
 
     return (
@@ -67,7 +61,7 @@ export function HubPage({ apps, assistants, connected, locked, usage }: HubPageP
                     header={
                         <AreaCentered caption={caption}>
                             <ConnectionPicture
-                                connections={(connected.length > 4 ? byState(connected) : connected).map(
+                                connections={(connected.length > 4 ? workingFirst(connected) : connected).map(
                                     ({ id, logo }) => ({
                                         id,
                                         logo: logo(PICTURE_LOGO),

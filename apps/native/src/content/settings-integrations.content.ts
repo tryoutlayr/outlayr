@@ -91,20 +91,6 @@ const settingsIntegrations = {
             fr: "Banques",
             pt: "Bancos",
         }),
-        "settings.hub.connectedCount_one": t({
-            en: "{count} connected",
-            de: "{count} verbunden",
-            es: "{count} conectado",
-            fr: "{count} connecté",
-            pt: "{count} conectado",
-        }),
-        "settings.hub.connectedCount_other": t({
-            en: "{count} connected",
-            de: "{count} verbunden",
-            es: "{count} conectados",
-            fr: "{count} connectés",
-            pt: "{count} conectados",
-        }),
         "settings.hub.lastPayment": t({
             en: "Last payment: {when}",
             de: "Letzte Zahlung: {when}",
