@@ -232,15 +232,6 @@ export function useSettingsRegistry() {
             section: "connections",
         },
         {
-            aliases: ["restore", "restore archive", "backup", "import archive"],
-            id: "nested.restore",
-            kind: "section",
-            label: data.tabs.restore.value,
-            route: "/settings/data",
-            search: { tab: "restore" },
-            section: "data",
-        },
-        {
             aliases: ["licenses", "licences", "open source", "packages"],
             id: "nested.licenses",
             kind: "section",
@@ -508,9 +499,15 @@ export function useSettingsRegistry() {
         field("data.export", "data", data.tabs.export.value, ["export", "download data", "csv"], {
             search: { tab: "export" },
         }),
-        field("data.restore", "data", data.tabs.restore.value, ["restore", "backup", "import archive"], {
-            search: { tab: "restore" },
-        }),
+        field(
+            "data.restore",
+            "data",
+            data.tabs.restore.value,
+            ["restore", "restore archive", "backup", "import archive"],
+            {
+                search: { tab: "restore" },
+            }
+        ),
         field("data.deleted", "data", data.tabs.deleted.value, ["recently deleted", "trash", "restore deleted"], {
             search: { tab: "deleted" },
         }),

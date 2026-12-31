@@ -19,6 +19,8 @@ import {
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
+import { isPaletteOpen } from "../palette-open";
+import { slideOut } from "./page-motion";
 import { usePalette } from "./pages";
 import type { Page } from "./pages";
 
@@ -56,7 +58,7 @@ export interface PaletteGroup {
 let drawn: ReadonlySet<string> = new Set();
 
 /** Whether the palette is showing a row, for work that has to say elsewhere how it went when it is not. */
-export const isRowDrawn = (value: string) => drawn.has(value);
+export const isRowDrawn = (value: string) => isPaletteOpen() && drawn.has(value);
 
 export const rowIcon = (icon: IconSvgElement) => (
     <HugeiconsIcon className="text-muted-foreground shrink-0" icon={icon} size={18} strokeWidth={1.6} />
@@ -76,7 +78,12 @@ function Row({ row }: { row: PaletteRow }) {
             aria-busy={pending ? true : undefined}
             aria-checked={checked}
             aria-disabled={pending ? true : undefined}
-            className={cn(destructive && "text-app-spend data-highlighted:text-app-spend", className)}
+            className={cn(
+                "py-1.5",
+                row.detail ? "min-h-12.5" : "min-h-9.25 max-sm:min-h-11",
+                destructive && "text-destructive data-highlighted:text-destructive",
+                className
+            )}
             onSelect={() => {
                 if (page) {
                     // So Back returns to this row, however it was pressed.
@@ -132,6 +139,7 @@ function Footer({ active, end }: { active: PaletteRow | undefined; end?: ReactNo
     const verb = active?.page ? "page" : (active?.verb ?? "run");
     return (
         <div
+            data-slot="palette-footer"
             className={cn(
                 "border-app-rule text-muted-foreground text-app-caption flex h-11 shrink-0 items-center gap-3 border-t px-4",
                 // Only keys are left in it then, and a finger has none.
@@ -196,44 +204,55 @@ export function PaletteList({
     const said = [status, ...rows.map((row) => row.said)].filter(Boolean).join(". ");
     return (
         <>
-            <CommandList className="max-h-[min(31rem,62dvh)] empty:hidden">
-                {groups.map((group) => {
-                    const items = group.rows.map((row) => <Row key={row.value} row={row} />);
-                    return (
-                        <CommandGroup key={group.key}>
-                            <CommandGroupLabel className="flex items-baseline justify-between gap-3">
-                                <span className="min-w-0 truncate">{group.heading}</span>
-                                {group.aside ? (
-                                    <span className="dash-figure shrink-0 font-normal">{group.aside}</span>
+            <div
+                className="flex min-h-0 flex-auto flex-col"
+                data-page={page ?? ""}
+                data-slot="palette-page"
+                key={page}
+                ref={slideOut}
+            >
+                <CommandList className="max-h-[min(31rem,62dvh)] empty:hidden max-sm:max-h-none">
+                    {groups.map((group) => {
+                        const items = group.rows.map((row) => <Row key={row.value} row={row} />);
+                        return (
+                            <CommandGroup
+                                className="[&+&]:border-app-rule [&+&]:-mx-2 [&+&]:border-t [&+&]:px-2 [&+&]:pt-1"
+                                key={group.key}
+                            >
+                                <CommandGroupLabel className="flex items-baseline justify-between gap-3">
+                                    <span className="min-w-0 truncate">{group.heading}</span>
+                                    {group.aside ? (
+                                        <span className="dash-figure shrink-0 font-normal">{group.aside}</span>
+                                    ) : null}
+                                </CommandGroupLabel>
+                                {group.columns ? (
+                                    <div className="grid grid-flow-col grid-cols-2 grid-rows-6">{items}</div>
+                                ) : (
+                                    items
+                                )}
+                                {group.note ? (
+                                    <div aria-hidden className="text-muted-foreground text-app-label px-2 py-1.5">
+                                        {group.note}
+                                    </div>
                                 ) : null}
-                            </CommandGroupLabel>
-                            {group.columns ? (
-                                <div className="grid grid-flow-col grid-cols-2 grid-rows-6">{items}</div>
-                            ) : (
-                                items
-                            )}
-                            {group.note ? (
-                                <div aria-hidden className="text-muted-foreground text-app-label px-2 py-1.5">
-                                    {group.note}
-                                </div>
-                            ) : null}
-                        </CommandGroup>
-                    );
-                })}
-            </CommandList>
-            <CommandEmpty className="flex flex-col items-center gap-1 px-2 py-12 text-center empty:hidden">
-                {/* Ours to time: results can land a render behind, so a list with no rows is not yet "no match". */}
-                {() =>
-                    rows.length === 0 && empty !== null
-                        ? (empty ?? (
-                              <span className="text-app-label text-foreground font-semibold">
-                                  {copy.palette.noMatches}
-                              </span>
-                          ))
-                        : null
-                }
-            </CommandEmpty>
-            {below}
+                            </CommandGroup>
+                        );
+                    })}
+                </CommandList>
+                <CommandEmpty className="flex flex-col items-center gap-1 px-2 py-12 text-center empty:hidden">
+                    {/* Ours to time: results can land a render behind, so an empty list is not yet "no match". */}
+                    {() =>
+                        rows.length === 0 && empty !== null
+                            ? (empty ?? (
+                                  <span className="text-app-label text-foreground font-semibold">
+                                      {copy.palette.noMatches}
+                                  </span>
+                              ))
+                            : null
+                    }
+                </CommandEmpty>
+                {below}
+            </div>
             <CommandStatus className="sr-only">{() => said}</CommandStatus>
             <Footer active={rows.find((row) => row.value === active)} end={end} />
         </>

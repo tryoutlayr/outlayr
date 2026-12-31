@@ -10,6 +10,7 @@ const CLOSED: Opening = { at: null, open: false };
 let state = CLOSED;
 let typed = "";
 let stopTyping: (() => void) | null = null;
+let toField: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
 const typesText = (event: KeyboardEvent) =>
@@ -22,8 +23,13 @@ function typeAhead() {
     window.addEventListener(
         "keydown",
         (event) => {
+            // Its own buttons keep their keys: on touch the field waits for a tap, and may never have the focus.
+            if (event.target instanceof Element && event.target.closest('[data-slot="command"]')) {
+                return;
+            }
             if (typesText(event)) {
                 typed += event.key;
+                toField?.();
             } else if (event.key === "Backspace") {
                 typed = typed.slice(0, -1);
             } else if (event.key !== "Enter") {
@@ -35,6 +41,16 @@ function typeAhead() {
         { capture: true, signal: events.signal }
     );
     return () => events.abort();
+}
+
+/** The palette, once drawn, goes to its field when a key is typed: a tablet can have a keyboard too. */
+export function onTyping(focus: () => void) {
+    toField = focus;
+    return () => {
+        if (toField === focus) {
+            toField = null;
+        }
+    };
 }
 
 /** Ends the typing ahead, once the field has the focus, and gives what was typed until then. */
@@ -56,6 +72,8 @@ export function setPaletteOpen(open: boolean, at: string | null = null) {
         listener();
     }
 }
+
+export const isPaletteOpen = () => state.open;
 
 const subscribe = (listener: () => void) => {
     listeners.add(listener);

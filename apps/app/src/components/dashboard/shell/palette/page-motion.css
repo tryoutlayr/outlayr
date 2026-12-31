@@ -1,0 +1,74 @@
+/* A page comes in from the end of the line and pushes the last one out. Back runs the other way. */
+[data-turn] {
+    --page-from: 100%;
+    --page-ride: 0;
+}
+
+[data-turn="back"] {
+    --page-from: -100%;
+}
+
+[data-turn]:dir(rtl) {
+    --page-from: -100%;
+}
+
+[data-turn="back"]:dir(rtl) {
+    --page-from: 100%;
+}
+
+/* The trail takes a line above the field, or gives it back. All below it rides along. */
+[data-turn="in"][data-depth="1"] {
+    --page-ride: -2.25rem;
+}
+
+[data-turn="back"][data-depth="0"] {
+    --page-ride: 2.25rem;
+}
+
+@keyframes app-palette-in {
+    from {
+        translate: var(--page-from) 0;
+    }
+}
+
+@keyframes app-palette-out {
+    to {
+        translate: calc(var(--page-from) * -1) 0;
+    }
+}
+
+@keyframes app-palette-ride {
+    from {
+        transform: translateY(var(--page-ride));
+    }
+}
+
+[data-turn] [data-slot="palette-page"] {
+    animation:
+        app-palette-in var(--duration-app-push) var(--ease-app-slide) backwards,
+        app-palette-ride var(--duration-app-settle) var(--ease-app-settle) backwards;
+}
+
+[data-palette-leaving],
+[data-turn] [data-slot="command-input-wrapper"] {
+    animation: app-palette-ride var(--duration-app-settle) var(--ease-app-settle) backwards;
+}
+
+[data-palette-leaving] > * {
+    animation: app-palette-out var(--duration-app-push) var(--ease-app-slide) both;
+}
+
+/* The copy's rows arrived long ago. */
+[data-palette-leaving] .app-row-in {
+    animation: none;
+}
+
+[data-turn="in"][data-depth="1"] [data-slot="palette-trail"] {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-turn] :is([data-slot="palette-page"], [data-slot="command-input-wrapper"], [data-slot="palette-trail"]) {
+        animation: none;
+    }
+}

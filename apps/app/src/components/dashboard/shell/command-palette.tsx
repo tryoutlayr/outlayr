@@ -22,7 +22,7 @@ import type { BankInstitution } from "@/lib/linked-banks";
 import { syncNow } from "@/lib/sync-now";
 
 import { usePaletteClaim } from "./palette-claim";
-import { setPaletteOpen, takeTyped, usePaletteOpening } from "./palette-open";
+import { onTyping, setPaletteOpen, takeTyped, usePaletteOpening } from "./palette-open";
 import { paletteAccounts } from "./palette/accounts";
 import { EntryCategoryPage, entryOf, EntryPage, useEntryName } from "./palette/entry";
 import { PaletteContext, readPage } from "./palette/pages";
@@ -164,11 +164,12 @@ function Trail({ onBack, titles }: { onBack: (depth: number) => void; titles: re
     return (
         <nav
             aria-label={back.value}
+            data-slot="palette-trail"
             className="text-app-label text-app-ink flex h-9 min-w-0 shrink-0 items-center gap-1 px-3 pt-1.5"
         >
             <button
                 aria-label={back.value}
-                className="text-muted-foreground hover:text-app-ink rounded-app-xs grid size-6 shrink-0 place-items-center pointer-coarse:size-9"
+                className="text-muted-foreground hover:text-app-ink rounded-app-xs ms-px grid size-6 shrink-0 place-items-center pointer-coarse:-ms-1.25 pointer-coarse:-me-2 pointer-coarse:size-9"
                 onClick={() => onBack(last - 1)}
                 type="button"
             >
@@ -216,6 +217,8 @@ function PaletteBody({
     input: RefObject<HTMLInputElement | null>;
 }) {
     const [trail, setTrail] = useState<readonly Step[]>(() => (at === null ? [step(null)] : [step(null), step(at)]));
+    /** Which way the last page turned. The page it opened on has not. */
+    const [turn, setTurn] = useState<"back" | "in">();
     const [shown, setShown] = useState<{ page: string | null; rows: readonly LiveRow[] }>({ page: null, rows: [] });
     const turned = useRef<Event | null>(null);
     const review = useRef<HTMLDivElement>(null);
@@ -239,6 +242,8 @@ function PaletteBody({
         }
     });
 
+    useOnMount(() => onTyping(() => input.current?.focus({ preventScroll: true })));
+
     const change = (patch: (last: Step) => Step) =>
         setTrail((steps) => {
             const last = steps.at(-1) ?? step(null);
@@ -258,7 +263,6 @@ function PaletteBody({
     };
     const palette = {
         active: active?.value ?? null,
-        clear: () => search(""),
         close,
         connectBank,
         createRule,
@@ -273,11 +277,17 @@ function PaletteBody({
         <PaletteContext value={palette}>
             <CloseKey onClose={close} />
             <Command
-                className="h-auto"
+                // The kit scrolls to the active row. Only a clipped box stays put for a page still on its way in.
+                className="h-auto min-h-0 overflow-clip in-data-resizing:flex-auto"
+                data-depth={trail.length - 1}
+                data-turn={turn}
                 filter={false}
                 loop
+                // Only a turned page slides. A list that returns after a quick expense is just there.
+                onAnimationEnd={({ animationName }) => (animationName === "app-palette-in" ? setTurn(undefined) : null)}
                 onPagesChange={(pages, { event }) => {
                     turned.current = event ?? null;
+                    setTurn(pages.length < trail.length ? "back" : "in");
                     setTrail((steps) =>
                         pages.length < steps.length
                             ? steps.slice(0, pages.length + 1)
@@ -307,6 +317,7 @@ function PaletteBody({
                 {page === null ? null : (
                     <Trail
                         onBack={(depth) => {
+                            setTurn("back");
                             setTrail((steps) => steps.slice(0, depth + 1));
                             input.current?.focus();
                         }}
@@ -349,13 +360,13 @@ function PaletteBody({
                 </CommandInput>
                 {draft ? null : (
                     // Holds the panel open while a page's code loads, so it does not fold up and out again.
-                    <Suspense fallback={<div className="h-48" />}>
+                    <Suspense fallback={<div className="h-48" data-page="loading" data-slot="palette-page" />}>
                         <PageRows page={page} />
                     </Suspense>
                 )}
             </Command>
             {draft ? (
-                <div ref={review} className="app-row-in motion-reduce:animate-none">
+                <div ref={review} className="app-row-in min-h-0 overflow-y-auto motion-reduce:animate-none">
                     <div className="p-4">
                         <QuickExpenseReview
                             key={query}
@@ -412,6 +423,7 @@ export function CommandPalette() {
                 initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? null : input.current)}
                 onOpenChange={(next) => setPaletteOpen(next)}
                 open={open}
+                sheet
                 title={copy.label.value}
             >
                 <PaletteBody

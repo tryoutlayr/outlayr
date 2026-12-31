@@ -28,7 +28,6 @@ export interface LiveRow {
 export interface Palette {
     /** The row the keyboard is on. */
     active: string | null;
-    clear: () => void;
     close: () => void;
     connectBank: (institution: BankInstitution) => void;
     createRule: (picked: readonly FoldedRow[], onCreated?: () => void) => void;

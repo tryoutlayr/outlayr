@@ -51,7 +51,7 @@ import type { PaletteGroup, PaletteRow } from "./list";
 import { usePalette } from "./pages";
 import { paletteSearch } from "./search";
 
-const RESULT = "min-h-9 gap-2.5 px-2 py-1.5";
+const RESULT = "gap-2.5 px-2";
 
 const stagger = (index: number): CSSProperties & { "--i": number } => ({ "--i": index });
 
@@ -87,7 +87,7 @@ export function RootPage() {
     const query = useDeferredValue(typed);
     const needle = query.trim().toLocaleLowerCase();
     const pageNeedle = typed.trim().toLocaleLowerCase();
-    const [firstRows, setFirstRows] = useState<string[] | null>(null);
+    const [firstRows, setFirstRows] = useState<string[] | null>(query === "" ? null : []);
 
     const addEntry = (note?: string) => {
         close();
@@ -306,7 +306,10 @@ export function RootPage() {
                           aside: countOf(count),
                           icon: (
                               <span className="flex size-6 shrink-0 items-center justify-center">
-                                  <span className="size-2 rounded-full bg-(--pu-color)" style={categoryTone(color)} />
+                                  <span
+                                      className="size-2 rounded-full bg-(--category-tone)"
+                                      style={categoryTone(color)}
+                                  />
                               </span>
                           ),
                           label: name,
@@ -360,7 +363,7 @@ export function RootPage() {
             end={
                 hits.length > 0 && page === null ? (
                     <button
-                        className="text-muted-foreground hover:text-app-ink text-app-caption ms-auto cursor-pointer transition-colors"
+                        className="text-muted-foreground hover:text-app-ink text-app-caption ms-auto cursor-pointer transition-colors pointer-coarse:me-auto"
                         onClick={seeAll}
                         type="button"
                     >
