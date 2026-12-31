@@ -9,10 +9,10 @@ export interface Selection {
 
 const ITEMS = ':scope > :is(button, a, [role="tab"])';
 
-// Base UI owns selection. Observing its committed state also covers uncontrolled groups and URL changes.
+// The parts own selection. Observing their committed state also covers uncontrolled groups and URL changes.
 export function observeSelection(list: HTMLElement, select?: (box: Selection | null) => void) {
     const selector =
-        ':scope > [role="tab"][aria-selected="true"], :scope > a[aria-current="page"], :scope > [data-slot="toggle-group-item"][data-pressed]';
+        ':scope > [role="tab"][aria-selected="true"], :scope > a[aria-current="page"], :scope > [role="radio"][data-checked], :scope > [data-slot="toggle"][data-pressed]';
     let written = list.scrollLeft;
     const scroll = createSpring({ left: written }, "settle", ({ left }) => {
         // Someone else scrolled: a finger, a wheel, or Base UI revealing the focused tab. That wins.
@@ -90,7 +90,7 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         update();
     });
     changes.observe(list, {
-        attributeFilter: ["aria-selected", "aria-current", "data-pressed"],
+        attributeFilter: ["aria-selected", "aria-current", "data-checked", "data-pressed"],
         childList: true,
         subtree: true,
     });

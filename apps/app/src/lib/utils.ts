@@ -34,3 +34,6 @@ const twMerge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
+
+/** A kit part's props with a plain class name: the kit also takes a function there, which `cn` cannot merge. */
+export type Styled<Props> = Omit<Props, "className"> & { className?: string };

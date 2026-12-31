@@ -22,8 +22,8 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEntryOwnership } from "@/lib/entry-ownership";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, RecurringModel, Schedule } from "@/lib/recurring";
@@ -316,27 +316,25 @@ function ScreenTabs({
 }) {
     const copy = useIntlayer("dashboard-recurring");
     const toggle = (
-        <ToggleGroup
+        <SegmentedControl
             aria-label={copy.title.value}
             className="h-app-control rounded-app-lg w-[184px] max-sm:w-[166px]"
-            onValueChange={(values) => {
-                const [value] = values;
+            onValueChange={(value) => {
                 if (value === "list") {
                     setSearch({ day: null, item: null, tab: null });
                 } else if (value === "calendar") {
                     setSearch({ day: null, item: null, tab: "calendar" });
                 }
             }}
-            value={[calendarOn ? "calendar" : "list"]}
-            variant="segmented"
+            value={calendarOn ? "calendar" : "list"}
         >
-            <ToggleGroupItem className="text-app-label h-full px-1.5" value="list">
+            <SegmentedControlItem className="text-app-label h-full px-1.5" value="list">
                 {copy.tabs.list}
-            </ToggleGroupItem>
-            <ToggleGroupItem className="text-app-label h-full px-1.5" value="calendar">
+            </SegmentedControlItem>
+            <SegmentedControlItem className="text-app-label h-full px-1.5" value="calendar">
                 {copy.tabs.calendar}
-            </ToggleGroupItem>
-        </ToggleGroup>
+            </SegmentedControlItem>
+        </SegmentedControl>
     );
     return (
         <>

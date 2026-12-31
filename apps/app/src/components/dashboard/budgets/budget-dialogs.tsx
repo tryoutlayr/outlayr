@@ -24,9 +24,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useProLocked } from "@/lib/account-state";
 import { createdBudget, deletedBudget, editedBudget, windowAnchorDay } from "@/lib/budget-writes";
 import type { Budget, BudgetDraft, MainBudget } from "@/lib/budget-writes";
@@ -85,24 +85,22 @@ function CadenceTabs({
 }) {
     const { columns } = useIntlayer("dashboard-budgets");
     return (
-        <ToggleGroup
+        <SegmentedControl
             aria-label={label}
             className="w-full"
-            onValueChange={(next) => {
-                const [picked] = next;
+            onValueChange={(picked) => {
                 if (picked === "day" || picked === "week" || picked === "month" || picked === "year") {
                     onCadence(picked);
                 }
             }}
-            value={[cadence]}
-            variant="segmented"
+            value={cadence}
         >
             {CADENCES.map((each) => (
-                <ToggleGroupItem className="h-8" key={each} value={each}>
+                <SegmentedControlItem className="h-8" key={each} value={each}>
                     {columns.window[each]}
-                </ToggleGroupItem>
+                </SegmentedControlItem>
             ))}
-        </ToggleGroup>
+        </SegmentedControl>
     );
 }
 

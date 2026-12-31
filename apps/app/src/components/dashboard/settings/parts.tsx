@@ -11,8 +11,8 @@ import { toast } from "sonner";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SwapText } from "@/components/ui/swap-text";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { writeSettings } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -391,24 +391,22 @@ export function Choice<Value extends string | number>({
 }) {
     const picked = String(value);
     return (
-        <ToggleGroup
-            variant="segmented"
+        <SegmentedControl
             aria-label={label}
-            onValueChange={(next) => {
-                const [key] = next;
+            onValueChange={(key) => {
                 const option = options.find((each) => String(each.value) === key);
                 if (option) {
                     onChange(option.value);
                 }
             }}
-            value={[picked]}
+            value={picked}
         >
             {options.map((option) => (
-                <ToggleGroupItem key={String(option.value)} value={String(option.value)}>
+                <SegmentedControlItem key={String(option.value)} value={String(option.value)}>
                     {option.label}
-                </ToggleGroupItem>
+                </SegmentedControlItem>
             ))}
-        </ToggleGroup>
+        </SegmentedControl>
     );
 }
 

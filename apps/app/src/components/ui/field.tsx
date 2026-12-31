@@ -12,13 +12,12 @@ import type { ComponentProps } from "react";
 
 import { labelVariants } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 type Look = "app" | "panel";
 
 /** The look a field gives its label, description and error: "panel" is the design canvas's field. */
 const FieldLook = createContext<Look>("app");
-
-type Styled<Props> = Omit<Props, "className"> & { className?: string };
 
 function FieldGroup({ className, ...props }: Styled<ComponentProps<typeof FieldGroupPrimitive>>) {
     return (

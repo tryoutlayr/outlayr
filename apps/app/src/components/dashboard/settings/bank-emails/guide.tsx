@@ -175,7 +175,11 @@ function ChooseSenders({ guide }: { guide: Guide }) {
                                 htmlFor={box}
                                 key={name}
                             >
-                                <Checkbox checked={checked} id={box} onCheckedChange={(on) => toggle(domains, on)} />
+                                <Checkbox
+                                    checked={checked}
+                                    id={box}
+                                    onCheckedChange={(next) => toggle(domains, next === true)}
+                                />
                                 <Logo domain={domains[0] ?? name} name={name} />
                                 <span className="min-w-0 flex-1">
                                     <span className="block font-medium wrap-anywhere">{name}</span>

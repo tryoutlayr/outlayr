@@ -1,12 +1,13 @@
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import { Checkbox as CheckboxPrimitive, CheckboxIndicator } from "@ui-sdk/react/checkbox";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
-export interface CheckboxProps extends Omit<CheckboxPrimitive.Root.Props, "className"> {
-    className?: string;
+export type CheckboxProps = Styled<ComponentProps<typeof CheckboxPrimitive>> & {
     label?: string;
     size?: "sm" | "md" | "lg";
-}
+};
 
 const SIZE_CLASS = {
     sm: "size-3.5",
@@ -19,15 +20,13 @@ const CHECKBOX_CLASS =
 
 export function Checkbox({ className, label, size = "md", ...props }: CheckboxProps) {
     return (
-        <CheckboxPrimitive.Root
+        <CheckboxPrimitive
             aria-label={label}
-            data-slot="checkbox"
             data-size={size}
             className={cn(CHECKBOX_CLASS, SIZE_CLASS[size], className)}
             {...props}
         >
-            <CheckboxPrimitive.Indicator
-                data-slot="checkbox-indicator"
+            <CheckboxIndicator
                 keepMounted
                 className="pointer-events-none absolute inset-0 flex items-center justify-center text-(--color-app-on-tint)"
             >
@@ -49,7 +48,7 @@ export function Checkbox({ className, label, size = "md", ...props }: CheckboxPr
                         strokeLinecap="round"
                     />
                 </svg>
-            </CheckboxPrimitive.Indicator>
-        </CheckboxPrimitive.Root>
+            </CheckboxIndicator>
+        </CheckboxPrimitive>
     );
 }

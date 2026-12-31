@@ -8,8 +8,8 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { decimalOf, FIELDS, readRows, missingNeeds, retargeted } from "@/lib/import-file";
 import type { CsvFile, DateRead, Target } from "@/lib/import-file";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -262,19 +262,17 @@ export function MatchStep({
                 {ambiguous === null ? null : (
                     <div className="flex min-w-0 flex-col gap-2">
                         <p className="text-app-body text-app-ink leading-5">{match.whyAskPrompt}</p>
-                        <ToggleGroup
+                        <SegmentedControl
                             aria-label={match.whichFirst.value}
                             className="h-10 w-full max-sm:h-11!"
-                            onValueChange={(values) => {
-                                const [value] = values;
+                            onValueChange={(value) => {
                                 if (value === ambiguous.dayFirst || value === ambiguous.monthFirst) {
                                     store.change({ dateFormat: value });
                                 }
                             }}
-                            value={chosen === null ? [] : [chosen]}
-                            variant="segmented"
+                            value={chosen}
                         >
-                            <ToggleGroupItem
+                            <SegmentedControlItem
                                 data-edit={ambiguous.dayFirst}
                                 className="text-app-label h-full flex-1"
                                 value={ambiguous.dayFirst}
@@ -287,8 +285,8 @@ export function MatchStep({
                                         </span>
                                     )}
                                 </span>
-                            </ToggleGroupItem>
-                            <ToggleGroupItem
+                            </SegmentedControlItem>
+                            <SegmentedControlItem
                                 data-edit={ambiguous.monthFirst}
                                 className="text-app-label h-full flex-1"
                                 value={ambiguous.monthFirst}
@@ -301,8 +299,8 @@ export function MatchStep({
                                         </span>
                                     )}
                                 </span>
-                            </ToggleGroupItem>
-                        </ToggleGroup>
+                            </SegmentedControlItem>
+                        </SegmentedControl>
                     </div>
                 )}
             </div>

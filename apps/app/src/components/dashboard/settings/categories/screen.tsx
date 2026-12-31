@@ -23,8 +23,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { liveCategories } from "@/lib/category-writes";
 import { categoryBudgets } from "@/lib/dashboard-series";
 import { periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
@@ -237,25 +237,23 @@ export function Categories() {
     );
 
     const typeSwitch = (
-        <ToggleGroup
-            variant="segmented"
+        <SegmentedControl
             aria-label={copy.type.value}
             className="w-[254px] auto-cols-fr grid-flow-col max-sm:w-auto max-sm:min-w-36 max-sm:flex-1"
-            onValueChange={(next) => {
-                const [value] = next;
+            onValueChange={(value) => {
                 if (value === "expense" || value === "income") {
                     setIncome(value === "income");
                 }
             }}
-            value={[income ? "income" : "expense"]}
+            value={income ? "income" : "expense"}
         >
-            <ToggleGroupItem data-setting-field="categories.expense" value="expense">
+            <SegmentedControlItem data-setting-field="categories.expense" value="expense">
                 {copy.expense}
-            </ToggleGroupItem>
-            <ToggleGroupItem data-setting-field="categories.income" value="income">
+            </SegmentedControlItem>
+            <SegmentedControlItem data-setting-field="categories.income" value="income">
                 {copy.income}
-            </ToggleGroupItem>
-        </ToggleGroup>
+            </SegmentedControlItem>
+        </SegmentedControl>
     );
 
     const header = (
@@ -314,25 +312,23 @@ export function Categories() {
                 )}
                 <StatusBars />
                 <div className="flex min-w-0 flex-col gap-3">
-                    <ToggleGroup
-                        variant="segmented"
+                    <SegmentedControl
                         aria-label={copy.type.value}
                         className="w-full auto-cols-fr grid-flow-col"
-                        onValueChange={(next) => {
-                            const [value] = next;
+                        onValueChange={(value) => {
                             if (value === "expense" || value === "income") {
                                 setIncome(value === "income");
                             }
                         }}
-                        value={[income ? "income" : "expense"]}
+                        value={income ? "income" : "expense"}
                     >
-                        <ToggleGroupItem className="max-sm:h-11" value="expense">
+                        <SegmentedControlItem className="max-sm:h-11" value="expense">
                             {copy.expense}
-                        </ToggleGroupItem>
-                        <ToggleGroupItem className="max-sm:h-11" value="income">
+                        </SegmentedControlItem>
+                        <SegmentedControlItem className="max-sm:h-11" value="income">
                             {copy.income}
-                        </ToggleGroupItem>
-                    </ToggleGroup>
+                        </SegmentedControlItem>
+                    </SegmentedControl>
                     {tree.length === 0 ? empty : <ReorderList tree={tree} />}
                 </div>
                 <CategoryEditor onClose={() => setEditorOpen(false)} open={editorOpen} target={editing} />

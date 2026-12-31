@@ -10,7 +10,7 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
@@ -206,28 +206,27 @@ export function PayDialog({
         >
             <DebtForm formId={formId} onSubmit={submit}>
                 {distinct.length >= 2 ? (
-                    <ToggleGroup
+                    <SegmentedControl
                         aria-label={form.amount.value}
                         className="w-full"
                         onValueChange={(next) => {
-                            const picked = distinct.find((chip) => chip.id === next[0]);
+                            const picked = distinct.find((chip) => chip.id === next);
                             if (picked) {
                                 choose(picked.amount);
                             }
                         }}
-                        value={active ? [active.id] : []}
-                        variant="segmented"
+                        value={active?.id ?? null}
                     >
                         {distinct.map((chip) => (
-                            <ToggleGroupItem
+                            <SegmentedControlItem
                                 className="text-app-label h-auto min-h-8 min-w-0 px-2 py-1.5 wrap-anywhere whitespace-normal"
                                 key={chip.id}
                                 value={chip.id}
                             >
                                 {chip.label({ amount: money(chip.amount, currency) })}
-                            </ToggleGroupItem>
+                            </SegmentedControlItem>
                         ))}
-                    </ToggleGroup>
+                    </SegmentedControl>
                 ) : null}
                 <div ref={amountRef}>
                     <AmountField

@@ -247,7 +247,7 @@ function ExportOption({ checked, disabled, label, onChange }: ExportOptionProps)
     return (
         <label className="border-border flex min-h-11 items-center justify-between gap-3 border-b py-2 last:border-b-0">
             <span className="text-app-body min-w-0 flex-1">{label}</span>
-            <Checkbox checked={checked} disabled={disabled} onCheckedChange={onChange} />
+            <Checkbox checked={checked} disabled={disabled} onCheckedChange={(next) => onChange?.(next === true)} />
         </label>
     );
 }

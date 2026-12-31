@@ -360,7 +360,7 @@ export function DeleteDialog({
         <FormShell footer={footer} onClose={onClose} onExited={onExited} open={open} title={title}>
             <p className="text-app-body text-app-ink">{copy.remove.bodyKeep}</p>
             <div className="flex items-center gap-2.5">
-                <Checkbox checked={also} id={checkId} onCheckedChange={setAlso} />
+                <Checkbox checked={also} id={checkId} onCheckedChange={(next) => setAlso(next === true)} />
                 <label className="text-app-body text-app-ink cursor-pointer select-none" htmlFor={checkId}>
                     {count === 1 ? copy.remove.alsoOne : copy.remove.alsoMany({ count: String(count) })}
                 </label>

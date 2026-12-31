@@ -39,11 +39,10 @@ export function SelectAllBox({
     return (
         <Checkbox
             aria-label={label}
-            checked={all}
+            checked={some && !all ? "indeterminate" : all}
             className="after:-inset-3.5"
             disabled={disabled}
-            indeterminate={some && !all}
-            onCheckedChange={onSelect}
+            onCheckedChange={(next) => onSelect(next === true)}
         />
     );
 }
@@ -310,7 +309,7 @@ function InclusionCheck({
             checked={checked}
             className="after:-inset-3.5"
             disabled={disabled}
-            onCheckedChange={onTick}
+            onCheckedChange={(next) => onTick(next === true)}
         />
     );
 }
@@ -337,7 +336,7 @@ function BulkCheck({
             checked={checked}
             className="after:-inset-3.5"
             disabled={disabled}
-            onCheckedChange={(next, { event }) => onSelect(next, "shiftKey" in event && event.shiftKey === true)}
+            onCheckedChange={(next, { event }) => onSelect(next === true, event?.shiftKey === true)}
         />
     );
 }

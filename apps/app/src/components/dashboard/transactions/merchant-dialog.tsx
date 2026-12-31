@@ -419,7 +419,7 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
                     ) : null}
                     {shared ? (
                         <label className="text-app-body flex items-center gap-2.5">
-                            <Checkbox checked={everywhere} onCheckedChange={setEverywhere} />
+                            <Checkbox checked={everywhere} onCheckedChange={(next) => setEverywhere(next === true)} />
                             {entries.length > 1
                                 ? copy.applies({ count: String(entries.length), merchant: current })
                                 : copy.appliesOne({ merchant: current })}

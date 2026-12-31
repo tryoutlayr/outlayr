@@ -65,7 +65,7 @@ function Row({
                     aria-labelledby={id}
                     checked={checked}
                     disabled={disabled}
-                    onCheckedChange={(next) => onChecked(next)}
+                    onCheckedChange={(next) => onChecked(next === true)}
                     size="sm"
                 />
             ) : null}
@@ -387,7 +387,7 @@ function RuleForm({ onCreated, onDone, onOpenChange, open, picked }: RuleFormPro
                 </section>
                 {changes.length > 0 ? (
                     <label className="text-app-body flex items-center gap-2.5">
-                        <Checkbox checked={past} onCheckedChange={setPast} size="sm" />
+                        <Checkbox checked={past} onCheckedChange={(next) => setPast(next === true)} size="sm" />
                         {changes.length === 1 ? copy.pastOne : copy.past({ count: String(changes.length) })}
                     </label>
                 ) : null}

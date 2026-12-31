@@ -22,8 +22,8 @@ import { Button } from "@/components/ui/button";
 import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { profileOf } from "@/lib/ledger-write";
 import { profilesOf, profilesQuery } from "@/lib/profile-registry";
@@ -96,22 +96,20 @@ export function Time() {
                     restoring={weekInstant.restoring}
                     status={instantStatusText(weekInstant.status, frame.saving.value, frame.saved.value)}
                 >
-                    <ToggleGroup
-                        variant="segmented"
+                    <SegmentedControl
                         aria-label={time.week.value}
                         className="w-[220px] max-w-full"
                         data-setting-control=""
-                        onValueChange={(next) => {
-                            const [picked] = next;
+                        onValueChange={(picked) => {
                             if (picked === String(SUNDAY) || picked === String(MONDAY)) {
                                 weekInstant.set(picked);
                             }
                         }}
-                        value={[String(weekday)]}
+                        value={String(weekday)}
                     >
-                        <ToggleGroupItem value={String(SUNDAY)}>{time.sunday}</ToggleGroupItem>
-                        <ToggleGroupItem value={String(MONDAY)}>{time.monday}</ToggleGroupItem>
-                    </ToggleGroup>
+                        <SegmentedControlItem value={String(SUNDAY)}>{time.sunday}</SegmentedControlItem>
+                        <SegmentedControlItem value={String(MONDAY)}>{time.monday}</SegmentedControlItem>
+                    </SegmentedControl>
                 </SettingRow>
                 <SettingRow
                     field={SETTING_FIELD_IDS.timeMonth}

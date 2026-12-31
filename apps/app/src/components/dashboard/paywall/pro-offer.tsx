@@ -18,8 +18,8 @@ import { SiteLink } from "@/components/site-link";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useRecovery } from "@/components/ui/recovery";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SwapText } from "@/components/ui/swap-text";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { purchaseMutationKey, startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import type { paywallPrices } from "@/lib/paywall-prices";
@@ -123,27 +123,25 @@ export function OfferCard({
 export function TierSwitch({ className, mode }: { className?: string; mode: ProOfferMode }) {
     const copy = useIntlayer("paywall");
     return (
-        <ToggleGroup
+        <SegmentedControl
             aria-label={copy.plans.label.value}
             className={cn("w-fit shrink-0", className)}
-            onValueChange={(next) => {
-                const [value] = next;
+            onValueChange={(value) => {
                 if (value === "pro" || value === "pro_banking") {
                     mode.onTier(value);
                 }
             }}
-            value={[mode.tier]}
-            variant="segmented"
+            value={mode.tier}
         >
             {(["pro", "pro_banking"] as const).map((key) => {
                 const label = key === "pro" ? copy.compare.header.pro : copy.compare.header.banking;
                 return (
-                    <ToggleGroupItem className="max-sm:h-11" aria-label={label.value} key={key} value={key}>
+                    <SegmentedControlItem className="max-sm:h-11" aria-label={label.value} key={key} value={key}>
                         {label}
-                    </ToggleGroupItem>
+                    </SegmentedControlItem>
                 );
             })}
-        </ToggleGroup>
+        </SegmentedControl>
     );
 }
 

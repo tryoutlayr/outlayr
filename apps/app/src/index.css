@@ -1428,7 +1428,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     transition-timing-function: var(--ease-app-dissolve);
 }
 
-[data-restoring] [data-slot="toggle-group-item"] {
+[data-restoring] [data-slot="segmented-control-item"] {
     transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
 }
@@ -1538,7 +1538,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     .app-reorder-row,
     .app-settings-pane [data-rows-enter] tbody tr,
     [data-restoring] [data-slot="switch-thumb"],
-    [data-restoring] [data-slot="toggle-group-item"] {
+    [data-restoring] [data-slot="segmented-control-item"] {
         animation: none;
         transition: none;
         transform: none;

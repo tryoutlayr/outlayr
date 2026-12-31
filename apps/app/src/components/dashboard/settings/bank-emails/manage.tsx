@@ -85,7 +85,12 @@ function TurnOff() {
                     <>
                         {off.body}
                         <span className="text-app-ink mt-4 flex items-start gap-3">
-                            <Checkbox checked={forget} className="mt-0.5" id={id} onCheckedChange={setForget} />
+                            <Checkbox
+                                checked={forget}
+                                className="mt-0.5"
+                                id={id}
+                                onCheckedChange={(next) => setForget(next === true)}
+                            />
                             <label className="min-w-0 flex-1 cursor-pointer" htmlFor={id}>
                                 {off.forget}
                             </label>

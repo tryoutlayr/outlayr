@@ -7,7 +7,7 @@ import { CapStatus } from "@/components/dashboard/paywall/cap-copy";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { addDays } from "@/lib/ledger";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -194,28 +194,27 @@ export function PlanDialog({
                     </div>
                     {late ? <FieldErrorText>{plan.dateRequired}</FieldErrorText> : null}
                 </Field>
-                <ToggleGroup
+                <SegmentedControl
                     aria-label={label}
                     className="w-full"
                     onValueChange={(next) => {
-                        const picked = PLAN_MONTHS.find((months) => String(months) === next[0]);
+                        const picked = PLAN_MONTHS.find((months) => String(months) === next);
                         if (picked !== undefined) {
                             chooseDay(addMonths(ledger.today, picked));
                         }
                     }}
-                    value={preset === null ? [] : [String(preset)]}
-                    variant="segmented"
+                    value={preset === null ? null : String(preset)}
                 >
                     {PLAN_MONTHS.map((months) => (
-                        <ToggleGroupItem
+                        <SegmentedControlItem
                             className="text-app-label h-auto min-h-8 min-w-0 px-1 py-1.5 whitespace-normal"
                             key={months}
                             value={String(months)}
                         >
                             {presetLabel(months)}
-                        </ToggleGroupItem>
+                        </SegmentedControlItem>
                     ))}
-                </ToggleGroup>
+                </SegmentedControl>
                 <div className="border-app-rule flex flex-col border-t pt-1.5">
                     <SummaryRow
                         label={

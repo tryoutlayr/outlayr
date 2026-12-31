@@ -20,8 +20,8 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useProLocked } from "@/lib/account-state";
 import { createdAccount } from "@/lib/account-writes";
 import { openAccounts, startOfDay } from "@/lib/dashboard-series-ledger";
@@ -85,14 +85,10 @@ export function InstallmentsControl({
             <span className="text-app-label text-app-ink font-medium" id={`${inputId}-label`}>
                 {label}
             </span>
-            <ToggleGroup
+            <SegmentedControl
                 aria-labelledby={`${inputId}-label`}
                 className="w-full"
-                onValueChange={(next) => {
-                    const [picked] = next;
-                    if (picked === undefined) {
-                        return;
-                    }
+                onValueChange={(picked) => {
                     if (picked === otherValue) {
                         setFocusInput(true);
                         onOther();
@@ -103,18 +99,17 @@ export function InstallmentsControl({
                         onPreset(nextCount);
                     }
                 }}
-                value={other ? [otherValue] : [String(value)]}
-                variant="segmented"
+                value={other ? otherValue : String(value)}
             >
                 {PRESET_COUNTS.map((count) => (
-                    <ToggleGroupItem className="h-8 font-mono tabular-nums" key={count} value={String(count)}>
+                    <SegmentedControlItem className="h-8 font-mono tabular-nums" key={count} value={String(count)}>
                         {count}
-                    </ToggleGroupItem>
+                    </SegmentedControlItem>
                 ))}
-                <ToggleGroupItem className="h-8" value={otherValue}>
+                <SegmentedControlItem className="h-8" value={otherValue}>
                     {otherLabel}
-                </ToggleGroupItem>
-            </ToggleGroup>
+                </SegmentedControlItem>
+            </SegmentedControl>
             {other ? (
                 <div className="mt-0.5 flex items-center justify-between gap-3">
                     <label className="text-app-label text-app-ink font-medium" htmlFor={inputId}>
