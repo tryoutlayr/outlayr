@@ -5,10 +5,11 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-export type ConnectionState = "active" | "expired" | "paused";
+export type ConnectionState = "active" | "ended" | "expired" | "paused";
 
 const STATES = {
     active: { color: "income", dot: true, label: "settings.hub.state.active" },
+    ended: { color: "muted", dot: true, label: "common.off" },
     expired: { color: "danger", dot: false, label: "settings.hub.state.reconnect" },
     paused: { color: "muted", dot: true, label: "settings.hub.state.paused" },
 } as const satisfies Record<ConnectionState, { color: string; dot: boolean; label: TranslationKey }>;

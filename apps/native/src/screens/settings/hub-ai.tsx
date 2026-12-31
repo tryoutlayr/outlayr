@@ -11,7 +11,7 @@ import { useAppSettings } from "@/contexts/display-settings-context";
 import { remoteEnrichmentOn } from "@/data/settings-core";
 import type { Database } from "@/db/client";
 import { ORI_CHATS_FROM_SETTINGS } from "@/domain/ori-open";
-import { ORI_CHATS_PAGE, useOriChats } from "@/hooks/use-ori-chats";
+import { useOriChats } from "@/hooks/use-ori-chats";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useAuthSession } from "@/lib/auth-session";
@@ -23,20 +23,18 @@ const ANDROID = Platform.OS === "android";
 const LINE_CLASS = ANDROID ? "border-m3-outline-variant border-t pt-2" : "border-separator border-t pt-2";
 const LINK_CLASS = ANDROID ? "text-m3-primary" : "text-tint";
 
-// The list comes in pages, so a full first page is only a minimum.
-const countLabel = (count: number) => (count < ORI_CHATS_PAGE ? String(count) : `${ORI_CHATS_PAGE}+`);
-
 function OriChatsRow() {
     const router = useRouter();
     const t = useTranslation();
-    const count = useOriChats({ everywhere: true }).chats?.length ?? 0;
+    const { chats, more } = useOriChats({ everywhere: true });
+    const count = chats?.length ?? 0;
     return (
         <LinkRow
             icon="BubbleChat"
             onPress={() => router.push(ORI_CHATS_FROM_SETTINGS)}
             tint="green"
             title={t("settings.row.oriChats")}
-            value={count === 0 ? undefined : countLabel(count)}
+            value={count === 0 ? undefined : `${count}${more ? "+" : ""}`}
         />
     );
 }

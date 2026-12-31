@@ -8,7 +8,6 @@ import oriHappy from "@/assets/images/ori/happy.webp";
 import oriPoint from "@/assets/images/ori/point.webp";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { AssistantMark } from "@/components/assistant-mark";
-import { ASSISTANT_MARKS } from "@/components/assistant-marks";
 import type { AssistantMarkId } from "@/components/assistant-marks";
 import { ChoiceRow, LinkRow, PickerRow, ToggleRow } from "@/components/list/list-row";
 import { AreaAmount, AreaCentered, AreaPicture } from "@/components/settings/area-header";
@@ -16,7 +15,7 @@ import { AreaPage } from "@/components/settings/area-page";
 import { AreaTile, AreaTilePair } from "@/components/settings/area-tile";
 import { IconTile } from "@/components/settings/icon-tile";
 import { LogoGrid } from "@/components/settings/logo-grid";
-import { LogoStack, LogoTile } from "@/components/settings/logo-tile";
+import { LogoStack } from "@/components/settings/logo-tile";
 import { SegmentedRow } from "@/components/settings/segmented-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { StepList } from "@/components/settings/step-list";
@@ -35,14 +34,6 @@ const MARKS = [
     ["codex", "Codex"],
     ["vscode", "VS Code"],
 ] as const satisfies readonly (readonly [AssistantMarkId, string])[];
-
-function Mark({ id, size }: { id: AssistantMarkId; size: number }) {
-    return (
-        <LogoTile background={ASSISTANT_MARKS[id].background} size={size}>
-            <AssistantMark id={id} size={size} />
-        </LogoTile>
-    );
-}
 
 const point = <Image accessible={false} contentFit="contain" source={oriPoint} style={{ height: 112, width: 112 }} />;
 
@@ -75,7 +66,7 @@ export default function SettingsPiecesFixture() {
     const logos = MARKS.map(([id, label]) => ({
         id,
         label: id === "codex" ? bankLabel : label,
-        logo: <Mark id={id} size={40} />,
+        logo: <AssistantMark id={id} size={40} />,
         onPress: noop,
     }));
 
@@ -113,7 +104,7 @@ export default function SettingsPiecesFixture() {
                     value={long ? "Jeden Montag" : "Monday"}
                 />
                 <LinkRow
-                    leading={<Mark id="claude" size={29} />}
+                    leading={<AssistantMark id="claude" size={29} />}
                     onPress={noop}
                     title="A logo and a strong value"
                     value="$45.00"
@@ -122,7 +113,7 @@ export default function SettingsPiecesFixture() {
                     accessibilityLabel="A logo, amount hidden"
                 />
                 <PickerRow
-                    leading={<Mark id="chatgpt" size={29} />}
+                    leading={<AssistantMark id="chatgpt" size={29} />}
                     onChange={setSegment}
                     options={[
                         { label: "Day", value: 0 },
@@ -174,7 +165,7 @@ export default function SettingsPiecesFixture() {
                     <ChoiceRow
                         key={id}
                         label={label}
-                        leading={<Mark id={id} size={29} />}
+                        leading={<AssistantMark id={id} size={29} />}
                         onPress={() => {
                             setChoice(id);
                         }}
@@ -254,7 +245,10 @@ export default function SettingsPiecesFixture() {
                         area="automation"
                         art={
                             <LogoStack
-                                logos={MARKS.slice(0, 3).map(([id]) => ({ id, logo: <Mark id={id} size={25} /> }))}
+                                logos={MARKS.slice(0, 3).map(([id]) => ({
+                                    id,
+                                    logo: <AssistantMark id={id} size={25} />,
+                                }))}
                             />
                         }
                         icon="WandSparkles"

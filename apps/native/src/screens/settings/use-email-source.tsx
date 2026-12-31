@@ -31,5 +31,15 @@ export function useEmailSource(): ConnectionSource {
               ],
               offers: [],
           }
-        : { connections: [], offers: [{ id: "emails", label: title, logo: <ConnectionLogo id="gmail" />, onPress }] };
+        : {
+              connections: [],
+              offers: [
+                  {
+                      id: "emails",
+                      label: setup.kind === "notPro" ? `${title} · Pro` : title,
+                      logo: <ConnectionLogo id="gmail" />,
+                      onPress,
+                  },
+              ],
+          };
 }

@@ -24,12 +24,16 @@ export function usePurchaseSource(db: Database): ConnectionSource {
 
     const openWallet = () => router.push("/settings/integrations/wallet");
     if (applePayOn) {
-        const at = lastRunAt ?? lastEntry?.at;
+        const when = (at: number) => momentInWords(at, { language, now, t, use24Hour });
+        let detail: string | undefined;
+        if (lastEntry !== null && !lastEntry.push) {
+            detail = t("settings.hub.lastPayment", { when: when(lastEntry.at) });
+        } else if (lastRunAt !== null) {
+            // The shortcut also runs for a declined card, so a run on its own is not a payment.
+            detail = t("settings.hub.lastUsed", { when: when(lastRunAt) });
+        }
         connections.push({
-            detail:
-                at === undefined
-                    ? undefined
-                    : t("settings.hub.lastPayment", { when: momentInWords(at, { language, now, t, use24Hour }) }),
+            detail,
             id: "wallet",
             logo: (size) => <ConnectionLogo id="applePay" size={size} />,
             onPress: openWallet,

@@ -11,25 +11,31 @@ import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 
 import { dayInWords, NO_SOURCE } from "./connections";
-import type { ConnectionSource } from "./connections";
+import type { Connection, ConnectionSource } from "./connections";
 
 const NO_ACCOUNTS: readonly LinkedBankAccount[] = [];
 
-function bankDetail(
+/** How a bank is doing, over all its accounts. One that needs a new sign-in outweighs the rest. */
+function bankState(
     accounts: readonly LinkedBankAccount[],
     { language, now, t }: { language: Language; now: number; t: TranslateFn }
-): string {
+): Pick<Connection, "detail" | "state"> {
     if (accounts.some((account) => account.status === "relink")) {
-        return t("settings.mercadoPago.hub.expired");
+        return { detail: t("settings.mercadoPago.hub.expired"), state: "expired" };
     }
-    if (accounts.every((account) => account.status === "disconnected")) {
-        return t("settings.banks.ended");
+    const active = accounts.filter((account) => account.status === "active");
+    if (active.length === 0) {
+        return { detail: t("settings.banks.ended"), state: "ended" };
     }
-    const count = t("accounts.census", { count: accounts.length });
-    const pulledAt = Math.max(...accounts.map((account) => account.pulledAt ?? 0));
-    return pulledAt === 0
-        ? count
-        : `${count}, ${t("settings.banks.pulledAt", { when: dayInWords(pulledAt, now, t, language) })}`;
+    const count = t("accounts.census", { count: active.length });
+    const pulledAt = Math.max(...active.map((account) => account.pulledAt ?? 0));
+    return {
+        detail:
+            pulledAt === 0
+                ? count
+                : `${count}, ${t("settings.banks.pulledAt", { when: dayInWords(pulledAt, now, t, language) })}`,
+        state: "active",
+    };
 }
 
 /** One row for each linked bank, and a tile to link the first or another. */
@@ -48,11 +54,10 @@ export function useBankSource(): ConnectionSource {
     }
     return {
         connections: byInstitution(accounts).map(({ accounts: linked, institution }) => ({
-            detail: bankDetail(linked, { language, now, t }),
-            id: `bank-${institution}`,
+            ...bankState(linked, { language, now, t }),
+            id: `bank:${institution}`,
             logo: (size) => <BankLogo institution={institution} size={size} />,
             onPress: () => router.push("/settings/integrations/banks"),
-            state: linked.every((account) => account.status === "active") ? "active" : "expired",
             title: institution,
         })),
         offers: [

@@ -66,7 +66,7 @@ const ASSISTANT_APPS = [
 
 type FixtureApp = Pick<Connection, "detail" | "id" | "logo" | "title">;
 
-const NEXT_STATE = { active: "expired", expired: "paused", paused: null } as const satisfies Record<
+const NEXT_STATE = { active: "expired", ended: null, expired: "paused", paused: "ended" } as const satisfies Record<
     ConnectionState,
     ConnectionState | null
 >;
@@ -95,7 +95,7 @@ const isStart = Schema.is(Schema.Literals(["many", "none", "one", "three"]));
 
 /**
  * The automation page in any state: `?show=<none|one|three|many>&free=<used>`. A tile connects; a row expires, then
- * pauses, then leaves. `?header=<one|three>` shows the header of the pages behind it instead.
+ * pauses, ends, then leaves. `?header=<one|three>` shows the header of the pages behind it instead.
  */
 export default function AutomationFixture() {
     const params = useLocalSearchParams<{ free?: string; header?: string; show?: string }>();

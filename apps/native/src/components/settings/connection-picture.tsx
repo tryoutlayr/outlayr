@@ -31,6 +31,8 @@ const SPAN = 139;
 const ROW_OFFSET = 28;
 const SEATS = 4;
 const STAGGER_MS = 60;
+/** The count past four, on a logo's white tile in both themes. */
+const ON_WHITE = "#17150f";
 /** How much further out a logo starts. */
 const ARRIVE_FROM = 1.12;
 /** Where the line's handles sit between the logo and Outlayr. */
@@ -65,33 +67,36 @@ function linePath(centerX: number, dx: number, dy: number, drawn: number) {
 interface ConnectionNodeProps {
     centerX: number;
     children: ReactNode;
-    dx: number;
-    dy: number;
     order: number;
+    /** Which side of Outlayr: -1 is left. */
+    side: -1 | 1;
+    span: number;
+    y: number;
 }
 
-function ConnectionNode({ centerX, children, dx, dy, order }: ConnectionNodeProps) {
+function ConnectionNode({ centerX, children, order, side, span, y }: ConnectionNodeProps) {
     const { ink } = useArea();
-    const shownX = useSharedValue(dx * ARRIVE_FROM);
-    const shownY = useSharedValue(dy);
+    const shownX = useSharedValue(side * ARRIVE_FROM);
+    const shownY = useSharedValue(y);
     const arrived = useSharedValue(0);
     useOnMount(() => {
         arrived.set(withDelay(order * STAGGER_MS, withSpring(1, SPRING.gentle), ReduceMotion.System));
         return undefined;
     });
+    // `shownX` counts in spans, so a new width moves the logo at once and only a new seat travels.
     // One more connection can move a logo to the other side. It travels there, behind Outlayr's.
-    useMirror([dx, dy], ([nextX, nextY]) => {
+    useMirror([side, y], ([nextX, nextY]) => {
         shownX.set(withSpring(nextX, SPRING.gentle));
         shownY.set(withSpring(nextY, SPRING.gentle));
         return undefined;
     });
     const line = useAnimatedProps(() => ({
-        d: linePath(centerX, shownX.get(), shownY.get(), Math.min(1, Math.max(0, arrived.get()))),
+        d: linePath(centerX, shownX.get() * span, shownY.get(), Math.min(1, Math.max(0, arrived.get()))),
     }));
     const tile = useAnimatedStyle(() => ({
         opacity: arrived.get(),
         transform: [
-            { translateX: centerX + shownX.get() - PICTURE_LOGO / 2 },
+            { translateX: centerX + shownX.get() * span - PICTURE_LOGO / 2 },
             { translateY: CENTER_Y + shownY.get() - PICTURE_LOGO / 2 },
             { scale: mix(0.9, 1, arrived.get()) },
         ],
@@ -123,7 +128,6 @@ export interface ConnectionPictureProps {
 
 /** Outlayr's logo and a line to it from everything connected. Not read aloud: the page lists the same things. */
 export function ConnectionPicture({ connections }: ConnectionPictureProps) {
-    const { ink } = useArea();
     const [width, setWidth] = useState(0);
     const extra = connections.length > SEATS ? connections.length - (SEATS - 1) : 0;
     const nodes = extra === 0 ? [...connections] : connections.slice(0, SEATS - 1);
@@ -132,7 +136,11 @@ export function ConnectionPicture({ connections }: ConnectionPictureProps) {
             id: "more",
             logo: (
                 <LogoTile size={PICTURE_LOGO}>
-                    <Text className="text-subtitle font-sans-bold" maxFontSizeMultiplier={1} style={{ color: ink }}>
+                    <Text
+                        className="text-subtitle font-sans-bold"
+                        maxFontSizeMultiplier={1}
+                        style={{ color: ON_WHITE }}
+                    >
                         {`+${extra}`}
                     </Text>
                 </LogoTile>
@@ -158,10 +166,11 @@ export function ConnectionPicture({ connections }: ConnectionPictureProps) {
                       return (
                           <ConnectionNode
                               centerX={centerX}
-                              dx={left ? -span : span}
-                              dy={pair ? (row * 2 - 1) * ROW_OFFSET : 0}
                               key={id}
                               order={index}
+                              side={left ? -1 : 1}
+                              span={span}
+                              y={pair ? (row * 2 - 1) * ROW_OFFSET : 0}
                           >
                               {logo}
                           </ConnectionNode>

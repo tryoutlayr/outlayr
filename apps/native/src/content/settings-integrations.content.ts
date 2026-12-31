@@ -53,6 +53,7 @@ const settingsIntegrations = {
             es: "Último uso: {when}",
             fr: "Dernière utilisation : {when}",
             pt: "Último uso: {when}",
+            "pt-PT": "Última utilização: {when}",
         }),
         "settings.hub.notUsedYet": t({
             en: "Not used yet",

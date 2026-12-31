@@ -8,7 +8,7 @@ import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useErasedChats } from "@/state/ori-erasures";
 import { forgetUnsentIn } from "@/state/ori-unsent";
 
-export const ORI_CHATS_PAGE = 30;
+const PAGE_SIZE = 30;
 
 export interface OriChat {
     /** What to call it while `title` is null. */
@@ -27,6 +27,8 @@ export interface OriChats {
     readonly failed: boolean;
     /** Asks for the next page, if there is one and none is on its way. */
     readonly loadMore: () => void;
+    /** There are chats past the ones in `chats`. */
+    readonly more: boolean;
     readonly offline: boolean;
     readonly remove: (threadId: string) => Promise<void>;
 }
@@ -40,7 +42,7 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
     const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
         args: authenticated ? { ...(!everywhere && { profileId: activeProfileId() ?? null }) } : "skip",
-        initialNumItems: ORI_CHATS_PAGE,
+        initialNumItems: PAGE_SIZE,
         query: api.oriChats.list,
     });
     return {
@@ -48,9 +50,10 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
         failed: status === "error",
         loadMore: () => {
             if (canLoadMore) {
-                loadMore(ORI_CHATS_PAGE);
+                loadMore(PAGE_SIZE);
             }
         },
+        more: canLoadMore,
         offline,
         remove: async (threadId) => {
             await remove({ threadId });
@@ -65,6 +68,7 @@ const NO_CHATS: OriChats = {
     chats: [],
     failed: false,
     loadMore: () => undefined,
+    more: false,
     offline: false,
     remove: () => Promise.resolve(),
 };
