@@ -4,6 +4,9 @@ import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useScreenSize } from "@/navigation/screen-frame";
+
+import { fittingSize, longestWord } from "./fitting-size";
 
 export interface LogoGridItem {
     id: string;
@@ -32,26 +35,6 @@ const LINE_LOGO = 52;
 /** The page's margin and the card's padding, both sides. */
 const AROUND_GRID = 56;
 
-function letterWidth(letter: string): number {
-    if (/[fijlrtI.,'’]/.test(letter)) {
-        return 0.35;
-    }
-    if (/[mw]/i.test(letter)) {
-        return 0.95;
-    }
-    return letter === letter.toLowerCase() ? 0.6 : 0.72;
-}
-
-/** The longest word in em, just over its width in both platforms' semibold. A word that does not fit breaks. */
-function longestWord(label: string): number {
-    return Math.max(...label.split(/[\s-]+/).map((word) => [...word].reduce((sum, l) => sum + letterWidth(l), 0)));
-}
-
-/** `size`, or the largest one that keeps every word whole in `room`. */
-function fittingSize(label: string, size: number, room: number, fontScale: number): number {
-    return Math.min(size, room / (longestWord(label) * fontScale));
-}
-
 function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
     const { fontScale } = useWindowDimensions();
     return (
@@ -64,7 +47,7 @@ function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
             {item.logo}
             <Text
                 className="text-subtitle font-sans-semibold text-foreground flex-1"
-                style={{ fontSize: fittingSize(item.label, LINE_SIZE, width - LINE_LOGO, fontScale) }}
+                style={{ fontSize: fittingSize(LINE_SIZE, longestWord(item.label), width - LINE_LOGO, fontScale) }}
             >
                 {item.label}
             </Text>
@@ -86,7 +69,7 @@ function LogoButton({ item, width }: { item: LogoGridItem; width: number }) {
             <Text
                 className="text-label font-sans-semibold text-foreground text-center"
                 numberOfLines={3}
-                style={{ fontSize: fittingSize(item.label, LABEL_SIZE, width, fontScale) }}
+                style={{ fontSize: fittingSize(LABEL_SIZE, longestWord(item.label), width, fontScale) }}
             >
                 {item.label}
             </Text>
@@ -97,8 +80,9 @@ function LogoButton({ item, width }: { item: LogoGridItem; width: number }) {
 /** Things to connect or import, each its own logo and name. Goes in a `SettingsCard`. */
 export function LogoGrid({ columns = 4, items, layout = "grid" }: LogoGridProps) {
     const largeText = useAccessibilityTextSize();
-    const { fontScale, width: windowWidth } = useWindowDimensions();
-    const [width, setWidth] = useState(windowWidth - AROUND_GRID);
+    const { fontScale } = useWindowDimensions();
+    const screen = useScreenSize();
+    const [width, setWidth] = useState(screen.width - AROUND_GRID);
     const word = Math.max(...items.map(({ label }) => longestWord(label))) * LABEL_SIZE * fontScale;
     if (layout === "rail" && !largeText) {
         return (

@@ -212,19 +212,35 @@ export default function SettingsPiecesFixture() {
                         }
                         icon="WandSparkles"
                         onPress={noop}
-                        title="Automation"
+                        detail="3 connected"
+                        title={long ? "Automatisierung und KI" : "Automatización e IA"}
                     />
                     <AreaTile
                         area="notifications"
-                        status={{ label: "On", on: true }}
+                        art={
+                            <Image
+                                accessible={false}
+                                contentFit="contain"
+                                source={oriHappy}
+                                style={{ height: 44, width: 54 }}
+                            />
+                        }
+                        detail="6 on"
                         icon="Bell"
                         onPress={noop}
-                        title="Notifications"
+                        title={long ? "Benachrichtigungen" : "Notificaciones"}
                     />
                 </AreaTilePair>
                 <AreaTilePair>
                     <AreaTile area="appearance" detail="System" icon="PaintBoard" onPress={noop} title="Appearance" />
-                    <AreaTile area="privacy" detail="Face ID" icon="Shield01" onPress={noop} title="Privacy" />
+                    <AreaTile
+                        area="privacy"
+                        detail="Face ID"
+                        icon="Shield01"
+                        onPress={noop}
+                        status={{ label: "On", on: true }}
+                        title={long ? "Sicherheit und Datenschutz" : "Seguridad y privacidad"}
+                    />
                 </AreaTilePair>
                 <AreaTilePair>
                     <AreaTile
