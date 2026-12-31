@@ -35,6 +35,7 @@ function CommandDialog({
     children,
     className,
     finalFocus,
+    initialFocus,
     showCloseButton = false,
     ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
@@ -42,6 +43,7 @@ function CommandDialog({
     description?: string;
     className?: string;
     finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
+    initialFocus?: React.ComponentProps<typeof DialogContent>["initialFocus"];
     showCloseButton?: boolean;
     children: React.ReactNode;
 }) {
@@ -53,6 +55,7 @@ function CommandDialog({
                     className
                 )}
                 finalFocus={finalFocus}
+                initialFocus={initialFocus}
                 showCloseButton={showCloseButton}
             >
                 <DialogHeader className="sr-only">
@@ -284,7 +287,11 @@ function CommandMark({ query, text }: { query: string; text: string }) {
     );
 }
 
-export { CommandEmpty } from "@ui-sdk/react/command";
+/** Whether a row's text has what was typed, by the rule its mark is drawn with. */
+const matchesCommand = (text: string, query: string) =>
+    query.trim() === "" || matchRanges(text, query.trim(), "contains").length > 0;
+
+export { CommandEmpty, CommandStatus } from "@ui-sdk/react/command";
 export {
     Command,
     CommandDialog,
@@ -296,4 +303,5 @@ export {
     CommandList,
     CommandMark,
     CommandShortcut,
+    matchesCommand,
 };

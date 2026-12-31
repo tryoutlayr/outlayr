@@ -71,12 +71,10 @@ import { usePeriodChoice } from "./period-chip";
 import { QueueBarTitle, QueueDone, QueueKeys, useReviewQueue } from "./review-queue";
 import type { QueueChromeProps, ReviewQueue } from "./review-queue";
 import { useRowWrites } from "./row-actions";
-import { RuleDialog } from "./rule-dialog-lazy";
 import { appliedPatch, useSavedViews, viewParams } from "./saved-views";
 import type { SavedView } from "./saved-views";
 import { merchantParam, pageQueryOf, patched } from "./search";
 import type { PageQuery, PageSearch, SearchPatch } from "./search";
-import { SelectionScope } from "./selection-scope";
 import { createSplitMotion } from "./split-motion";
 import { useDeleteEntries } from "./use-delete";
 import { useEntryAuthors } from "./use-entry-authors";
@@ -832,7 +830,6 @@ function SelectionBar({
         { step: "category", icon: Tag01Icon, label: words.filters.category.value },
         { step: "tag", icon: HashtagIcon, label: words.filters.tag.value },
         { step: "delete", icon: Delete02Icon, label: bulk.delete.value },
-        { step: "main", icon: MoreIcon, label: words.page.more.value },
     ] as const;
     return (
         <SelectionDock
@@ -873,18 +870,25 @@ function SelectionBar({
                         onClick={(event) =>
                             onAction(action?.step === step ? null : { step, anchor: event.currentTarget })
                         }
-                        ref={step === "main" ? more : undefined}
-                        title={step === "main" ? `${label} (⌘K)` : label}
+                        title={label}
                         type="button"
                     >
                         <HugeiconsIcon icon={icon} size={18} strokeWidth={1.8} />
-                        {step === "main" ? (
-                            <Kbd className="max-lg:hidden">⌘K</Kbd>
-                        ) : (
-                            <span className="@max-[44rem]:hidden">{label}</span>
-                        )}
+                        <span className="@max-[44rem]:hidden">{label}</span>
                     </button>
                 ))}
+                <button
+                    aria-haspopup="dialog"
+                    aria-label={words.selection.actions.value}
+                    className={SELECTION_BUTTON}
+                    onClick={() => setPaletteOpen(true, "selection")}
+                    ref={more}
+                    title={`${words.selection.actions.value} (⌘K)`}
+                    type="button"
+                >
+                    <HugeiconsIcon icon={MoreIcon} size={18} strokeWidth={1.8} />
+                    <Kbd className="max-lg:hidden">⌘K</Kbd>
+                </button>
             </fieldset>
         </SelectionDock>
     );
@@ -1007,9 +1011,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const lastPick = useRef<string | null>(null);
     const [drafting, setDrafting] = useState(false);
     const [draftIncome, setDraftIncome] = useState(false);
-    const [entryRule, setEntryRule] = useState<FoldedRow | null>(null);
-    const [editAllRequest, setEditAllRequest] = useState(0);
-    const [categoryRequest, setCategoryRequest] = useState(0);
     const [dialog, setDialog] = useState<ViewDialog | null>(null);
     const actionsAnchor = useRef<HTMLButtonElement>(null);
     const draftFocus = useRef<HTMLElement | null>(null);
@@ -1197,41 +1198,20 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         setAction(null);
         setPickedIds(next);
     });
-    const openSelectionActions = useHandler(() => {
+    const merchantOfRow = useHandler((row: FoldedRow) => list.names.merchant(row));
+    const exportPicked = useHandler(() => setExporting("selected"));
+    const deletePicked = useHandler(() => {
         const anchor = actionsAnchor.current;
         if (anchor) {
-            setAction({ step: "main", anchor });
+            setAction({ step: "delete", anchor });
         }
     });
-    const openEntryCategory = useHandler(() => setCategoryRequest((request) => request + 1));
-    const reviewEntry = useHandler(() => {
-        if (selected !== null && !("fromId" in selected)) {
-            writes.reviewed([selected.id]);
-        }
-    });
-    const ruleEntry = useHandler(() => {
-        if (selected !== null) {
-            setEntryRule(selected);
-        }
-    });
-    const editAllEntry = useHandler(() => setEditAllRequest((request) => request + 1));
+    const selectAllMatches = useHandler(() => setPickedIds(new Set(filed.map((row) => row.id))));
+    const selectPage = useHandler(() => setPickedIds(new Set([...pickedIds, ...shown.map((row) => row.id)])));
     const removeEntry = useHandler(() => {
         if (selected !== null) {
             deleteSelected(selected);
         }
-    });
-    useScreenPalette({
-        docked,
-        ledger,
-        list,
-        onCategory: openEntryCategory,
-        onDelete: removeEntry,
-        onEditAll: editAllEntry,
-        onOpenSelection: openSelectionActions,
-        onReview: reviewEntry,
-        onRule: ruleEntry,
-        pickedCount: pickedIds.size,
-        selected: questions.entryOnly(selected),
     });
     const step = (by: 1 | -1) => {
         // Nothing open: J starts at the first row the list shows, K at its first overall row.
@@ -1559,6 +1539,25 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const picked = filed.filter((row) => pickedIds.has(row.id));
     const selectionTotals = tally(ledger, picked);
     const selectionNet = amountsHidden ? "•••" : cash(selectionTotals.in - selectionTotals.out, "always");
+    const selection = { merchantOf: merchantOfRow, onClear: clearPicked, picked, tags: list.tags };
+    useScreenPalette({
+        docked,
+        onDelete: removeEntry,
+        selected: questions.entryOnly(selected),
+        selection: {
+            ...selection,
+            onDelete: deletePicked,
+            onExport: exportPicked,
+            scope: {
+                count: picked.length,
+                hasUnselectedOnPage: !queuing && shown.some((row) => !pickedIds.has(row.id)),
+                matchCount: filed.length,
+                net: selectionNet,
+                onSelectAll: selectAllMatches,
+                onSelectPage: selectPage,
+            },
+        },
+    });
     const exportRows = exporting === "selected" ? picked : filed;
     const exportTotals = exporting === "selected" ? selectionTotals : totals;
     const reviewIds = reviewing ? questions.unasked(rows) : [];
@@ -1937,10 +1936,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                         {inspector ? (
                             <DeskDock
                                 author={author}
-                                categoryRequest={categoryRequest}
                                 draftIncome={draftIncome}
                                 drafting={drafting}
-                                editAllRequest={editAllRequest}
                                 onActions={() => setPaletteOpen(true)}
                                 onClose={closeEntry}
                                 onCloseDraft={closeDraft}
@@ -2013,47 +2010,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 }}
             />
             {picked.length > 0 ? (
-                <BulkActions
-                    action={selectionAction}
-                    list={list}
-                    onClear={clearPicked}
-                    onExport={() => setExporting("selected")}
-                    onClose={() => setAction(null)}
-                    onDelete={() => {
-                        if (selectionAction) {
-                            setAction({ ...selectionAction, step: "delete" });
-                        }
-                    }}
-                    scope={
-                        <SelectionScope
-                            count={picked.length}
-                            matchCount={filed.length}
-                            net={selectionNet}
-                            onSelectAll={() => {
-                                setPickedIds(new Set(filed.map((row) => row.id)));
-                                setAction(null);
-                            }}
-                            onSelectPage={() => {
-                                setPickedIds((current) => new Set([...current, ...shown.map((row) => row.id)]));
-                                setAction(null);
-                            }}
-                            hasUnselectedOnPage={!queuing && shown.some((row) => !pickedIds.has(row.id))}
-                        />
-                    }
-                    picked={picked}
-                />
-            ) : null}
-            {entryRule ? (
-                <RuleDialog
-                    onCreated={() => setEntryRule(null)}
-                    onOpenChange={(isOpen) => {
-                        if (!isOpen) {
-                            setEntryRule(null);
-                        }
-                    }}
-                    open
-                    picked={[entryRule]}
-                />
+                <BulkActions action={selectionAction} onClose={() => setAction(null)} selection={selection} />
             ) : null}
             <MerchantDialog
                 entryId={merchantFor}

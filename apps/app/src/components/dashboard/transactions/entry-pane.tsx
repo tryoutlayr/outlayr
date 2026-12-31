@@ -93,7 +93,6 @@ function Sentence({ slots, template }: { slots: readonly (readonly [string, Reac
 export interface EntryPaneProps {
     active: boolean;
     author?: string | null;
-    categoryRequest?: number;
     editingAll: boolean;
     keys: "inline" | "sheet";
     onClose: () => void;
@@ -585,7 +584,6 @@ function EntryPaneFoot({
 function EntryReadPane({
     active,
     author,
-    categoryRequest,
     doc: entryDoc,
     keys,
     onClose,
@@ -616,10 +614,6 @@ function EntryReadPane({
     const raw = catalogOf(ledger).transaction(row.id);
     const openCategory = useHandler(() => {
         categoryTrigger.current?.click();
-    });
-    useOnChange([categoryRequest], () => {
-        openCategory();
-        return undefined;
     });
     usePaneKeys({ active, mode: keys, onCategory: openCategory, onClose, onDelete, onStep });
     const emailName = useEmailNames();

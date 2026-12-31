@@ -31,7 +31,7 @@ import type { DashboardSearch, FilterPatch } from "@/components/dashboard/shell/
 import { NoticesProvider } from "@/components/dashboard/shell/notifications";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { usePaletteClaim } from "@/components/dashboard/shell/palette-claim";
-import { setPaletteOpen, usePaletteOpen } from "@/components/dashboard/shell/palette-open";
+import { setPaletteOpen, usePaletteOpening } from "@/components/dashboard/shell/palette-open";
 import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
 import { Brand } from "@/components/logo-mark";
@@ -496,7 +496,7 @@ function LostProfile({ profileId }: { profileId: string | null }) {
 
 const closePalette = () => setPaletteOpen(false);
 
-/** Holds the keys while the palette loads, so typing ahead never reaches the page behind it. */
+/** Holds the page's own keys while the palette loads. The text typed is kept for its field. */
 function PaletteLoading() {
     useHotkey("Escape", closePalette);
     useHotkey("Mod+K", closePalette);
@@ -505,7 +505,7 @@ function PaletteLoading() {
 
 /** Mounted from its first open on, so closing it still plays and a page that never opens it never downloads it. */
 function Palette() {
-    const open = usePaletteOpen();
+    const { open } = usePaletteOpening();
     const [opened, setOpened] = useState(open);
     useOnMount(() => warmOnIntent(loadCommandPalette));
     if (open && !opened) {
@@ -525,9 +525,9 @@ function Palette() {
 
 /** The palette is off the first paint, so the key that opens it lives here; the open palette closes itself. */
 function PaletteHotkey() {
-    const open = usePaletteOpen();
-    const claim = usePaletteClaim();
-    useHotkey("Mod+K", () => (claim.modK ? claim.modK() : setPaletteOpen(true)), { enabled: !open });
+    const { open } = usePaletteOpening();
+    const { selection } = usePaletteClaim();
+    useHotkey("Mod+K", () => setPaletteOpen(true, selection ? "selection" : null), { enabled: !open });
     return null;
 }
 
