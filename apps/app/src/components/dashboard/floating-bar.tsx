@@ -48,12 +48,17 @@ function follow(item: HTMLElement, start: number) {
 const TOAST_REACH = 160;
 
 let toastSheet: CSSStyleSheet | undefined;
+let raised: number | undefined;
 
 /**
  * Toasts rest above this height, see `ui/toast.css`. It has a sheet of its own because a variable on the root
  * restyles the whole page, 40ms just as the bar starts to move.
  */
 function raiseToasts(top: number) {
+    if (top === raised) {
+        return;
+    }
+    raised = top;
     if (!toastSheet) {
         toastSheet = new CSSStyleSheet();
         document.adoptedStyleSheets.push(toastSheet);
@@ -126,9 +131,25 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     };
     const observer = new ResizeObserver(fit);
     observer.observe(node);
-    if (node.parentElement) {
-        observer.observe(node.parentElement);
+    const dock = node.parentElement;
+    if (dock) {
+        observer.observe(dock);
     }
+    // The bar rests elsewhere while a phone's keyboard is up, and on the iPhone it takes a moment to come back.
+    // `keyboard-inset.ts` moves it on these same events, so it is measured after them.
+    let frame = 0;
+    const measure = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(clearToasts);
+    };
+    const settle = ({ target }: TransitionEvent) => {
+        if (target === dock) {
+            clearToasts();
+        }
+    };
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
+    dock?.addEventListener("transitionend", settle);
     fit();
     return {
         show(open: boolean) {
@@ -140,6 +161,10 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
             exiting = true;
             clearToasts();
             observer.disconnect();
+            cancelAnimationFrame(frame);
+            window.visualViewport?.removeEventListener("resize", measure);
+            window.visualViewport?.removeEventListener("scroll", measure);
+            dock?.removeEventListener("transitionend", settle);
             lift.stop();
             stretch.stop();
             for (const follower of items.values()) {
@@ -234,6 +259,8 @@ export function SelectionDock({ className, open, spacerClassName, ...bar }: Sele
                 {...bar}
                 className={cn(
                     "pointer-events-none sticky bottom-[calc(var(--app-dock-floor)+1.25rem)] z-30 flex h-0 shrink-0 items-end justify-center",
+                    // Up with the iPhone's keyboard, and down with it.
+                    "motion-safe:supports-[-webkit-touch-callout:none]:transition-[bottom] motion-safe:supports-[-webkit-touch-callout:none]:duration-250 motion-safe:supports-[-webkit-touch-callout:none]:ease-[cubic-bezier(0.38,0.7,0.125,1)]",
                     className
                 )}
                 open={open}

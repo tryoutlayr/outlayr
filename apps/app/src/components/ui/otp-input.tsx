@@ -84,7 +84,12 @@ export function CodeInput({ inputRef, invalid = false, onChange, value, ...props
         <OTPInput
             ref={root}
             aria-invalid={invalid || undefined}
-            className="text-app-ink data-disabled:text-muted-foreground data-disabled:opacity-60"
+            className={cn(
+                "text-app-ink data-disabled:text-muted-foreground data-disabled:opacity-60",
+                // iOS draws handles around the selected last digit, a grey line here. They go where the clear text
+                // goes. So would the bubble that offers to paste, which only an unfinished code gets.
+                value.length === CODE_LENGTH && "supports-[-webkit-touch-callout:none]:[&_input]:-indent-10"
+            )}
             controller={controller}
             maxLength={CODE_LENGTH}
             onPasteCapture={pasteSentence}

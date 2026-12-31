@@ -175,6 +175,16 @@
     --app-dock-floor: calc(max(env(safe-area-inset-bottom, 0px), var(--app-bottom-bar, 0px)) - var(--phone-tabs, 0px));
 }
 
+/* The page keeps its height behind the iPhone's keyboard, so the bars go over it, with the popups they open. */
+@supports (-webkit-touch-callout: none) {
+    :root {
+        --app-dock-floor: calc(
+            max(env(safe-area-inset-bottom, 0px), var(--app-bottom-bar, 0px), var(--keyboard-inset, 0px)) -
+                var(--phone-tabs, 0px)
+        );
+    }
+}
+
 :root[data-theme="dark"] {
     --app-danger-text: oklch(0.72 0.16 21);
 }
