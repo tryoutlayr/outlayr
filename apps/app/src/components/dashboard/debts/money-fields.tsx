@@ -19,7 +19,7 @@ import { AccountPick, DayField } from "./fields";
 import type { PlanLine } from "./model";
 
 const FIELD_LABEL = "text-app-muted text-app-label font-medium";
-const ERROR_TEXT = "text-app-danger-text text-app-label";
+const ERROR_TEXT = "text-destructive text-app-label";
 const USD = "USD";
 
 export function FieldErrorText({ children, id }: { children: ReactNode; id?: string }) {
@@ -91,10 +91,10 @@ function MoneyInput({
             <FieldLabel className={FIELD_LABEL} htmlFor={inputId}>
                 {label ?? form.amount}
             </FieldLabel>
-            <InputGroup className="h-app-control">
+            <InputGroup>
                 <InputGroupAddon
                     align="inline-start"
-                    className="border-app-rule rounded-l-app-sm h-full cursor-default gap-0 border-r py-0 pr-2.5 pl-2.5"
+                    className="border-app-rule rounded-l-app-md h-full cursor-default gap-0 border-r py-0 pr-2.5 pl-2.5"
                 >
                     <InputGroupText className="text-app-muted text-app-label font-mono">{currency}</InputGroupText>
                 </InputGroupAddon>

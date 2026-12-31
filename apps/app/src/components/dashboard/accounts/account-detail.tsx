@@ -1445,7 +1445,7 @@ function FooterActions({ row }: { row: AccountRow }) {
                     {flows.archive}
                 </Button>
                 <Button
-                    className="text-app-spend hover:text-app-spend"
+                    className="text-destructive hover:text-destructive"
                     onClick={() => open({ accountId: row.id, kind: "delete" })}
                     variant="ghost"
                 >

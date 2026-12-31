@@ -277,7 +277,7 @@ export function ShareDialog({
         footer = (
             <>
                 <Button
-                    className="border-destructive text-destructive hover:bg-app-highlight-spend hover:text-destructive"
+                    className="text-destructive hover:text-destructive"
                     disabled={busy}
                     onClick={askRevoke}
                     ref={revokeButton}
@@ -286,7 +286,7 @@ export function ShareDialog({
                 >
                     {sharing.revoke}
                 </Button>
-                <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                <Button aria-busy={busy} disabled={busy || held} onClick={submit} type="button">
                     {sharing.update}
                 </Button>
             </>
@@ -294,10 +294,10 @@ export function ShareDialog({
     } else {
         footer = (
             <>
-                <Button onClick={onClose} type="button" variant="outline">
+                <Button onClick={onClose} type="button" variant="secondary">
                     {words.copy.saving.cancel}
                 </Button>
-                <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                <Button aria-busy={busy} disabled={busy || held} onClick={submit} type="button">
                     {sharing.publish}
                 </Button>
             </>

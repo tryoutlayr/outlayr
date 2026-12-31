@@ -153,7 +153,6 @@ function PanelFooter({ view }: { view: PlanView }) {
                     className="h-11 w-full"
                     onClick={() => open({ installmentId: next.id, kind: "pay", planId: view.id })}
                     type="button"
-                    variant="default"
                 >
                     {pay.submit({ amount: format(next.remaining, view.currency) })}
                 </Button>

@@ -151,7 +151,7 @@ function NoAccounts({
             finalFocus={finalFocus}
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
                     <Button
@@ -160,7 +160,6 @@ function NoAccounts({
                             openAccount({ kind: "create", type: "bank" });
                         }}
                         type="button"
-                        variant="default"
                     >
                         {dialog.createAccount}
                     </Button>
@@ -319,13 +318,11 @@ function useSaveGoal({
 }
 
 function FormFooter({
-    dim,
     formId,
     onClose,
     onSwitch,
     view,
 }: {
-    dim: boolean;
     formId: string;
     onClose: () => void;
     onSwitch: (flow: GoalFlow) => void;
@@ -344,10 +341,10 @@ function FormFooter({
                     {dialog.deleteGoal}
                 </Button>
             ) : null}
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {cancel}
             </Button>
-            <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit" variant="default">
+            <Button form={formId} type="submit">
                 {view ? dialog.saveGoal : dialog.setGoal}
             </Button>
         </>
@@ -574,9 +571,6 @@ function submitGoalForm({
 const savedOf = (view: GoalView | null, account: AccountRow | null) =>
     view ? view.saved : Math.max(0, account?.value ?? 0);
 
-const formDim = (shown: readonly string[], target: number | null, dateIncomplete: boolean, pending: boolean) =>
-    shown.length > 0 || target === null || dateIncomplete || pending;
-
 const dateBadOf = (dateShownInvalid: boolean, shown: readonly string[], tried: boolean, dateIncomplete: boolean) =>
     dateShownInvalid || shown.includes("date") || (tried && dateIncomplete);
 
@@ -637,7 +631,6 @@ function GoalForm({
     const dateIncomplete = tab === "date" && day === null;
     const zero = format(0, currency);
     const saved = savedOf(view, account);
-    const dim = formDim(shown, target, dateIncomplete, amountDraft.pending);
     const dateBad = dateBadOf(dateShownInvalid, shown, tried, dateIncomplete);
     const onSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -658,7 +651,7 @@ function GoalForm({
     return (
         <GoalDialog
             finalFocus={finalFocus}
-            footer={<FormFooter dim={dim} formId={formId} onClose={onClose} onSwitch={onSwitch} view={view} />}
+            footer={<FormFooter formId={formId} onClose={onClose} onSwitch={onSwitch} view={view} />}
             initialFocus={initialFocus}
             onClose={onClose}
             open={open}
@@ -810,7 +803,7 @@ function DeleteGoal({
             finalFocus={finalFocus}
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
                     <Button onClick={remove} type="button" variant="destructive">
@@ -1275,10 +1268,10 @@ function AddMoney({
             finalFocus={finalFocus}
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
-                    <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit" variant="default">
+                    <Button form={formId} type="submit">
                         {submitLabel}
                     </Button>
                 </>

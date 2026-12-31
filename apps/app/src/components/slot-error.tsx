@@ -50,7 +50,7 @@ export function useReference(error: Error) {
     } as const;
     return {
         button: (
-            <Button className={ACTION_BUTTON} look="panel" onClick={write} size="sm" variant="ghost">
+            <Button className={ACTION_BUTTON} onClick={write} size="sm" variant="ghost">
                 <HugeiconsIcon icon={status === "copied" ? Tick02Icon : Copy01Icon} size={14} strokeWidth={2} />
                 {labels[status]}
             </Button>
@@ -66,7 +66,7 @@ function CrashActions({ error }: { error: Error }) {
         <>
             <span className="text-muted-foreground text-app-caption font-mono select-all">{reference.label}</span>
             {reference.button}
-            <Button className={ACTION_BUTTON} look="panel" onClick={reload} size="sm" variant="outline">
+            <Button className={ACTION_BUTTON} onClick={reload} size="sm" variant="outline">
                 <HugeiconsIcon icon={ReloadIcon} size={14} strokeWidth={2} />
                 {copy.crash.reload}
             </Button>
@@ -80,17 +80,11 @@ function LostActions() {
     const canGoBack = useCanGoBack();
     return (
         <>
-            <Button className={ACTION_BUTTON} look="panel" render={<Link to="/" />} size="sm" variant="ghost">
+            <Button className={ACTION_BUTTON} render={<Link to="/" />} size="sm" variant="ghost">
                 {copy.toDashboard}
             </Button>
             {canGoBack ? (
-                <Button
-                    className={ACTION_BUTTON}
-                    look="panel"
-                    onClick={() => router.history.back()}
-                    size="sm"
-                    variant="outline"
-                >
+                <Button className={ACTION_BUTTON} onClick={() => router.history.back()} size="sm" variant="outline">
                     {copy.lost.back}
                 </Button>
             ) : null}
@@ -171,7 +165,6 @@ export function SlotNotFound({
                 actions={
                     <Button
                         className={ACTION_BUTTON}
-                        look="panel"
                         render={<Link search={search} to={back} viewTransition={viewTransition} />}
                         size="sm"
                         variant="outline"

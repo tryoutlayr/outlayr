@@ -319,7 +319,7 @@ function SymbolDialog({
                     >
                         {copy.remove}
                     </Button>
-                    <Button variant="default" onClick={onClose} type="button">
+                    <Button onClick={onClose} type="button">
                         {copy.done}
                     </Button>
                 </>
@@ -346,7 +346,7 @@ function SymbolDialog({
                 </SegmentedControlItem>
             </SegmentedControl>
             {tab === "icons" ? (
-                <InputGroup variant="spaced" className="max-sm:h-11">
+                <InputGroup className="max-sm:h-11">
                     <InputGroupAddon>
                         <HugeiconsIcon icon={Search01Icon} size={15} />
                     </InputGroupAddon>
@@ -844,10 +844,10 @@ function CategoryEditorBody({
     const showType = !values.forcedIncome && values.startParent === null && !values.doc;
     const formFooter = (
         <>
-            <Button onClick={onClose} type="button" variant="ghost">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {copy.cancel}
             </Button>
-            <Button variant="default" form={formId} type="submit">
+            <Button form={formId} type="submit">
                 {submitLabel}
             </Button>
         </>

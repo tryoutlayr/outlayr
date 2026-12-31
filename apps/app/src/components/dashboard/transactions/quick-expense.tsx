@@ -189,14 +189,14 @@ export function QuickExpenseReview({ draft, onSaved, onCancel, inline = false }:
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
                 {error || categories.length === 0 ? (
-                    <span className="text-app-label text-app-warn me-auto" role="alert">
+                    <span className="text-app-label text-destructive me-auto" role="alert">
                         {error || form.categoryRequired}
                     </span>
                 ) : null}
                 <Button type="button" variant="ghost" onClick={onCancel}>
                     {record.cancel}
                 </Button>
-                <Button type="button" variant="default" disabled={!valid} onClick={save}>
+                <Button type="button" disabled={!valid} onClick={save}>
                     {record.save}
                 </Button>
             </div>

@@ -358,10 +358,10 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
             title={payment ? pay.applyTitle({ name }) : title}
             footer={
                 <>
-                    <Button type="button" variant="outline" onClick={dialog.onClose}>
+                    <Button type="button" variant="secondary" onClick={dialog.onClose}>
                         {cancel}
                     </Button>
-                    <Button disabled={invalid || !dialog.open} form={formId} type="submit" variant="default">
+                    <Button disabled={invalid || !dialog.open} form={formId} type="submit">
                         {invalid ? paymentCopy.submitEmpty : action}
                     </Button>
                 </>

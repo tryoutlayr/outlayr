@@ -629,7 +629,7 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
     return (
         <div className="flex flex-col gap-3">
             <InputGroup>
-                <InputGroupAddon align="inline-start" className="pl-2.5">
+                <InputGroupAddon align="inline-start">
                     <Glyph icon={link === null ? Search01Icon : Link01Icon} size={16} />
                 </InputGroupAddon>
                 <InputGroupInput

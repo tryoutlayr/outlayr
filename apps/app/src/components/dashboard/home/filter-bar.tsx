@@ -30,7 +30,7 @@ function useFilterSearch(searchLabel: string) {
         }
     };
     const search = (
-        <InputGroup className="mb-1.5 shrink-0" variant="panel">
+        <InputGroup className="mb-1.5 shrink-0">
             <InputGroupAddon>
                 <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
             </InputGroupAddon>

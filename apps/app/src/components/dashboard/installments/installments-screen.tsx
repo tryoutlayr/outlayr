@@ -171,7 +171,7 @@ function NewPurchase() {
     const { newPurchase } = useIntlayer("dashboard-installments");
     const { open } = useAccountFlows();
     return (
-        <Button onClick={() => open({ kind: "purchase" })} type="button" variant="default">
+        <Button onClick={() => open({ kind: "purchase" })} type="button">
             <Glyph icon={Add01Icon} size={16} />
             {newPurchase}
         </Button>

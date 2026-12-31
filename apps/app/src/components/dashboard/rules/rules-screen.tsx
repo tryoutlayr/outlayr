@@ -396,7 +396,6 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         <Button
                             aria-label={copy.runPast.value}
                             disabled={active === 0}
-                            look="panel"
                             onClick={() => setRunning("all")}
                             variant="outline"
                         >
@@ -404,11 +403,11 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                             <span className="max-sm:hidden">{copy.runPast}</span>
                         </Button>
                         {tab === "conflicts" && conflicts.length > 0 ? (
-                            <Button disabled={undecided} look="panel" onClick={saveChoices}>
+                            <Button disabled={undecided} onClick={saveChoices}>
                                 {copy.conflicts.save}
                             </Button>
                         ) : (
-                            <Button look="panel" onClick={create}>
+                            <Button onClick={create}>
                                 <Glyph icon={Add01Icon} size={16} />
                                 {copy.create}
                             </Button>
@@ -423,7 +422,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
                             <RuleTabs counts={counts} setSearch={setSearch} tab={tab} />
                             {tab === "all" ? (
-                                <InputGroup className="ms-auto w-full sm:w-64" variant="panel">
+                                <InputGroup className="ms-auto w-full sm:w-64">
                                     <InputGroupAddon>
                                         <Glyph className="text-muted-foreground" icon={Search01Icon} size={16} />
                                     </InputGroupAddon>
@@ -444,17 +443,13 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                                 action={
                                     <>
                                         {suggestions.length > 0 ? (
-                                            <Button
-                                                look="panel"
-                                                onClick={() => setSearch({ tab: "suggested" })}
-                                                variant="outline"
-                                            >
+                                            <Button onClick={() => setSearch({ tab: "suggested" })} variant="outline">
                                                 {suggestions.length === 1
                                                     ? copy.empty.seeOne
                                                     : copy.empty.see({ count: String(suggestions.length) })}
                                             </Button>
                                         ) : null}
-                                        <Button look="panel" onClick={create}>
+                                        <Button onClick={create}>
                                             <Glyph icon={Add01Icon} size={16} />
                                             {copy.create}
                                         </Button>
@@ -467,7 +462,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         {noMatch ? (
                             <RuleEmpty
                                 action={
-                                    <Button look="panel" onClick={() => setQuery("")} size="sm" variant="outline">
+                                    <Button onClick={() => setQuery("")} size="sm" variant="outline">
                                         {copy.empty.clear}
                                     </Button>
                                 }

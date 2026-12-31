@@ -28,7 +28,7 @@ const OTHER_APP = "other";
 const CHIP =
     "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border-0 bg-transparent px-0 font-medium shadow-none hover:bg-transparent [&_svg]:size-3.5";
 const CHIP_BAD =
-    "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border border-app-warn bg-app-input px-2 font-medium shadow-none ring-3 ring-app-warn/20 [&_svg]:size-3.5";
+    "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border border-destructive bg-app-input px-2 font-medium shadow-none [&_svg]:size-3.5";
 
 function browserRegion() {
     try {

@@ -228,7 +228,7 @@
 /* What a pill travels in. Opaque, so its labels read the same on a page and on glass. */
 @layer components {
     .app-track {
-        background: color-mix(in srgb, var(--color-app-ink) 11%, var(--color-app-paper));
+        background: var(--color-app-well);
         box-shadow: inset 0 0 0 1px var(--glass-edge);
     }
 }

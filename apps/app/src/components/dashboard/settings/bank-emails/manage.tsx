@@ -36,7 +36,7 @@ function ChangeAddress() {
     };
     return (
         <>
-            <Button className="max-sm:h-11" onClick={() => setOpen(true)} size="sm">
+            <Button variant="ghost" className="max-sm:h-11" onClick={() => setOpen(true)} size="sm">
                 {common.changeAddress}
             </Button>
             <SettingsConfirmDialog
@@ -71,7 +71,8 @@ function TurnOff() {
     return (
         <>
             <Button
-                className="text-app-spend"
+                variant="ghost"
+                className="text-destructive"
                 onClick={() => {
                     setForget(false);
                     setOpen(true);
@@ -116,6 +117,7 @@ function Emails({ title }: { title: ReactNode }) {
             action={
                 recent.length > 0 ? (
                     <Button
+                        variant="ghost"
                         className="max-sm:h-11"
                         render={
                             <Link
@@ -203,10 +205,7 @@ export function Manage({ setup }: { setup: Setup }) {
             <Emails key="emails" title={manage.recent} />
             <Foot key="foot" start={limited ? <GetHelp /> : <RuleGuide />}>
                 {limited ? (
-                    <Button
-                        render={<Link to="/transactions" viewTransition={viewTransition("dissolve")} />}
-                        variant="default"
-                    >
+                    <Button render={<Link to="/transactions" viewTransition={viewTransition("dissolve")} />}>
                         {limit.view}
                     </Button>
                 ) : (
@@ -246,10 +245,7 @@ export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) 
                 }
             >
                 {reason === "proEnded" ? (
-                    <Button
-                        render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
-                        variant="default"
-                    >
+                    <Button render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}>
                         {ended.renew}
                     </Button>
                 ) : (
@@ -257,7 +253,6 @@ export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) 
                         aria-busy={busy || undefined}
                         disabled={busy || (asks && !allowed)}
                         onClick={() => turnOn(asks ? { aiConsent: AI_CONSENT_VERSION } : {})}
-                        variant="default"
                     >
                         {ended.resume}
                     </Button>

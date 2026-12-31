@@ -401,7 +401,6 @@ export function MerchantGroups({
                                         <>
                                             <Button
                                                 className="text-app-label h-auto min-w-0 gap-1 p-0 font-medium wrap-anywhere whitespace-normal"
-                                                look="panel"
                                                 onClick={() => onShowEntries(group.name)}
                                                 size="sm"
                                                 variant="ghost"
@@ -409,12 +408,7 @@ export function MerchantGroups({
                                                 {copy.viewEntries({ name: group.name })}
                                                 <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} />
                                             </Button>
-                                            <Button
-                                                look="panel"
-                                                onClick={() => setRuleRows(group.rows)}
-                                                size="sm"
-                                                variant="outline"
-                                            >
+                                            <Button onClick={() => setRuleRows(group.rows)} size="sm" variant="outline">
                                                 {copy.createRule}
                                             </Button>
                                         </>

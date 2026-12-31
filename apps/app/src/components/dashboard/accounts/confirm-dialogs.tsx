@@ -83,7 +83,7 @@ export function ArchiveDialog({
                 </Skeleton>
                 <AlertDialogFooter className="grid grid-cols-2 gap-2">
                     <AlertDialogCancel variant="secondary">{flows.cancel}</AlertDialogCancel>
-                    <AlertDialogAction disabled={known === null} onClick={archive} variant="default">
+                    <AlertDialogAction disabled={known === null} onClick={archive}>
                         {flows.archive}
                     </AlertDialogAction>
                 </AlertDialogFooter>

@@ -100,7 +100,6 @@ export function FeeInput({
                 className={className}
                 disabled={disabled}
                 inputMode="decimal"
-                look="panel"
                 onBlur={blur}
                 onValueChange={change}
                 placeholder={placeholder}
@@ -108,7 +107,7 @@ export function FeeInput({
                 value={value}
             />
             {shown ? (
-                <span className="text-app-warn text-app-label" id={warnId} role="alert">
+                <span className="text-destructive text-app-label" id={warnId} role="alert">
                     {form.amountRequired}
                 </span>
             ) : null}

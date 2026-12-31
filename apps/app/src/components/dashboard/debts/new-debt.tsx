@@ -201,7 +201,7 @@ function HeroAmount({
                         onPaste={paste}
                         placeholder={placeholder}
                         ref={input}
-                        size={1}
+                        characters={1}
                         spellCheck={false}
                         style={{ width }}
                         type="text"
@@ -246,7 +246,7 @@ function HeroAmount({
                 </InputGroupAddon>
             </InputGroup>
             {bad ? (
-                <p className="text-app-danger-text text-app-label mt-1 text-center" id={errorId} role="alert">
+                <p className="text-destructive text-app-label mt-1 text-center" id={errorId} role="alert">
                     {error}
                 </p>
             ) : null}
@@ -301,7 +301,7 @@ function InlineMoneyField({
                 onPaste={paste}
                 placeholder={placeholder}
                 ref={input}
-                size={1}
+                characters={1}
                 spellCheck={false}
                 style={{ width: `${Math.max(display.length, 1)}ch` }}
                 type="text"
@@ -1141,7 +1141,7 @@ function CategoryRow({
                 />
             </div>
             {showError ? (
-                <p className="text-app-danger-text text-app-label mt-1.5" role="alert">
+                <p className="text-destructive text-app-label mt-1.5" role="alert">
                     {fields.categoryRequired}
                 </p>
             ) : null}
@@ -1282,7 +1282,7 @@ function DueRow({
                 </div>
             </div>
             {planBad ? (
-                <p className="text-app-danger-text text-app-label pb-2" role="alert">
+                <p className="text-destructive text-app-label pb-2" role="alert">
                     {form.dateRequired}
                 </p>
             ) : null}
@@ -2015,10 +2015,10 @@ function DebtFooter({
 }) {
     return (
         <>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {cancel}
             </Button>
-            <Button disabled={saveDisabled} form={formId} type="submit" variant="default">
+            <Button disabled={saveDisabled} form={formId} type="submit">
                 {saveLabel}
             </Button>
         </>
@@ -2190,7 +2190,7 @@ export function NewDebtFlow({
     let nameErrorBlock: ReactNode = null;
     if (view.showNameError) {
         nameErrorBlock = (
-            <p className="text-app-danger-text text-app-label mt-1 text-end" role="alert">
+            <p className="text-destructive text-app-label mt-1 text-end" role="alert">
                 {form.nameRequired}
             </p>
         );

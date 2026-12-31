@@ -58,9 +58,7 @@ function RowMenu({
         <Menu onOpenChange={onOpenChange}>
             <MenuTrigger
                 aria-label={menu.more({ name: rule.name }).value}
-                render={
-                    <Button className={`text-muted-foreground ${OVER}`} look="panel" size="icon-sm" variant="ghost" />
-                }
+                render={<Button className={`text-muted-foreground ${OVER}`} size="icon-md" variant="ghost" />}
             >
                 <Glyph icon={MoreVerticalIcon} size={17} />
             </MenuTrigger>

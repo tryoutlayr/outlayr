@@ -171,7 +171,7 @@ export function PaneFiles({ currency, editable, entryId, merchant, receiptText }
                 </Popover>
             ) : null}
             {problem === null ? null : (
-                <p className="text-app-warn text-app-label w-full" role="alert">
+                <p className="text-destructive text-app-label w-full" role="alert">
                     {record[problem]}
                 </p>
             )}

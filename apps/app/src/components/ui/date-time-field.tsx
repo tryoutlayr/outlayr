@@ -80,7 +80,7 @@ export function DateTimeField({
                     time={minute}
                     value={day}
                 />
-                {missing ? <p className="text-app-warn text-app-label mt-1">{words.missingTime}</p> : null}
+                {missing ? <p className="text-destructive text-app-label mt-1">{words.missingTime}</p> : null}
             </div>
         );
     }

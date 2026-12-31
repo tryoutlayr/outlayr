@@ -9,6 +9,7 @@ import {
 import type { AlertDialogProps } from "@ui-sdk/react/alert-dialog";
 import type { ComponentProps } from "react";
 
+import { ACTIONS } from "@/components/ui/actions";
 import { Button } from "@/components/ui/button";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
@@ -65,13 +66,7 @@ function AlertDialogHeader({ className, ...props }: ComponentProps<"div">) {
 }
 
 function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="alert-dialog-footer"
-            className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
-            {...props}
-        />
-    );
+    return <div data-slot="alert-dialog-footer" className={cn(ACTIONS, className)} {...props} />;
 }
 
 function AlertDialogTitle({ className, ...props }: Styled<ComponentProps<typeof AlertDialogTitlePart>>) {
@@ -103,8 +98,7 @@ function AlertDialogCancel({
     variant = "outline",
     size = "default",
     ...props
-}: Styled<ComponentProps<typeof AlertDialogClose>> &
-    Pick<Extract<ComponentProps<typeof Button>, { look?: "app" }>, "variant" | "size">) {
+}: Styled<ComponentProps<typeof AlertDialogClose>> & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
     return <AlertDialogClose render={<Button variant={variant} size={size} />} {...props} />;
 }
 

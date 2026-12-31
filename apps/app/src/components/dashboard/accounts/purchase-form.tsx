@@ -324,10 +324,10 @@ export function PurchaseFooter({
 }) {
     return (
         <>
-            <Button className="min-w-[88px]" onClick={onCancel} type="button" variant="secondary">
+            <Button onClick={onCancel} type="button" variant="secondary">
                 {cancelLabel}
             </Button>
-            <Button className="min-w-[88px]" disabled={disabled} form={formId} type="submit" variant="default">
+            <Button disabled={disabled} form={formId} type="submit">
                 {saveLabel}
             </Button>
         </>
@@ -406,7 +406,7 @@ export function PurchaseContext({
                     className={cn(
                         "text-app-heading placeholder:text-muted-foreground h-auto rounded-none border-0 bg-transparent px-0 leading-tight font-medium tracking-[-0.035em] shadow-none placeholder:font-medium",
                         nameInvalid &&
-                            "border-app-warn bg-app-input ring-app-warn/20 h-app-control rounded-app-sm border px-2.5 leading-normal ring-3"
+                            "border-destructive bg-app-input h-app-control rounded-app-md border px-2.5 leading-normal"
                     )}
                     id={`${id}-name`}
                     onChange={(event) => onName(event.target.value)}

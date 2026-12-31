@@ -205,7 +205,6 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                             aria-label={record.split.value}
                                             className="w-full text-right font-mono tabular-nums"
                                             inputMode="decimal"
-                                            look="panel"
                                             onBlur={settle}
                                             onChange={(event) => change(index, event.target.value, event.target)}
                                             onFocus={(event) => event.target.select()}
@@ -225,9 +224,8 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                     <Button
                                         aria-label={record.removePart.value}
                                         disabled={rows.length < 2}
-                                        look="panel"
                                         onClick={() => remove(index)}
-                                        size="icon-sm"
+                                        size="icon-md"
                                         type="button"
                                         variant="ghost"
                                     >
@@ -236,14 +234,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                 </div>
                             );
                         })}
-                        <Button
-                            className="self-start"
-                            look="panel"
-                            onClick={add}
-                            size="sm"
-                            type="button"
-                            variant="ghost"
-                        >
+                        <Button className="self-start" onClick={add} size="sm" type="button" variant="ghost">
                             <HugeiconsIcon icon={Add01Icon} size={14} />
                             {record.addCategory}
                         </Button>
@@ -254,7 +245,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                     : record.left({ amount: money(left, entry.currency, "auto") })}
                             </span>
                             {balanced ? null : (
-                                <Button look="panel" onClick={fillRest} size="sm" type="button" variant="ghost">
+                                <Button onClick={fillRest} size="sm" type="button" variant="ghost">
                                     {record.fillRest}
                                 </Button>
                             )}
@@ -262,20 +253,19 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                     </DialogBody>
                     <DialogFooter>
                         {saved.length > 1 ? (
-                            <Button
-                                className="sm:mr-auto"
-                                look="panel"
-                                onClick={() => commit([])}
-                                type="button"
-                                variant="ghost"
-                            >
+                            <Button className="sm:mr-auto" onClick={() => commit([])} type="button" variant="ghost">
                                 {record.removeSplit}
                             </Button>
                         ) : null}
-                        <Button look="panel" onClick={onClose} type="button" variant="outline">
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {record.cancel}
                         </Button>
-                        <Button disabled={!complete || pending || !balanced} form={formId} look="panel" type="submit">
+                        <Button
+                            aria-busy={pending}
+                            disabled={!complete || pending || !balanced}
+                            form={formId}
+                            type="submit"
+                        >
                             {record.save}
                         </Button>
                     </DialogFooter>

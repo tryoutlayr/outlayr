@@ -488,7 +488,7 @@ function NewGoal() {
     const { newGoal } = useIntlayer("dashboard-goals");
     const { open } = useGoalFlows();
     return (
-        <Button className="max-sm:min-h-11" data-goal-new onClick={() => open({ kind: "create" })} variant="default">
+        <Button className="max-sm:min-h-11" data-goal-new onClick={() => open({ kind: "create" })}>
             <Glyph icon={Add01Icon} size={16} />
             {newGoal}
         </Button>

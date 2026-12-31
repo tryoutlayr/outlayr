@@ -35,7 +35,7 @@ function AddEntryButton() {
     const { add } = useIntlayer("dashboard");
     const { open } = useAccountFlows();
     return (
-        <Button className="whitespace-nowrap" onClick={() => open({ kind: "entry" })} type="button" variant="default">
+        <Button className="whitespace-nowrap" onClick={() => open({ kind: "entry" })} type="button">
             <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />
             {add.entry}
         </Button>

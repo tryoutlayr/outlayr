@@ -38,13 +38,20 @@
     --text-app-statement-sm--line-height: 3.5rem;
     --text-app-statement-sm--letter-spacing: -0.03em;
     --font-figures: "Fraunces Variable", Georgia, serif;
-    --spacing-app-control: 34px;
     --color-app-selected: color-mix(in srgb, var(--color-app-tint) 8%, var(--color-app-rail));
     /* What a floating surface is made of, and the muted text that still reads on it over any page. */
     --color-app-paper: #fffefb;
     --color-app-soft: #3d3b30;
     /* A delete on a floating surface. Spend is money's red, and too light there. */
     --color-app-delete: #781708;
+    /* The fill of a delete, with its text. */
+    --color-app-danger: #b53928;
+    --color-app-on-danger: #fff;
+    /* The quiet fill: a cancel, and the track a pill travels in. */
+    --color-app-well: color-mix(in srgb, var(--color-app-ink) 11%, var(--color-app-paper));
+    --color-app-well-hover: color-mix(in srgb, var(--color-app-ink) 17%, var(--color-app-paper));
+    /* The dashed edge of a field that takes nothing. */
+    --color-app-disabled: color-mix(in srgb, var(--color-app-ink) 35%, transparent);
     /* The one focus ring, 3:1 or better on every ground, for any accent. */
     --color-app-focus: color-mix(in oklab, var(--color-app-tint) 68%, #000);
 }
@@ -97,6 +104,8 @@
     --color-app-paper: #25241c;
     --color-app-soft: #d2d1cb;
     --color-app-delete: #ffcbc0;
+    --color-app-danger: #fa816c;
+    --color-app-on-danger: #17150f;
     --color-app-focus: color-mix(in oklab, var(--color-app-tint) 33%, #fff);
 }
 

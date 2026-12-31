@@ -3,10 +3,12 @@ import { useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ACTIONS } from "@/components/ui/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 import type { Definition, Report } from "./model";
 import { monthsIn, spanOf } from "./model";
@@ -59,7 +61,7 @@ export function ReportDialog({
                     ) : null}
                 </DialogHeader>
                 {children}
-                <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>
+                <div className={cn(ACTIONS, "mt-5")}>{footer}</div>
             </DialogContent>
         </Dialog>
     );
@@ -104,10 +106,10 @@ function NameForm({
         <ReportDialog
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {words.copy.saving.cancel}
                     </Button>
-                    <Button disabled={trimmed === ""} form={formId} type="submit" variant="default">
+                    <Button disabled={trimmed === ""} form={formId} type="submit">
                         {action}
                     </Button>
                 </>
@@ -206,7 +208,7 @@ export function DeleteDialog({ name, onClose, onDelete, open, words }: DeleteDia
         <ReportDialog
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="ghost">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {deleting.cancel}
                     </Button>
                     <Button onClick={onDelete} type="button" variant="destructive">
@@ -270,7 +272,7 @@ export function ExportDialog({ name, onClose, onExport, open, rangeName, report,
         <ReportDialog
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {exporting.cancel}
                     </Button>
                     <Button
@@ -284,7 +286,6 @@ export function ExportDialog({ name, onClose, onExport, open, rangeName, report,
                             })
                         }
                         type="button"
-                        variant="default"
                     >
                         <Glyph icon={Download01Icon} size={16} />
                         {exporting.run({ format: exporting[format].value })}

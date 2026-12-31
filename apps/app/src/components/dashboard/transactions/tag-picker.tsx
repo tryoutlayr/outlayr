@@ -255,7 +255,7 @@ export function TagMenu({
             >
                 {/* Its own box, so the popup's rules for a field of its own leave this one as it is. */}
                 <div>
-                    <InputGroup size="sm" variant="panel">
+                    <InputGroup size="sm">
                         <InputGroupAddon>
                             <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
                         </InputGroupAddon>

@@ -1002,7 +1002,7 @@ function AddAccountMenu({ phone }: { phone: boolean }) {
     const { open } = useAccountFlows();
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size={phone ? "sm" : "default"} variant="default" />}>
+            <DropdownMenuTrigger render={<Button size={phone ? "sm" : "default"} />}>
                 <Glyph icon={Add01Icon} size={16} />
                 {actions.addAccount}
             </DropdownMenuTrigger>

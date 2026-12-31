@@ -624,7 +624,6 @@ function AppliedFilters({
             ))}
             <Button
                 className="text-app-tint text-app-label h-7 px-1.5 font-medium hover:bg-transparent"
-                look="panel"
                 onClick={onClearAll}
                 size="sm"
                 variant="ghost"
@@ -655,7 +654,7 @@ function OutsideNotice({
     return (
         <div className="text-app-label flex items-center justify-between gap-2 border-t py-1">
             {label}
-            <Button look="panel" onClick={() => onShow(row)} size="sm" variant="ghost">
+            <Button onClick={() => onShow(row)} size="sm" variant="ghost">
                 {showDay}
             </Button>
         </div>
@@ -1659,7 +1658,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             <LeftOutNote count={filed.flatMap((row) => [row, ...row.fees]).filter((row) => row.unvalued).length} />
             {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
-                    <Button look="panel" onClick={allReview} size="sm" variant="link">
+                    <Button onClick={allReview} size="sm" variant="link">
                         {actions.allReview} <span className="font-mono tabular-nums">{count(list.review.size)}</span>
                     </Button>
                 </div>

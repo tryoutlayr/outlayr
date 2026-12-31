@@ -36,16 +36,15 @@ export function Rhythm({
             current="rhythm"
             footer={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button look="panel" onClick={onBack} size="sm" variant="ghost">
+                    <Button onClick={onBack} size="sm" variant="ghost">
                         {back}
                     </Button>
-                    <Button className="ml-auto" look="panel" onClick={() => onAnswer(null)} size="lg" variant="ghost">
+                    <Button className="ml-auto" onClick={() => onAnswer(null)} size="lg" variant="ghost">
                         {rhythm.none}
                     </Button>
                     <Button
                         className="max-sm:w-full"
                         disabled={!reachable || invalid || minute === null}
-                        look="panel"
                         onClick={() => onAnswer(minute)}
                         size="lg"
                     >

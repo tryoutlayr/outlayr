@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { ACTIONS } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogContent,
@@ -23,11 +24,9 @@ const PHONE_DRAWER = "ph-no-capture max-h-[85dvh] pb-[max(1rem,env(safe-area-ins
 
 const CLOSE = "text-muted-foreground hover:text-app-ink flex-none";
 
-const DESKTOP_FOOTER =
-    "border-app-rule flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t px-5 py-3.5 [&>*]:h-9.5 [&>*]:min-w-0 [&>*]:rounded-app-sm";
+const DESKTOP_FOOTER = cn(ACTIONS, "border-app-rule border-t px-5 py-3.5");
 
-const PHONE_FOOTER =
-    "border-app-rule flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-3 [&>*]:min-h-11 [&>*]:min-w-0 [&>*]:rounded-app-sm";
+const PHONE_FOOTER = cn(ACTIONS, "border-app-rule border-t px-4 py-3");
 
 /** The goal form dialog: a flat card on desktop and a bottom drawer on phones. */
 export function GoalDialog({

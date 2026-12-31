@@ -665,7 +665,7 @@ function ScheduleFooter({
         const { action, actionVariant, approve } = confirmView;
         return (
             <>
-                <Button className={ANSWER} onClick={backFromStop} ref={cancelStopRef} type="button" variant="outline">
+                <Button className={ANSWER} onClick={backFromStop} ref={cancelStopRef} type="button" variant="secondary">
                     {copy.actions.cancel}
                 </Button>
                 <Button className={ANSWER} onClick={approve} type="button" variant={actionVariant}>
@@ -684,7 +684,6 @@ function ScheduleFooter({
                     disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
                     onClick={applyCustom}
                     type="button"
-                    variant="default"
                 >
                     {copy.form.done}
                 </Button>
@@ -693,15 +692,10 @@ function ScheduleFooter({
     }
     return (
         <>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {copy.actions.cancel}
             </Button>
-            <Button
-                disabled={problems.size > 0 || startShownInvalid || endShownInvalid}
-                onClick={save}
-                type="button"
-                variant="default"
-            >
+            <Button disabled={problems.size > 0 || startShownInvalid || endShownInvalid} onClick={save} type="button">
                 {schedule ? copy.actions.save : copy.form.add}
             </Button>
         </>
@@ -884,7 +878,7 @@ function FormBody({
         if (showStop && !phone) {
             footerLead = (
                 <Button
-                    className="text-app-danger-text hover:text-app-danger-text px-0"
+                    className="text-destructive hover:text-destructive px-0"
                     onClick={openStop}
                     ref={stopButtonRef}
                     type="button"
@@ -974,7 +968,7 @@ function FormBody({
                 {custom ? customBody : null}
                 {phone && !custom && showStop ? (
                     <Button
-                        className="text-app-danger-text hover:text-app-danger-text h-11 w-full"
+                        className="text-destructive hover:text-destructive h-11 w-full"
                         onClick={openStop}
                         ref={stopButtonRef}
                         type="button"

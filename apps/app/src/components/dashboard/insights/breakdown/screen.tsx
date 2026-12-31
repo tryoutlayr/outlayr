@@ -248,7 +248,7 @@ function Nothing({ filtered, metric, onClear }: { filtered: boolean; metric: Met
         <div className="mt-6">
             <EmptyPanel
                 action={
-                    <Button onClick={() => open({ kind: "entry" })} size="sm" type="button">
+                    <Button variant="ghost" onClick={() => open({ kind: "entry" })} size="sm" type="button">
                         <Glyph icon={Add01Icon} size={16} />
                         {copy.empty.add}
                     </Button>

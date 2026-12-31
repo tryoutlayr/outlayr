@@ -41,10 +41,10 @@ export function GoalMoneyField({
     return (
         <Field className="gap-1.5" data-invalid={bad ? true : undefined}>
             <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-            <InputGroup className="h-9.5">
+            <InputGroup>
                 <InputGroupAddon
                     align="inline-start"
-                    className="border-app-rule rounded-l-app-sm h-full cursor-default gap-0 border-r py-0 pr-2.5 pl-2.5"
+                    className="border-app-rule rounded-l-app-md h-full cursor-default gap-0 border-r py-0 pr-2.5 pl-2.5"
                 >
                     <InputGroupText className="text-app-label text-app-muted font-medium">{currency}</InputGroupText>
                 </InputGroupAddon>

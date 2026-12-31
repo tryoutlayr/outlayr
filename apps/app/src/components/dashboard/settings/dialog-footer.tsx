@@ -4,6 +4,7 @@ import { useRef } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { ACTIONS } from "@/components/ui/actions";
 import { Button } from "@/components/ui/button";
 import { useConfirmAction } from "@/components/ui/confirm-dialog";
 import {
@@ -20,14 +21,10 @@ import { cn } from "@/lib/utils";
 export const CLOSE_BUTTON =
     "text-app-muted hover:bg-app-hover hover:text-app-ink absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full transition-colors";
 
-/** Settings dialogs use one flat footer: ghost cancel and a compact action, at one label size. */
 export function SettingsDialogFooter({ children, className }: { children: ReactNode; className?: string }) {
     return (
         <div
-            className={cn(
-                "border-app-rule [&_[data-slot=button]]:text-app-label flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3.5 [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:px-3 max-sm:[&_[data-slot=button]]:h-11",
-                className
-            )}
+            className={cn(ACTIONS, "border-app-rule border-t px-5 py-3.5", className)}
             data-slot="settings-dialog-footer"
         >
             {children}
@@ -162,7 +159,7 @@ export function SettingsConfirmDialog({
                         onClick={() => onOpenChange(false)}
                         ref={cancelButton}
                         type="button"
-                        variant="ghost"
+                        variant="secondary"
                     >
                         {cancel}
                     </Button>

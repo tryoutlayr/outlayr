@@ -400,7 +400,7 @@ function CurrencyDialog({
                     <DialogTitle>{label}</DialogTitle>
                 </DialogHeader>
                 <DialogBody>
-                    <InputGroup variant="spaced" className="h-10">
+                    <InputGroup>
                         <InputGroupAddon>
                             <HugeiconsIcon icon={Search01Icon} size={16} />
                         </InputGroupAddon>
@@ -503,16 +503,11 @@ function CurrencyDialog({
                 {mode === "favorite" ? (
                     <SettingsDialogFooter>
                         {noMatches ? (
-                            <DialogClose render={<Button className="h-app-control!" variant="ghost" />}>
-                                {text.done}
-                            </DialogClose>
+                            <DialogClose render={<Button variant="secondary" />}>{text.done}</DialogClose>
                         ) : (
                             <>
-                                <DialogClose render={<Button className="h-app-control!" variant="ghost" />}>
-                                    {account.cancel}
-                                </DialogClose>
+                                <DialogClose render={<Button variant="secondary" />}>{account.cancel}</DialogClose>
                                 <Button
-                                    variant="default"
                                     disabled={picked === null}
                                     onClick={() => {
                                         if (picked !== null) {

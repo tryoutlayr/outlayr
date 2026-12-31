@@ -585,6 +585,7 @@ function HeldPlan({
                     provider="Stripe"
                 />
                 <Button
+                    variant="ghost"
                     aria-busy={headPortal.isPending}
                     className="max-sm:h-11"
                     data-setting-control=""

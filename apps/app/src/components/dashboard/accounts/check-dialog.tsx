@@ -182,12 +182,7 @@ export function CheckDialog({
                 <Button onClick={back} type="button" variant="secondary">
                     {flows.checkBack}
                 </Button>
-                <Button
-                    onClick={save}
-                    style={change === 0 ? undefined : { flexGrow: 2 }}
-                    type="button"
-                    variant="default"
-                >
+                <Button onClick={save} style={change === 0 ? undefined : { flexGrow: 2 }} type="button">
                     {change === 0
                         ? flows.checkMarkChecked
                         : flows.checkLog({ amount: money(change, currency, "always") })}
@@ -209,7 +204,7 @@ export function CheckDialog({
                 <Button onClick={() => setDifferent(true)} type="button" variant="secondary">
                     {flows.checkDifferent}
                 </Button>
-                <Button onClick={save} type="button" variant="default">
+                <Button onClick={save} type="button">
                     {flows.checkMatches}
                 </Button>
             </>

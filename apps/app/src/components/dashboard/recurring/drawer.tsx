@@ -138,7 +138,7 @@ function PanelActions({ actions, schedule }: { actions: ScheduleActions; schedul
                 </Button>
             )}
             <Button
-                className="text-app-danger-text! h-8"
+                className="text-destructive h-8"
                 onClick={() => actions.stop(schedule)}
                 size="sm"
                 type="button"
@@ -175,7 +175,6 @@ function PanelFooter({
                     className={cn("flex-[1.5]", tall)}
                     onClick={() => actions.log(schedule, dueCharge)}
                     type="button"
-                    variant="default"
                 >
                     {copy.actions.logIt}
                 </Button>
@@ -193,12 +192,7 @@ function PanelFooter({
                 >
                     {copy.actions.pause}
                 </Button>
-                <Button
-                    className={cn("flex-1", tall)}
-                    onClick={() => actions.edit(schedule)}
-                    type="button"
-                    variant="default"
-                >
+                <Button className={cn("flex-1", tall)} onClick={() => actions.edit(schedule)} type="button">
                     {copy.actions.edit}
                 </Button>
                 <ScheduleMenu actions={actions} className="text-muted-foreground" schedule={schedule} withEntries />
@@ -220,7 +214,6 @@ function PanelFooter({
                     disabled={held}
                     onClick={() => actions.resume(schedule)}
                     type="button"
-                    variant="default"
                 >
                     {copy.actions.resume}
                 </Button>
@@ -228,12 +221,7 @@ function PanelFooter({
         );
     } else {
         footer = (
-            <Button
-                className={cn("w-full", tall)}
-                onClick={() => actions.restart(schedule)}
-                type="button"
-                variant="default"
-            >
+            <Button className={cn("w-full", tall)} onClick={() => actions.restart(schedule)} type="button">
                 {copy.actions.restart}
             </Button>
         );

@@ -59,6 +59,7 @@ export function DepositList({ flow, onSelect, selectedDay }: DayActions & { flow
                             key={group.day}
                         >
                             <Button
+                                variant="ghost"
                                 aria-pressed={selectedDay === group.day}
                                 className={cn(ROW, "min-h-11 @[920px]:min-h-14")}
                                 data-inspected={selectedDay === group.day ? "" : undefined}
@@ -140,6 +141,7 @@ export function ExpenseList({
                         .map((entry) => (
                             <li className="border-app-rule border-t" key={entry.key}>
                                 <Button
+                                    variant="ghost"
                                     className={cn(ROW, "min-h-11", selectedDay === entry.day && "bg-muted")}
                                     onClick={() => onSelect(entry.day)}
                                     type="button"

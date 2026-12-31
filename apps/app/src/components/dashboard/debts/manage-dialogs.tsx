@@ -62,16 +62,10 @@ export function RenameDialog({
         <DebtShell
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
-                    <Button
-                        className={shownInvalid ? "opacity-50" : undefined}
-                        disabled={shownInvalid}
-                        form={formId}
-                        type="submit"
-                        variant="default"
-                    >
+                    <Button disabled={shownInvalid} form={formId} type="submit">
                         {form.save}
                     </Button>
                 </>
@@ -151,7 +145,7 @@ export function DeleteDialog({
             description={body}
             footer={
                 <>
-                    <Button onClick={onClose} ref={cancelRef} type="button" variant="outline">
+                    <Button onClick={onClose} ref={cancelRef} type="button" variant="secondary">
                         {cancel}
                     </Button>
                     <Button disabled={blocked} onClick={remove} type="button" variant="destructive">

@@ -288,7 +288,7 @@ export function ScanDialog({
                 <Button onClick={onClose} type="button" variant="secondary">
                     {cancel}
                 </Button>
-                <Button onClick={createCard} type="button" variant="default">
+                <Button onClick={createCard} type="button">
                     <Glyph icon={Add01Icon} size={16} />
                     {flows.cardOrLoan}
                 </Button>
@@ -311,7 +311,7 @@ export function ScanDialog({
                 <Button onClick={onClose} type="button" variant="secondary">
                     {cancel}
                 </Button>
-                <Button onClick={choose} type="button" variant="default">
+                <Button onClick={choose} type="button">
                     {scan.choose}
                 </Button>
             </>
@@ -329,7 +329,7 @@ export function ScanDialog({
     } else if (phase.kind === "failed") {
         body = (
             <div className="flex flex-col gap-3">
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {phase.message}
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -384,7 +384,7 @@ function CustomRange({
                         {copy.clear}
                     </Button>
                     <Button
-                        className="bg-app-tint hover:bg-app-tint h-8 px-2.5 text-(--color-app-on-tint) hover:text-(--color-app-on-tint) max-lg:h-9"
+                        className="max-lg:h-9"
                         onClick={() => apply({ period: null, range: customKeyOf(draft.from, draft.to) })}
                     >
                         {copy.range.apply}

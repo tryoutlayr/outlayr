@@ -472,7 +472,7 @@ function RankLabel({ style, y, ...props }: ComponentProps<typeof Button> & { y: 
             }
         }
     );
-    return <Button {...props} ref={ref} style={{ ...style, translate: `0 ${y}px` }} />;
+    return <Button variant="ghost" {...props} ref={ref} style={{ ...style, translate: `0 ${y}px` }} />;
 }
 
 export function MoverChart({

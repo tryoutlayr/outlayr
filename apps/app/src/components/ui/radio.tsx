@@ -29,7 +29,7 @@ const RADIO_SIZE_CLASS = {
 } as const;
 
 const RADIO_CLASS =
-    "group/radio border-app-strong bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-app-warn relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
+    "group/radio border-app-strong bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
 
 export function Radio({
     className,

@@ -63,7 +63,7 @@ export function PurchaseAmountField({
     let groupClass: string | undefined;
     if (hero && bad) {
         groupClass =
-            "has-[[data-slot=input]:focus-visible]:outline-2 has-[[data-slot=input]:focus-visible]:outline-offset-1 has-[[data-slot=input]:focus-visible]:outline-app-focus rounded-app-sm border-app-warn bg-app-input ring-app-warn/20 h-16 border px-2 shadow-none ring-3";
+            "has-[[data-slot=input]:focus-visible]:outline-2 has-[[data-slot=input]:focus-visible]:outline-offset-1 has-[[data-slot=input]:focus-visible]:outline-app-focus border-destructive bg-app-input h-16 border px-2 shadow-none";
     } else if (hero) {
         groupClass =
             "has-[[data-slot=input]:focus-visible]:outline-2 has-[[data-slot=input]:focus-visible]:outline-offset-1 has-[[data-slot=input]:focus-visible]:outline-app-focus border-app-rule h-16 rounded-none border-0 border-b bg-transparent px-0 pb-2 shadow-none";

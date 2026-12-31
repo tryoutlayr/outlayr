@@ -164,12 +164,10 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                     <p className="text-app-muted text-app-label">{copy.knownFootnote}</p>
                 </DialogBody>
                 <SettingsDialogFooter className="max-sm:flex-wrap">
-                    <Button onClick={dismissMatch} variant="ghost">
+                    <Button onClick={dismissMatch} variant="secondary">
                         {copy.knownNo}
                     </Button>
-                    <Button variant="default" onClick={showMatch}>
-                        {copy.knownYes}
-                    </Button>
+                    <Button onClick={showMatch}>{copy.knownYes}</Button>
                 </SettingsDialogFooter>
             </>
         );
@@ -192,9 +190,7 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                     <NotifyControl disabled notify={notify} onChange={setNotify} />
                 </DialogBody>
                 <SettingsDialogFooter>
-                    <Button variant="default" onClick={onClose}>
-                        {copy.done}
-                    </Button>
+                    <Button onClick={onClose}>{copy.done}</Button>
                 </SettingsDialogFooter>
             </>
         );
@@ -242,10 +238,8 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                 </form>
             </DialogBody>
             <SettingsDialogFooter className="max-sm:flex-wrap">
-                <DialogClose render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
-                    {copy.cancel}
-                </DialogClose>
-                <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
+                <DialogClose render={<Button disabled={busy} variant="secondary" />}>{copy.cancel}</DialogClose>
+                <Button aria-busy={busy} disabled={busy} form={formId} type="submit">
                     <SwapText swapKey={busy}>{busy ? copy.sending : copy.send}</SwapText>
                 </Button>
             </SettingsDialogFooter>

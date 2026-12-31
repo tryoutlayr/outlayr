@@ -305,7 +305,7 @@ function HomeZone({
                         <DialogTitle>{time.homeTimeZone}</DialogTitle>
                     </DialogHeader>
                     <DialogBody>
-                        <InputGroup variant="spaced" className="h-10">
+                        <InputGroup>
                             <InputGroupAddon>
                                 <HugeiconsIcon icon={Search01Icon} size={16} />
                             </InputGroupAddon>
@@ -373,9 +373,7 @@ function HomeZone({
                         )}
                     </DialogBody>
                     <SettingsDialogFooter>
-                        <DialogClose render={<Button className="h-app-control!" variant="ghost" />}>
-                            {account.cancel}
-                        </DialogClose>
+                        <DialogClose render={<Button variant="secondary" />}>{account.cancel}</DialogClose>
                     </SettingsDialogFooter>
                 </SettingsDialogContent>
             </Dialog>

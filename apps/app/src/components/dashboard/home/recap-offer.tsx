@@ -98,7 +98,7 @@ export function RecapOfferRow() {
                 >
                     {copy.see} ›
                 </Link>
-                <Button aria-label={copy.dismiss.value} look="panel" onClick={dismiss} size="icon-sm" variant="ghost">
+                <Button aria-label={copy.dismiss.value} onClick={dismiss} size="icon-md" variant="ghost">
                     <Glyph icon={Cancel01Icon} size={16} />
                 </Button>
             </span>

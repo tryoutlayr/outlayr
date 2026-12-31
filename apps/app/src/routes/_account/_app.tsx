@@ -348,7 +348,7 @@ function CheckoutRetry({ error, onRetry, restored }: { error: Error | null; onRe
                 {restored ? paywall.restoreNotConfirmed : paywall.notConfirmed}{" "}
                 {recovery.failure ? <RecoveryMessage failure={recovery.failure} provider="billing" /> : null}
             </output>
-            <Button disabled={busy || recovery.limited} look="panel" onClick={onRetry} size="sm" variant="ghost">
+            <Button disabled={busy || recovery.limited} onClick={onRetry} size="sm" variant="ghost">
                 {copy.retry}
             </Button>
         </div>
@@ -799,19 +799,18 @@ function LedgerFailure({ error }: { error: Error }) {
                         <h1 className="text-app-heading sm:text-app-figure font-semibold">{copy.title}</h1>
                         <p className="text-app-body text-muted-foreground">{copy.body}</p>
                     </div>
-                    <Button look="panel" onClick={startOver} size="lg">
+                    <Button onClick={startOver} size="lg">
                         {copy.retry}
                     </Button>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         {canGoBack ? (
-                            <Button look="panel" onClick={() => router.history.back()} variant="outline">
+                            <Button onClick={() => router.history.back()} variant="outline">
                                 {lost.back}
                             </Button>
                         ) : null}
                         <Button
                             aria-controls={detailsId}
                             aria-expanded={expanded}
-                            look="panel"
                             onClick={() => setExpanded((open) => !open)}
                             variant="ghost"
                         >

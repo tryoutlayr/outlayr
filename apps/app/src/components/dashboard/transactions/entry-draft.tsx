@@ -301,7 +301,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
             <Button onClick={requestCancel} size="sm" type="button" variant="ghost">
                 {record.cancel}
             </Button>
-            <Button onClick={submit} size="sm" type="button" variant="default">
+            <Button onClick={submit} size="sm" type="button">
                 {add.entry}
             </Button>
         </>
@@ -384,7 +384,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 </div>
             ) : null}
             {problem === "category" || (foreign && values.rateType !== "custom") ? (
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {foreign ? form.rateMissing.value : form.categoryRequired.value}
                 </p>
             ) : null}
@@ -463,7 +463,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 </div>
             </div>
             {message === null ? null : (
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {message}
                 </p>
             )}

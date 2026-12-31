@@ -187,7 +187,7 @@ export function NoteFact({ commit, details, label, placeholder }: NoteFactProps)
                     value={text}
                 />
                 {problem === null ? null : (
-                    <span className="text-app-warn text-app-label" role="alert">
+                    <span className="text-destructive text-app-label" role="alert">
                         {refusalText(problem)}
                     </span>
                 )}

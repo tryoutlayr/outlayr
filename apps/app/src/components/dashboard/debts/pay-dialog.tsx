@@ -184,16 +184,10 @@ export function PayDialog({
         <DebtShell
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
-                    <Button
-                        className={dim ? "opacity-50" : undefined}
-                        disabled={dim}
-                        form={formId}
-                        type="submit"
-                        variant="default"
-                    >
+                    <Button disabled={dim} form={formId} type="submit">
                         {label}
                     </Button>
                 </>
@@ -340,21 +334,15 @@ export function SettleDialog({
         <DebtShell
             footer={
                 settled ? (
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button">
                         {dialogsCopy.actions.close}
                     </Button>
                 ) : (
                     <>
-                        <Button onClick={onClose} type="button" variant="outline">
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {cancel}
                         </Button>
-                        <Button
-                            className={dim ? "opacity-50" : undefined}
-                            disabled={dim}
-                            form={formId}
-                            type="submit"
-                            variant="default"
-                        >
+                        <Button disabled={dim} form={formId} type="submit">
                             {settle.submit({ amount: figure })}
                         </Button>
                     </>

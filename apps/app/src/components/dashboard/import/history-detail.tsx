@@ -27,9 +27,6 @@ import { undoable } from "./store";
 import type { ImportRecord, ImportSource, ImportStore } from "./store";
 import { UndoDialog } from "./undo";
 
-export const DANGER_ITEM =
-    "text-app-danger-text! data-highlighted:bg-app-highlight-spend data-highlighted:text-app-danger-text!";
-
 export const MS_PER_DAY = 86_400_000;
 export const RECENT_DAYS = 30;
 
@@ -358,7 +355,7 @@ export function HistoryDetail({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" alignOffset={-4} className="w-44 transition-none" sideOffset={4}>
                         <DropdownMenuItem
-                            className={cn(DANGER_ITEM, "max-sm:min-h-11")}
+                            className="max-sm:min-h-11"
                             onClick={() => setForgetOpen(true)}
                             variant="destructive"
                         >
@@ -447,7 +444,7 @@ export function HistoryDetail({
                                 record={record}
                                 trigger={
                                     <Button
-                                        className="text-app-danger-text hover:text-app-danger-text hover:bg-app-fill -ms-1 px-2 max-sm:min-h-11"
+                                        className="text-destructive hover:text-destructive hover:bg-app-fill -ms-1 px-2 max-sm:min-h-11"
                                         size="sm"
                                         type="button"
                                         variant="ghost"

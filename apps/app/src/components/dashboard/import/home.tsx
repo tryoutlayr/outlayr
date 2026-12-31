@@ -182,7 +182,7 @@ function DropTarget({ onChoose, over }: { onChoose: (file: File) => void; over: 
             {over ? null : (
                 <FilePicker accept={ACCEPT} onFile={onChoose}>
                     {(open) => (
-                        <Button className="flex-none max-sm:min-h-11" onClick={open} type="button" variant="default">
+                        <Button className="flex-none max-sm:min-h-11" onClick={open} type="button">
                             {home.chooseFile}
                         </Button>
                     )}
@@ -195,7 +195,7 @@ function DropTarget({ onChoose, over }: { onChoose: (file: File) => void; over: 
 function NewImportButton({ onClick }: { onClick: () => void }) {
     const { history } = useIntlayer("dashboard-import");
     return (
-        <Button className="max-sm:hidden" onClick={onClick} type="button" variant="default">
+        <Button className="max-sm:hidden" onClick={onClick} type="button">
             {history.newImport}
         </Button>
     );

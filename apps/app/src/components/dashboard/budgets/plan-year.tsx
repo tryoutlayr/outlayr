@@ -182,7 +182,6 @@ function YearBar({
                             onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
                             size="default"
                             type="button"
-                            variant="default"
                         >
                             {copy.grid.planForMonth({ month: names.month(primaryMonth) })}
                         </Button>
@@ -232,7 +231,6 @@ function EmptyYear({ plan, primaryMonth }: { plan: YearPlan; primaryMonth: Month
                     onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
                     size="default"
                     type="button"
-                    variant="default"
                 >
                     {empty.planFirst({ month: names.month(primaryMonth) })}
                 </Button>
@@ -454,7 +452,6 @@ function CompactMonths({
                         onClick={() => open({ categoryId: null, income: false, kind: "plan", month: primaryMonth })}
                         size="sm"
                         type="button"
-                        variant="default"
                     >
                         {copy.grid.planForMonth({ month: names.month(primaryMonth) })}
                     </Button>

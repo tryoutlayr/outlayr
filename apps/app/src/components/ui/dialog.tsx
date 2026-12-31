@@ -20,6 +20,7 @@ import * as React from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { ACTIONS } from "@/components/ui/actions";
 import { Button } from "@/components/ui/button";
 import { flowInside } from "@/components/ui/flow-motion";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
@@ -123,8 +124,8 @@ const BODIES: Record<DialogVariant, { content?: string; root?: string }> = {
 const FOOTERS: Record<DialogVariant, string | undefined> = {
     bare: undefined,
     float: undefined,
-    inset: "border-app-rule -mx-2 gap-3 border-t px-4.5 pt-2.5 pb-0.5 *:h-11 *:min-w-0 *:flex-1 *:rounded-full",
-    plain: "justify-end gap-2 border-t px-6 py-3.5",
+    inset: "border-app-rule -mx-2 border-t px-7 pt-3.5 pb-1.5",
+    plain: "border-t px-6 py-3.5",
 };
 
 type DialogContentProps = ContentProps &
@@ -220,18 +221,9 @@ function DialogContent({
                         {showCloseButton ? (
                             <DialogClosePart
                                 aria-label="Close"
-                                className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground absolute end-4 top-4 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 after:absolute after:-inset-1.5 active:scale-95 motion-reduce:transition-none [&_svg]:size-4"
+                                render={<Button className="absolute end-4 top-4 z-10" size="icon-md" variant="ghost" />}
                             >
-                                <svg
-                                    aria-hidden="true"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeLinecap="round"
-                                    strokeWidth={2.4}
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path d="M6 6l12 12M18 6L6 18" />
-                                </svg>
+                                <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
                             </DialogClosePart>
                         ) : null}
                     </div>
@@ -305,17 +297,7 @@ function DialogBody({ children, className, ...props }: Styled<React.ComponentPro
 
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     const { band, variant } = React.use(LookContext);
-    const footer = (
-        <div
-            data-slot="dialog-footer"
-            className={cn(
-                "*:data-[variant=secondary]:bg-popover flex shrink-0 items-center *:data-[variant=secondary]:shadow-xs *:data-[variant=secondary]:hover:not-disabled:bg-[color-mix(in_oklab,var(--popover),var(--foreground)_5%)]",
-                FOOTERS[variant],
-                className
-            )}
-            {...props}
-        />
-    );
+    const footer = <div data-slot="dialog-footer" className={cn(ACTIONS, FOOTERS[variant], className)} {...props} />;
     if (variant !== "inset") {
         return footer;
     }
@@ -409,17 +391,13 @@ function DialogFrame({
                         {showCloseButton ? (
                             <DialogClosePart
                                 aria-label="Close"
-                                className="text-muted-foreground bg-app-fill hover:bg-app-hover hover:text-app-ink absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full transition-colors"
+                                render={<Button className="absolute end-4 top-4 z-10" size="icon-md" variant="ghost" />}
                             >
                                 <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
                             </DialogClosePart>
                         ) : null}
                     </div>
-                    {footer ? (
-                        <div className="[&>*]:text-app-title border-app-rule -mx-2 flex shrink-0 items-center gap-3 border-t px-4.5 pt-2.5 pb-0.5 [&>*]:h-11 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:rounded-full">
-                            {footer}
-                        </div>
-                    ) : null}
+                    {footer ? <div className={cn(ACTIONS, FOOTERS.inset)}>{footer}</div> : null}
                 </OverlayHotkeys>
             </DialogContentPart>
         </Dialog>

@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -17,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { cn } from "@/lib/utils";
 
 import { usePhoneDialog } from "../budgets/dialogs/shell";
 
@@ -93,8 +95,8 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                     <div className="@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-1 pb-2">
                         {children}
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&_button]:min-h-11">
-                        {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
+                    <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
+                        {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                         {footer}
                     </div>
                 </DrawerContent>
@@ -128,8 +130,8 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                 <div className="@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pt-1 pb-2">
                     {children}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">
-                    {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
+                <div className={cn(ACTIONS, "border-app-rule border-t px-5 py-3.5")}>
+                    {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                     {footer}
                 </div>
             </DialogContent>
@@ -189,8 +191,8 @@ export function ImportConfirm({
                         <p className="text-app-body text-app-ink text-wrap">{description}</p>
                         {children}
                     </div>
-                    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&_button]:min-h-11">
-                        <Button onClick={onClose} type="button" variant="ghost">
+                    <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {cancelLabel}
                         </Button>
                         <Button onClick={onConfirm} type="button" variant="destructive">
@@ -222,8 +224,8 @@ export function ImportConfirm({
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 {children ? <div className="px-6">{children}</div> : null}
-                <AlertDialogFooter className="mt-3 flex flex-row justify-end gap-2 px-6 py-4">
-                    <AlertDialogCancel onClick={onClose} variant="ghost">
+                <AlertDialogFooter className="border-app-rule mt-3 border-t px-6 py-3.5">
+                    <AlertDialogCancel onClick={onClose} variant="secondary">
                         {cancelLabel}
                     </AlertDialogCancel>
                     <AlertDialogAction onClick={onConfirm} variant="destructive">

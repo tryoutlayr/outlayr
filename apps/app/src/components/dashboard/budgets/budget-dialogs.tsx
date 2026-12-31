@@ -714,7 +714,6 @@ function amountErrorOf(pending: boolean, missing: boolean, money: MoneyFormat, c
 function LimitFooter({
     blocked,
     cancel,
-    dim,
     disabled,
     formId,
     getPro,
@@ -724,7 +723,6 @@ function LimitFooter({
 }: {
     blocked: boolean;
     cancel: ReactNode;
-    dim: boolean;
     disabled: boolean;
     formId: string;
     getPro: ReactNode;
@@ -738,17 +736,11 @@ function LimitFooter({
                 {cancel}
             </Button>
             {blocked ? (
-                <Button onClick={onGetPro} type="button" variant="default">
+                <Button onClick={onGetPro} type="button">
                     {getPro}
                 </Button>
             ) : (
-                <Button
-                    className={dim ? "opacity-50" : undefined}
-                    disabled={disabled}
-                    form={formId}
-                    type="submit"
-                    variant="default"
-                >
+                <Button disabled={disabled} form={formId} type="submit">
                     {submitLabel}
                 </Button>
             )}
@@ -952,7 +944,6 @@ function LimitDialog({
     const blankCreate = mode.kind === "new" && mode.categoryId === null;
     const initialFocus = () => (blankCreate ? categoryRef.current : amountRef.current);
     const unchanged = stored !== null && !dirty;
-    const dim = !ready || startShownInvalid;
     const showPreview = preview !== null && (!stored || !dirty) && amount > 0 && (chosen || overall);
     return (
         <BudgetShell
@@ -960,7 +951,6 @@ function LimitDialog({
                 <LimitFooter
                     blocked={blocked}
                     cancel={form.cancel}
-                    dim={dim}
                     disabled={unchanged}
                     formId={formId}
                     getPro={paywall.getPro}

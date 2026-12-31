@@ -200,7 +200,7 @@ export function GoalSummary({
                     {copy.menu.edit}
                 </Button>
                 {reached ? null : (
-                    <Button className="flex-1" variant="default" onClick={() => open({ goalId: view.id, kind: "add" })}>
+                    <Button className="flex-1" onClick={() => open({ goalId: view.id, kind: "add" })}>
                         <Glyph icon={Add01Icon} size={16} />
                         {copy.menu.addMoney}
                     </Button>

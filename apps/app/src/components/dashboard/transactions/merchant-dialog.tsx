@@ -296,7 +296,7 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
                         <Button onClick={back} ref={cancelConfirmRef} type="button" variant="secondary">
                             {copy.cancel}
                         </Button>
-                        <Button onClick={confirmRename} type="button" variant="default">
+                        <Button onClick={confirmRename} type="button">
                             {copy.confirm.action}
                         </Button>
                     </>
@@ -361,7 +361,7 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
                             value={name}
                         />
                         {nameMissing ? (
-                            <span className="text-app-warn text-app-label" role="alert">
+                            <span className="text-destructive text-app-label" role="alert">
                                 {copy.nameRequired}
                             </span>
                         ) : null}

@@ -1045,7 +1045,7 @@ export function EntryDialog({
         <DialogFrame
             footer={
                 <>
-                    <Button form={formId} type="submit" variant="default">
+                    <Button form={formId} type="submit">
                         {add.entry}
                     </Button>
                     {/* Enter must keep saving, so this stays after Save in the DOM and moves left in the flex row. */}

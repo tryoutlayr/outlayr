@@ -436,7 +436,9 @@ export function ReorderAccounts() {
                         >
                             {flows.cancel}
                         </Button>
-                        <Button onClick={done}>{flows.reorderDone}</Button>
+                        <Button variant="ghost" onClick={done}>
+                            {flows.reorderDone}
+                        </Button>
                     </div>
                 </header>
                 <StatusBars />

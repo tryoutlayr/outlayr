@@ -55,7 +55,7 @@ export function Done({
             band={<LedgerBand currency={currency} draft={draft} step="done" />}
             footer={
                 <div className="flex flex-col gap-2">
-                    <Button className="w-full" look="panel" onClick={open} ref={focusOnMount} size="lg">
+                    <Button className="w-full" onClick={open} ref={focusOnMount} size="lg">
                         {done.open}
                     </Button>
                     <p className={QUIET}>{done.footer}</p>

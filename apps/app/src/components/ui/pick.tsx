@@ -35,7 +35,7 @@ const TRIGGER =
     "h-app-control min-h-min min-w-0 shrink px-3 py-1 text-start text-app-label font-normal whitespace-normal";
 // A short list opens from a field of its own. A searchable one opens from a Button.
 const FIELD =
-    "group/select-trigger inline-flex cursor-pointer items-center gap-2 rounded-lg transition-[background-color,border-color,box-shadow,color] duration-150 select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4";
+    "group/select-trigger inline-flex cursor-pointer items-center gap-2 rounded-app-md transition-[background-color,border-color,box-shadow,color] duration-150 select-none data-disabled:cursor-not-allowed data-disabled:text-app-muted [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4";
 const POPUP =
     "app-shell app-glass app-list ph-no-capture transition-none flex max-h-(--room-height) min-w-[min(var(--anchor-width),var(--room-width))] max-w-[min(20rem,var(--room-width))] flex-col overflow-hidden p-1 outline-none";
 const OPTION =
@@ -330,7 +330,7 @@ export function Pick({
                 <SelectTrigger
                     {...trigger}
                     className={cn(triggerClasses(quiet, align), className)}
-                    render={(props) => <Button {...props} look="panel" variant={quiet ? "ghost" : "outline"} />}
+                    render={(props) => <Button {...props} variant={quiet ? "ghost" : "outline"} />}
                 >
                     {selected?.icon}
                     <span

@@ -87,10 +87,10 @@ export function ImportSources({ onMoneyManager, onSkip }: { onMoneyManager: () =
             footer={
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <p className={`mr-auto ${QUIET}`}>{sources.privacy}</p>
-                    <Button look="panel" onClick={() => setSuggesting(true)} size="sm" variant="ghost">
+                    <Button onClick={() => setSuggesting(true)} size="sm" variant="ghost">
                         {sources.tellUs}
                     </Button>
-                    <Button look="panel" onClick={onSkip} size="lg" variant="outline">
+                    <Button onClick={onSkip} size="lg" variant="outline">
                         {sources.skip}
                     </Button>
                 </div>
@@ -127,7 +127,7 @@ export function MoneyManagerSteps({ onBack }: { onBack: () => void }) {
             footer={
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                     <span className={`mr-auto ${QUIET}`}>{moneyManager.fileHint}</span>
-                    <Button look="panel" onClick={onBack} size="lg" variant="ghost">
+                    <Button onClick={onBack} size="lg" variant="ghost">
                         <HugeiconsIcon icon={ArrowLeft02Icon} />
                         {back}
                     </Button>

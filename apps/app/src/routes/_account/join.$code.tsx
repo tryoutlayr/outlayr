@@ -73,7 +73,7 @@ function TopActions() {
     return (
         <span className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
             <SessionEmail />
-            <Button look="panel" onClick={signOut} size="sm" variant="ghost">
+            <Button onClick={signOut} size="sm" variant="ghost">
                 {account.signOut}
             </Button>
         </span>
@@ -183,20 +183,13 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
                     </Perk>
                 </div>
                 <div className="mt-5 grid gap-2.5 min-[400px]:grid-cols-2">
-                    <Button
-                        className="w-full"
-                        look="panel"
-                        onClick={() => window.location.assign("/")}
-                        size="lg"
-                        variant="outline"
-                    >
+                    <Button className="w-full" onClick={() => window.location.assign("/")} size="lg" variant="outline">
                         {copy.join.notNow}
                     </Button>
                     <Button
                         aria-busy={busy}
                         className="w-full"
                         disabled={busy || recovery.blocked}
-                        look="panel"
                         onClick={() => join().catch(() => undefined)}
                         size="lg"
                     >
@@ -231,7 +224,6 @@ function MemberSheet({ invite }: { invite: NonNullable<ProfileInvite> }) {
                 <Button
                     className="mt-6 w-full"
                     disabled={profileId === null}
-                    look="panel"
                     onClick={() => {
                         if (profileId !== null) {
                             switchToProfile(profileId, "/").catch(() => undefined);
@@ -312,7 +304,7 @@ function JoinError({
                 </span>
                 <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{text.title}</h1>
                 <p className="text-muted-foreground text-app-body pt-2">{text.body}</p>
-                <Button className="mt-6 w-full" look="panel" onClick={() => window.location.assign("/")} size="lg">
+                <Button className="mt-6 w-full" onClick={() => window.location.assign("/")} size="lg">
                     {copy.error.close}
                 </Button>
             </div>

@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils";
 import { useRowsEnter } from "../use-rows-enter";
 import { usePhoneDialog } from "./dialogs";
 import {
-    DANGER_ITEM,
     ForgetDialog,
     HistoryDetail,
     MS_PER_DAY,
@@ -134,7 +133,7 @@ function RowMenu({ record, store }: { record: ImportRecord; store: ImportStore }
                     {record.undoneAt === null ? (
                         <DropdownMenuItem onClick={() => see(record)}>{home.seeEntries}</DropdownMenuItem>
                     ) : null}
-                    <DropdownMenuItem className={DANGER_ITEM} onClick={() => setForgetOpen(true)} variant="destructive">
+                    <DropdownMenuItem onClick={() => setForgetOpen(true)} variant="destructive">
                         {home.forget}
                     </DropdownMenuItem>
                 </DropdownMenuContent>

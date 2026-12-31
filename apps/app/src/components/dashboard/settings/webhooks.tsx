@@ -318,7 +318,7 @@ function SecretDialog({ onClose, secret }: { onClose: () => void; secret: ShownS
     return (
         <SettingsDialogFrame
             footer={
-                <Button onClick={onClose} type="button" variant="ghost">
+                <Button onClick={onClose} type="button">
                     {copy.done}
                 </Button>
             }
@@ -429,15 +429,15 @@ function AddDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
                 footer={
                     secret === null ? (
                         <>
-                            <Button disabled={busy} onClick={requestClose} type="button" variant="ghost">
+                            <Button disabled={busy} onClick={requestClose} type="button" variant="secondary">
                                 {copy.cancel}
                             </Button>
-                            <Button variant="default" disabled={busy || url.trim() === ""} form={formId} type="submit">
+                            <Button aria-busy={busy} disabled={busy || url.trim() === ""} form={formId} type="submit">
                                 <SwapText swapKey={busy}>{busy ? copy.addBusy : copy.add}</SwapText>
                             </Button>
                         </>
                     ) : (
-                        <Button onClick={close} type="button" variant="ghost">
+                        <Button onClick={close} type="button">
                             {copy.done}
                         </Button>
                     )
@@ -635,7 +635,7 @@ function WebhookSections({
 
     const headerAction = canManage ? (
         <span data-setting-field={SETTING_FIELD_IDS.webhooksAdd}>
-            <Button variant="default" className="max-sm:h-11" onClick={() => setAdding(true)} size="sm">
+            <Button className="max-sm:h-11" onClick={() => setAdding(true)} size="sm">
                 <HugeiconsIcon icon={PlusIcon} size={16} />
                 {copy.addAddress}
             </Button>

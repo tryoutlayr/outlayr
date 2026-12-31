@@ -27,7 +27,12 @@ function AddBudget({ categoryId, className }: { categoryId: string | null; class
     const { setup: copy } = useIntlayer("dashboard-home");
     const { open } = useBudgetFlows();
     return (
-        <Button className={cn(LINK, className)} onClick={() => open({ categoryId, kind: "new" })} type="button">
+        <Button
+            variant="ghost"
+            className={cn(LINK, className)}
+            onClick={() => open({ categoryId, kind: "new" })}
+            type="button"
+        >
             {copy.addBudget}
         </Button>
     );

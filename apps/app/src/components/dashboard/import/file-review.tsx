@@ -481,7 +481,7 @@ function ReviewFooter({
                         {copy.tabs.history}
                     </Button>
                 ) : (
-                    <Button data-recovery disabled={retryDisabled} onClick={onImport} type="button" variant="default">
+                    <Button data-recovery disabled={retryDisabled} onClick={onImport} type="button">
                         {copy.retry}
                     </Button>
                 )}
@@ -495,7 +495,7 @@ function ReviewFooter({
                 <Button disabled={backDisabled} onClick={onBack} size="sm" type="button" variant="ghost">
                     {copy.back}
                 </Button>
-                <Button disabled={importDisabled} onClick={onImport} type="button" variant="default">
+                <Button disabled={importDisabled} onClick={onImport} type="button">
                     {label}
                 </Button>
             </div>

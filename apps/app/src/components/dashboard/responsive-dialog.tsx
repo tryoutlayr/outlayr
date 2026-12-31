@@ -2,6 +2,7 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
 
+import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogContent,
@@ -96,10 +97,6 @@ export function ResponsiveDialog({
         Description = AlertDialogDescription;
     }
 
-    const mobileFooter =
-        footerAlign === "end"
-            ? "flex-wrap px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&_button]:min-h-11 [&>*]:min-w-0"
-            : "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&>*]:min-h-11 [&>*]:min-w-0 [&>*]:flex-1";
     const body = tabbed ? (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex h-[54px] shrink-0 items-center gap-2 px-[17px] @min-[32rem]:h-[60px] @min-[32rem]:px-7">
@@ -122,10 +119,9 @@ export function ResponsiveDialog({
             </div>
             <footer
                 className={cn(
-                    "border-app-rule bg-app-band flex shrink-0 items-center justify-end gap-2 border-t px-[17px]",
-                    "pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] @min-[32rem]:px-7 @min-[32rem]:pt-3.5 @min-[32rem]:pb-3.5",
-                    "[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-[8px] [&_button]:px-4 [&_button]:text-[15px] [&_button]:font-[550]",
-                    "@min-[32rem]:[&_button]:text-app-body @min-[32rem]:[&_button]:h-[38px] @min-[32rem]:[&_button]:px-4"
+                    ACTIONS,
+                    "border-app-rule border-t px-[17px] pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+                    "@min-[32rem]:px-7 @min-[32rem]:pt-3.5 @min-[32rem]:pb-3.5"
                 )}
             >
                 {footer}
@@ -186,13 +182,13 @@ export function ResponsiveDialog({
             </div>
             <div
                 className={cn(
-                    "flex shrink-0 items-center justify-end gap-2",
-                    phone ? mobileFooter : "flex-wrap px-5 pt-2 pb-4"
+                    ACTIONS,
+                    phone
+                        ? "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+                        : "border-app-rule border-t px-5 py-3.5"
                 )}
             >
-                {footerLead && !(phone && actions) ? (
-                    <div className="me-auto flex min-w-0 items-center">{footerLead}</div>
-                ) : null}
+                {footerLead && !(phone && actions) ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                 {footer}
             </div>
         </>

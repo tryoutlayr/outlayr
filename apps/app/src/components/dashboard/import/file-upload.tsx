@@ -49,7 +49,7 @@ function useProblemText(kind: Kind): Record<UploadProblem, ProblemText> {
 function Choose({ kind, open }: { kind: Kind; open: () => void }) {
     const { upload } = useIntlayer("dashboard-import");
     return (
-        <Button data-edit="file" className="mt-4 max-sm:min-h-11" onClick={open} type="button" variant="default">
+        <Button data-edit="file" className="mt-4 max-sm:min-h-11" onClick={open} type="button">
             <Glyph icon={kind === "pdf" ? Pdf02Icon : SOURCE_ICON.csv} size={16} />
             {kind === "pdf" ? upload.choosePdf : upload.chooseCsv}
         </Button>
@@ -201,7 +201,7 @@ function ProblemActions({
                 >
                     {upload.viewPlan}
                 </Button>
-                <Button className="max-sm:min-h-11" onClick={onCsvInstead} type="button" variant="default">
+                <Button className="max-sm:min-h-11" onClick={onCsvInstead} type="button">
                     {upload.importCsvInstead}
                 </Button>
             </>
@@ -209,14 +209,14 @@ function ProblemActions({
     }
     if (problem === "aiOff") {
         return (
-            <Button className="max-sm:min-h-11" onClick={() => onTurnOnAi(file)} type="button" variant="default">
+            <Button className="max-sm:min-h-11" onClick={() => onTurnOnAi(file)} type="button">
                 {upload.turnOn}
             </Button>
         );
     }
     if (problem === "offline" || problem === "service" || problem === "cantOpen") {
         return (
-            <Button className="max-sm:min-h-11" onClick={() => onFile(file)} type="button" variant="default">
+            <Button className="max-sm:min-h-11" onClick={() => onFile(file)} type="button">
                 {retry}
             </Button>
         );
@@ -224,7 +224,7 @@ function ProblemActions({
     return (
         <FilePicker accept={ACCEPT[kind]} onFile={onDifferentFile}>
             {(open) => (
-                <Button className="max-sm:min-h-11" onClick={open} type="button" variant="default">
+                <Button className="max-sm:min-h-11" onClick={open} type="button">
                     {match.chooseDifferent}
                 </Button>
             )}

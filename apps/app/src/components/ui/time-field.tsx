@@ -30,7 +30,7 @@ const NOW = "now";
 const STEP = 15;
 const SLOTS = (24 * 60) / STEP;
 const BOX =
-    "@container flex h-app-control w-full items-center gap-2 rounded-app-sm border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-app-focus";
+    "@container flex h-app-control w-full items-center gap-2 rounded-app-md border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-app-focus";
 
 interface TimeFieldProps {
     disabled?: boolean;
@@ -106,7 +106,7 @@ function ClockBox({
     const halves = ["am", "pm"] as const;
     return (
         <div
-            className={`h-app-control rounded-app-sm border-app-rule bg-app-input hover:border-app-strong focus-within:border-app-tint focus-within:ring-app-tint/22 flex w-full min-w-0 items-center gap-1 border px-1 ps-2 shadow-(--shadow-app-panel) transition-none focus-within:ring-3 ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+            className={`h-app-control rounded-app-md border-app-rule bg-app-input hover:border-app-strong focus-within:outline-app-focus flex w-full min-w-0 items-center gap-1 border px-1 ps-2 shadow-(--shadow-app-panel) transition-none focus-within:outline-2 focus-within:outline-offset-1 ${bad ? "border-destructive" : ""} ${disabled ? "border-app-disabled text-app-muted pointer-events-none border-dashed shadow-none" : ""}`}
         >
             <div className="relative flex min-w-0 flex-1 items-center">
                 <span
@@ -448,7 +448,7 @@ export function TimeField({
                     />
                 ) : (
                     <div
-                        className={`${BOX} ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+                        className={`${BOX} ${bad ? "border-destructive" : ""} ${disabled ? "border-app-disabled text-app-muted pointer-events-none border-dashed shadow-none" : ""}`}
                     >
                         <HugeiconsIcon className="text-app-muted flex-none" icon={Clock01Icon} size={16} />
                         <ComboboxInput
@@ -513,7 +513,7 @@ export function TimeField({
             </Combobox>
             {message ? (
                 <p
-                    className={`text-app-warn mt-1 ${errorClassName ?? (clock ? "text-app-label" : "text-app-caption")}`}
+                    className={`text-destructive mt-1 ${errorClassName ?? (clock ? "text-app-label" : "text-app-caption")}`}
                 >
                     {message}
                 </p>

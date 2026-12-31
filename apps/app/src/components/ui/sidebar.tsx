@@ -232,7 +232,7 @@ function SidebarTrigger({
     label,
     children,
     ...props
-}: Omit<Extract<React.ComponentProps<typeof Button>, { look?: "app" }>, "children"> & {
+}: Omit<React.ComponentProps<typeof Button>, "children"> & {
     children?: React.ReactNode;
     label?: string;
 }) {

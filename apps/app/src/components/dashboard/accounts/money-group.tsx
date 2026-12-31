@@ -12,7 +12,6 @@ import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
-import { cn } from "@/lib/utils";
 
 export function MoneyGroup({
     amount,
@@ -173,7 +172,7 @@ export function MoneyGroup({
             <FieldLabel htmlFor={inputId} id={labelId}>
                 {label}
             </FieldLabel>
-            <InputGroup className={cn(bad && "has-[[data-slot][aria-invalid=true]]:ring-3")}>
+            <InputGroup>
                 <InputGroupAddon
                     align="inline-start"
                     className={onCurrency ? "cursor-default gap-0 pr-0 pl-1.5" : "gap-0 pr-0 pl-2.5"}

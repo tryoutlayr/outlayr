@@ -98,11 +98,11 @@ export function QueueDone({
                 {done ? words.done.skippedLine({ count: String(skipped) }) : words.done.emptyLine}
             </p>
             {done ? (
-                <Button look="panel" onClick={onReviewSkipped} ref={primary} type="button">
+                <Button onClick={onReviewSkipped} ref={primary} type="button">
                     {words.done.reviewSkipped}
                 </Button>
             ) : (
-                <Button look="panel" onClick={onExit} ref={primary} type="button">
+                <Button onClick={onExit} ref={primary} type="button">
                     {words.done.back}
                 </Button>
             )}

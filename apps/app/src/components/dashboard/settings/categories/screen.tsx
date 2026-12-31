@@ -78,7 +78,7 @@ function RowActions({
                     render={
                         <Button
                             aria-label={copy.more({ name: row.name ?? "" }).value}
-                            className="text-app-muted max-sm:size-11"
+                            className="text-app-muted focus-visible:-outline-offset-2 max-sm:size-11"
                             size="icon-sm"
                             type="button"
                             variant="ghost"
@@ -121,7 +121,10 @@ function RowActions({
 function CategoryLink({ child, row }: { child: boolean; row: Category }) {
     return (
         <Link
-            className={cn("rounded-app-xs flex min-w-0 items-center gap-2.5 py-1 font-medium", child && "ps-7")}
+            className={cn(
+                "rounded-app-xs flex min-w-0 items-center gap-2.5 py-1 font-medium focus-visible:-outline-offset-2",
+                child && "ps-7"
+            )}
             params={{ categoryId: row.localId }}
             to="/settings/categories/$categoryId"
             viewTransition={PUSH}
@@ -177,7 +180,6 @@ export function Categories() {
         <Empty
             action={
                 <Button
-                    variant="default"
                     className="max-sm:h-11"
                     data-setting-field="categories.new"
                     onClick={() => edit({ income, parentId: null })}
@@ -196,13 +198,7 @@ export function Categories() {
 
     const newButton = (
         <span className="inline-flex" data-setting-field="categories.new">
-            <Button
-                className="max-sm:h-11"
-                onClick={() => edit({ income, parentId: null })}
-                size="sm"
-                type="button"
-                variant="default"
-            >
+            <Button className="max-sm:h-11" onClick={() => edit({ income, parentId: null })} size="sm" type="button">
                 <HugeiconsIcon icon={PlusSignIcon} size={16} />
                 {copy.newCategory}
             </Button>
@@ -281,7 +277,7 @@ export function Categories() {
                 {wide ? (
                     <PageHeader
                         action={
-                            <Button variant="default" className="max-sm:h-11" onClick={done} size="sm" type="button">
+                            <Button className="max-sm:h-11" onClick={done} size="sm" type="button">
                                 {copy.done}
                             </Button>
                         }
@@ -302,7 +298,7 @@ export function Categories() {
                         <span className="text-app-title min-w-0 flex-1 font-semibold wrap-anywhere">
                             {copy.reorderTitle}
                         </span>
-                        <Button variant="default" className="max-sm:h-11" onClick={done} size="sm" type="button">
+                        <Button className="max-sm:h-11" onClick={done} size="sm" type="button">
                             {copy.done}
                         </Button>
                     </div>

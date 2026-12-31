@@ -120,13 +120,7 @@ export function Failed({ draft, onRetry }: { draft: Draft; onRetry: () => void }
             <div role="alert">
                 <Notice
                     action={
-                        <Button
-                            className="max-sm:min-h-11"
-                            data-recovery
-                            onClick={onRetry}
-                            type="button"
-                            variant="default"
-                        >
+                        <Button className="max-sm:min-h-11" data-recovery onClick={onRetry} type="button">
                             {failed.retry}
                         </Button>
                     }
@@ -338,7 +332,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
             {undone ? (
                 <Notice
                     action={
-                        <Button className="max-sm:min-h-11" render={<Link to="/transactions" />} variant="default">
+                        <Button className="max-sm:min-h-11" render={<Link to="/transactions" />}>
                             {done.openTransactions}
                         </Button>
                     }
@@ -461,7 +455,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
                         <Notice
                             action={
                                 <Button
-                                    className="text-app-danger-text gap-1.5 max-sm:min-h-11"
+                                    className="text-destructive gap-1.5 max-sm:min-h-11"
                                     onClick={() => setAsking(true)}
                                     size="sm"
                                     type="button"
@@ -477,11 +471,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
                     {failed ? <Notice detail={done.undoFailedBody} title={done.undoFailedTitle} /> : null}
                     <ActionBar
                         actions={
-                            <Button
-                                className="max-sm:min-h-11 max-sm:w-full"
-                                render={<Link to="/transactions" />}
-                                variant="default"
-                            >
+                            <Button className="max-sm:min-h-11 max-sm:w-full" render={<Link to="/transactions" />}>
                                 {done.openTransactions}
                             </Button>
                         }

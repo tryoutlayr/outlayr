@@ -571,14 +571,7 @@ export function FaultyRows({
                         {skipLabel}
                     </Button>
                 )}
-                <Button
-                    className="max-sm:min-h-11"
-                    disabled={!canRetry}
-                    onClick={onRetry}
-                    ref={retryRef}
-                    type="button"
-                    variant="default"
-                >
+                <Button className="max-sm:min-h-11" disabled={!canRetry} onClick={onRetry} ref={retryRef} type="button">
                     {retryLabel}
                 </Button>
             </div>

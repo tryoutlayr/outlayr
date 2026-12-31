@@ -23,9 +23,6 @@ import { useDeleteInstallment } from "./installment-dialogs";
 import { isWeekly } from "./model";
 import type { Cadence, InstallmentView, PlanView } from "./model";
 
-const DANGER_ITEM =
-    "text-app-danger-text! data-highlighted:bg-app-highlight-spend data-highlighted:text-app-danger-text!";
-
 export function useRowLabel() {
     const { row } = useIntlayer("dashboard-installments");
     return (view: Pick<PlanView, "count">, item: Pick<InstallmentView, "sequence">) =>
@@ -178,7 +175,6 @@ export function PlanMenu({ className = "", view }: { className?: string; view: P
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className={DANGER_ITEM}
                             onClick={() => open({ kind: "deletePending", planId: view.id })}
                             variant="destructive"
                         >
@@ -235,7 +231,6 @@ export function DetailMenu({ className = "", view }: { className?: string; view:
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className={DANGER_ITEM}
                             onClick={() => open({ kind: "deletePending", planId: view.id })}
                             variant="destructive"
                         >
@@ -292,7 +287,6 @@ export function ComingMenu({ item, view }: { item: InstallmentView; view: PlanVi
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className={DANGER_ITEM}
                             onClick={() => open({ kind: "deletePending", planId: view.id })}
                             variant="destructive"
                         >
@@ -308,11 +302,7 @@ export function ComingMenu({ item, view }: { item: InstallmentView; view: PlanVi
                             {menu.edit}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className={DANGER_ITEM}
-                            onClick={() => remove(view, item)}
-                            variant="destructive"
-                        >
+                        <DropdownMenuItem onClick={() => remove(view, item)} variant="destructive">
                             {menu.deleteInstallment}
                         </DropdownMenuItem>
                     </>
@@ -346,11 +336,7 @@ export function RowMenu({ className, item, view }: { className?: string; item: I
                             {menu.edit}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className={DANGER_ITEM}
-                            onClick={() => remove(view, item)}
-                            variant="destructive"
-                        >
+                        <DropdownMenuItem onClick={() => remove(view, item)} variant="destructive">
                             {menu.deleteInstallment}
                         </DropdownMenuItem>
                     </>
@@ -364,11 +350,7 @@ export function RowMenu({ className, item, view }: { className?: string; item: I
                         {item.status === "paid" ? null : (
                             <>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    className={DANGER_ITEM}
-                                    onClick={() => remove(view, item)}
-                                    variant="destructive"
-                                >
+                                <DropdownMenuItem onClick={() => remove(view, item)} variant="destructive">
                                     {menu.deleteInstallment}
                                 </DropdownMenuItem>
                             </>

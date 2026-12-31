@@ -53,8 +53,6 @@ import { monthKeyOf, useYearPlan } from "./plan-model";
 import { OVERALL } from "./search";
 
 const RECENT_ROWS = 3;
-const DANGER_ITEM = "text-app-danger-text data-highlighted:bg-app-highlight data-highlighted:text-app-danger-text";
-
 interface PlanFigures {
     actual: number;
     left: number;
@@ -245,7 +243,7 @@ function DetailMenu({
                     {copy.menu.editLimit}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className={DANGER_ITEM} onClick={() => open({ budgetId: line.id, kind: "delete" })}>
+                <DropdownMenuItem variant="destructive" onClick={() => open({ budgetId: line.id, kind: "delete" })}>
                     {copy.menu.deleteLimit}
                 </DropdownMenuItem>
             </>
@@ -335,7 +333,7 @@ function DetailHeader({
                 <span className="@max-[44rem]:hidden">
                     <MonthStepper />
                 </span>
-                <Button onClick={onPrimary} type="button" variant="default">
+                <Button onClick={onPrimary} type="button">
                     <SteadyLabel
                         className="text-center"
                         options={[copy.menu.setLimit.value, copy.menu.editLimit.value, copy.menu.setOverall.value]}

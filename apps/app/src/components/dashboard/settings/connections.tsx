@@ -64,7 +64,7 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
         <SettingsDialogFrame
             description={copy.connectBody}
             footer={
-                <Button variant="default" onClick={onClose} type="button">
+                <Button onClick={onClose} type="button">
                     {copy.done}
                 </Button>
             }
@@ -74,7 +74,7 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
         >
             <Field className="min-w-0 gap-1.5">
                 <FieldLabel htmlFor={serverId}>{copy.server}</FieldLabel>
-                <InputGroup variant="spaced">
+                <InputGroup>
                     <InputGroupInput
                         id={serverId}
                         className="font-app-mono text-app-label"
@@ -315,7 +315,7 @@ export function Connections() {
     };
 
     const connectButton = (
-        <Button variant="default" className="max-sm:h-11" onClick={() => setConnecting(true)} size="sm">
+        <Button className="max-sm:h-11" onClick={() => setConnecting(true)} size="sm">
             {copy.connect}
         </Button>
     );

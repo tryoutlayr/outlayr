@@ -169,7 +169,7 @@ export function LicensesTab() {
                         </p>
                     </SheetBody>
                     <SheetFooter className="border-app-rule flex justify-end border-t px-4 py-3">
-                        <Button variant="default" onClick={() => setOpen(null)} size="sm">
+                        <Button onClick={() => setOpen(null)} size="sm">
                             {copy.done}
                         </Button>
                     </SheetFooter>

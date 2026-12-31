@@ -102,7 +102,6 @@ function MonthBar({ view }: { view: MonthView }) {
                             }
                             size="default"
                             type="button"
-                            variant="default"
                         >
                             <Glyph icon={Add01Icon} size={16} />
                             {copy.month.addCategoryShort}

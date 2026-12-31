@@ -561,7 +561,7 @@ export function CommandPalette() {
                                         >
                                             <span className="flex size-6 shrink-0 items-center justify-center">
                                                 <span
-                                                    className="size-2 rounded-full bg-(--pu-color)"
+                                                    className="size-2 rounded-full bg-(--category-tone)"
                                                     style={categoryTone(category.color)}
                                                 />
                                             </span>

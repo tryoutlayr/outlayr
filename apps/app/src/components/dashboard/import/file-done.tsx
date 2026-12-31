@@ -577,7 +577,7 @@ function DoneUndone({
     return (
         <Notice
             action={
-                <Button className="max-sm:min-h-11" onClick={onSee} type="button" variant="default">
+                <Button className="max-sm:min-h-11" onClick={onSee} type="button">
                     {done.openTransactions}
                 </Button>
             }
@@ -725,7 +725,7 @@ function DoneBottom({
                                 />
                             ) : null}
                         </div>
-                        <Button className="ms-auto" onClick={() => see(record)} type="button" variant="default">
+                        <Button className="ms-auto" onClick={() => see(record)} type="button">
                             {done.openTransactions}
                         </Button>
                     </div>

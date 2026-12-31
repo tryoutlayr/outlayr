@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -74,8 +75,8 @@ function CloseButton({ className, onClose }: { className?: string; onClose: () =
 
 function ShellFooter({ children, lead }: { children: ReactNode; lead?: ReactNode }) {
     return (
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">
-            {lead ? <div className="me-auto flex min-w-0 items-center">{lead}</div> : null}
+        <div className={cn(ACTIONS, "border-app-rule border-t px-5 py-3.5")}>
+            {lead ? <div className={ACTIONS_LEAD}>{lead}</div> : null}
             {children}
         </div>
     );
@@ -202,8 +203,8 @@ export function DrawerShell({
                 >
                     {children}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 pt-3 pb-5">
-                    {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
+                <div className={cn(ACTIONS, "px-4 pt-3 pb-5")}>
+                    {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                     {footer}
                 </div>
             </DrawerContent>
@@ -237,10 +238,10 @@ export function DeleteShell({
                 description={description}
                 footer={
                     <>
-                        <Button className="flex-1" onClick={rest.onClose} type="button" variant="outline">
+                        <Button onClick={rest.onClose} type="button" variant="secondary">
                             {cancelLabel}
                         </Button>
-                        <Button className="flex-1" onClick={onConfirm} type="button" variant="destructive">
+                        <Button onClick={onConfirm} type="button" variant="destructive">
                             {confirmLabel}
                         </Button>
                     </>
@@ -272,7 +273,7 @@ export function DeleteShell({
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="flex flex-row justify-end gap-2">
-                    <AlertDialogCancel onClick={rest.onClose} variant="outline">
+                    <AlertDialogCancel onClick={rest.onClose} variant="secondary">
                         {cancelLabel}
                     </AlertDialogCancel>
                     <AlertDialogAction onClick={onConfirm} variant="destructive">

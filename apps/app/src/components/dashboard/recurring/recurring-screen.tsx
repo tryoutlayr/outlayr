@@ -851,7 +851,6 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
             onClick={() => setSearch({ edit: NEW_SCHEDULE })}
             ref={addButton}
             type="button"
-            variant="default"
         >
             <Glyph icon={Add01Icon} size={16} />
             {copy.add}

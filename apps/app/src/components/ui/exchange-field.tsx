@@ -276,7 +276,7 @@ function AmountInput({
                 autoFocus={autoFocus}
                 className={cn(
                     "dash-figure text-app-figure font-mono font-semibold tabular-nums",
-                    (invalid || warned) && "text-app-warn"
+                    (invalid || warned) && "text-destructive"
                 )}
                 inputMode="decimal"
                 onBlur={blur}
@@ -300,7 +300,7 @@ function AmountInput({
                 className={cn(
                     "dash-figure text-app-figure w-full min-w-0 bg-transparent text-right font-semibold outline-none max-sm:text-[20px]",
                     FOCUS,
-                    (invalid || warned) && "text-app-warn"
+                    (invalid || warned) && "text-destructive"
                 )}
                 inputMode="decimal"
                 onBlur={blur}
@@ -403,7 +403,7 @@ function RateInput({
                     "text-app-body w-24 min-w-0 bg-transparent text-right font-mono tabular-nums outline-none",
                     FOCUS,
                     edited ? "border-app-ink border-b" : "border-app-rule border-b border-dotted",
-                    (invalid || warned) && "text-app-warn"
+                    (invalid || warned) && "text-destructive"
                 )}
                 inputMode="decimal"
                 onBlur={() => {
@@ -472,7 +472,7 @@ function Leg({ className, leg }: { className?: string; leg: ExchangeLeg }) {
             />
             {leg.detail ? <span className="text-app-muted text-app-caption font-mono">{leg.detail}</span> : null}
             {leg.error ? (
-                <span className="text-app-warn text-app-label" role="alert">
+                <span className="text-destructive text-app-label" role="alert">
                     {leg.error}
                 </span>
             ) : null}
@@ -571,7 +571,7 @@ function ExchangeRatePanel({
                 )}
             </div>
             {rateMessage ? (
-                <span className="text-app-warn text-app-label text-right" id={rateWarnId} role="alert">
+                <span className="text-destructive text-app-label text-right" id={rateWarnId} role="alert">
                     {rateMessage}
                 </span>
             ) : null}
@@ -648,12 +648,7 @@ export function ExchangeField({
                 <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
                     <Field className="gap-1.5" data-invalid={amountMessage ? true : undefined}>
                         <FieldLabel>{amount.label}</FieldLabel>
-                        <InputGroup
-                            className={cn(
-                                amountMessage &&
-                                    "has-[[data-slot][aria-invalid=true]]:border-app-warn has-[[data-slot][aria-invalid=true]]:ring-app-warn/20 has-[[data-slot][aria-invalid=true]]:ring-3"
-                            )}
-                        >
+                        <InputGroup>
                             <InputGroupAddon align="inline-start" className="cursor-default gap-0 pr-0 pl-1.5">
                                 <Select
                                     items={from.options.map((option) => ({ label: option.label, value: option.value }))}
@@ -691,7 +686,7 @@ export function ExchangeField({
                             />
                         </InputGroup>
                         {amountMessage ? (
-                            <FieldError className="text-app-warn text-app-label" id={amountMessageId}>
+                            <FieldError className="text-destructive text-app-label" id={amountMessageId}>
                                 {amountMessage}
                             </FieldError>
                         ) : null}
@@ -721,7 +716,9 @@ export function ExchangeField({
                                 ))}
                             </SelectContent>
                         </Select>
-                        {to.error ? <FieldError className="text-app-warn text-app-label">{to.error}</FieldError> : null}
+                        {to.error ? (
+                            <FieldError className="text-destructive text-app-label">{to.error}</FieldError>
+                        ) : null}
                     </Field>
                 </div>
                 {ratePanel}
@@ -811,7 +808,7 @@ export function ExchangeField({
                 </div>
             </div>
             {amountMessage ? (
-                <span className="text-app-warn text-app-label mt-1" id={amountMessageId} role="alert">
+                <span className="text-destructive text-app-label mt-1" id={amountMessageId} role="alert">
                     {amountMessage}
                 </span>
             ) : null}

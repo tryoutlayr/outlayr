@@ -81,7 +81,7 @@ export function useCategoryName() {
 const YEAR_LENGTH = 4;
 
 export function categoryTone(color: string | undefined) {
-    const tone: CSSProperties & { "--pu-color"?: string } = color ? { "--pu-color": color } : {};
+    const tone: CSSProperties & { "--category-tone"?: string } = color ? { "--category-tone": color } : {};
     return tone;
 }
 

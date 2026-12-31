@@ -242,7 +242,6 @@ export function BuyPanel({
                         onClick={buyNow}
                         size="lg"
                         type="button"
-                        variant="default"
                     >
                         <SwapText swapKey={ctaKey}>{ctaLabel}</SwapText>
                     </Button>

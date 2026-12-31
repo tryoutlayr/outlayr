@@ -31,9 +31,6 @@ export interface ScheduleActions {
     stop: (schedule: Schedule) => void;
 }
 
-export const DANGER_ITEM =
-    "text-app-danger-text! data-highlighted:bg-app-highlight-spend data-highlighted:text-app-danger-text!";
-
 /** Pausing, resuming or deleting takes the charge ahead with it, which may be someone else's to delete. */
 export function useHeldByOthers() {
     const { ledger } = useDashboard();
@@ -97,18 +94,14 @@ export function ScheduleMenu({
                     </DropdownMenuItem>
                 ) : null}
                 {state === "active" ? (
-                    <DropdownMenuItem className={DANGER_ITEM} onClick={() => actions.stop(schedule)}>
+                    <DropdownMenuItem variant="destructive" onClick={() => actions.stop(schedule)}>
                         {copy.stop}
                     </DropdownMenuItem>
                 ) : null}
                 {held ? null : (
                     <>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className={DANGER_ITEM}
-                            onClick={() => actions.remove(schedule)}
-                            variant="destructive"
-                        >
+                        <DropdownMenuItem onClick={() => actions.remove(schedule)} variant="destructive">
                             {copy.delete}
                         </DropdownMenuItem>
                     </>

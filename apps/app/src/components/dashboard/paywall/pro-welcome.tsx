@@ -91,12 +91,7 @@ export function ProWelcome() {
                 <p className="text-app-caption text-muted-foreground min-w-0">{copy.welcomeScan}</p>
             </div>
             <div className="border-app-rule mt-6 border-t pt-4">
-                <Button
-                    className="w-full"
-                    render={<a aria-label={copy.openWeb.value} href="/" />}
-                    size="lg"
-                    variant="default"
-                >
+                <Button className="w-full" render={<a aria-label={copy.openWeb.value} href="/" />} size="lg">
                     {copy.openWeb}
                 </Button>
                 <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center">

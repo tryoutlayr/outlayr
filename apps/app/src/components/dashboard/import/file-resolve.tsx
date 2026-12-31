@@ -364,7 +364,7 @@ export function ResolveStep({
                         >
                             {copy.back}
                         </Button>
-                        <Button onClick={review} type="button" variant="default">
+                        <Button onClick={review} type="button">
                             {copy.continue}
                         </Button>
                     </>

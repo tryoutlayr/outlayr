@@ -192,7 +192,12 @@ function ChooseSenders({ guide }: { guide: Guide }) {
                     })}
                 </div>
                 {all ? null : (
-                    <Button className="-ms-3 self-start max-sm:h-11" onClick={() => setAll(true)} size="sm">
+                    <Button
+                        variant="ghost"
+                        className="-ms-3 self-start max-sm:h-11"
+                        onClick={() => setAll(true)}
+                        size="sm"
+                    >
                         {copy.more}
                     </Button>
                 )}
@@ -205,7 +210,7 @@ function ChooseSenders({ guide }: { guide: Guide }) {
                 </Part>
             )}
             <Foot start={<GetHelp />}>
-                <Button disabled={guide.senders.length === 0} onClick={() => move(guide, 1)} variant="default">
+                <Button disabled={guide.senders.length === 0} onClick={() => move(guide, 1)}>
                     {gmail ? copy.startGmail : copy.startOutlook}
                 </Button>
             </Foot>
@@ -534,14 +539,14 @@ function StepPage({ content, guide, step }: { content: Step; guide: Guide; step:
             <Foot
                 key="foot"
                 start={
-                    <Button key="back" onClick={() => move(guide, step - 1)}>
+                    <Button variant="ghost" key="back" onClick={() => move(guide, step - 1)}>
                         {common.back}
                     </Button>
                 }
             >
                 {openService}
                 {waits ? null : (
-                    <Button key="next" onClick={() => move({ ...guide }, step + 1)} variant="default">
+                    <Button key="next" onClick={() => move({ ...guide }, step + 1)}>
                         {content.next}
                     </Button>
                 )}
@@ -639,9 +644,7 @@ export function Watching({ guide, setup }: { guide: Guide; setup: Setup }) {
                 <AddressPart address={setup.address} key="address" />
                 <Say key="rule">{watching.inRule}</Say>
                 <Foot key="foot" start={<GetHelp />}>
-                    <Button onClick={finish} variant="default">
-                        {watching.manage}
-                    </Button>
+                    <Button onClick={finish}>{watching.manage}</Button>
                 </Foot>
             </Split>
         );
@@ -660,7 +663,9 @@ export function Watching({ guide, setup }: { guide: Guide; setup: Setup }) {
                 key="foot"
                 start={
                     <>
-                        <Button onClick={() => move(guide, GUIDE_STEPS[guide.service])}>{common.back}</Button>
+                        <Button variant="ghost" onClick={() => move(guide, GUIDE_STEPS[guide.service])}>
+                            {common.back}
+                        </Button>
                         <ViewButton view="help">{common.nothingArrived}</ViewButton>
                     </>
                 }

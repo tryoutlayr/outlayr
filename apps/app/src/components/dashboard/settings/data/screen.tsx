@@ -321,7 +321,6 @@ function ExportActions({
                     onClick={onSave}
                     size="sm"
                     type="button"
-                    variant="default"
                 >
                     <HugeiconsIcon icon={Download04Icon} size={16} />
                     {label}
@@ -710,6 +709,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                             <HugeiconsIcon className="text-app-muted mb-1" icon={Upload04Icon} size={20} />
                             <span className="text-app-body text-app-ink font-medium">{copy.drop}</span>
                             <Button
+                                variant="ghost"
                                 className="mt-2 max-sm:h-11"
                                 data-setting-field="data.restoreChoose"
                                 onClick={() => input.current?.click()}
@@ -1076,7 +1076,7 @@ function EraseBody({
             descriptionClassName="whitespace-pre-line"
             footer={
                 <>
-                    <Button disabled={busy} onClick={onClose} ref={cancel} type="button" variant="ghost">
+                    <Button disabled={busy} onClick={onClose} ref={cancel} type="button" variant="secondary">
                         {restoreCopy.cancel}
                     </Button>
                     <Button

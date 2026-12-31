@@ -79,10 +79,10 @@ export function AutoLog({
             current="auto-log"
             footer={
                 <div className="flex items-center gap-2">
-                    <Button look="panel" onClick={onBack} size="sm" variant="ghost">
+                    <Button onClick={onBack} size="sm" variant="ghost">
                         {back}
                     </Button>
-                    <Button className="ml-auto" look="panel" onClick={onContinue} size="lg">
+                    <Button className="ml-auto" onClick={onContinue} size="lg">
                         {autoLog.continue}
                     </Button>
                 </div>
@@ -109,7 +109,6 @@ export function AutoLog({
             </ul>
             <div className="mt-5 flex flex-wrap items-center gap-2">
                 <Button
-                    look="panel"
                     render={<a aria-label="App Store" href={APP_STORE_URL} rel="noopener noreferrer" target="_blank" />}
                     size="sm"
                     variant="outline"
@@ -118,7 +117,6 @@ export function AutoLog({
                     App Store
                 </Button>
                 <Button
-                    look="panel"
                     render={
                         <a aria-label="Google Play" href={PLAY_STORE_URL} rel="noopener noreferrer" target="_blank" />
                     }

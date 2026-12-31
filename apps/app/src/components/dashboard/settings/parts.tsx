@@ -314,16 +314,13 @@ export function Row({
                         settings ? "-my-3.5 basis-28 py-3.5" : "-my-2 py-2"
                     )}
                     htmlFor={labelFor}
-                    look="panel"
                 >
                     <span className="block">{label}</span>
                     {hint ? <span className={cn("text-app-muted block font-normal", hintClass)}>{hint}</span> : null}
                 </Label>
             ) : (
                 <div className={cn("min-w-0 flex-1", settings && "basis-28")}>
-                    <Label className="block" look="panel">
-                        {label}
-                    </Label>
+                    <Label className="block">{label}</Label>
                     {hint ? <p className={cn("text-app-muted", hintClass)}>{hint}</p> : null}
                 </div>
             )}

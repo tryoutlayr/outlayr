@@ -116,9 +116,8 @@ export function SingleCalendar({
                     <Button
                         aria-label={view === "month" ? copy.previousYear.value : copy.previousMonth.value}
                         className="size-7"
-                        look="panel"
                         onClick={() => onMonth(shiftPeriodKey(month, view === "month" ? -MONTHS : -1))}
-                        size="icon-sm"
+                        size="icon-md"
                         variant="ghost"
                     >
                         <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} />
@@ -126,9 +125,8 @@ export function SingleCalendar({
                     <Button
                         aria-label={view === "month" ? copy.nextYear.value : copy.nextMonth.value}
                         className="size-7"
-                        look="panel"
                         onClick={() => onMonth(shiftPeriodKey(month, view === "month" ? MONTHS : 1))}
-                        size="icon-sm"
+                        size="icon-md"
                         variant="ghost"
                     >
                         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} />

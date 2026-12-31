@@ -105,24 +105,24 @@ const parts = createParts(dayGrid, { root: "div", cell: "button" });
 const LEVELS = [
     { dot: "bg-app-strong [scale:0.16]", swatch: "w-[calc(14px*0.16)]" },
     {
-        dot: "bg-[color-mix(in_oklab,var(--pu-color)_45%,var(--color-app-fill))] [scale:0.36]",
+        dot: "bg-[color-mix(in_oklab,var(--category-tone)_45%,var(--color-app-fill))] [scale:0.36]",
         swatch: "w-[calc(14px*0.36)]",
     },
     {
-        dot: "bg-[color-mix(in_oklab,var(--pu-color)_62%,var(--color-app-fill))] [scale:0.56]",
+        dot: "bg-[color-mix(in_oklab,var(--category-tone)_62%,var(--color-app-fill))] [scale:0.56]",
         swatch: "w-[calc(14px*0.56)]",
     },
     {
-        dot: "bg-[color-mix(in_oklab,var(--pu-color)_80%,var(--color-app-fill))] [scale:0.78]",
+        dot: "bg-[color-mix(in_oklab,var(--category-tone)_80%,var(--color-app-fill))] [scale:0.78]",
         swatch: "w-[calc(14px*0.78)]",
     },
-    { dot: "bg-(--pu-color) [scale:1]", swatch: "w-3.5" },
+    { dot: "bg-(--category-tone) [scale:1]", swatch: "w-3.5" },
 ] as const;
 
 type DayLevel = 0 | 1 | 2 | 3 | 4;
 
-// `--pu-color` is the tone `categoryTone` writes; without one the dots take the app's tint.
-const TONE = "[--pu-color:var(--primary)]";
+// `--category-tone` is the tone `categoryTone` writes; without one the dots take the app's tint.
+const TONE = "[--category-tone:var(--primary)]";
 
 const FLOW = {
     column: "auto-cols-fr grid-flow-col grid-rows-[repeat(7,auto)]",
@@ -162,7 +162,7 @@ function DayGrid({ cells, className, flow = "row", offset = 0, ...props }: DayGr
                                 "block size-full animate-[day-grid-in_420ms_cubic-bezier(0.34,1.56,0.64,1)_backwards] rounded-full transition-[scale,box-shadow] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none motion-reduce:transition-none",
                                 LEVELS[cell.level].dot,
                                 cell.level === 4 &&
-                                    "shadow-[0_0_14px_color-mix(in_oklab,var(--pu-color)_45%,transparent)]"
+                                    "shadow-[0_0_14px_color-mix(in_oklab,var(--category-tone)_45%,transparent)]"
                             )}
                             style={{ animationDelay: `${(Math.floor(place / WEEK) + (place % WEEK)) * STAGGER}ms` }}
                         />

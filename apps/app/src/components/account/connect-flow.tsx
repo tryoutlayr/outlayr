@@ -178,14 +178,7 @@ function FindRequest() {
                     size="lg"
                     value={code}
                 />
-                <Button
-                    aria-busy={busy}
-                    className="w-full"
-                    disabled={busy || !code.trim()}
-                    look="panel"
-                    size="lg"
-                    type="submit"
-                >
+                <Button aria-busy={busy} className="w-full" disabled={busy || !code.trim()} size="lg" type="submit">
                     <SwapText swapKey={busy}>{busy ? copy.checking : copy.continueLabel}</SwapText>
                 </Button>
             </form>
@@ -208,9 +201,7 @@ function Consent({ requestId }: { requestId: string }) {
         return (
             <ConnectShell rail={false} step="closed">
                 <AuthHead body={copy.expiredBody} title={copy.closedTitle} />
-                <Button look="panel" render={<Link to="/connect" />}>
-                    {copy.enterCode}
-                </Button>
+                <Button render={<Link to="/connect" />}>{copy.enterCode}</Button>
             </ConnectShell>
         );
     }
@@ -377,7 +368,6 @@ function Decision({
                             aria-busy={busy === "deny"}
                             className="w-full"
                             disabled={busy !== null}
-                            look="panel"
                             onClick={() => answer(false)}
                             size="lg"
                             type="button"
@@ -389,7 +379,6 @@ function Decision({
                             aria-busy={busy === "approve"}
                             className="w-full"
                             disabled={busy !== null}
-                            look="panel"
                             onClick={() => answer(true)}
                             size="lg"
                             type="button"

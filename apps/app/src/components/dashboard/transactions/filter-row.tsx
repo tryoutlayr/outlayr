@@ -104,7 +104,7 @@ function PickRow({ allLabel, icon, label, onChange, options, picked, renderTile,
             <Popover onOpenChange={(open) => (open ? null : setNeedle(""))}>
                 <Trigger>{labelOf()}</Trigger>
                 <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
-                    <InputGroup variant="panel">
+                    <InputGroup>
                         <InputGroupAddon>
                             <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
                         </InputGroupAddon>
@@ -315,7 +315,7 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
     const field = (key: "max" | "min") => (
         <label className="flex min-w-0 flex-col gap-1">
             {mode === "between" ? <span className={LABEL}>{words[key]}</span> : null}
-            <InputGroup variant="panel">
+            <InputGroup>
                 <InputGroupAddon className="text-muted-foreground font-mono">
                     {currencyDisplayFor(ledger.currency).symbol}
                 </InputGroupAddon>
@@ -406,7 +406,7 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                                     {copy.clear}
                                 </Button>
                             ) : null}
-                            <Button disabled={!ready} look="panel" size="sm" type="submit">
+                            <Button disabled={!ready} size="sm" type="submit">
                                 {words.apply}
                             </Button>
                         </div>
@@ -521,7 +521,7 @@ export function FilterPanel({
                 <Button onClick={clearAll} size="default" type="button" variant="ghost">
                     {words.clearAll}
                 </Button>
-                <Button className="max-sm:h-11" look="panel" onClick={onDone} size="sm">
+                <Button className="max-sm:h-11" onClick={onDone} size="sm">
                     {words.apply}
                 </Button>
             </div>

@@ -261,12 +261,13 @@ export function ProfileEditor({
                         {failed ? (
                             <FormError>{formCopy.saveFailed}</FormError>
                         ) : (
-                            <Button onClick={onClose} type="button" variant="outline">
+                            <Button onClick={onClose} type="button" variant="secondary">
                                 {copy.cancel}
                             </Button>
                         )}
                         <Button
                             className="h-auto min-h-9 max-w-full py-2 whitespace-normal"
+                            aria-busy={busy}
                             disabled={name.trim() === "" || busy}
                             form={formId}
                             type="submit"

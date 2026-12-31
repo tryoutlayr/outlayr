@@ -234,7 +234,7 @@ export function AllTable({
             <div className="border-app-rule grid grid-cols-1 gap-3 border-b py-3 @min-[34rem]:grid-cols-2 @min-[56rem]:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
                 <FilterField id={`${id}-search`} label={copy.all.searchLabel}>
                     <InputGroup>
-                        <InputGroupAddon className="ps-3">
+                        <InputGroupAddon>
                             <Glyph icon={Search01Icon} className="text-muted-foreground" size={16} />
                         </InputGroupAddon>
                         <InputGroupInput

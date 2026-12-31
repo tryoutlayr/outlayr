@@ -317,7 +317,6 @@ function InspectorActions({ item, onClose }: { item: DueRow; onClose: () => void
                     className="w-full"
                     onClick={() => open({ accountId: debt.account.id, amount: next, kind: full ? "settle" : "pay" })}
                     type="button"
-                    variant="default"
                 >
                     {label}
                 </Button>

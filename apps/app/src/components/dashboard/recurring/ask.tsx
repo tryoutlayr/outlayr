@@ -230,7 +230,7 @@ export function ScheduleAsk({
             finalFocus={finalFocus}
             footer={
                 <>
-                    <Button className={ANSWER} onClick={onClose} type="button" variant="outline">
+                    <Button className={ANSWER} onClick={onClose} type="button" variant="secondary">
                         {copy.actions.cancel}
                     </Button>
                     <Button

@@ -20,7 +20,7 @@ import { useCategoryOptions } from "../transactions/entry-form-parts";
 
 const NO_ACCOUNT = "none";
 const TRIGGER =
-    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-open:border-app-strong aria-invalid:border-app-warn h-app-control w-full min-w-0 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
+    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-open:border-app-strong aria-invalid:border-destructive h-app-control w-full min-w-0 justify-between gap-2 px-3 text-left font-normal shadow-(--shadow-app-panel)";
 
 interface SearchItem {
     icon?: ReactNode;

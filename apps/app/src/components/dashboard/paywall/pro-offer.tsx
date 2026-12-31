@@ -344,7 +344,6 @@ export function OfferCta({
             onClick={onClick}
             size="lg"
             type="button"
-            variant="default"
         >
             <SwapText swapKey={busy ? "busy" : `${failed}-${mode.tier}`}>
                 {busy ? (

@@ -202,7 +202,7 @@ function DetailHeader({ phone, view }: { phone: boolean; view: GoalView }) {
                             {copy.menu.edit}
                         </Button>
                         {reached ? null : (
-                            <Button variant="default" onClick={() => open({ goalId: view.id, kind: "add" })}>
+                            <Button onClick={() => open({ goalId: view.id, kind: "add" })}>
                                 <Glyph icon={Add01Icon} size={16} />
                                 {copy.menu.addMoney}
                             </Button>

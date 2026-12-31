@@ -278,7 +278,6 @@ function EntryFooter({
             {needsReview ? (
                 <Button
                     className="text-app-tint hover:bg-app-hover ms-auto bg-transparent"
-                    look="panel"
                     onClick={onConfirm}
                     type="button"
                     variant="outline"
@@ -338,23 +337,10 @@ function QueueFooter({
                 />
             </span>
             <span className="ms-auto flex shrink-0 items-center gap-2">
-                <Button
-                    className="text-app-ink"
-                    disabled={busy}
-                    look="panel"
-                    onClick={onSkip}
-                    type="button"
-                    variant="ghost"
-                >
+                <Button className="text-app-ink" disabled={busy} onClick={onSkip} type="button" variant="ghost">
                     {words.skip}
                 </Button>
-                <Button
-                    aria-busy={busy}
-                    disabled={busy || primaryDisabled}
-                    look="panel"
-                    onClick={primary}
-                    type="button"
-                >
+                <Button aria-busy={busy} disabled={busy || primaryDisabled} onClick={primary} type="button">
                     {label}
                     <span aria-hidden>↵</span>
                 </Button>
@@ -1069,7 +1055,7 @@ function TransferPane({
         <PaneShell
             foot={
                 <span className="ms-auto">
-                    <Button look="panel" onClick={onEdit} type="button" variant="outline">
+                    <Button onClick={onEdit} type="button" variant="outline">
                         {detail.editTransfer}
                     </Button>
                 </span>

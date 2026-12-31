@@ -136,7 +136,7 @@
     --color-accent: var(--color-app-fill);
     --color-accent-foreground: var(--color-app-ink);
     --color-muted-foreground: var(--color-app-muted);
-    --color-destructive: var(--color-app-spend);
+    --color-destructive: var(--color-app-delete);
     --color-input: var(--color-app-edge);
     --color-ring: var(--color-app-focus);
     --color-success: var(--color-app-income);
@@ -147,7 +147,6 @@
     --color-app-on-selected: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 20%);
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
-    --color-app-danger: oklch(0.56 0.218 21);
     --color-app-danger-text: var(--app-danger-text);
     /* The floating sidebar stays on the dark palette in both themes. */
     --color-sidebar: #151411;
@@ -194,7 +193,7 @@
     --popover-foreground: var(--color-app-ink);
     --primary: var(--color-app-tint);
     --primary-foreground: var(--color-app-on-tint);
-    --destructive: var(--color-app-spend);
+    --destructive: var(--color-app-delete);
     --success: var(--color-success);
     --info: var(--color-info);
     --warning: var(--color-app-warning-fill);

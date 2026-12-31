@@ -443,7 +443,7 @@ export function MatchStep({
                                 {copy.back}
                             </Button>
                         </span>
-                        <Button disabled={!ready} onClick={proceed} type="button" variant="default">
+                        <Button disabled={!ready} onClick={proceed} type="button">
                             {copy.continue}
                         </Button>
                     </>
