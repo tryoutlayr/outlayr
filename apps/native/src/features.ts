@@ -1291,13 +1291,10 @@ export const features = {
         says: ["money settings", "how my amounts look", "change my money goal", "type cents or decimals"],
         steps: [
             { press: 'id="currency-EUR"' },
-            { press: 'id="toggle-display-cents"' },
-            { press: 'label="More currencies"' },
-            { see: "All currencies" },
-            { back: true },
             { press: 'label="Not set"' },
-            { press: 'label="Save for something"' },
-            { see: "You'll set a goal and watch it fill." },
+            { press: `label="Save for something, You'll set a goal and watch it fill."` },
+            { press: 'id="toggle-display-cents"' },
+            { see: "Save for something" },
         ],
     },
     "settings-currency": {
