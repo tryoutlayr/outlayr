@@ -136,12 +136,19 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
         observer.observe(dock);
     }
     // The bar rests elsewhere while a phone's keyboard is up, and on the iPhone it takes a moment to come back.
+    // `keyboard-inset.ts` moves it on these same events, so it is measured after them.
+    let frame = 0;
+    const measure = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(clearToasts);
+    };
     const settle = ({ target }: TransitionEvent) => {
         if (target === dock) {
             clearToasts();
         }
     };
-    window.visualViewport?.addEventListener("resize", clearToasts);
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
     dock?.addEventListener("transitionend", settle);
     fit();
     return {
@@ -154,7 +161,9 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
             exiting = true;
             clearToasts();
             observer.disconnect();
-            window.visualViewport?.removeEventListener("resize", clearToasts);
+            cancelAnimationFrame(frame);
+            window.visualViewport?.removeEventListener("resize", measure);
+            window.visualViewport?.removeEventListener("scroll", measure);
             dock?.removeEventListener("transitionend", settle);
             lift.stop();
             stretch.stop();
