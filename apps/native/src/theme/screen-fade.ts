@@ -12,8 +12,8 @@ interface ScreenFadeModule {
 // Absent in a build older than this module: the change then lands at once.
 const native = requireOptionalNativeModule<ScreenFadeModule>("ScreenFade");
 
-/** Where the curve passes the middle of the 300 ms, and the new screen outweighs the old one. */
-const HALFWAY_MS = 80;
+/** Where the 300 ms curve crosses half opacity, and the new screen outweighs the old one. */
+const HALFWAY_MS = 60;
 
 let waiting: (() => void)[] = [];
 let latest = 0;
@@ -43,13 +43,16 @@ const nextFrame = () =>
 
 /** Runs `write` under a picture of the old screen, then fades the picture out. A later call takes over the fade. */
 async function fadeScreen(screen: ScreenFadeModule, write: () => void, committed: () => Promise<void>): Promise<void> {
+    waiting.push(write);
+    // A capture is under way: its writes run in order once the picture is up. Theme and accent can change together.
+    if (waiting.length > 1) {
+        return;
+    }
     latest += 1;
     const turn = latest;
-    waiting.push(write);
     const held = await screen.hold().catch(() => false);
     setOldScreenShows(held);
 
-    // Every waiting write, in order: theme and accent can change together, and neither may be dropped.
     const writes = waiting;
     waiting = [];
     for (const run of writes) {
@@ -83,12 +86,13 @@ export function useAfterFadeTurns<Value>(value: Value): Value {
     return held ? shown : value;
 }
 
-/** Resolves once React has committed everything the theme change asked it to redraw. */
+/** Resolves once React has committed everything the theme change asked it to redraw, or has unmounted. */
 function useCommitted(): () => Promise<void> {
     const [commit, requestCommit] = useReducer((count: number) => count + 1, 0);
     const waiters = useRef<(() => void)[]>([]);
 
-    useLayoutMirror([commit], () => {
+    // Only a cleanup: it runs at the next commit and at unmount alike.
+    useLayoutMirror([commit], () => () => {
         const done = waiters.current;
         waiters.current = [];
         for (const resolve of done) {

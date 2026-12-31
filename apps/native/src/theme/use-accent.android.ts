@@ -25,7 +25,7 @@ function composeScheme(theme: MaterialTheme, seedColor: string | undefined): Mat
 
 function applyScheme(seedColor: string | undefined): void {
     const schemes = THEMES.map((theme) => ({ colors: composeScheme(theme, seedColor), theme }));
-    applyMaterialScheme(JSON.stringify(schemes.map((scheme) => scheme.colors)), () => {
+    applyMaterialScheme(JSON.stringify(schemes.map((scheme) => scheme.colors)), seedColor, () => {
         for (const scheme of schemes) {
             Uniwind.updateCSSVariables(scheme.theme, materialVariables(scheme.colors, scheme.theme));
         }

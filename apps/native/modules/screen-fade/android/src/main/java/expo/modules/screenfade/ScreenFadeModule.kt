@@ -27,13 +27,16 @@ private const val CAPTURE_MS = 120L
 private const val FORGOTTEN_MS = 5000L
 
 class ScreenFadeModule : Module() {
-  private class Cover(val root: ViewGroup, val picture: ImageView) {
+  private class Cover(val root: ViewGroup, val picture: ImageView, val forgotten: Runnable) {
     var fade: Animator? = null
   }
 
   private val main = Handler(Looper.getMainLooper())
   private var cover: Cover? = null
   private var inFront = true
+
+  /** Set while a copy is under way: gives it up, so it can never land after the app left the screen. */
+  private var abandonCapture: (() -> Unit)? = null
 
   override fun definition() = ModuleDefinition {
     Name("ScreenFade")
@@ -42,8 +45,8 @@ class ScreenFadeModule : Module() {
       hold(promise)
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("release") {
-      release()
+    AsyncFunction("release") { promise: Promise ->
+      release(promise)
     }.runOnQueue(Queues.MAIN)
 
     OnActivityEntersForeground {
@@ -53,6 +56,7 @@ class ScreenFadeModule : Module() {
     // Before the app lock can come up under the picture.
     OnActivityEntersBackground {
       inFront = false
+      abandonCapture?.invoke()
       drop()
     }
 
@@ -69,14 +73,15 @@ class ScreenFadeModule : Module() {
       promise.resolve(false)
       return
     }
+    val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
     // Held still until the copy is back, or the new picture would show an earlier moment of this fade.
     cover?.fade?.pause()
-    val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
     var answered = false
     val answer = { copied: Boolean ->
       if (!answered) {
         answered = true
-        val held = copied && inFront && root.isAttachedToWindow
+        abandonCapture = null
+        val held = copied && root.isAttachedToWindow
         // The picture was taken with any earlier cover still up, so a tap mid-fade goes on from what is on screen.
         drop()
         if (held) {
@@ -85,6 +90,7 @@ class ScreenFadeModule : Module() {
         promise.resolve(held)
       }
     }
+    abandonCapture = { answer(false) }
     main.postDelayed({ answer(false) }, CAPTURE_MS)
     try {
       PixelCopy.request(window, bitmap, { result -> answer(result == PixelCopy.SUCCESS) }, main)
@@ -110,28 +116,34 @@ class ScreenFadeModule : Module() {
     }
     // The overlay draws above every child and takes no touches or accessibility focus.
     root.overlay.add(picture)
-    val shown = Cover(root, picture)
-    cover = shown
-    main.postDelayed({
-      if (cover === shown && shown.fade == null) {
-        release()
-      }
-    }, FORGOTTEN_MS)
+    val forgotten = Runnable { cover?.let(::fade) }
+    cover = Cover(root, picture, forgotten)
+    main.postDelayed(forgotten, FORGOTTEN_MS)
   }
 
-  private fun release() {
-    val shown = cover ?: return
+  /** Resolves once the fade has started, or once there is nothing left to fade. */
+  private fun release(promise: Promise) {
+    val shown = cover
+    if (shown == null) {
+      promise.resolve()
+      return
+    }
     // Compose draws the new colors up to two frames after its props change.
     shown.root.postOnAnimation {
       shown.root.postOnAnimation {
-        if (cover === shown && shown.fade == null) {
+        if (cover === shown) {
           fade(shown)
         }
+        promise.resolve()
       }
     }
   }
 
   private fun fade(shown: Cover) {
+    // A copy under way must not see this cover move, and replaces it when done.
+    if (shown.fade != null || abandonCapture != null) {
+      return
+    }
     shown.fade = ObjectAnimator.ofFloat(shown.picture, View.ALPHA, 0f).apply {
       duration = FADE_MS
       // `EASE_DISSOLVE` in theme/motion.ts.
@@ -150,6 +162,7 @@ class ScreenFadeModule : Module() {
   private fun drop() {
     val shown = cover ?: return
     cover = null
+    main.removeCallbacks(shown.forgotten)
     shown.fade?.cancel()
     shown.root.overlay.remove(shown.picture)
   }

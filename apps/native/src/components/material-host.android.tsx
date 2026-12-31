@@ -1,8 +1,6 @@
-import { Host, isDynamicColorAvailable } from "@expo/ui/jetpack-compose";
+import { Host } from "@expo/ui/jetpack-compose";
 
-import { useSetting } from "@/contexts/display-settings-context";
-import { materialSeed } from "@/domain/material-accent";
-import { useMaterialRevision } from "@/theme/material-revision";
+import { useAppliedScheme } from "@/theme/material-revision";
 import { useIsDark } from "@/theme/use-is-dark";
 
 import type { MaterialHostProps } from "./material-host";
@@ -16,8 +14,7 @@ export type { MaterialHostProps } from "./material-host";
  */
 export function MaterialHost(props: MaterialHostProps) {
     const isDark = useIsDark();
-    const seedColor = materialSeed(useSetting("accentColor"), isDynamicColorAvailable);
-    const revision = useMaterialRevision();
+    const { revision, seedColor } = useAppliedScheme();
 
     return <Host key={revision} {...props} colorScheme={isDark ? "dark" : "light"} seedColor={seedColor} />;
 }
