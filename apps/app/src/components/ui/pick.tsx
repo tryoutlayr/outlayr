@@ -91,6 +91,8 @@ interface PickBase {
     /** The id of the trigger, when a visible label points at it. */
     id?: string;
     invalid?: boolean;
+    /** Names the trigger where no visible label does. */
+    label?: string;
     /** The id of the visible label that names this trigger. */
     labelledBy?: string;
     /** The localized noun in the no-match line: "No category called ...". */
@@ -223,6 +225,7 @@ export function Pick({
     groups: grouped,
     id,
     invalid = false,
+    label,
     labelledBy,
     noun,
     onCreate,
@@ -288,6 +291,7 @@ export function Pick({
             : options.map(row);
     const trigger = {
         "aria-invalid": invalid || undefined,
+        "aria-label": label,
         "aria-labelledby": labelledBy === undefined ? undefined : `${labelledBy} ${triggerId}`,
         id: triggerId,
         ref: triggerRef,

@@ -13,12 +13,12 @@ import { parseEnv, stripVTControlCharacters } from "node:util";
 import { ConvexHttpClient } from "convex/browser";
 
 import { features } from "../src/features";
-import type { Step } from "../src/features";
+import type { Feature, Step } from "../src/features";
 import {
-    ALERT,
     freePort,
     launchChrome,
     openTab,
+    ROUTE_ERROR,
     settle,
     stopChrome,
     waitForHydration,
@@ -76,7 +76,7 @@ if (!isFeatureId(id) || rest.length > 0) {
 }
 const hold = argv.includes("--hold");
 const phone = argv.includes("--phone");
-const feature = features[id];
+const feature: Feature = features[id];
 const out = join(tmpdir(), "outlayr-verify", `web-${id}${phone ? "-phone" : ""}`);
 mkdirSync(out, { recursive: true });
 const proof = join(out, `${id}.png`);
@@ -358,11 +358,26 @@ const locate = (selector: string) => {
         const named = kind === "label"
             ? [...document.querySelectorAll(clickable)].filter((el) => (el.getAttribute("aria-label") ?? text(el)) === value)
             : [...document.querySelectorAll("body *")].filter((el) => text(el) === value && ![...el.children].some((child) => text(child) === value));
-        const el = named.find(visible);
+        // The middle of the words, not of the block that holds them: another control can sit over its empty half.
+        // Held to the block's own box, since a label for screen readers clips its words to a pixel.
+        const middle = (el) => {
+            const box = el.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const words = range.getBoundingClientRect();
+            const r = kind === "text" && words.width > 0 ? words : box;
+            const mid = (from, to, start, end) => (Math.max(from, start) + Math.min(to, end)) / 2;
+            return { x: mid(r.left, r.right, box.left, box.right), y: mid(r.top, r.bottom, box.top, box.bottom) };
+        };
+        const shown = named.filter(visible);
+        // What lies in front can share its name with what is behind: a row of an open list with the button that opened
+        // it, a control in a dialog with one on the page.
+        const listed = shown.find((each) => each.closest("[role=listbox],[role=menu]"));
+        const dialog = [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].filter(visible).at(-1);
+        const el = listed ?? shown.find((each) => dialog?.contains(each)) ?? shown[0];
         if (!el) return null;
         el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
-        const r = el.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        return middle(el);
     })()`;
 };
 
@@ -521,6 +536,9 @@ try {
         }
     });
     for (const step of feature.steps) {
+        if (step.on !== undefined && step.on !== (phone ? "phone" : "desktop")) {
+            continue;
+        }
         try {
             if ("see" in step) {
                 await see(tab, step.see);
@@ -546,9 +564,9 @@ try {
     closeClick();
     watch.stop();
     problems.unshift(...watch.problems);
-    const alert = await tab.evaluate(ALERT);
-    if (typeof alert === "string") {
-        problems.unshift(`shows an alert: ${alert}`);
+    const crash = await tab.evaluate(ROUTE_ERROR);
+    if (typeof crash === "string") {
+        problems.unshift(`shows the error screen: ${crash}`);
     }
     const screenshot = await tab.page<{ data: string }>("Page.captureScreenshot", { format: "png" });
     writeFileSync(proof, Buffer.from(screenshot.data, "base64"));
@@ -582,6 +600,7 @@ try {
     await stopAll();
 }
 if (failures.length > 0) {
-    console.error(`\nFAIL\n${failures.join("\n")}`);
+    const needs = feature.needs === undefined ? "" : `\nThis feature needs on the local Convex: ${feature.needs}`;
+    console.error(`\nFAIL\n${failures.join("\n")}${needs}`);
     process.exitCode = 1;
 }

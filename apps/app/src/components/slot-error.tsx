@@ -106,6 +106,7 @@ function Message({
     return (
         <div
             className="border-app-rule app-rise-in grid min-h-14 grid-cols-1 items-center gap-4 border-t p-4 sm:grid-cols-[1fr_auto]"
+            data-route-error={alert || undefined}
             role={alert ? "alert" : undefined}
         >
             <div className="min-w-0">

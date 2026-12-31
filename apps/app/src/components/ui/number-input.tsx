@@ -199,7 +199,7 @@ export function NumberField({
                     onPointerDown={(event) => (event.pointerType === "touch" ? event.preventDefault() : undefined)}
                     pixelsPerStep={8}
                 >
-                    <FieldLabel className={cn("cursor-[inherit]", invalid && "text-app-warn")}>{label}</FieldLabel>
+                    <FieldLabel className="cursor-[inherit]">{label}</FieldLabel>
                     <HugeiconsIcon
                         aria-hidden
                         className="text-muted-foreground group-data-scrubbing/scrub:text-app-tint hidden pointer-fine:block"
@@ -215,7 +215,7 @@ export function NumberField({
                     className={cn(
                         // The look of an input group, with a step at each end.
                         "border-app-rule bg-app-input has-[input:focus-visible]:outline-app-focus h-app-control rounded-app-md divide-app-rule flex min-w-0 items-stretch divide-x overflow-hidden border shadow-(--shadow-app-panel) has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1",
-                        invalid && "border-app-warn"
+                        invalid && "border-destructive"
                     )}
                 >
                     <NumberInputDecrement aria-label={decrease.value} className={STEP}>

@@ -267,7 +267,7 @@ export function DebtsLoadError({ onRetry }: { onRetry?: () => void } = {}) {
             window.location.reload();
         });
     return (
-        <main className="@container min-h-(--app-page) min-w-0 px-3.5 pb-6 sm:px-6">
+        <main className="@container min-h-(--app-page) min-w-0 px-3.5 pb-6 sm:px-6" data-route-error>
             <div className="border-app-rule border-b">
                 <div className="flex min-h-16 items-center py-3">
                     <h1 className="text-app-heading truncate font-semibold">{title}</h1>

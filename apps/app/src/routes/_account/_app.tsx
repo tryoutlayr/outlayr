@@ -752,7 +752,7 @@ function FirstLoadFailed({ error }: { error: Error }) {
     return (
         <>
             <PageBar title={title} />
-            <Table variant="flush">
+            <Table data-route-error variant="flush">
                 <TableBody>
                     <LoadError
                         error={error}
@@ -794,7 +794,7 @@ function LedgerFailure({ error }: { error: Error }) {
         <BrandPage actions={<SessionEmail />}>
             <Centered className="max-w-110">
                 <div className="app-rise-in flex flex-col gap-4 wrap-anywhere">
-                    <div className="flex flex-col gap-3" role="alert">
+                    <div className="flex flex-col gap-3" data-route-error role="alert">
                         <p className="text-muted-foreground text-app-label font-mono select-all">
                             {crash.ref({ id: errorRef(error) })}
                         </p>

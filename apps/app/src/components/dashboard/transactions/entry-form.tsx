@@ -310,6 +310,7 @@ function EntryExchange({
                     <div className="flex items-center justify-between gap-3">
                         <Pick
                             align="start"
+                            label={form.rate.value}
                             onPick={pickRateType}
                             options={rateTypes.map((type) => ({ label: rateNames[type], value: type }))}
                             quiet

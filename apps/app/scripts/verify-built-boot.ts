@@ -1,14 +1,15 @@
 // Boots the production server, loads public pages in headless Chrome, and fails on a boot error:
-// a page that never hydrates or shows an alert, an uncaught exception, a console error, or a chunk that fails to load.
+// a page that never hydrates or shows an error screen, an uncaught exception, a console error, or a chunk that
+// fails to load.
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
-    ALERT,
     freePort,
     launchChrome,
     openTab,
+    ROUTE_ERROR,
     settle,
     stopChrome,
     waitForHydration,
@@ -104,9 +105,9 @@ async function checkPages(browserUrl: string) {
             ...open.map(({ url: request }) => `still loading after ${SETTLE_MS / 1000}s: ${request}`),
         ];
 
-        const alert = await tab.evaluate(ALERT);
-        if (typeof alert === "string") {
-            problems.unshift(`shows an alert: ${alert}`);
+        const crash = await tab.evaluate(ROUTE_ERROR);
+        if (typeof crash === "string") {
+            problems.unshift(`shows the error screen: ${crash}`);
         }
         if (watch.documentStatus() !== status) {
             problems.unshift(`expected HTTP ${status}, got ${watch.documentStatus()}`);

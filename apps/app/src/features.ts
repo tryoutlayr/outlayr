@@ -5,13 +5,20 @@ type Path = Exclude<FileRouteTypes["to"], `${string}$${string}`>;
 
 type Selector = `label="${string}"` | `text="${string}"`;
 
-export type Step = { readonly press: Selector } | { readonly see: string } | { readonly type: string };
+export type Layout = "desktop" | "phone";
+
+/** `on` keeps a step for the one layout that shows it, so the other layout says in its own step what it shows. */
+export type Step = ({ readonly press: Selector } | { readonly see: string } | { readonly type: string }) & {
+    readonly on?: Layout;
+};
 
 export interface Feature {
     readonly says: readonly string[];
     readonly link: Path;
     readonly steps: readonly Step[];
     readonly proves: string;
+    /** What the local Convex must have set for this screen to exist. A failed run prints it. */
+    readonly needs?: string;
 }
 
 // The date picker names days by date, so a feature that picks one derives it from the run day (drive runs in UTC).
@@ -23,6 +30,11 @@ const utcDay = (days: number) =>
         timeZone: "UTC",
         year: days === 0 ? undefined : "numeric",
     });
+// The fixture's MacBook installments fall on the 15th, the fourth in the run's own month.
+const fourthMacBookDay = new Date(Date.UTC(dayAgo(0).getUTCFullYear(), dayAgo(0).getUTCMonth(), 15)).toLocaleDateString(
+    "en-US",
+    { day: "numeric", month: "short", timeZone: "UTC", year: "numeric" }
+);
 const monthsAgo = (days: number) => {
     const [now, then] = [dayAgo(0), dayAgo(days)];
     return (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth();
@@ -34,12 +46,20 @@ const monthTitle = (back: number) => {
     return first.toLocaleDateString("en-US", { month: "long", timeZone: "UTC", year: "numeric" });
 };
 
+/** A phone has search under More, and its field waits for a tap so the keyboard stays down until then. */
+const OPEN_SEARCH = [
+    { on: "phone", press: 'text="More"' },
+    { press: 'text="Search"' },
+    { see: "Transfer money" },
+    { on: "phone", press: 'label="Search Outlayr"' },
+] as const satisfies readonly Step[];
+
 export const features = {
     navigation: {
         link: "/",
         proves: "Transactions opens the signed-in ledger from Home through the primary navigation.",
         says: ["tab bar", "top bar", "navigation"],
-        steps: [{ press: 'label="Transactions"' }, { see: "Corner coffee" }],
+        steps: [{ press: 'label="Transactions"' }, { see: "spent this week" }],
     },
     period: {
         link: "/",
@@ -66,7 +86,9 @@ export const features = {
         says: ["debts", "who owes me", "what do I owe"],
         steps: [
             { see: "Camila Pérez" },
-            { see: "Next 30 days" },
+            { on: "desktop", see: "Next 30 days" },
+            { on: "phone", see: "30d" },
+            { see: "You get" },
             { press: 'text="Sofía Rojas"' },
             { see: "Payoff plan" },
             { see: "$320 of $800 paid" },
@@ -84,29 +106,10 @@ export const features = {
     palette: {
         link: "/",
         proves: "Search previews a parsed expense and waits for confirmation.",
-        says: ["command palette", "quick add from search", "jump to a page"],
-        steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            { type: "Coffee 4.50" },
-            { see: "Amount · USD" },
-        ],
+        says: ["command palette", "quick add from search", "jump to a page", "search on my phone"],
+        steps: [...OPEN_SEARCH, { type: "Coffee 4.50" }, { see: "Amount · USD" }],
     },
     // Replay with --phone: a wide screen has no More.
-    palettePhone: {
-        link: "/",
-        proves: "The phone's way in: More, then Search opens the palette, which previews a parsed expense and waits for confirmation.",
-        says: ["search on my phone", "quick add from search on a phone"],
-        steps: [
-            { press: 'text="More"' },
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            // On touch the field waits for a tap, so the keyboard stays down until then.
-            { press: 'label="Search Outlayr"' },
-            { type: "Coffee 4.50" },
-            { see: "Amount · USD" },
-        ],
-    },
     paletteEntry: {
         link: "/transactions",
         proves: "An entry found in search takes a new category from its own page, without leaving the screen, and search then shows it.",
@@ -128,6 +131,7 @@ export const features = {
             { see: "Category 5 · Amex Gold" },
         ],
     },
+    // A phone's entry sheet covers the way into search, so this one is for the desktop.
     paletteDraft: {
         link: "/transactions",
         proves: "Opening an entry from search while a new one is half typed asks first, and Discard then opens it.",
@@ -151,8 +155,7 @@ export const features = {
         proves: "A merchant found in search opens its own page, and Create rule there starts a rule filled in for it.",
         says: ["rule for a merchant from search", "find a store"],
         steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
+            ...OPEN_SEARCH,
             { type: "Corner coffee" },
             { see: "2 results" },
             { press: 'text="1 entry"' },
@@ -165,21 +168,14 @@ export const features = {
         link: "/goals",
         proves: "An account found in search offers its actions, and Transfer money starts from that account.",
         says: ["open an account from search", "transfer from an account"],
-        steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            { type: "Mercantil" },
-            { press: 'text="Mercantil"' },
-            { see: "Add entry here" },
-        ],
+        steps: [...OPEN_SEARCH, { type: "Mercantil" }, { press: 'text="Mercantil"' }, { see: "Add entry here" }],
     },
     paletteTheme: {
         link: "/goals",
         proves: "Search leads to the settings, and Theme there turns the app dark without opening the settings screen.",
         says: ["dark mode from search", "settings from search"],
         steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
+            ...OPEN_SEARCH,
             { type: "settings" },
             { press: 'text="Settings"' },
             { press: 'text="Theme"' },
@@ -190,21 +186,14 @@ export const features = {
         link: "/goals",
         proves: "Export archive runs from search, says so on its row, and ends with the file saved.",
         says: ["export from search", "download my data from search"],
-        steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            { type: "export archive" },
-            { press: 'text="Export archive"' },
-            { see: "Exported" },
-        ],
+        steps: [...OPEN_SEARCH, { type: "export archive" }, { press: 'text="Export archive"' }, { see: "Exported" }],
     },
     paletteBank: {
         link: "/goals",
         proves: "Connect a bank opens from search. Bank links are off in local runs, so its page says why.",
         says: ["connect a bank from search", "link my bank"],
         steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
+            ...OPEN_SEARCH,
             { type: "connect a bank" },
             { press: 'text="Connect a bank"' },
             { see: "Manual accounts and imports still work." },
@@ -299,6 +288,8 @@ export const features = {
         says: ["insights", "where my money goes", "spending by category"],
         steps: [
             { see: "Overview" },
+            // The phone keeps the views in a menu named by the open one.
+            { on: "phone", press: 'text="Overview"' },
             { press: 'text="Breakdown"' },
             { see: "Subcategory" },
             { press: 'text="Category 1"' },
@@ -330,7 +321,9 @@ export const features = {
             // The dialog is still shrinking to four rows, and this press waits that out before Save.
             { press: 'text="Next due"' },
             { press: 'text="Save"' },
-            { see: "Ends Dec 15" },
+            { press: 'text="MacBook Air"' },
+            { see: "Final payment" },
+            { see: fourthMacBookDay },
         ],
     },
     "installment-backdated": {
@@ -375,9 +368,10 @@ export const features = {
         steps: [
             { see: "Streaming plan" },
             { press: 'text="Streaming plan"' },
-            { see: "Payment details" },
+            { on: "desktop", see: "Payment details" },
+            { on: "phone", see: "Next charge" },
             { press: 'text="Details"' },
-            { see: "Category" },
+            { see: "All entries" },
         ],
     },
     "recurring-custom": {
@@ -414,7 +408,9 @@ export const features = {
         proves: 'Settings opens on the Overview hub, the search finds Month from "month", and picking it opens the Time page.',
         says: ["settings", "change a setting", "where do I set the start of the month"],
         steps: [
-            { see: "Appearance" },
+            // A phone opens on the list of sections, with no section open beside it.
+            { on: "desktop", see: "Appearance" },
+            { on: "phone", see: "Preferences" },
             { press: 'text="Find a setting"' },
             { type: "month" },
             { see: "Month" },
@@ -431,6 +427,7 @@ export const features = {
             { see: "Use due dates in budgets and insights." },
             { press: 'label="Count installments by month"' },
             { press: 'label="Insights"' },
+            { on: "phone", press: 'text="Overview"' },
             { press: 'text="Breakdown"' },
             { press: 'text="Electronics"' },
             { see: "Installment 4 of 6" },
@@ -447,6 +444,7 @@ export const features = {
     // Needs BANK_EMAIL_DOMAIN and BANK_EMAIL_ACCOUNTS on the local Convex, or the page goes back to Connections.
     bankEmails: {
         link: "/settings/connections/bank-emails",
+        needs: "PRO_ACCOUNTS=all, BANK_EMAIL_ACCOUNTS=all, BANK_EMAIL_DOMAIN, BANK_EMAIL_WORKER_URL and a BANK_EMAIL_SECRET of 32 characters or more. Made-up values reach the request, but only a real Worker answers it with an address.",
         proves: "Bank emails asks for permission to read forwarded emails with AI, then asks the server for a private address.",
         says: ["bank emails", "forward bank emails", "connect Gmail", "connect Outlook", "private email address"],
         steps: [
@@ -458,6 +456,7 @@ export const features = {
     },
     usage: {
         link: "/settings/usage",
+        needs: "PRO_ACCOUNTS=all while the fixture ledger is seeded, since it is over the free limits, and any other email there once the web server starts.",
         proves: "Usage leads with one monthly allowance for automatic entries, shows ledger counts and opens hourly refill details.",
         says: ["usage", "captures left", "my limits", "automatic entries"],
         steps: [
@@ -471,6 +470,7 @@ export const features = {
     },
     plan: {
         link: "/settings/plan",
+        needs: "REVENUECAT_SECRET_KEY, and PRO_ACCOUNTS unset. A server without RevenueCat sells no Pro.",
         proves: "Plan shows real free caps against Pro and Pro + Banking, selects the tier and billing period, and shows the runtime web price and renewal line.",
         says: ["plan", "upgrade", "choose a plan", "pricing"],
         steps: [

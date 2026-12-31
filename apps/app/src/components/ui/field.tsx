@@ -19,10 +19,7 @@ const InsideField = createContext(false);
 function FieldGroup({ className, ...props }: Styled<ComponentProps<typeof FieldGroupPrimitive>>) {
     return (
         <FieldGroupPrimitive
-            className={cn(
-                "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
-                className
-            )}
+            className={cn("group/field-group @container/field-group flex w-full flex-col gap-5", className)}
             {...props}
         />
     );
@@ -32,10 +29,9 @@ const fieldVariants = cva("group/field flex w-full min-w-0 gap-2", {
     variants: {
         orientation: {
             vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
-            horizontal:
-                "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+            horizontal: "flex-row items-center *:data-[slot=field-label]:flex-auto",
             responsive:
-                "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+                "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto",
         },
     },
     defaultVariants: {
@@ -76,7 +72,7 @@ function FieldDescription({ className, ...props }: Styled<ComponentProps<typeof 
     return (
         <FieldDescriptionPrimitive
             className={cn(
-                "text-app-caption text-app-muted [&>a]:text-app-tint text-left leading-4 font-normal group-has-data-[slot=field-error]/field:hidden last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4 [[data-variant=legend]+&]:-mt-1.5",
+                "text-app-caption text-app-muted [&>a]:text-app-tint text-left leading-4 font-normal last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4",
                 className
             )}
             {...props}

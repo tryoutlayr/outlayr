@@ -370,8 +370,8 @@ export function TimeField({
             setDraft({ invalid: false, query: null, typing: false });
             onInvalid?.(false);
             if (!open && value !== null) {
-                // With the list closed, Escape on a set time ends here, as it did on Base UI: the pane or dialog
-                // around the field would close on it, and the Escape that closed the list is often pressed twice.
+                // With the list closed, Escape on a set time ends here: the pane or dialog around the field would
+                // close on it, and the Escape that closed the list is often pressed twice.
                 event.stopPropagation();
             }
             return;
