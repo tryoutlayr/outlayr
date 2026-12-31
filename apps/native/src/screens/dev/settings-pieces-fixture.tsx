@@ -20,6 +20,7 @@ import { LogoStack, LogoTile } from "@/components/settings/logo-tile";
 import { SegmentedRow } from "@/components/settings/segmented-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { StepList } from "@/components/settings/step-list";
+import { Text } from "@/components/text";
 import { SETTINGS_AREAS } from "@/theme/contrast-pairs";
 
 const noop = () => undefined;
@@ -153,7 +154,10 @@ export default function SettingsPiecesFixture() {
                 <LinkRow icon="Globe" external onPress={noop} title="External link" />
                 <LinkRow destructive icon="Delete02" onPress={noop} title="Destructive" />
             </SettingsCard>
-            <SettingsCard title="Choice">
+            <SettingsCard
+                accessory={<Text className="text-caption font-sans-bold text-tint">1 Monat verdient</Text>}
+                title="Freunde"
+            >
                 {MARKS.slice(0, 3).map(([id, label]) => (
                     <ChoiceRow
                         key={id}
