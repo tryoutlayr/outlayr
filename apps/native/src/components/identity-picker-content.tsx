@@ -1,6 +1,5 @@
 import { Host } from "@expo/ui";
 import {
-    Button,
     ColorPicker,
     HStack,
     Picker,
@@ -9,14 +8,10 @@ import {
     Spacer,
     Image as SwiftImage,
     Text as SwiftText,
-    TextField,
-    useNativeState,
     VStack,
 } from "@expo/ui/swift-ui";
 import {
-    accessibilityLabel,
     background,
-    buttonStyle,
     fixedSize,
     font,
     foregroundStyle,
@@ -29,12 +24,12 @@ import {
     scrollDismissesKeyboard,
     tag,
     textCase,
-    textInputAutocapitalization,
 } from "@expo/ui/swift-ui/modifiers";
 import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
 import Link01Icon from "@hugeicons-pro/core-stroke-rounded/Link01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
+import { Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { InputGroup } from "panelui-native/components/input-group";
 import { useState } from "react";
@@ -60,6 +55,8 @@ import {
     SymbolIconCell,
     symbolCellSize,
 } from "@/components/identity-symbol-cells";
+import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
+import { toolbarIcon } from "@/components/toolbar-icons";
 import { useIdentityPickerActions } from "@/components/use-identity-picker-actions";
 import { LINK_FOUND_LABEL, shownLinkStatus } from "@/components/use-link-logo";
 import type { LinkStatus, useLinkLogo } from "@/components/use-link-logo";
@@ -77,11 +74,6 @@ import { useColors } from "@/theme/use-colors";
 export { CATEGORY_TABS, TRANSACTION_TABS } from "@/components/identity-picker-shared";
 
 const SECONDARY_LABEL = PlatformColor("secondaryLabel");
-const SEARCH_FIELD_BACKGROUND = PlatformColor("systemGray6");
-const SEARCH_FIELD_OUTLINE = outline.roundedRectangle({
-    cornerRadius: 10,
-    roundedCornerStyle: "continuous",
-});
 const CARD_OUTLINE = outline.roundedRectangle({
     cornerRadius: 14,
     roundedCornerStyle: "continuous",
@@ -109,8 +101,8 @@ const PHOTO_WELL_RADIUS = 30;
 
 const NO_USED_COLORS: string[] = [];
 
-/** The enclosing `<Host>` and the sheet chrome belong to the route. */
-function IdentityPickerContent({
+/** Picks apply as they are made, so the header's check only closes the sheet. */
+export function IdentityPickerHost({
     value,
     onChange,
     tabs = TRANSACTION_TABS,
@@ -125,8 +117,6 @@ function IdentityPickerContent({
     const iconCell = iconCellSize(width);
     const emojiCell = symbolCellSize(width);
     const [tab, setTab] = useState<IdentityTab>(() => initialIdentityTab(value, tabs));
-    // Native state lets the clear button empty the field; React state recomputes the results.
-    const queryState = useNativeState("");
     const [query, setQuery] = useState("");
     const haptics = useHaptics();
     const { labelFor, link, photoFailed, pickColor, pickPhoto } = useIdentityPickerActions(
@@ -226,67 +216,49 @@ function IdentityPickerContent({
     }
 
     return (
-        <VStack modifiers={[background(colors.groupedBackground)]} spacing={0}>
-            <HStack modifiers={[padding({ bottom: 8, horizontal: 20, top: 16 })]}>
-                <Spacer />
-                <Button label={t("common.done")} modifiers={[font({ weight: "semibold" })]} onPress={onDone} />
-            </HStack>
-
-            <Picker
-                modifiers={[pickerStyle("segmented"), padding({ bottom: 12, horizontal: 20 })]}
-                // SAFETY: the picker reports an index into the options this component
-                // renders, which are exactly `IdentityTab`'s members.
-                onSelectionChange={(next) => setTab(next as IdentityTab)}
-                selection={tab}
-            >
-                {tabs.map((option) => (
-                    <SwiftText key={option} modifiers={[tag(option)]}>
-                        {t(IDENTITY_TAB_LABEL[option])}
-                    </SwiftText>
-                ))}
-            </Picker>
-
+        <>
             {/* The emoji palette has no keywords to search against. */}
             {tab === "icons" ? (
-                <HStack
-                    modifiers={[
-                        padding({ horizontal: 10, vertical: 8 }),
-                        background(SEARCH_FIELD_BACKGROUND, SEARCH_FIELD_OUTLINE),
-                        padding({ bottom: 12, horizontal: 20 }),
-                    ]}
-                    spacing={8}
-                >
-                    <SwiftImage color={SECONDARY_LABEL} size={15} systemName="magnifyingglass" />
-                    <TextField
-                        modifiers={[textInputAutocapitalization("never")]}
-                        onTextChange={setQuery}
-                        placeholder={t("transaction.identity.searchIcons")}
-                        text={queryState}
-                    />
-                    {searching ? (
-                        <Button
-                            modifiers={[buttonStyle("plain"), accessibilityLabel(t("common.clearSearch"))]}
-                            onPress={() => {
-                                queryState.set("");
-                                setQuery("");
-                            }}
-                        >
-                            <SwiftImage color={SECONDARY_LABEL} size={15} systemName="xmark.circle.fill" />
-                        </Button>
+                <SheetSearchBar
+                    autoCapitalize="none"
+                    onChangeText={setQuery}
+                    placeholder={t("transaction.identity.searchIcons")}
+                    value={query}
+                />
+            ) : null}
+            <Stack.Toolbar placement="right">
+                <Stack.Toolbar.Button accessibilityLabel={t("common.done")} onPress={onDone}>
+                    <Stack.Toolbar.Icon {...toolbarIcon("done")} />
+                </Stack.Toolbar.Button>
+            </Stack.Toolbar>
+            <Host style={{ flex: 1 }}>
+                <VStack modifiers={[background(colors.groupedBackground)]} spacing={0}>
+                    <Picker
+                        modifiers={[pickerStyle("segmented"), padding({ bottom: 12, horizontal: 20, top: 8 })]}
+                        // SAFETY: the picker reports an index into the options this component
+                        // renders, which are exactly `IdentityTab`'s members.
+                        onSelectionChange={(next) => setTab(next as IdentityTab)}
+                        selection={tab}
+                    >
+                        {tabs.map((option) => (
+                            <SwiftText key={option} modifiers={[tag(option)]}>
+                                {t(IDENTITY_TAB_LABEL[option])}
+                            </SwiftText>
+                        ))}
+                    </Picker>
+
+                    {/* The photo tab has its own colour control. */}
+                    {showsColorRail && tab !== "photo" ? (
+                        <ColorRail onSelect={pickColor} selected={value.color} usedColors={usedColors} />
                     ) : null}
-                </HStack>
-            ) : null}
 
-            {/* The photo tab has its own colour control. */}
-            {showsColorRail && tab !== "photo" ? (
-                <ColorRail onSelect={pickColor} selected={value.color} usedColors={usedColors} />
-            ) : null}
-
-            {/* Dragging the glyphs is the only way to put the search keyboard away. */}
-            <ScrollView modifiers={[scrollDismissesKeyboard("immediately")]} showsIndicators={false}>
-                {panel}
-            </ScrollView>
-        </VStack>
+                    {/* Dragging the glyphs also puts the search keyboard away. */}
+                    <ScrollView modifiers={[scrollDismissesKeyboard("immediately")]} showsIndicators={false}>
+                        {panel}
+                    </ScrollView>
+                </VStack>
+            </Host>
+        </>
     );
 }
 
@@ -598,13 +570,5 @@ function PhotoWell({
                 <SymbolView name="photo" size={42} tintColor={colors.muted} type="monochrome" />
             )}
         </Pressable>
-    );
-}
-
-export function IdentityPickerHost(props: IdentityPickerContentProps) {
-    return (
-        <Host style={{ flex: 1 }}>
-            <IdentityPickerContent {...props} />
-        </Host>
     );
 }

@@ -1,10 +1,8 @@
 import { SegmentedButton, SingleChoiceSegmentedButtonRow, Text as ComposeText } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
-import CancelCircleIcon from "@hugeicons-pro/core-solid-rounded/CancelCircleIcon";
 import AlertCircleIcon from "@hugeicons-pro/core-stroke-rounded/AlertCircleIcon";
 import CheckmarkCircle02Icon from "@hugeicons-pro/core-stroke-rounded/CheckmarkCircle02Icon";
 import Image01Icon from "@hugeicons-pro/core-stroke-rounded/Image01Icon";
-import Search01Icon from "@hugeicons-pro/core-stroke-rounded/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
 import { useState } from "react";
@@ -32,8 +30,9 @@ import {
 } from "@/components/identity-symbol-cells";
 import { MaterialHost } from "@/components/material-host";
 import { OutlinedTextField } from "@/components/material/outlined-field";
+import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
 import { SheetHeader } from "@/components/sheet-header";
-import { Text, TextInput } from "@/components/text";
+import { Text } from "@/components/text";
 import { useIdentityPickerActions } from "@/components/use-identity-picker-actions";
 import { LINK_FOUND_LABEL, shownLinkStatus } from "@/components/use-link-logo";
 import type { LinkStatus, useLinkLogo } from "@/components/use-link-logo";
@@ -55,7 +54,6 @@ export { CATEGORY_TABS, TRANSACTION_TABS } from "@/components/identity-picker-sh
 /** App-icon squircle for the photo well (radius ≈ 0.226 · size, matching the hero). */
 const PHOTO_WELL = 132;
 const PHOTO_WELL_RADIUS = 30;
-const SEARCH_HEIGHT = 48;
 const PRESSED_ALPHA = 0.1;
 const MIN_TARGET = 48;
 /** What a 40dp swatch needs on each side to reach `MIN_TARGET`. */
@@ -160,7 +158,7 @@ export function IdentityPickerHost({
                         {t("transaction.identity.noIcons")}
                     </Text>
                 }
-                // Dragging the glyphs is the only way to put the search keyboard away.
+                // Dragging the glyphs also puts the search keyboard away.
                 contentContainerStyle={{ paddingBottom: 24, paddingHorizontal: SYMBOL_MARGIN }}
                 data={rows}
                 initialNumToRender={12}
@@ -226,8 +224,15 @@ export function IdentityPickerHost({
                 </SingleChoiceSegmentedButtonRow>
             </MaterialHost>
 
-            {/* The emoji palette has no keywords to search against. */}
-            {tab === "icons" ? <SearchField onChange={setQuery} query={query} /> : null}
+            {/* Emoji have no keywords to search. Hidden, not unmounted, so the bar keeps its text. */}
+            <View className={tab === "icons" ? "mx-4 mb-3" : "hidden"}>
+                <SheetSearchBar
+                    autoCapitalize="none"
+                    onChangeText={setQuery}
+                    placeholder={t("transaction.identity.searchIcons")}
+                    value={query}
+                />
+            </View>
 
             {/* The photo tab has its own colour control. */}
             {showsColorRail && tab !== "photo" ? (
@@ -235,43 +240,6 @@ export function IdentityPickerHost({
             ) : null}
 
             <View className="flex-1">{panel}</View>
-        </View>
-    );
-}
-
-function SearchField({ query, onChange }: { query: string; onChange: (next: string) => void }) {
-    const t = useTranslation();
-    const m3 = useMaterialColors();
-    return (
-        <View
-            className="bg-m3-surface-container-high mx-4 mb-3 flex-row items-center rounded-full pl-4"
-            style={{ height: SEARCH_HEIGHT }}
-        >
-            <HugeiconsIcon color={m3.onSurfaceVariant} icon={Search01Icon} size={20} />
-            <TextInput
-                accessibilityLabel={t("transaction.identity.searchIcons")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                className="text-body flex-1 px-3 font-sans"
-                cursorColor={m3.primary}
-                onChangeText={onChange}
-                placeholder={t("transaction.identity.searchIcons")}
-                placeholderTextColor={m3.onSurfaceVariant}
-                returnKeyType="search"
-                style={{ color: m3.onSurface, height: SEARCH_HEIGHT, paddingVertical: 0 }}
-                value={query}
-            />
-            {query === "" ? null : (
-                <Pressable
-                    accessibilityLabel={t("common.clearSearch")}
-                    accessibilityRole="button"
-                    android_ripple={{ borderless: true, color: withAlpha(m3.onSurface, PRESSED_ALPHA), radius: 20 }}
-                    className="size-12 items-center justify-center"
-                    onPress={() => onChange("")}
-                >
-                    <HugeiconsIcon color={m3.onSurfaceVariant} icon={CancelCircleIcon} size={20} />
-                </Pressable>
-            )}
         </View>
     );
 }

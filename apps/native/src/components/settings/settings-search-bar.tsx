@@ -1,9 +1,10 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Stack } from "expo-router";
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 import type { SearchBarCommands } from "react-native-screens";
 
 export interface SettingsSearchBarProps {
+    autoCapitalize?: ComponentProps<typeof Stack.SearchBar>["autoCapitalize"];
     onChangeText: (text: string) => void;
     onClear: () => void;
     /** Whether the search is on screen, typed in or not. */
@@ -21,6 +22,7 @@ const HAS_HEADER_BUTTON = isLiquidGlassAvailable();
 const HEADER_BUTTON = { allowToolbarIntegration: false, placement: "integratedButton" } as const;
 
 export function SettingsSearchBar({
+    autoCapitalize,
     onChangeText,
     onClear,
     onOpenChange,
@@ -30,6 +32,7 @@ export function SettingsSearchBar({
 }: SettingsSearchBarProps) {
     return (
         <Stack.SearchBar
+            autoCapitalize={autoCapitalize}
             // UIKit starts a hide-on-scroll bar hidden until pulled down, so nobody would find the search.
             hideWhenScrolling={false}
             {...(waitsInHeader && HAS_HEADER_BUTTON && HEADER_BUTTON)}

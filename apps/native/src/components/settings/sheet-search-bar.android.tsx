@@ -1,0 +1,59 @@
+import { Box, DockedSearchBar, Icon, IconButton, Text } from "@expo/ui/jetpack-compose";
+import { align, fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
+import { useRef, useState } from "react";
+
+import { MaterialHost } from "@/components/material-host";
+import { toolbarDrawable } from "@/components/toolbar-icon-sources";
+import { useTranslation } from "@/i18n/context";
+
+import type { SheetSearchBar as SheetSearchBarBase } from "./sheet-search-bar";
+
+export type { SheetSearchBarProps } from "./sheet-search-bar";
+
+/**
+ * Material's own search bar. It holds its text itself and takes none from us, so clearing it means a new one, and a
+ * search it opens with shows as its placeholder.
+ */
+export const SheetSearchBar: typeof SheetSearchBarBase = ({ onChangeText, placeholder, value }) => {
+    const t = useTranslation();
+    // A ref, since two keystrokes can report before a render.
+    const typed = useRef("");
+    const [generation, setGeneration] = useState(0);
+    return (
+        <MaterialHost matchContents={{ vertical: true }}>
+            <Box modifiers={[fillMaxWidth()]}>
+                <DockedSearchBar
+                    key={generation}
+                    modifiers={[fillMaxWidth()]}
+                    onQueryChange={(text) => {
+                        // It reports its empty text on mount, which would drop the search it opened with.
+                        if (text === typed.current) {
+                            return;
+                        }
+                        typed.current = text;
+                        onChangeText(text);
+                    }}
+                >
+                    <DockedSearchBar.Placeholder>
+                        <Text>{value === "" ? placeholder : value}</Text>
+                    </DockedSearchBar.Placeholder>
+                    <DockedSearchBar.LeadingIcon>
+                        <Icon source={toolbarDrawable("search")} />
+                    </DockedSearchBar.LeadingIcon>
+                </DockedSearchBar>
+                {value === "" ? null : (
+                    <IconButton
+                        modifiers={[align("centerEnd")]}
+                        onClick={() => {
+                            typed.current = "";
+                            setGeneration((current) => current + 1);
+                            onChangeText("");
+                        }}
+                    >
+                        <Icon contentDescription={t("common.clearSearch")} source={toolbarDrawable("close")} />
+                    </IconButton>
+                )}
+            </Box>
+        </MaterialHost>
+    );
+};

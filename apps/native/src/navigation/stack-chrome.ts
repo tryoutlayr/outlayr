@@ -21,9 +21,9 @@ export interface StackChrome {
     editor: (sheet: { title: string; detent: number }) => Options;
     /** iOS sets the detents from inside the sheet (`useRestingSheet`); Android reads them only at creation. */
     entrySheet: Options;
-    pickerSheet: (detent: number) => Options;
+    pickerSheet: (sheet: { title: string; detent: number }) => Options;
     /** iOS rests it undimmed so the editor's identity can fly up into it; Android dims it instead. */
-    identityPicker: (detent: number) => Options;
+    identityPicker: (sheet: { title: string; detent: number }) => Options;
     modal: (title: string) => Options;
     /** The screen sizes it to its content on iOS; Android keeps the modal dialog and its app bar. */
     fitSheet: (title: string) => Options;
@@ -44,12 +44,13 @@ export interface StackChrome {
 const TRANSPARENT_HEADER = { headerTransparent: true } as const;
 const MINIMAL_BACK = { headerBackButtonDisplayMode: "minimal" } as const;
 
-const pickerSheet = (detent: number): Options => ({
-    headerShown: false,
+const pickerSheet: StackChrome["pickerSheet"] = ({ title, detent }) => ({
+    ...TRANSPARENT_HEADER,
     presentation: "formSheet",
     sheetAllowedDetents: [detent, 1],
     sheetCornerRadius: 40,
     sheetGrabberVisible: true,
+    title,
 });
 
 const fitSheet = (title: string): Options => ({
@@ -96,7 +97,7 @@ const CHROME: StackChrome = {
     },
     fullModal: { headerShown: false, presentation: "fullScreenModal" },
     headless: { headerShown: false },
-    identityPicker: (detent) => ({ ...pickerSheet(detent), sheetLargestUndimmedDetentIndex: 0 }),
+    identityPicker: (picker) => ({ ...pickerSheet(picker), sheetLargestUndimmedDetentIndex: 0 }),
     // iPad gives a modal a whole page; a form sheet is the smaller card.
     modal: isPad ? fitSheet : modal,
     paywall: { ...TRANSPARENT_HEADER, presentation: "modal", sheetGrabberVisible: true, title: "" },

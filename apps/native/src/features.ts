@@ -996,11 +996,12 @@ export const features = {
     },
     "category-icon-picker": {
         link: "/settings/categories",
-        proves: "The icon picker names every symbol under its glyph.",
-        says: ["pick a category icon", "change a category's icon", "the icon picker"],
+        proves: "The icon picker names every symbol under its glyph, with the platform's search in the sheet.",
+        says: ["pick a category icon", "change a category's icon", "the icon picker", "search icons"],
         steps: [
             { press: 'label="New category"' },
             { press: 'label="Category icon"' },
+            { see: "Search icons" },
             { see: "Restaurant" },
             { see: "Groceries" },
         ],

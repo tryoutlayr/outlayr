@@ -355,7 +355,7 @@ function RootStack() {
             }
             case "pickerSheet":
             case "identityPicker": {
-                return chrome[screen.chrome](pickerDetent);
+                return chrome[screen.chrome]({ detent: pickerDetent, title: t(screen.titleKey) });
             }
             default: {
                 return chrome[screen.chrome];
@@ -428,7 +428,11 @@ function RootStack() {
                 <Stack.Protected guard={group === "ledger"} redirectTo={GROUP_ENTRY[group]}>
                     <Stack.Screen
                         name={SUGGEST_SCREEN}
-                        options={{ ...chrome.pickerSheet(1), sheetAllowedDetents: LARGE_ONLY }}
+                        options={{
+                            ...chrome.pickerSheet({ detent: 1, title: "" }),
+                            headerShown: false,
+                            sheetAllowedDetents: LARGE_ONLY,
+                        }}
                     />
                 </Stack.Protected>
             </Stack>

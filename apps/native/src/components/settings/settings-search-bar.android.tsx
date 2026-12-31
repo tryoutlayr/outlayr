@@ -10,6 +10,7 @@ export type { SettingsSearchBarProps } from "./settings-search-bar";
 
 /** On Android `barTintColor` paints the plate and drops the underline; `tintColor` does nothing. */
 export const SettingsSearchBar: typeof SettingsSearchBarBase = ({
+    autoCapitalize,
     onChangeText,
     onClear,
     onOpenChange,
@@ -37,7 +38,10 @@ export const SettingsSearchBar: typeof SettingsSearchBarBase = ({
     });
     return (
         <Stack.SearchBar
+            autoCapitalize={autoCapitalize}
             barTintColor={m3.surface}
+            // Its own Back clears the text and opens the keyboard again instead of closing the search.
+            disableBackButtonOverride
             headerIconColor={m3.onSurfaceVariant}
             hintTextColor={m3.onSurfaceVariant}
             onChangeText={(event) => onChangeText(event.nativeEvent.text)}

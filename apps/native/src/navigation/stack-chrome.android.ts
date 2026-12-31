@@ -28,7 +28,11 @@ function stackChrome(m3: MaterialRoleColors): StackChrome {
         presentation: "formSheet",
         sheetCornerRadius: SHEET_CORNER_RADIUS,
     } as const;
-    const pickerSheet = (detent: number) => ({ ...sheet, sheetAllowedDetents: [detent, 1] });
+    const pickerSheet: StackChrome["pickerSheet"] = ({ title, detent }) => ({
+        ...sheet,
+        sheetAllowedDetents: [detent, 1],
+        title,
+    });
     const dialog = {
         ...appBar,
         animation: "slide_from_bottom",

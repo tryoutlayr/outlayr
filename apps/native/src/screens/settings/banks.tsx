@@ -1,7 +1,6 @@
 import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
 import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
-import Search01Icon from "@hugeicons-pro/core-stroke-rounded/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQueries } from "convex/react";
@@ -10,7 +9,8 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import { Alert, Keyboard, Platform, Pressable, TextInput, View } from "react-native";
+import { Alert, Keyboard, Platform, Pressable, View } from "react-native";
+import type { SearchBarCommands } from "react-native-screens";
 
 import { BusyText } from "@/components/busy-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
@@ -20,8 +20,9 @@ import { MaterialListItem } from "@/components/list/material-list-item";
 import { RowShell } from "@/components/list/row-shell";
 import { MaterialFab } from "@/components/material-fab";
 import { MonoLabel } from "@/components/mono-label";
-import { SEARCH_FIELD } from "@/components/search-field-style";
 import { SettingsScreen } from "@/components/settings/settings-screen";
+import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
+import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
 import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
@@ -151,6 +152,7 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
                     <BankEntry
                         bankLink={bankLink}
                         initialQuery={query}
+                        inSheet={mode === "link"}
                         repair={repairing.kind === "found" ? repairing.account.id : null}
                         repairProvider={repairing.kind === "found" ? repairing.account.provider : null}
                         onLeave={
@@ -356,9 +358,45 @@ function InstitutionRow({
     );
 }
 
+function BankSearch({
+    inSheet,
+    onChangeText,
+    value,
+}: {
+    inSheet: boolean;
+    onChangeText: (text: string) => void;
+    value: string;
+}) {
+    const t = useTranslation();
+    const ref = useRef<SearchBarCommands>(null);
+    const placeholder = t("settings.banks.search.placeholder");
+    if (inSheet) {
+        return (
+            <View className={Platform.OS === "android" ? "pt-4" : undefined}>
+                <SheetSearchBar
+                    autoCapitalize="none"
+                    onChangeText={onChangeText}
+                    placeholder={placeholder}
+                    value={value}
+                />
+            </View>
+        );
+    }
+    return (
+        <SettingsSearchBar
+            autoCapitalize="none"
+            onChangeText={onChangeText}
+            onClear={() => onChangeText("")}
+            placeholder={placeholder}
+            ref={ref}
+        />
+    );
+}
+
 function BankEntry({
     bankLink,
     initialQuery,
+    inSheet = false,
     manual = true,
     onLeave,
     repair,
@@ -366,6 +404,8 @@ function BankEntry({
 }: {
     bankLink: BankLink;
     initialQuery?: string;
+    /** The sheet has no app bar on Android, so its search sits in the content there. */
+    inSheet?: boolean;
     /** Onboarding has no account form to fall back to: its stack ends before the ledger's. */
     manual?: boolean;
     onLeave?: () => void;
@@ -417,34 +457,7 @@ function BankEntry({
 
     return (
         <SettingsScreen keyboardShouldPersistTaps="handled">
-            {unavailable ? null : (
-                <View className="pt-4">
-                    <View className="bg-surface flex-row items-center gap-2 rounded-full px-4 py-2.5">
-                        <HugeiconsIcon color={colors.muted} icon={Search01Icon} size={16} strokeWidth={2} />
-                        <TextInput
-                            accessibilityLabel={t("settings.banks.search.placeholder")}
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                            onChangeText={changeQuery}
-                            placeholder={t("settings.banks.search.placeholder")}
-                            placeholderTextColor={colors.muted}
-                            returnKeyType="search"
-                            style={[SEARCH_FIELD, { color: colors.foreground }]}
-                            value={query}
-                        />
-                        {query === "" ? null : (
-                            <Pressable
-                                accessibilityLabel={t("common.clearSearch")}
-                                accessibilityRole="button"
-                                hitSlop={8}
-                                onPress={() => changeQuery("")}
-                            >
-                                <HugeiconsIcon color={colors.muted} icon={Cancel01Icon} size={16} strokeWidth={2} />
-                            </Pressable>
-                        )}
-                    </View>
-                </View>
-            )}
+            {unavailable ? null : <BankSearch inSheet={inSheet} onChangeText={changeQuery} value={query} />}
             <SettingsSection {...consent}>
                 {unavailable ? (
                     <View className="border-border border-b py-3.5">
