@@ -133,7 +133,7 @@ export function Time() {
                                 <span className="min-w-0 flex-1">{time.day({ day: String(day) })}</span>
                                 <SelectIcon />
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent align="end">
                                 {MONTH_DAYS.map((value) => (
                                     <SelectItem key={value} label={time.day({ day: value }).value} value={value}>
                                         {time.day({ day: value })}
