@@ -1,6 +1,7 @@
 import * as Cause from "effect/Cause";
 import { useNavigation, useRouter } from "expo-router";
 import { useRef } from "react";
+import { Platform, View } from "react-native";
 
 import { ChoiceRow } from "@/components/list/list-row";
 import { SettingsCard } from "@/components/settings/settings-card";
@@ -43,23 +44,26 @@ export function GoalSheet() {
     );
     return (
         <CalculatorSheet title={t("settings.money.goal")}>
-            <SettingsCard>
-                {GOALS.map((goal) => (
-                    <ChoiceRow
-                        detail={t(`onboarding.goal.answer.${goal}`)}
-                        key={goal}
-                        label={t(`onboarding.goal.option.${goal}`)}
-                        onPress={() => {
-                            if (!saving.current) {
-                                saving.current = true;
-                                haptics("selection");
-                                setMoneyGoal({ db, goal, source: "settings" });
-                            }
-                        }}
-                        selected={goal === chosen}
-                    />
-                ))}
-            </SettingsCard>
+            {/* The header's soft edge reaches this far down and blurs the first row. */}
+            <View className={Platform.OS === "ios" ? "pt-3" : undefined}>
+                <SettingsCard>
+                    {GOALS.map((goal) => (
+                        <ChoiceRow
+                            detail={t(`onboarding.goal.answer.${goal}`)}
+                            key={goal}
+                            label={t(`onboarding.goal.option.${goal}`)}
+                            onPress={() => {
+                                if (!saving.current) {
+                                    saving.current = true;
+                                    haptics("selection");
+                                    setMoneyGoal({ db, goal, source: "settings" });
+                                }
+                            }}
+                            selected={goal === chosen}
+                        />
+                    ))}
+                </SettingsCard>
+            </View>
         </CalculatorSheet>
     );
 }
