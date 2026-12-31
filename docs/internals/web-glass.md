@@ -1,14 +1,40 @@
 # Glass and motion on the web
 
-Import from `@/components/ui/glass`. The control owns focus, keyboard, selection and open state. Keep the glass mounted across target changes: the spring that moves it lives in it.
+One material covers everything that floats: menus, dialogs, sheets, toasts, tooltips and bars. It is CSS only, all of it is in `components/ui/glass.css`, and it paints once and rests. Restyle it there, never on one surface.
 
-The material is CSS only, and all of it is in `glass.css`: the fill, rim and shadow of a `surface` (behind a popup or a bar), of a `selection` (the pill behind a chosen item) and of a `zoom` lens (a ring round a chart marker, with no fill). Restyle it there. The fill is the element's `color`, painted through `currentColor`, so a popup picks its own by setting `color` on its surface, as `popup-motion.css` does.
+## The classes
 
-- `GlassSurface` is a positioned, isolated div for a floating bar. For an existing popup, make the popup positioned, isolated and transparent, and put `<GlassBackdrop />` first inside it. Keep the popup's radius, which the surface inherits. Its portal, scroll area, `data-open` and `data-ending-style` stay on the original elements. The backdrop follows the popup through exit.
-- `TabsList` draws `GlassTabLens` behind the chosen tab, or a bar under it with `variant="line"`. Style either with `indicatorClassName`. The list is positioned and isolated and the labels keep their normal stacking order, so the pill sits under them.
-- `GlassLens` takes `x`, `y`, `width`, `height` in CSS pixels from the positioned parent's top left, `animated`, optional `className` and `kind` (`zoom` by default, `selection` for a moving highlight). On charts pass `animated={useChartMotion().animationDuration !== 0}`. False jumps to the target. Keep the plot and lens under the same positioned, isolated parent.
+| Class | For |
+| --- | --- |
+| `app-glass` | Any floating surface. Alone it is a menu, popover, toast or chart readout |
+| `app-glass-panel` | With it, a dialog |
+| `app-glass-sheet` | With it, a sheet or drawer. Always solid |
+| `app-glass-bar` | With it, a floating bar. `GlassSurface` is that div |
+| `app-glass-command` | With `app-glass-panel`, the command palette: denser behind what is typed |
+| `app-glass-tip` | With it, a tooltip, dark in both themes |
+| `app-glass-dim` | What a dialog or sheet lays over the page. It dims and never blurs, since a blur that size costs every frame |
+| `app-track` | The opaque groove a pill travels in |
+| `app-pill-rest` | An option that wears the pill itself when no lens travels behind it |
 
-For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.to(box)` or `.jump(box)` in handlers. To share one spring across a chart, pass a span ref to `GlassLens`, keep the initial box props stable and write the transform in the spring callback. Pick one owner for each transform.
+- `app-glass` goes on the element that fades or moves. Inside a parent that is not fully opaque the filter sees nothing, and the blur is missing until the fade ends.
+- A popup in the body also needs `app-shell`, which sets the type and resolves the row highlight and the kit's colors there.
+- Radius and border can be overridden with a utility. The rest is in no cascade layer and wins over every utility: `shadow-*`, `ring-*` and `bg-*` do nothing on it.
+- Inside `app-glass` the muted, quiet, rule, fill and money tokens are deeper than on the page, because the page under the glass can be any color. Use the tokens and text keeps 4.5:1. A raw color does not.
+- Never animate the filter, and never put one on something that travels. That is why the pill is opaque.
+
+## When it goes solid
+
+A sheet, a surface inside another, a popup opened over an open surface, and a toast over a dialog or drawer. Also a browser without `backdrop-filter`, and anyone who asks for less transparency, more contrast or forced colors.
+
+The rule for a popup over a surface reads the order in the body, where popups are siblings. It knows an open surface by `data-open` on the `app-glass` element or on the kit's `dialog-viewport` and `drawer-viewport`. A new kind of overlay that wraps its surface needs its wrapper added there, or a menu over it shows glass through glass.
+
+## Pills and lenses
+
+Import from `@/components/ui/glass`. The control owns focus, keyboard, selection and open state. Keep the lens mounted across target changes: the spring that moves it lives in it.
+
+- `TabsList` draws `GlassTabLens` behind the chosen tab, or a bar under it with `variant="line"`. Style either with `indicatorClassName`. The list is positioned and isolated, so the pill sits under the labels.
+- `GlassLens` takes `x`, `y`, `width`, `height` in CSS pixels from the positioned parent's top left, `animated`, optional `className` and `kind` (`zoom`, a ring round a chart marker, or `selection`, the pill). On charts pass `animated={useChartMotion().animationDuration !== 0}`. False jumps to the target. Keep the plot and lens under the same positioned, isolated parent.
+- For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.to(box)` or `.jump(box)` in handlers. To share one spring across a chart, pass a span ref to `GlassLens`, keep the initial box props stable and write the transform in the spring callback. Pick one owner for each transform.
 
 ## The tab marker follows the kit
 
@@ -50,14 +76,11 @@ For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.t
 
 ## Traps in floating surfaces
 
+- A dark value set only on `.app-shell` does not reach a token computed on `:root`. The `--glass-*` colors are computed there, so what they mix needs its dark value on `:root[data-theme="dark"]` too.
 - A floating bar inside `#main` stands on `--app-dock-floor`, never `--app-bottom-bar`. `#main` is already padded by `--phone-tabs` and sticky stops at that padding, so the bar would clear the tabs twice.
 - A new kind of overlay sets `--app-bottom-bar` to `0px`, as `navigation.css` does for sheets, or its pinned footer floats above nothing.
 - `.app-shell` paints a background. On a wrapper around a floating surface it shows as a square behind the glass.
 - The page colour is `--color-app-page`. `--color-app-bg` is whiter in light mode and shows as a flash on anything drawn over the page.
-- `glass.css` is in no cascade layer, so it wins over every utility. `[data-glass]` sets `box-shadow`, so `ring-*` and `shadow-*` do nothing on it. Use `outline`, or mark the utility important.
 - `isolate` on a wrapper keeps a card's `z-index` inside that wrapper.
-- A typed route transition gives `#main` a picture of its own, painted over everything left in the root picture. What floats over the page needs a `view-transition-name` too, as the phone tab bar has. Its rules must outlive it, or on a page without the bar its old picture still fades.
-
-## No canvas
-
-Until Dec 30, 2026 a WebGL engine drew the glass (#1595), everywhere but Windows and desktop Linux. Linking its shaders froze Chrome and Edge on Windows 10. On Linux a first glass with an empty shader cache left every window of the browser without a frame for up to 21 s. Everyone now gets the one CSS material. Before any canvas or shader comes back, time a first paint on real hardware with an empty shader cache and watch the gap between animation frames, in a second window too: most of that stall left the main thread free.
+- A typed route transition gives `#main` a picture of its own, painted over everything left in the root picture. What floats over the page needs a `view-transition-name` too, as the phone tab bar has, and it goes on the `app-glass` element itself, or the glass loses the page behind it. Its rules must outlive it, or on a page without the bar its old picture still fades.
+- No canvas or shader for the material. Linking one can freeze Chrome and Edge on Windows, and on Linux an empty shader cache can leave every window of the browser without a frame for seconds. Most of that stall leaves the main thread free, so a trace of it looks clean.
