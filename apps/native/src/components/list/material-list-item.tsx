@@ -23,6 +23,7 @@ const ICON_SIZE = 24;
 const NO_LINES: readonly string[] = [];
 
 interface ListItemFrameProps {
+    accessibilityHint?: string;
     accessibilityLabel?: string;
     accessibilityRole?: AccessibilityRole;
     accessibilityState?: AccessibilityState;
@@ -34,6 +35,7 @@ interface ListItemFrameProps {
 
 /** Bleeds over the screen's 16dp gutter, or a card's 12dp, so the ripple runs edge to edge. Inert without `onPress`. */
 export function ListItemFrame({
+    accessibilityHint,
     accessibilityLabel,
     accessibilityRole,
     accessibilityState,
@@ -68,6 +70,7 @@ export function ListItemFrame({
     }
     return (
         <Pressable
+            accessibilityHint={accessibilityHint}
             accessibilityLabel={accessibilityLabel}
             accessibilityRole={accessibilityRole}
             accessibilityState={accessibilityState}

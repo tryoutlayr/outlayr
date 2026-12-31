@@ -14,13 +14,27 @@ export interface LogoGridItem {
 }
 
 export interface LogoGridProps {
-    columns?: 4 | 5;
+    columns?: 3 | 4 | 5;
     items: readonly LogoGridItem[];
-    /** `rail` is one row that scrolls sideways past the card's edge. */
+    /** `rail` is one row that scrolls sideways past the card's edge. The largest text sizes list either one by line. */
     layout?: "grid" | "rail";
 }
 
-const BASIS = { 2: "w-1/2", 4: "w-1/4", 5: "w-1/5" } as const;
+const BASIS = { 3: "w-1/3", 4: "w-1/4", 5: "w-1/5" } as const;
+
+function LogoLine({ item }: { item: LogoGridItem }) {
+    return (
+        <Pressable
+            accessibilityLabel={item.label}
+            accessibilityRole="button"
+            className="flex-row items-center gap-3 py-2 active:opacity-60"
+            onPress={item.onPress}
+        >
+            {item.logo}
+            <Text className="text-subtitle font-sans-semibold text-foreground flex-1">{item.label}</Text>
+        </Pressable>
+    );
+}
 
 function LogoButton({ className, item }: { className: string; item: LogoGridItem }) {
     return (
@@ -41,7 +55,16 @@ function LogoButton({ className, item }: { className: string; item: LogoGridItem
 /** Things to connect or import, each its own logo and name. Goes in a `SettingsCard`. */
 export function LogoGrid({ columns = 4, items, layout = "grid" }: LogoGridProps) {
     const largeText = useAccessibilityTextSize();
-    if (layout === "rail" && !largeText) {
+    if (largeText) {
+        return (
+            <View className="py-1">
+                {items.map((item) => (
+                    <LogoLine item={item} key={item.id} />
+                ))}
+            </View>
+        );
+    }
+    if (layout === "rail") {
         return (
             <ScrollView
                 className="-mx-3"
@@ -58,7 +81,7 @@ export function LogoGrid({ columns = 4, items, layout = "grid" }: LogoGridProps)
     return (
         <View className="flex-row flex-wrap py-2">
             {items.map((item) => (
-                <LogoButton className={BASIS[largeText ? 2 : columns]} item={item} key={item.id} />
+                <LogoButton className={BASIS[columns]} item={item} key={item.id} />
             ))}
         </View>
     );

@@ -111,6 +111,8 @@ function Trailing({
 }
 
 export function LinkRow({
+    accessibilityHint,
+    accessibilityLabel,
     icon,
     title,
     value,
@@ -128,6 +130,8 @@ export function LinkRow({
     const stacked = useInCard() && largeText;
     return (
         <MaterialListItem
+            accessibilityHint={accessibilityHint}
+            accessibilityLabel={accessibilityLabel}
             accessibilityRole="button"
             destructive={destructive}
             divider={divider}
@@ -195,10 +199,20 @@ export function ToggleRow({
 }
 
 /** Like the switch, the radio has no handler: the row takes the tap. */
-export function ChoiceRow({ label, detail, leading, selected, value, onPress }: ComponentProps<typeof IosChoiceRow>) {
+export function ChoiceRow({
+    accessibilityHint,
+    accessibilityLabel,
+    label,
+    detail,
+    leading,
+    selected,
+    value,
+    onPress,
+}: ComponentProps<typeof IosChoiceRow>) {
     return (
         <MaterialListItem
-            accessibilityLabel={[label, value, detail].filter(Boolean).join(", ")}
+            accessibilityHint={accessibilityHint}
+            accessibilityLabel={accessibilityLabel ?? [label, value, detail].filter(Boolean).join(", ")}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
             leading={

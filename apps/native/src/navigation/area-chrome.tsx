@@ -7,12 +7,17 @@ import { useColors } from "@/theme/use-colors";
 
 export interface AreaChromeProps {
     area: SettingsArea;
+    /**
+     * UIKit's blur at the top, which would wash the area out behind a white title. The native screen applies a change
+     * once and to the scroll view it finds then, so hide it only after that view has reported a scroll.
+     */
+    edgeEffect: "automatic" | "hidden";
     /** False once the area has scrolled away and the page's cards run under the title. */
     overArea: boolean;
 }
 
 /** The header is the system's own over the area. Only a title the area would hide changes colour. */
-export function AreaChrome({ area, overArea }: AreaChromeProps) {
+export function AreaChrome({ area, edgeEffect, overArea }: AreaChromeProps) {
     const { ink } = useAreaColors(area);
     const { foreground } = useColors();
     const lightTitle = useDarkArea(area) && overArea;
@@ -20,7 +25,12 @@ export function AreaChrome({ area, overArea }: AreaChromeProps) {
     const focused = useIsFocused();
     return (
         <>
-            <Stack.Screen options={{ headerTitleStyle: { color: lightTitle ? ink : foreground } }} />
+            <Stack.Screen
+                options={{
+                    headerTitleStyle: { color: lightTitle ? ink : foreground },
+                    scrollEdgeEffects: { top: edgeEffect },
+                }}
+            />
             {lightTitle && focused ? <StatusBar style="light" /> : null}
         </>
     );

@@ -120,13 +120,19 @@ function RowTrailing({
 
 /** What a row takes only inside a `SettingsCard`. */
 interface CardRowProps {
-    /** The line above the row. Off after a segmented row, which closes with its own control. */
+    /** The line above the row. */
     divider?: boolean;
     /** The icon's tile. Defaults to the icon's own colour. */
     tint?: IconTint;
 }
 
-interface LinkRowProps extends CardRowProps {
+/** For a row whose text reads badly aloud, such as a hidden amount. Without a label, the row reads its own text. */
+interface RowSpeechProps {
+    accessibilityHint?: string;
+    accessibilityLabel?: string;
+}
+
+interface LinkRowProps extends CardRowProps, RowSpeechProps {
     destructive?: boolean;
     detail?: string;
     external?: boolean;
@@ -143,6 +149,8 @@ interface LinkRowProps extends CardRowProps {
 }
 
 export function LinkRow({
+    accessibilityHint,
+    accessibilityLabel,
     icon,
     leading,
     title,
@@ -185,6 +193,8 @@ export function LinkRow({
 
     return (
         <Pressable
+            accessibilityHint={accessibilityHint}
+            accessibilityLabel={accessibilityLabel}
             accessibilityRole="button"
             accessibilityState={{ selected }}
             // A selected row bleeds back over its inset, 20pt on the screen and 12pt in a card, to fill to the edge.
@@ -244,13 +254,15 @@ export function ToggleRow({
 }
 
 export function ChoiceRow({
+    accessibilityHint,
+    accessibilityLabel,
     label,
     detail,
     leading,
     selected,
     value,
     onPress,
-}: {
+}: RowSpeechProps & {
     label: string;
     detail?: string;
     leading?: ReactNode;
@@ -263,6 +275,8 @@ export function ChoiceRow({
     if (inCard) {
         return (
             <Pressable
+                accessibilityHint={accessibilityHint}
+                accessibilityLabel={accessibilityLabel}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 className="active:opacity-60"
@@ -280,6 +294,8 @@ export function ChoiceRow({
     }
     return (
         <Pressable
+            accessibilityHint={accessibilityHint}
+            accessibilityLabel={accessibilityLabel}
             accessibilityRole="button"
             accessibilityState={{ selected }}
             className="border-border flex-row items-center gap-3 border-b py-3.5 active:opacity-60"

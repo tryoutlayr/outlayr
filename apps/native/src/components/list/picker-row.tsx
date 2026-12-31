@@ -1,5 +1,6 @@
 import { Host, Text as NativeText, Picker } from "@expo/ui/swift-ui";
 import { pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
+import type { ReactNode } from "react";
 
 import { RowShell } from "@/components/list/row-shell";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
@@ -15,7 +16,9 @@ export type PickerValue = string | number | boolean;
 
 export interface PickerRowProps<T extends PickerValue> {
     attention?: boolean;
-    icon: SettingsIconName;
+    icon?: SettingsIconName;
+    /** Takes the icon's place. */
+    leading?: ReactNode;
     title: string;
     detail?: string;
     options: readonly { label: string; swatch?: string; value: T }[];
@@ -26,6 +29,7 @@ export interface PickerRowProps<T extends PickerValue> {
 export function PickerRow<T extends PickerValue>({
     attention = false,
     icon,
+    leading,
     title,
     detail,
     options,
@@ -65,7 +69,7 @@ export function PickerRow<T extends PickerValue>({
         </Host>
     );
     return (
-        <RowShell below={stacked ? picker : undefined} detail={detail} icon={icon} title={title}>
+        <RowShell below={stacked ? picker : undefined} detail={detail} icon={icon} leading={leading} title={title}>
             {stacked ? null : picker}
         </RowShell>
     );

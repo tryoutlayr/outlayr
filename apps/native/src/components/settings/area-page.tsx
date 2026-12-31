@@ -1,7 +1,15 @@
-import { useState } from "react";
+import { useImperativeHandle, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { Platform, View } from "react-native";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from "react-native";
+import Animated, {
+    Extrapolation,
+    interpolate,
+    useAnimatedRef,
+    useAnimatedStyle,
+    useScrollOffset,
+} from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
@@ -21,8 +29,14 @@ const RADIUS = 28;
 const TEXT_INSET = 4;
 /** Taller than any pull past the top. */
 const OVERSCROLL = 1200;
-/** Half the bar UIKit draws under the status bar, where the title sits. */
-const TITLE_CENTER = 22;
+/** Where the title's letters end in the bar UIKit draws under the status bar. */
+const TITLE_BOTTOM = 32;
+/** The header's top padding. */
+const TOP_INSET = 8;
+/** The height of its words, which end it. */
+const WORDS = 48;
+/** How far below the title the header starts to fade. */
+const FADE_FROM = 20;
 
 export interface AreaPageProps {
     area: SettingsArea;
@@ -32,7 +46,7 @@ export interface AreaPageProps {
     header?: ReactNode;
     keyboardShouldPersistTaps?: "always" | "handled" | "never";
     onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-    scrollRef?: Ref<ScrollViewInstance>;
+    scrollRef?: Ref<ScrollViewInstance | null>;
     /** The route's own title. Drawn only in a detail pane, which has no header to show it. */
     title: string;
 }
@@ -52,28 +66,37 @@ export function AreaPage({
     title,
 }: AreaPageProps) {
     const { top } = useSafeAreaInsets();
+    const scroller = useAnimatedRef<ScrollViewInstance>();
+    useImperativeHandle<ScrollViewInstance | null, ScrollViewInstance | null>(scrollRef, () => scroller.current);
+    const offset = useScrollOffset(scroller);
     const [headerHeight, setHeaderHeight] = useState<number | null>(null);
     const [overArea, setOverArea] = useState(true);
+    const [mounted, setMounted] = useState(false);
     const trackTitle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         onScroll?.(event);
-        if (Platform.OS === "ios" && headerHeight !== null) {
-            setOverArea(event.nativeEvent.contentOffset.y + top + TITLE_CENTER < headerHeight);
+        if (Platform.OS !== "ios") {
+            return;
+        }
+        setMounted(true);
+        if (headerHeight !== null) {
+            setOverArea(event.nativeEvent.contentOffset.y + top + TITLE_BOTTOM < headerHeight);
         }
     };
     return (
         <>
             <ScreenChrome>
-                <AreaChrome area={area} overArea={overArea} />
+                <AreaChrome area={area} edgeEffect={overArea && mounted ? "hidden" : "automatic"} overArea={overArea} />
             </ScreenChrome>
             <SettingsScreen
                 footer={footer}
                 gutter={CARD_GUTTER}
                 keyboardShouldPersistTaps={keyboardShouldPersistTaps}
                 onScroll={trackTitle}
-                scrollRef={scrollRef}
+                scrollRef={scroller}
             >
                 <AreaTop
                     area={area}
+                    offset={offset}
                     onLayout={({ nativeEvent: { layout } }) => setHeaderHeight(layout.height)}
                     title={title}
                 >
@@ -88,11 +111,12 @@ export function AreaPage({
 interface AreaTopProps {
     area: SettingsArea;
     children: ReactNode;
+    offset: SharedValue<number>;
     onLayout: (event: LayoutChangeEvent) => void;
     title: string;
 }
 
-function AreaTop({ area, children, onLayout, title }: AreaTopProps) {
+function AreaTop({ area, children, offset, onLayout, title }: AreaTopProps) {
     const { ground, ink } = useAreaColors(area);
     const readable = useReadableGutter(CARD_GUTTER);
     const gutter = Platform.OS === "ios" ? readable : CARD_GUTTER;
@@ -126,17 +150,39 @@ function AreaTop({ area, children, onLayout, title }: AreaTopProps) {
                 }}
             />
             <View
-                className="overflow-hidden pt-2 pb-4.5"
+                className="overflow-hidden pb-4.5"
                 style={{
                     backgroundColor: ground,
                     borderBottomLeftRadius: RADIUS,
                     borderBottomRightRadius: RADIUS,
                     borderCurve: "continuous",
                     paddingHorizontal: gutter + TEXT_INSET,
+                    paddingTop: TOP_INSET,
                 }}
             >
-                <AreaContext value={area}>{children}</AreaContext>
+                <UnderTitle offset={offset}>
+                    <AreaContext value={area}>{children}</AreaContext>
+                </UnderTitle>
             </View>
         </View>
+    );
+}
+
+/** The clear iOS header shows whatever scrolls under it, so the words are gone before they reach its title. */
+function UnderTitle({ children, offset }: { children: ReactNode; offset: SharedValue<number> }) {
+    const { top } = useSafeAreaInsets();
+    const [height, setHeight] = useState(0);
+    const fade = useAnimatedStyle(() => {
+        if (Platform.OS !== "ios") {
+            return { opacity: 1 };
+        }
+        const belowTitle = TOP_INSET - offset.get() - top - TITLE_BOTTOM;
+        const gone = -Math.min(Math.max(height - WORDS, 0), WORDS);
+        return { opacity: interpolate(belowTitle, [gone, FADE_FROM], [0, 1], Extrapolation.CLAMP) };
+    });
+    return (
+        <Animated.View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)} style={fade}>
+            {children}
+        </Animated.View>
     );
 }

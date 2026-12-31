@@ -16,6 +16,7 @@ export type { PickerRowProps, PickerValue } from "@/components/list/picker-row";
 export function PickerRow<T extends PickerValue>({
     attention = false,
     icon,
+    leading,
     title,
     detail,
     options,
@@ -48,7 +49,7 @@ export function PickerRow<T extends PickerValue>({
             onPress={() => menu.current?.show()}
             twoLine
         >
-            <ListItemBody leading={<ListItemIcon icon={icon} />}>
+            <ListItemBody leading={leading ?? (icon ? <ListItemIcon icon={icon} /> : undefined)}>
                 <View className="items-start">
                     <MenuView
                         actions={actions}

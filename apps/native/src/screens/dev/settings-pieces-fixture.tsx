@@ -9,7 +9,7 @@ import oriPoint from "@/assets/images/ori/point.webp";
 import { AssistantMark } from "@/components/assistant-mark";
 import { ASSISTANT_MARKS } from "@/components/assistant-marks";
 import type { AssistantMarkId } from "@/components/assistant-marks";
-import { ChoiceRow, LinkRow, ToggleRow } from "@/components/list/list-row";
+import { ChoiceRow, LinkRow, PickerRow, ToggleRow } from "@/components/list/list-row";
 import { AreaAmount, AreaCentered, AreaPicture } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
 import { AreaTile, AreaTileBadge, AreaTilePair } from "@/components/settings/area-tile";
@@ -52,11 +52,12 @@ const HEADERS = {
         </AreaCentered>
     ),
     picture: <AreaPicture art={point} caption="alex@example.com" title="Alex Medina" />,
+    small: <AreaPicture art={point} caption="alex@example.com" size="small" title="Alex Medina" />,
 } as const;
 
-const isHeader = Schema.is(Schema.Literals(["amount", "centered", "picture"]));
+const isHeader = Schema.is(Schema.Literals(["amount", "centered", "picture", "small"]));
 
-/** Every shared Settings piece on one page: `?area=<name>&header=<amount|picture|centered>&long=1`. */
+/** Every shared Settings piece on one page: `?area=<name>&header=<amount|picture|small|centered>&long=1`. */
 export default function SettingsPiecesFixture() {
     const params = useLocalSearchParams<{ area?: string; header?: string; long?: string }>();
     const area = isArea(params.area) ? params.area : "money";
@@ -91,6 +92,19 @@ export default function SettingsPiecesFixture() {
                     title="A logo and a strong value"
                     value="$45.00"
                     valueTone="strong"
+                    accessibilityHint="Hold for actions"
+                    accessibilityLabel="A logo, amount hidden"
+                />
+                <PickerRow
+                    leading={<Mark id="chatgpt" size={29} />}
+                    onChange={setSegment}
+                    options={[
+                        { label: "Day", value: 0 },
+                        { label: "Week", value: 1 },
+                        { label: "Month", value: 2 },
+                    ]}
+                    title="Menu"
+                    value={segment}
                 />
                 <ToggleRow icon="Bell" onValueChange={setOn} title="Switch" value={on} />
                 <SegmentedRow
@@ -122,6 +136,7 @@ export default function SettingsPiecesFixture() {
             </SettingsCard>
             <SettingsCard title="Logo grid">
                 <LogoGrid
+                    columns={long ? 3 : 4}
                     items={MARKS.map(([id, label]) => ({
                         id,
                         label,

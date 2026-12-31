@@ -85,16 +85,19 @@ export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmount
 export interface AreaPictureProps {
     art?: ReactNode;
     caption?: string;
+    /** The title at 24 or 20pt. `large` on the account area, `small` on the rest. */
+    size?: "large" | "small";
     title: string;
 }
 
 /** A short statement beside a picture. */
-export function AreaPicture({ art, caption, title }: AreaPictureProps) {
+export function AreaPicture({ art, caption, size, title }: AreaPictureProps) {
     const { area, ink } = useArea();
+    const large = (size ?? (area === "account" ? "large" : "small")) === "large";
     return (
         <BesideArt art={art}>
             <Text
-                className={area === "account" ? "font-sans-bold text-2xl" : "font-sans-bold text-title"}
+                className={large ? "font-sans-bold text-2xl" : "font-sans-bold text-title"}
                 maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
                 style={{ color: ink }}
             >
