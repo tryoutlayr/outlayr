@@ -97,8 +97,9 @@ function Field({ accessory, label, ...input }: FieldProps) {
                         autoCapitalize="none"
                         autoCorrect={false}
                         autoFocus
+                        // Subtitle's size without its line height, which drops the text below the label on iOS.
                         className={cn(
-                            "text-subtitle font-sans-semibold text-foreground min-h-11 flex-1",
+                            "font-sans-semibold text-foreground min-h-11 flex-1 text-[15px]",
                             !stacked && "text-right"
                         )}
                         ref={field}
@@ -275,7 +276,7 @@ function CodePage({ busy, code, complete, email, error, resend, resent, setCode 
         }
     };
     return (
-        <StepPage email={email} title={t("auth.email.verify.title")}>
+        <StepPage title={t("auth.email.verify.title")}>
             <Text className="text-caption text-foreground px-1 pt-1.5 pb-3">
                 {t("auth.email.verify.body", { email })}
             </Text>
