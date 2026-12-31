@@ -456,7 +456,7 @@ export const features = {
     },
     usage: {
         link: "/settings/usage",
-        needs: "An account without Pro. The fixture ledger is over the free limits, so its seed needs PRO_ACCOUNTS=all and this one cannot pass on it.",
+        needs: "PRO_ACCOUNTS=all while the fixture ledger is seeded, since it is over the free limits, and any other email there once the web server starts.",
         proves: "Usage leads with one monthly allowance for automatic entries, shows ledger counts and opens hourly refill details.",
         says: ["usage", "captures left", "my limits", "automatic entries"],
         steps: [
