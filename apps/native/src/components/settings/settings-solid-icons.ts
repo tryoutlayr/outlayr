@@ -19,6 +19,7 @@ import ChartLineData01Icon from "@hugeicons-pro/core-solid-rounded/ChartLineData
 import ChartLineIcon from "@hugeicons-pro/core-solid-rounded/ChartLineIcon";
 import Clock01Icon from "@hugeicons-pro/core-solid-rounded/Clock01Icon";
 import CloudIcon from "@hugeicons-pro/core-solid-rounded/CloudIcon";
+import CloudUploadIcon from "@hugeicons-pro/core-solid-rounded/CloudUploadIcon";
 import Coins01Icon from "@hugeicons-pro/core-solid-rounded/Coins01Icon";
 import ComputerPhoneSyncIcon from "@hugeicons-pro/core-solid-rounded/ComputerPhoneSyncIcon";
 import CreditCardIcon from "@hugeicons-pro/core-solid-rounded/CreditCardIcon";
@@ -120,6 +121,7 @@ const SOLID = {
     ChartLineData01: { glyph: ChartLineData01Icon, tint: "blue" },
     Clock01: { glyph: Clock01Icon, tint: "blue" },
     Cloud: { glyph: CloudIcon, tint: "teal" },
+    CloudUpload: { glyph: CloudUploadIcon, tint: "blue" },
     Coins01: { glyph: Coins01Icon, tint: "green" },
     ComputerPhoneSync: { glyph: ComputerPhoneSyncIcon, tint: "blue" },
     CreditCard: { glyph: CreditCardIcon, tint: "blue" },

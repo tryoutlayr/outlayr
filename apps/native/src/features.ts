@@ -550,6 +550,23 @@ export const features = {
         says: ["leave the ledger question", "sign out of the ledger choice"],
         steps: [{ see: "Keep both" }, { scroll: "down" }, { see: "Changes nothing on this phone." }],
     },
+    "settings-sync": {
+        link: "/dev/settings-sync?state=waiting",
+        proves: "With changes still queued, the Sync page counts them on top, and switching sync off keeps the page honest.",
+        says: ["the sync page", "is my data synced", "turn sync off", "waiting to sync"],
+        steps: [
+            { see: "3 waiting to sync" },
+            { see: "Last synced" },
+            { press: 'label="Sync this device"' },
+            { see: "Not syncing" },
+        ],
+    },
+    "settings-sync-over-limit": {
+        link: "/dev/settings-sync?state=held",
+        proves: "Over the free plan's limit, the Sync page says why nothing goes up and opens the paywall.",
+        says: ["over the free plan", "sync stopped on free", "sync limit"],
+        steps: [{ see: "Over the free plan" }, { see: "Waiting to sync" }, { see: "Get Pro" }],
+    },
     "log-sync-off": {
         link: "/dev/sheets?sheet=sync-off",
         proves: "The Log says that sync is off in Personal, with turning it on and keeping it off as equal choices.",

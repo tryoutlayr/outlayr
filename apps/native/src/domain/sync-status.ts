@@ -22,6 +22,11 @@ export interface SyncLabel {
         | "settings.sync.off";
 }
 
+export interface SyncHeadline {
+    count?: number;
+    key: TranslatableKey;
+}
+
 export interface SyncLabelProbe {
     enabled: boolean;
     heldByLimit: boolean;
@@ -138,6 +143,18 @@ export function syncPresentation(
     return probe.enabled
         ? { detail: "settings.sync.onDetail", title: "settings.sync.on" }
         : { detail: "settings.sync.offDetail", title: "settings.sync.off" };
+}
+
+/** The page's title. `everythingSynced` covers what the pending count leaves out: pulls, photos, joining an account. */
+export function syncHeadline(
+    { title }: SyncPresentation,
+    { everythingSynced, ...probe }: SyncLabelProbe & { everythingSynced: boolean }
+): SyncHeadline {
+    if (title !== "settings.sync.on") {
+        return { key: title };
+    }
+    const label = syncStatusLabel(probe);
+    return label.key === "settings.sync.upToDate" && !everythingSynced ? { key: title } : label;
 }
 
 export function ownsSyncSwitch(kind: EffectiveCapabilityStatus["kind"], adoptionStatus: string): boolean {

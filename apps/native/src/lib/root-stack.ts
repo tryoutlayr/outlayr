@@ -326,6 +326,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "dev/settings-home", titleKey: "settings.screenTitle" },
             { chrome: "titled", name: "dev/settings-plan", titleKey: "nav.settings.account" },
             { chrome: "titled", name: "dev/settings-pieces", titleKey: "settings.screenTitle" },
+            { chrome: "titled", name: "dev/settings-sync", titleKey: "settings.sync.navTitle" },
             { chrome: "headless", name: "dev/sheets" },
             { chrome: "bareModal", name: "dev/dictate" },
             { chrome: "modal", name: "dev/ori-chat", titleKey: "appIcon.ori.label" },
