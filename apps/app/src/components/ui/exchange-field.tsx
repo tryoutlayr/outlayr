@@ -3,7 +3,6 @@ import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { decimalMarkOf } from "panelui-web/exchange";
 import { useId, useRef, useState } from "react";
 import type { ClipboardEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -21,7 +20,7 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText, pairOfDraft, quoteRate, RATE_DECIMALS, rateDraft, rateFigure } from "@/lib/exchange-quote";
 import type { ExchangeOperator, QuotedRate } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
-import { readTyped } from "@/lib/typed-amount";
+import { decimalMarkOf, readTyped } from "@/lib/typed-amount";
 import { typedFigure } from "@/lib/typed-figure";
 import { cn } from "@/lib/utils";
 

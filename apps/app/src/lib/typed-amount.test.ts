@@ -4,6 +4,7 @@ import { readTyped } from "./typed-amount";
 
 const ENGLISH = "en-US";
 const GERMAN = "de-DE";
+const VENEZUELAN = "es-VE";
 
 /** Feeds a figure in one keystroke at a time, the way the input does: a held-back key leaves the figure as it was. */
 function typeKeys(keys: string, decimals: number, locale: string) {
@@ -44,6 +45,23 @@ describe("a typed amount", () => {
             shown: "12,34",
         });
         expect(typeKeys("1.234", 3, ENGLISH).amount).toBe(1.234);
+    });
+
+    it("publishes nothing while a group of the other mark is still open", () => {
+        // Read as a decimal, a half-typed 12.500 saves as 12.5 on the way, a thousand times short. With the mark
+        // dropped it saves as 125, ten times over.
+        expect(typeKeys("12.500", 2, VENEZUELAN)).toStrictEqual({
+            amount: 12_500,
+            published: [1, 12, 12_500],
+            shown: "12.500",
+        });
+        expect(typeKeys("12,500", 2, ENGLISH)).toStrictEqual({
+            amount: 12_500,
+            published: [1, 12, 12_500],
+            shown: "12,500",
+        });
+        expect(readTyped("12.5", 2, VENEZUELAN)).toStrictEqual({ amount: null, publish: false });
+        expect(readTyped("12,50", 2, ENGLISH)).toStrictEqual({ amount: null, publish: false });
     });
 
     it("has no decimal in a whole-unit currency", () => {

@@ -1,8 +1,7 @@
 import { decimalsFor } from "@outlayr/money/currency";
-import { decimalMarkOf } from "panelui-web/exchange";
 
 import { labelledFigure } from "./labelled-amount";
-import { readTyped } from "./typed-amount";
+import { decimalMarkOf, readTyped } from "./typed-amount";
 
 export interface CurrencyAmountRead {
     /** What the form holds for this text: null while the figure is empty or still being typed. */

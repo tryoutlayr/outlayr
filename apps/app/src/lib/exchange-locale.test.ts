@@ -1,13 +1,13 @@
-import { decimalMarkOf, parseAmount } from "panelui-web/exchange";
 import { expect, it } from "vite-plus/test";
 
 import { numberLocale } from "./exchange-locale";
 import type { NumberHints } from "./exchange-locale";
+import { readTyped } from "./typed-amount";
 
 const hints = (country: string | null, languages: readonly string[] = []): NumberHints => ({ country, languages });
 
 const typed = (text: string, language: string, at: NumberHints, decimals = 2) =>
-    parseAmount(text, decimalMarkOf(numberLocale(language, at)), decimals);
+    readTyped(text, decimals, numberLocale(language, at))?.amount;
 
 it("reads a comma as the decimal point for a Spanish speaker in Venezuela", () => {
     const at = hints(null, ["es-VE"]);
@@ -16,14 +16,12 @@ it("reads a comma as the decimal point for a Spanish speaker in Venezuela", () =
     expect(typed("1.250", "es", at)).toBe(1250);
 });
 
-it("still takes a keypad point under a comma locale, but not a grouped thousand", () => {
-    expect(typed("12.5", "es", hints(null, ["es-VE"]))).toBe(12.5);
+it("reads a point as a group mark for French without a region", () => {
     expect(typed("1.234", "fr", hints(null))).toBe(1234);
 });
 
 it("keeps English on points whatever the browser region", () => {
     expect(typed("1,250.75", "en", hints(null, ["es-VE"]))).toBe(1250.75);
-    expect(typed("12,50", "en", hints(null, ["es-VE"]))).toBe(12.5);
     expect(typed("1,000", "en", hints(null), 0)).toBe(1000);
 });
 
