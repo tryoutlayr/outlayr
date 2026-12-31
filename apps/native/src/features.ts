@@ -1207,6 +1207,24 @@ export const features = {
         says: ["my plan in settings", "my trial ends", "my payment failed", "pro without an account"],
         steps: [{ see: "Your payment failed" }, { see: "Not on an account" }],
     },
+    "account-signed-out": {
+        link: "/settings/account",
+        proves: "Your account, signed out, says so on the red top and offers signing in with email.",
+        says: ["your account", "sign in from settings", "the account page"],
+        steps: [{ see: "Not signed in" }, { see: "Continue with email" }],
+    },
+    "sign-in-by-email": {
+        link: "/settings/email",
+        proves: "Signing in by email from Settings asks for the address, then the password, and offers creating an account.",
+        says: ["sign in with email", "create an account by email", "forgot my password"],
+        steps: [
+            { fill: ['label="Email"', "someone@example.com"] },
+            { press: 'label="Continue"' },
+            { see: "someone@example.com" },
+            { press: 'label="New here? Create an account"' },
+            { see: "8 or more characters" },
+        ],
+    },
     "settings-appearance": {
         link: "/settings/appearance",
         proves: "Appearance opens on the theme, the accent and the chart switch.",

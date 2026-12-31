@@ -47,7 +47,7 @@ class AccountLifecycleFailure extends Schema.TaggedError<AccountLifecycleFailure
 
 export class AccountLifecycleError extends Schema.TaggedError<AccountLifecycleError>()("AccountLifecycleError", {
     cause: Schema.Defect(),
-    stage: Schema.Literals(["resetDevice", "revokeProvider", "signOut"]),
+    stage: Schema.Literals(["beginDeviceReset", "resetDevice", "revokeProvider", "signOut"]),
 }) {
     override get message(): string {
         return `Account lifecycle failed during ${this.stage}`;
@@ -131,7 +131,7 @@ export const runAccountLifecycle = Effect.fn("AccountLifecycle.run")(function* r
     }
 
     if (action === "deleteAll" && deps.beginDeviceReset) {
-        yield* deps.beginDeviceReset().pipe(inStage("resetDevice"));
+        yield* deps.beginDeviceReset().pipe(inStage("beginDeviceReset"));
     }
 
     yield* completeCloudDeletion(deps, action !== "deleteAll").pipe(inStage("revokeProvider"));

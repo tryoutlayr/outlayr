@@ -418,6 +418,22 @@ const settingsAccount = {
             fr: "Supprimer ce compte ?",
             pt: "Apagar esta conta?",
         }),
+        "settings.account.deleteFailed": t({
+            en: "Your account couldn’t be deleted. Try again.",
+            de: "Dein Konto konnte nicht gelöscht werden. Versuche es erneut.",
+            es: "No se pudo eliminar tu cuenta. Intenta de nuevo.",
+            "es-ES": "No se ha podido eliminar tu cuenta. Inténtalo de nuevo.",
+            fr: "Impossible de supprimer votre compte. Réessayez.",
+            pt: "Não foi possível apagar sua conta. Tente de novo.",
+            "pt-PT": "Não foi possível apagar a sua conta. Tente novamente.",
+        }),
+        "settings.account.deleteFailedTitle": t({
+            en: "Couldn’t delete",
+            de: "Löschen fehlgeschlagen",
+            es: "Error al eliminar",
+            fr: "Échec de la suppression",
+            pt: "Erro ao apagar",
+        }),
         "settings.account.deleteFooter": t({
             en: "Deletes your account and everything synced to it. The ledger on this device stays, and signing in again adopts it.",
             de: "Löscht dein Konto und alles, was damit synchronisiert ist. Das Haushaltsbuch auf diesem Gerät bleibt, und bei erneuter Anmeldung wird es übernommen.",
@@ -473,13 +489,6 @@ const settingsAccount = {
             "pt-PT":
                 "Apaga os dados do Outlayr deste dispositivo depois de a sua conta na nuvem ser apagada. As permissões do sistema e a posição dos widgets continuam a ser controladas pelo sistema operativo.",
         }),
-        "settings.account.eyebrow": t({
-            en: "Account",
-            de: "Konto",
-            es: "Cuenta",
-            fr: "Compte",
-            pt: "Conta",
-        }),
         "settings.account.genericFailure": t({
             en: "Sign-in didn't complete. Your ledger on this device is untouched.",
             de: "Die Anmeldung wurde nicht abgeschlossen. Dein Haushaltsbuch auf diesem Gerät ist unberührt.",
@@ -491,7 +500,7 @@ const settingsAccount = {
         "settings.account.notSignedIn": t({
             en: "Not signed in",
             de: "Nicht angemeldet",
-            es: "No has iniciado sesión",
+            es: "Sin sesión",
             fr: "Non connecté",
             pt: "Sessão não iniciada",
         }),
@@ -510,13 +519,6 @@ const settingsAccount = {
             pt: "A limpeza do dispositivo precisa de atenção",
         }),
         "settings.account.rowTitle": t({
-            en: "Account",
-            de: "Konto",
-            es: "Cuenta",
-            fr: "Compte",
-            pt: "Conta",
-        }),
-        "settings.account.sectionTitle": t({
             en: "Account",
             de: "Konto",
             es: "Cuenta",
@@ -547,23 +549,39 @@ const settingsAccount = {
             pt: "Sair",
             "pt-PT": "Terminar sessão",
         }),
-        "settings.account.signOutFooter": t({
-            en: "Signing out ends the session on this phone. Every transaction, budget and category stays exactly where it is.",
-            de: "Beim Abmelden endet die Sitzung auf diesem Handy. Jeder Eintrag, jedes Budget und jede Kategorie bleibt genau dort, wo es ist.",
-            es: "Cerrar sesión solo afecta a este celular. Tus transacciones, presupuestos y categorías se quedan tal como están.",
-            "es-ES":
-                "Cerrar sesión solo afecta a este móvil. Tus transacciones, presupuestos y categorías se quedan tal como están.",
-            fr: "La déconnexion met fin à la session sur ce téléphone. Vos opérations, budgets et catégories restent exactement là où ils sont.",
-            pt: "Sair encerra a sessão neste celular. Cada lançamento, orçamento e categoria continua exatamente onde está.",
-            "pt-PT":
-                "A sessão termina só neste telemóvel. Cada registo, orçamento e categoria continua exatamente onde está.",
+        "settings.account.signOutConfirmBody": t({
+            en: "This only affects this phone. Every transaction, budget and category stays exactly where it is.",
+            de: "Das betrifft nur dieses Handy. Jeder Eintrag, jedes Budget und jede Kategorie bleibt genau dort, wo es ist.",
+            es: "Solo afecta a este celular. Tus transacciones, presupuestos y categorías se quedan tal como están.",
+            "es-ES": "Solo afecta a este móvil. Tus transacciones, presupuestos y categorías se quedan tal como están.",
+            fr: "Cela ne concerne que ce téléphone. Vos opérations, budgets et catégories restent exactement là où ils sont.",
+            pt: "Isso só afeta este celular. Cada lançamento, orçamento e categoria continua exatamente onde está.",
+            "pt-PT": "Só afeta este telemóvel. Cada registo, orçamento e categoria continua exatamente onde está.",
         }),
-        "settings.account.signedInAs": t({
-            en: "Signed in as",
-            de: "Angemeldet als",
-            es: "Sesi\u00F3n iniciada como",
-            fr: "Connecté en tant que",
-            pt: "Sessão iniciada como",
+        "settings.account.signOutConfirmTitle": t({
+            en: "Sign out?",
+            de: "Abmelden?",
+            es: "¿Cerrar sesión?",
+            fr: "Se déconnecter ?",
+            pt: "Sair da conta?",
+            "pt-PT": "Terminar sessão?",
+        }),
+        "settings.account.signOutFailed": t({
+            en: "You’re still signed in. Try again.",
+            de: "Du bist noch angemeldet. Versuche es erneut.",
+            es: "Tu sesión sigue abierta. Intenta de nuevo.",
+            "es-ES": "Tu sesión sigue abierta. Inténtalo de nuevo.",
+            fr: "Vous êtes toujours connecté. Réessayez.",
+            pt: "Sua sessão continua aberta. Tente de novo.",
+            "pt-PT": "A sua sessão continua aberta. Tente novamente.",
+        }),
+        "settings.account.signOutFailedTitle": t({
+            en: "Couldn’t sign out",
+            de: "Abmelden fehlgeschlagen",
+            es: "Error al cerrar sesión",
+            fr: "Échec de la déconnexion",
+            pt: "Erro ao sair",
+            "pt-PT": "Erro ao terminar sessão",
         }),
         "settings.account.signedInFallback": t({
             en: "Signed in",

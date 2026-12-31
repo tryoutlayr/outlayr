@@ -322,11 +322,12 @@ const common = {
             "pt-PT": "Acerca da app e créditos",
         }),
         "nav.settings.account": t({
-            en: "Account",
-            de: "Konto",
-            es: "Cuenta",
-            fr: "Compte",
-            pt: "Conta",
+            en: "Your account",
+            de: "Dein Konto",
+            es: "Tu cuenta",
+            fr: "Votre compte",
+            pt: "Sua conta",
+            "pt-PT": "A sua conta",
         }),
         "nav.settings.appIcon": t({
             en: "App icon",

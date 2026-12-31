@@ -1,64 +1,66 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import { router } from "expo-router";
-import { useState } from "react";
-import { Alert, View } from "react-native";
+import { router, useRouter } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { use, useRef, useState } from "react";
+import type { ReactNode, Ref } from "react";
+import { AccessibilityInfo, Alert, Platform, View } from "react-native";
+import type { ScrollViewInstance } from "react-native";
+import Animated, { FadeIn, LinearTransition, useReducedMotion } from "react-native-reanimated";
 
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
-import { FreePlanSection } from "@/components/settings/free-plan-section";
-import { ProPlanSection } from "@/components/settings/pro-plan-section";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { InlineFailure } from "@/components/form/inline-failure";
+import { LinkRow } from "@/components/list/list-row";
+import { AccountPlan } from "@/components/settings/account-plan";
+import { AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { InviteFriendsRow } from "@/components/settings/invite-row";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
 import { useDatabase, useLocalData } from "@/contexts/local-data-context";
-import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { useSyncStatus } from "@/data/use-sync-status";
-import type { Database } from "@/db/client";
-import { accountLabel, signInFailureMessage } from "@/domain/account";
-import { paywallHref } from "@/domain/paywall-trigger";
+import { accountLabel } from "@/domain/account";
+import type { AccountUser } from "@/domain/account";
 import { syncStatusLabel } from "@/domain/sync-status";
+import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
+import type { AccountLifecycleAction } from "@/lib/account-lifecycle";
 import { authClient, useAuthClientSession } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
-import { CloudError } from "@/lib/cloud-error";
 import { resumePersistedCloudDeletion } from "@/lib/deletion-resume";
+import { useMirror, useOnUnmount } from "@/lib/lifecycle";
 import { resetAnalyticsIdentity } from "@/lib/posthog";
 import { appRuntime } from "@/lib/runtime";
+import { SecureStorageError } from "@/lib/secure-storage";
+import { useHaptics } from "@/lib/use-haptics";
 import { useProviderSignIn } from "@/lib/use-provider-sign-in";
+import { useInDetailPane } from "@/navigation/list-detail";
+import { accountExitAtom, accountExitFailure } from "@/state/account-exit";
+import type { AccountExitFailure } from "@/state/account-exit";
 import { SILENT } from "@/state/atom-command";
 import { deleteAccountCommand, signOutCommand } from "@/state/cloud-commands";
 import { useAtomAction } from "@/state/use-atom-action";
+import { EASE_OUT } from "@/theme/motion";
+
+import { AccountOri } from "./account-ori";
 
 type AuthClient = NonNullable<typeof authClient>;
-export function Account() {
-    const db = useDatabase();
-    if (authClient === null) {
-        return <AccountUnavailable />;
-    }
-    return <AccountContent client={authClient} db={db} />;
-}
 
-function AccountUnavailable() {
-    const t = useTranslation();
-    return (
-        <SettingsScreen>
-            <Header
-                detail={t("settings.account.unavailableDetail")}
-                eyebrow={t("settings.account.eyebrow")}
-                title={t("settings.account.unavailable")}
-            />
-            <PlanAndSync />
-        </SettingsScreen>
-    );
-}
+const FAILURE_COPY = {
+    delete: { detail: "settings.account.deleteFailed", title: "settings.account.deleteFailedTitle" },
+    device: { detail: "recovery.incompleteBody", title: "settings.account.resetFailedTitle" },
+    signOut: { detail: "settings.account.signOutFailed", title: "settings.account.signOutFailedTitle" },
+} as const satisfies Record<AccountExitFailure, { detail: TranslationKey; title: TranslationKey }>;
 
-function openLedger() {
-    router.replace("/");
-}
+const MAKE_ROOM = LinearTransition.duration(220).easing(EASE_OUT);
+
+const openLedger = () => router.replace("/");
+const stay = () => undefined;
 
 const resumeDeletionAtom = appRuntime
     .atom(
@@ -69,205 +71,350 @@ const resumeDeletionAtom = appRuntime
     )
     .pipe(Atom.withLabel("account:resume-deletion"));
 
-function failureMessage(cause: Cause.Cause<unknown>, t: Parameters<typeof signInFailureMessage>[1]) {
-    const failure = Cause.squash(cause);
-    return signInFailureMessage(failure instanceof CloudError ? failure.cause : failure, t);
+const noResumeAtom: typeof resumeDeletionAtom = appRuntime
+    .atom(Effect.succeed(false))
+    .pipe(Atom.withLabel("account:no-resume"));
+
+/** A phone that could not read its storage does not know of any deletion, so it has none to report. */
+function resumeFailed(resumed: Atom.Type<typeof resumeDeletionAtom>): boolean {
+    if (!AsyncResult.isFailure(resumed)) {
+        return false;
+    }
+    const error = Cause.squash(resumed.cause);
+    return !(error instanceof SecureStorageError && error.operation === "read");
 }
 
-function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
+export function Account() {
+    return authClient === null ? <AccountUnavailable /> : <AccountContent client={authClient} />;
+}
+
+function AccountPage({
+    caption,
+    children,
+    scrollRef,
+    title,
+}: {
+    caption?: string;
+    children?: ReactNode;
+    scrollRef?: Ref<ScrollViewInstance>;
+    title: string;
+}) {
     const t = useTranslation();
-    const { retry: reopenLocalData } = useLocalData();
+    return (
+        <AreaPage
+            area="account"
+            header={<AreaPicture art={<AccountOri />} caption={caption} title={title} />}
+            scrollRef={scrollRef}
+            title={t("nav.settings.account")}
+        >
+            {children}
+        </AreaPage>
+    );
+}
+
+function Explanation({ children }: { children: string }) {
+    return <Text className="text-caption text-foreground px-1 pt-1.5 pb-3">{children}</Text>;
+}
+
+function AccountUnavailable() {
+    const t = useTranslation();
+    return (
+        <AccountPage title={t("settings.account.unavailable")}>
+            <Explanation>{t("settings.account.unavailableDetail")}</Explanation>
+            <AccountPlan />
+            <SettingsCard>
+                <SyncRow />
+            </SettingsCard>
+        </AccountPage>
+    );
+}
+
+function AccountContent({ client }: { client: AuthClient }) {
+    const t = useTranslation();
     const { data: session, isPending: restoring } = useAuthClientSession();
     const { accountId } = useAuthSession();
-    const [busy, setBusy] = useState<"deleteAll" | "deleteCloud" | "signOut" | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const { busy: signingIn, error: signInError, start } = useProviderSignIn(client);
-    const finishing = {
-        onFailure: (cause: Cause.Cause<unknown>) => setError(signInFailureMessage(Cause.squash(cause), t)),
-        onSettled: () => setBusy(null),
-    };
-    const signOutAccount = useAtomAction(signOutCommand, finishing, SILENT);
-    const deleteAccountRun = useAtomAction(deleteAccountCommand, finishing, SILENT);
+    const exit = useAtomValue(accountExitAtom);
+    const registry = use(RegistryContext);
+    const reduceMotion = useReducedMotion();
+    // On iOS the page starts under its clear header, so its top is a negative offset. A detail pane has no header.
+    const headerHeight = use(HeaderHeightContext) ?? 0;
+    const inPane = useInDetailPane();
+    const underHeader = Platform.OS === "ios" && !inPane ? headerHeight : 0;
+    const scroll = useRef<ScrollViewInstance>(null);
 
-    const resumed = useAtomValue(resumeDeletionAtom);
-    const [resumeAcknowledged, setResumeAcknowledged] = useState(false);
-    const resumeFailure =
-        AsyncResult.isFailure(resumed) && !resumeAcknowledged ? failureMessage(resumed.cause, t) : null;
-    const shownError = error ?? resumeFailure;
-    const clearError = () => {
-        setError(null);
-        setResumeAcknowledged(true);
-    };
+    // The session can end mid-deletion and remount this page, and a second run must not join the one under way.
+    const [mayResume] = useState(exit?.step !== "running");
+    const resumed = useAtomValue(mayResume ? resumeDeletionAtom : noResumeAtom);
+    const [resumeSeen, setResumeSeen] = useState(false);
 
-    const signOut = () => {
-        if (accountId === null) {
-            return;
+    let failure: AccountExitFailure | null = null;
+    if (exit?.step === "failed") {
+        ({ failure } = exit);
+    } else if (!resumeSeen && resumeFailed(resumed)) {
+        failure = "delete";
+    }
+
+    useMirror([failure], () => {
+        if (failure !== null) {
+            scroll.current?.scrollTo({ animated: !reduceMotion, y: -underHeader });
         }
-        clearError();
-        setBusy("signOut");
-        signOutAccount({ accountId, allowLocal: openLedger, client, db, navigateToLedger: openLedger });
+    });
+    useOnUnmount(() => {
+        if (registry.get(accountExitAtom)?.step === "failed") {
+            registry.set(accountExitAtom, null);
+        }
+    });
+
+    const user = exit?.step === "running" ? exit.user : (accountId !== null && session?.user) || null;
+    if (user !== null) {
+        const label = accountLabel(user, t);
+        const email = user.email?.trim();
+        return (
+            <AccountPage caption={email && email !== label ? email : undefined} scrollRef={scroll} title={label}>
+                <Failure failure={failure} />
+                <Animated.View layout={MAKE_ROOM}>
+                    <AccountPlan />
+                    <SettingsCard>
+                        <SyncRow />
+                        <InviteFriendsRow />
+                    </SettingsCard>
+                    <ExitRows
+                        client={client}
+                        onStart={() => setResumeSeen(true)}
+                        recovering={resumed.waiting || AsyncResult.isInitial(resumed)}
+                        user={user}
+                        userId={accountId}
+                    />
+                </Animated.View>
+            </AccountPage>
+        );
+    }
+
+    if (restoring) {
+        return <AccountPage title={t("settings.account.checking")} />;
+    }
+
+    return (
+        <SignedOut client={client} scrollRef={scroll}>
+            {/* Signing out can only fail while signed in. Past that, "still signed in" would be wrong. */}
+            <Failure failure={failure === "signOut" ? null : failure} />
+        </SignedOut>
+    );
+}
+
+function Failure({ failure }: { failure: AccountExitFailure | null }) {
+    const t = useTranslation();
+    const copy = failure === null ? null : FAILURE_COPY[failure];
+    const title = copy === null ? null : t(copy.title);
+    const detail = copy === null ? null : t(copy.detail);
+    useMirror([title, detail], () => {
+        if (title !== null) {
+            AccessibilityInfo.announceForAccessibility(`${title}. ${detail}`);
+        }
+    });
+    if (title === null || detail === null) {
+        return null;
+    }
+    return (
+        <Animated.View accessibilityRole="alert" entering={FadeIn.duration(180)}>
+            <SettingsCard>
+                <LinkRow destructive detail={detail} icon="AlertCircle" title={title} />
+            </SettingsCard>
+        </Animated.View>
+    );
+}
+
+function SyncRow() {
+    const pages = useRouter();
+    const t = useTranslation();
+    const sync = useSyncStatus(useDatabase());
+    const label = syncStatusLabel({ ...sync, heldByLimit: sync.heldByLimit !== null });
+    return (
+        <LinkRow
+            icon="Cloud"
+            onPress={() => pages.push("/settings/sync")}
+            tint="blue"
+            title={t("settings.row.sync")}
+            value={label.count === undefined ? t(label.key) : t(label.key, { count: label.count })}
+        />
+    );
+}
+
+interface ExitRowsProps {
+    client: AuthClient;
+    onStart: () => void;
+    /** An earlier deletion is finishing by itself, and a second one would race it for the same record. */
+    recovering: boolean;
+    user: AccountUser;
+    /** Null once the session has gone, while the work it started finishes. */
+    userId: string | null;
+}
+
+function ExitRows({ client, onStart, recovering, user, userId }: ExitRowsProps) {
+    const db = useDatabase();
+    const t = useTranslation();
+    const { retry: reopenLocalData } = useLocalData();
+    const registry = use(RegistryContext);
+    const haptics = useHaptics();
+    const exit = useAtomValue(accountExitAtom);
+    const busy = exit?.step === "running" ? exit.action : null;
+
+    const start = (action: AccountLifecycleAction) => {
+        onStart();
+        registry.set(accountExitAtom, { action, step: "running", user });
+        AccessibilityInfo.announceForAccessibility(
+            t(action === "signOut" ? "settings.account.signingOut" : "settings.account.deleting")
+        );
+    };
+    const finishing = (action: AccountLifecycleAction) => ({
+        onFailure: (cause: Cause.Cause<unknown>) => {
+            console.warn("[outlayr] leaving the account failed", action, Cause.pretty(cause));
+            registry.set(accountExitAtom, { failure: accountExitFailure(action, cause), step: "failed" });
+            haptics("error");
+        },
+        onSuccess: () => registry.set(accountExitAtom, null),
+    });
+    const runSignOut = useAtomAction(signOutCommand, finishing("signOut"), SILENT);
+    const runDelete = {
+        deleteAll: useAtomAction(deleteAccountCommand, finishing("deleteAll"), SILENT),
+        deleteCloud: useAtomAction(deleteAccountCommand, finishing("deleteCloud"), SILENT),
     };
 
-    const deleteAccount = (action: "deleteAll" | "deleteCloud" = "deleteCloud") => {
-        if (!activeSession) {
-            return;
-        }
-        clearError();
-        setBusy(action);
+    const signOut = (accountId: string) => {
+        start("signOut");
+        runSignOut({ accountId, allowLocal: stay, client, db, navigateToLedger: openLedger });
+    };
+    const deleteAccount = (action: keyof typeof runDelete, accountId: string) => {
+        start(action);
         resetAnalyticsIdentity();
-        deleteAccountRun({
+        runDelete[action]({
             action,
-            allowLocal: openLedger,
+            allowLocal: stay,
             db,
             navigateToLedger: openLedger,
             navigateToOnboarding: () => {
                 reopenLocalData();
                 router.replace("/onboarding");
             },
-            userId: activeSession.user.id,
+            userId: accountId,
         });
     };
 
-    const confirmDelete = () => {
-        Alert.alert(t("settings.account.deleteConfirmTitle"), t("settings.account.deleteConfirmBody"), [
-            { style: "cancel", text: t("common.cancel") },
-            {
-                onPress: () => deleteAccount(),
-                style: "destructive",
-                text: t("settings.account.deleteConfirm"),
-            },
-        ]);
-    };
-
-    const confirmDeleteDevice = () => {
-        Alert.alert(t("settings.account.eraseDeviceConfirmTitle"), t("settings.account.eraseDeviceConfirmBody"), [
-            { style: "cancel", text: t("common.cancel") },
-            {
-                onPress: () => deleteAccount("deleteAll"),
-                style: "destructive",
-                text: t("settings.account.eraseDeviceConfirm"),
-            },
-        ]);
-    };
-
-    const activeSession = accountId === null ? null : session;
-
-    if (!activeSession && restoring) {
-        return (
-            <SettingsScreen>
-                <Header eyebrow={t("settings.account.eyebrow")} title={t("settings.account.checking")} />
-            </SettingsScreen>
-        );
-    }
-
-    if (!activeSession) {
-        return (
-            <SettingsScreen>
-                <Header
-                    detail={t("settings.account.signedOutDetail")}
-                    eyebrow={t("settings.account.eyebrow")}
-                    title={t("settings.account.notSignedIn")}
-                />
-
-                <SettingsSection title={t("settings.account.signInSection")}>
-                    <View className="py-4">
-                        <ProviderSignInButtons busy={signingIn} emailRoute="/settings/email" start={start} />
-                    </View>
-                </SettingsSection>
-
-                {signInError ? <Failure message={signInError} /> : null}
-                <PlanAndSync />
-            </SettingsScreen>
-        );
-    }
-
-    const label = accountLabel(activeSession.user, t);
-    const email = activeSession.user.email?.trim();
+    const ask = (question: { body: string; confirm: string; title: string }, run: (accountId: string) => void) =>
+        busy !== null || userId === null
+            ? undefined
+            : () =>
+                  Alert.alert(question.title, question.body, [
+                      { style: "cancel", text: t("common.cancel") },
+                      { onPress: () => run(userId), style: "destructive", text: question.confirm },
+                  ]);
+    const askDelete: typeof ask = (question, run) => (recovering ? undefined : ask(question, run));
 
     return (
-        <SettingsScreen>
-            <Header
-                detail={email && email !== label ? email : undefined}
-                eyebrow={t("settings.account.signedInAs")}
-                title={label}
-            />
-            <PlanAndSync />
-
-            <SettingsSection footer={t("settings.account.signOutFooter")} title={t("settings.account.sectionTitle")}>
+        <>
+            <SettingsCard>
                 <LinkRow
                     destructive
                     icon="Logout01"
                     noChevron
-                    onPress={busy === null ? signOut : undefined}
+                    onPress={ask(
+                        {
+                            body: t("settings.account.signOutConfirmBody"),
+                            confirm: t("settings.account.signOut"),
+                            title: t("settings.account.signOutConfirmTitle"),
+                        },
+                        signOut
+                    )}
                     title={t("settings.account.signOut")}
                     value={busy === "signOut" ? t("settings.account.signingOut") : undefined}
                 />
-            </SettingsSection>
-
-            <SettingsSection footer={t("settings.account.deleteFooter")}>
+            </SettingsCard>
+            <SettingsCard footer={t("settings.account.deleteFooter")}>
                 <LinkRow
                     destructive
-                    icon="UserRemove01"
+                    icon="Trash"
                     noChevron
-                    onPress={busy === null ? confirmDelete : undefined}
+                    onPress={askDelete(
+                        {
+                            body: t("settings.account.deleteConfirmBody"),
+                            confirm: t("settings.account.deleteConfirm"),
+                            title: t("settings.account.deleteConfirmTitle"),
+                        },
+                        (accountId) => deleteAccount("deleteCloud", accountId)
+                    )}
                     title={t("settings.account.delete")}
                     value={busy === "deleteCloud" ? t("settings.account.deleting") : undefined}
                 />
-            </SettingsSection>
-
-            <SettingsSection footer={t("settings.account.eraseDeviceFooter")}>
+            </SettingsCard>
+            <SettingsCard footer={t("settings.account.eraseDeviceFooter")}>
                 <LinkRow
                     destructive
-                    icon="UserRemove01"
+                    icon="Trash"
                     noChevron
-                    onPress={busy === null ? confirmDeleteDevice : undefined}
+                    onPress={askDelete(
+                        {
+                            body: t("settings.account.eraseDeviceConfirmBody"),
+                            confirm: t("settings.account.eraseDeviceConfirm"),
+                            title: t("settings.account.eraseDeviceConfirmTitle"),
+                        },
+                        (accountId) => deleteAccount("deleteAll", accountId)
+                    )}
                     title={t("settings.account.eraseDevice")}
                     value={busy === "deleteAll" ? t("settings.account.deleting") : undefined}
                 />
-            </SettingsSection>
-
-            {shownError ? <Failure message={shownError} /> : null}
-        </SettingsScreen>
-    );
-}
-
-function PlanAndSync() {
-    const t = useTranslation();
-    const isPro = useRevenueCat().kind === "pro";
-    const sync = useSyncStatus(useDatabase());
-    const { count, key } = syncStatusLabel({ ...sync, heldByLimit: sync.heldByLimit !== null });
-    return (
-        <>
-            <SettingsSection>
-                <LinkRow
-                    icon="CreditCard"
-                    onPress={() => router.push(paywallHref("settings"))}
-                    title={t("settings.panel.plan")}
-                    value={isPro ? t("pro.col.pro") : t("pro.col.free")}
-                />
-                <LinkRow
-                    icon="ComputerPhoneSync"
-                    onPress={() => router.push("/settings/sync")}
-                    title={t("settings.row.sync")}
-                    value={count === undefined ? t(key) : t(key, { count })}
-                />
-            </SettingsSection>
-            <FreePlanSection />
-            <ProPlanSection />
+            </SettingsCard>
         </>
     );
 }
 
-function Header({ eyebrow, title, detail }: { eyebrow: string; title: string; detail?: string }) {
+function SignedOut({
+    children,
+    client,
+    scrollRef,
+}: {
+    children: ReactNode;
+    client: AuthClient;
+    scrollRef: Ref<ScrollViewInstance>;
+}) {
+    const pages = useRouter();
+    const t = useTranslation();
+    const { busy, error, start } = useProviderSignIn(client);
+    const sync = useSyncStatus(useDatabase());
+    const ended = sync.enabled && sync.signedOut;
     return (
-        <View className="gap-1.5 pt-6">
-            <MonoLabel>{eyebrow}</MonoLabel>
-            <Text className="font-sans-semibold text-foreground text-title">{title}</Text>
-            {detail ? <Text className="text-muted text-subtitle pt-1 leading-snug">{detail}</Text> : null}
-        </View>
+        <AccountPage
+            caption={t(ended ? "settings.sync.sessionEnded" : "settings.panel.signedOutDetail")}
+            scrollRef={scrollRef}
+            title={t(ended ? "settings.account.signIn" : "settings.account.notSignedIn")}
+        >
+            {children}
+            <Animated.View layout={MAKE_ROOM}>
+                <Explanation>{t("settings.account.signedOutDetail")}</Explanation>
+                <Text
+                    accessibilityRole="header"
+                    className={cn(
+                        "text-caption font-sans-bold px-1 pt-1 pb-2",
+                        Platform.OS === "android" ? "text-m3-primary" : "text-muted"
+                    )}
+                >
+                    {t("settings.account.signInSection")}
+                </Text>
+                <ProviderSignInButtons busy={busy} emailRoute="/settings/email" start={start} />
+                <View className="pt-5">
+                    <InlineFailure message={error} />
+                </View>
+                <AccountPlan />
+                <SettingsCard>
+                    <LinkRow
+                        detail={t("settings.panel.signInToSync")}
+                        icon="Cloud"
+                        onPress={() => pages.push("/settings/sync")}
+                        tint="blue"
+                        title={t("settings.row.sync")}
+                        value={t(ended ? "settings.sync.sessionEnded" : "common.off")}
+                    />
+                </SettingsCard>
+            </Animated.View>
+        </AccountPage>
     );
-}
-
-function Failure({ message }: { message: string }) {
-    return <Text className="text-danger text-subtitle pt-4 leading-snug">{message}</Text>;
 }

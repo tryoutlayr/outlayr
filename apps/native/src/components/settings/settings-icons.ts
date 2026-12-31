@@ -1,3 +1,4 @@
+import AlertCircleIcon from "@hugeicons-pro/core-stroke-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-stroke-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
 import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowReloadHorizontalIcon";
@@ -80,6 +81,7 @@ import WandSparklesIcon from "@hugeicons-pro/core-stroke-rounded/WandSparklesIco
 import type { IconSvgElement } from "@hugeicons/react-native";
 
 const REGISTRY = {
+    AlertCircle: AlertCircleIcon,
     ArchiveRestore: ArchiveRestoreIcon,
     ArrowDataTransferHorizontal: ArrowDataTransferHorizontalIcon,
     ArrowReloadHorizontal: ArrowReloadHorizontalIcon,

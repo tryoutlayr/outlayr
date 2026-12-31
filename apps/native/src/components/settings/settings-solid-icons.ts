@@ -1,3 +1,4 @@
+import AlertCircleIcon from "@hugeicons-pro/core-solid-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-solid-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowDataTransferHorizontalIcon";
 import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowReloadHorizontalIcon";
@@ -98,6 +99,7 @@ export type IconTint = keyof typeof ICON_TINTS;
 
 /** Each icon owns its colour, so the bell is red on every page without a page having to say so. */
 const SOLID = {
+    AlertCircle: { glyph: AlertCircleIcon, tint: "red" },
     ArchiveRestore: { glyph: ArchiveRestoreIcon, tint: "teal" },
     ArrowDataTransferHorizontal: { glyph: ArrowDataTransferHorizontalIcon, tint: "teal" },
     ArrowReloadHorizontal: { glyph: ArrowReloadHorizontalIcon, tint: "teal" },
