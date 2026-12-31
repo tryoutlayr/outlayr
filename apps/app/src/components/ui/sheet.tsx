@@ -38,6 +38,7 @@ import type { Styled } from "@/lib/utils";
 import { useSurfaceFocus } from "./surface-focus";
 import type { SurfaceProps } from "./surface-focus";
 import "./close-press";
+import "./pinch-zoom";
 
 type DragSide = "bottom" | "right";
 
