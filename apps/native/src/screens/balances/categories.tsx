@@ -471,14 +471,16 @@ function BudgetSectionHeader({
 }) {
     const t = useTranslation();
     const hidden = use(AmountsHiddenContext);
+    // A limit no rate converts has nothing to set its spending against, so the totals skip both.
+    const priced = budgets.filter((budget) => budget.exact || budget.limit !== 0);
     return (
         <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
             <MonoLabel>{title}</MonoLabel>
-            {sameCadence ? (
+            {sameCadence && priced.length > 0 ? (
                 <MonoLabel>
                     {t("budgets.spentOfLimit", {
-                        limit: money(budgets.reduce((sum, budget) => sum + budget.amount, 0)),
-                        spent: money(budgets.reduce((sum, budget) => sum + budget.spent, 0)),
+                        limit: money(priced.reduce((sum, budget) => sum + budget.amount, 0)),
+                        spent: money(priced.reduce((sum, budget) => sum + budget.spent, 0)),
                     }) +
                         partialMark(
                             budgets.every((budget) => budget.exact),
