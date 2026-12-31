@@ -22,7 +22,8 @@ Library behavior that breaks code far from where we first hit it.
 ## Routing and build
 
 - **Intlayer blocks `*.content.*` in Metro.** A value import resolves under tsc and tsx, then fails to bundle; it once reached a device build. Import content files as types only (`apps/native/src/i18n/catalog.ts`).
-
+- **Metro prefers `name.ts` over `name.android.tsx`.** It tries every platform of one extension before the next extension, so a `.ts` file for iOS hides a `.android.tsx` beside it. Give both files the same extension.
+- **`usePreventRemove` does nothing in a `screenLayout`.** The router provides it inside the page, so a layout registers with the parent route and the page still closes. Wrap the page in its route file.
 - **`vp build` and `vp dev` both write `apps/app/.intlayer`.** A build while the dev server runs in the same worktree leaves that server hanging. Stop it first.
 - **`scripts/drive.ts` uses whatever backend answers on the worktree's saved port**, even another worktree's. Check the working directory of the process on that port before you sign up or seed.
 - **The boot check wants the `VITE_CONVEX_URL` and `VITE_CONVEX_SITE_URL` of the build.** It only names the first when they are missing.

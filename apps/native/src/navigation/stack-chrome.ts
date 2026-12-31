@@ -37,6 +37,8 @@ export interface StackChrome {
     /** `minimal` drops the back title, which would otherwise read the cover's title from behind it. */
     firstRunStep: Options;
     headless: Options;
+    /** Laid over a page's own options when a tile opened it (`TileLink`). iOS pushes it like any other. */
+    tilePage: Options;
 }
 
 const TRANSPARENT_HEADER = { headerTransparent: true } as const;
@@ -102,6 +104,7 @@ const CHROME: StackChrome = {
     pushed: MINIMAL_BACK,
     search: (title) => ({ ...TRANSPARENT_HEADER, presentation: "modal", sheetGrabberVisible: true, title }),
     sheet,
+    tilePage: {},
     titled: (title) => ({ ...TRANSPARENT_HEADER, ...MINIMAL_BACK, title }),
 };
 

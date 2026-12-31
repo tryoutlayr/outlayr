@@ -26,6 +26,7 @@ export interface ScreenSize {
 }
 
 const ScreenSizeContext = createContext<ScreenSize | null>(null);
+const InPaneContext = createContext(false);
 
 /**
  * The size a screen's content actually gets. Size content from this, not the window: a sheet or a screen beside
@@ -66,6 +67,11 @@ function useMeasuredSize(initial: () => ScreenSize | null = () => null) {
     return { measure, size };
 }
 
+/** Whether this sits in one pane of a wide layout, with something else beside it. */
+export function useInPane(): boolean {
+    return use(InPaneContext);
+}
+
 /** A pane of a wide layout: content inside it sizes from the pane, so a phone-sized column fits as on a phone. */
 export function ScreenPane({
     children,
@@ -81,7 +87,9 @@ export function ScreenPane({
     const { measure, size } = useMeasuredSize(() => (width === undefined ? null : { height, width }));
     return (
         <View onLayout={({ nativeEvent: { layout } }) => measure(layout)} style={style}>
-            <ScreenSizeContext value={size}>{children}</ScreenSizeContext>
+            <InPaneContext value>
+                <ScreenSizeContext value={size}>{children}</ScreenSizeContext>
+            </InPaneContext>
         </View>
     );
 }
