@@ -345,9 +345,6 @@ function ExportTab() {
     const [fromInvalid, setFromInvalid] = useState(false);
     const [toInvalid, setToInvalid] = useState(false);
     const [now] = useState(() => new Date());
-    useOnMount(() => {
-        archiveExport.clear();
-    });
     const { today } = ledger;
     const year = today.slice(0, 4);
     const monthKey = today.slice(0, 7);

@@ -535,7 +535,12 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
             open={shown}
             side={wide ? "right" : "bottom"}
         >
-            <SheetContent className="flex min-h-0 flex-col" showCloseButton={false} size={wide ? "auto" : "full"}>
+            <SheetContent
+                className="flex min-h-0 flex-col"
+                palette
+                showCloseButton={false}
+                size={wide ? "auto" : "full"}
+            >
                 <div className="border-border flex min-h-[54px] shrink-0 items-center gap-2 border-b px-2">
                     <Button
                         aria-label={detail.hints.close.value}

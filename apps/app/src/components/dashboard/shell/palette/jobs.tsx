@@ -98,7 +98,7 @@ export function useJobRows() {
     };
     const syncWords = {
         done: copy.synced.value,
-        failed: sync.failed.value,
+        failed: sync.syncFailed.value,
         running: copy.syncing.value,
         runningNow: copy.syncRunning.value,
     };

@@ -300,6 +300,17 @@ const dashboardSync = {
             ja: "口座",
             ko: "계좌",
         }),
+        syncFailed: t({
+            en: "Sync failed. Try again.",
+            de: "Synchronisierung fehlgeschlagen. Versuch es noch mal.",
+            es: "La sincronización falló. Inténtalo de nuevo.",
+            fr: "La synchronisation a échoué. Réessayez.",
+            pt: "A sincronização falhou. Tente novamente.",
+            it: "Sincronizzazione non riuscita. Riprova.",
+            nl: "Synchroniseren mislukt. Probeer het opnieuw.",
+            ja: "同期できませんでした。もう一度お試しください。",
+            ko: "동기화하지 못했어요. 다시 시도해 주세요.",
+        }),
         sent: t({
             en: "Nothing left to send",
             de: "Nichts mehr zu senden",

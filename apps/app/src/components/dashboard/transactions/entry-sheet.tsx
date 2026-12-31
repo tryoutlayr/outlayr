@@ -694,6 +694,7 @@ export function EntrySheet({
     const panel = (
         <Sheet onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} open={open} side={wide ? "right" : "bottom"}>
             <SheetContent
+                palette
                 className="flex min-h-0 flex-col"
                 data-entry-sheet
                 finalFocus={openerFocus}

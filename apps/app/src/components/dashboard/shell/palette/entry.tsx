@@ -121,13 +121,13 @@ export function useEntryRows() {
                           {
                               icon: rowIcon(PencilEdit02Icon),
                               label: detail.allFields.value,
-                              run: () => {
-                                  close();
-                                  askAllFields(id);
-                                  if (!isOpen(id)) {
-                                      void open(id);
-                                  }
-                              },
+                              run: () =>
+                                  leave(() => {
+                                      askAllFields(id);
+                                      if (!isOpen(id)) {
+                                          void open(id);
+                                      }
+                                  }),
                               value: "entry-action-fields",
                           },
                       ]

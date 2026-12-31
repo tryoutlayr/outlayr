@@ -10,7 +10,8 @@ export const archiveExport = createJob(async () => {
         import("./write"),
     ]);
     // The file goes out only from here, so a run that gave up on the connection cannot deliver it later.
-    const rows = await whileConnected(pullRows());
+    const waited = new AbortController();
+    const rows = await whileConnected(pullRows(undefined, waited.signal)).finally(() => waited.abort());
     if (isLeavingSession()) {
         throw new Error("The person signed out before the archive was ready");
     }
