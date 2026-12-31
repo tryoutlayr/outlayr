@@ -1268,10 +1268,11 @@ export const features = {
         steps: [{ see: "What you share" }, { see: "Privacy policy" }],
     },
     "settings-ai-consent": {
-        link: "/settings/ai-consent",
+        link: "/settings/privacy",
         proves: "The AI switch asks first, and the sheet lists what each feature sends beside the same two answers.",
         says: ["send data to AI providers", "turn on AI from settings", "what the AI gets"],
         steps: [
+            { press: 'label="Send data to AI providers"' },
             { see: "Turn on AI features?" },
             { press: 'label="See what\'s sent"' },
             { see: "Voice entry" },

@@ -13,7 +13,7 @@ const settingsPrivacy = {
         }),
         "settings.privacy.aiDetail": t({
             en: "To dictate, read receipts and suggest categories.",
-            de: "Zum Diktieren, Belege lesen und Kategorien vorschlagen.",
+            de: "Für Diktate, das Lesen von Belegen und Kategorievorschläge.",
             es: "Para dictar, leer recibos y sugerir categorías.",
             fr: "Pour dicter, lire les tickets et suggérer des catégories.",
             pt: "Para ditar, ler recibos e sugerir categorias.",

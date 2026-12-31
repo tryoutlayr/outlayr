@@ -1,7 +1,10 @@
-import { Stack, useIsFocused, useNavigation, useRouter } from "expo-router";
-import { HeaderHeightContext } from "expo-router/react-navigation";
-import { useContext, useState } from "react";
-import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
+import * as Atom from "effect/reactivity/Atom";
+import { Redirect, Stack, useIsFocused, useNavigation, useRoute, useRouter } from "expo-router";
+import { HeaderHeightContext, StackActions } from "expo-router/react-navigation";
+import { useContext, useId, useRef, useState } from "react";
+import { AccessibilityInfo, Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import type { ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AI_CONSENT_FEATURES, AiConsentActions } from "@/components/ai-consent";
@@ -19,7 +22,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { legalUrl } from "@/lib/legal-url";
-import { useEventListener, useOnChange, useWhen } from "@/lib/lifecycle";
+import { useEventListener, useOnMount, useTimers, useWhen } from "@/lib/lifecycle";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
 import { saveAiConsentCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -33,46 +36,56 @@ function useAppCovered(): boolean {
     return covered || !lockOpen;
 }
 
+/** The question being asked, and the page that asked it. Suspended while the app is locked, with no sheet up. */
+const questionAtom = Atom.make<{ owner: string; suspended: boolean } | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel("ai-consent:question")
+);
+
 /** Opens the AI question over this page. It leaves when the app locks and comes back, unanswered, once it is open. */
 export function useAiConsentQuestion() {
     const router = useRouter();
-    const navigation = useNavigation();
+    const owner = useId();
     const focused = useIsFocused();
     const covered = useAppCovered();
-    const [asking, setAsking] = useState(false);
-    const open = () => router.push("/settings/ai-consent");
-
-    // Back on this page with the app open means the sheet closed, whichever way it did.
-    useEventListener(
-        (listener) => navigation.addListener("focus", listener),
-        () => {
-            if (!covered) {
-                setAsking(false);
-            }
-        },
-        [navigation]
-    );
-    useOnChange([covered], ([nowCovered]) => {
-        if (asking && focused && !nowCovered) {
-            open();
-        }
+    const [question, setQuestion] = useAtom(questionAtom);
+    const mine = question?.owner === owner ? question : null;
+    const open = () => {
+        setQuestion({ owner, suspended: false });
+        router.push("/settings/ai-consent");
+    };
+    useWhen(mine !== null && mine.suspended && focused && !covered, () => {
+        open();
         return undefined;
     });
-
     return {
         ask: () => {
-            setAsking(true);
-            open();
+            if (mine === null) {
+                open();
+            }
         },
-        asking,
+        asking: mine !== null,
     };
 }
 
-/** What the AI features send, asked before any of it is turned on. Closing it any way but Yes saves nothing. */
+/** A link can name this route, so it only asks for a page that did, and once: a second sheet would ask again. */
 export function AiConsentSheet() {
+    const navigation = useNavigation();
+    const { key, name } = useRoute();
+    const question = useAtomValue(questionAtom);
+    const [asked] = useState(
+        () => question !== null && navigation.getState()?.routes.find((route) => route.name === name)?.key === key
+    );
+    return asked ? <QuestionSheet /> : <Redirect href="/settings/privacy" />;
+}
+
+/** What the AI features send, asked before any of it is turned on. Closing it any way but Yes saves nothing. */
+function QuestionSheet() {
     const db = useDatabase();
     const navigation = useNavigation();
+    const { key } = useRoute();
     const t = useTranslation();
+    const setQuestion = useAtomSet(questionAtom);
     const saveAiConsent = useAtomAction(saveAiConsentCommand);
     const [details, setDetails] = useState(false);
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
@@ -84,13 +97,22 @@ export function AiConsentSheet() {
     const title = t(details ? "aiConsent.details" : "settings.privacy.ai");
     const header = Platform.OS === "android" ? SHEET_HEADER_HEIGHT : headerHeight;
 
-    // A native sheet draws above the app lock, so it would stay answerable while locked.
+    // However the sheet closes, the question goes with it, unless the lock is what closed it.
+    useEventListener(
+        (listener) => navigation.addListener("beforeRemove", listener),
+        () => setQuestion((question) => (question?.suspended ? question : null)),
+        [navigation]
+    );
+    // A native sheet draws above the app lock, so it would stay answerable while locked. Popped by key: a link may
+    // have opened another screen over it.
     useWhen(covered, () => {
-        if (navigation.canGoBack()) {
-            navigation.goBack();
-        }
+        setQuestion((question) => question && { ...question, suspended: true });
+        navigation.dispatch({ ...StackActions.pop(), source: key, target: navigation.getState()?.key });
         return undefined;
     });
+    if (covered) {
+        return null;
+    }
 
     return (
         <View>
@@ -147,6 +169,16 @@ function Question({ onDetails }: { onDetails: () => void }) {
 
 function WhatIsSent() {
     const t = useTranslation();
+    const first = useRef<ViewInstance>(null);
+    const timers = useTimers();
+    // The row that opened this list is gone, and with it the screen reader's place.
+    useOnMount(() =>
+        timers.frame(() => {
+            if (first.current !== null) {
+                AccessibilityInfo.sendAccessibilityEvent(first.current, "focus");
+            }
+        })
+    );
     const { language } = useLanguage();
     return (
         <SettingsCard
@@ -156,8 +188,10 @@ function WhatIsSent() {
                 onPress: () => openInAppBrowser(legalUrl("privacy", language, "ai")),
             }}
         >
-            {AI_CONSENT_FEATURES.map((feature) => (
-                <LinkRow detail={t(feature.sends)} key={feature.title} title={t(feature.title)} />
+            {AI_CONSENT_FEATURES.map((feature, index) => (
+                <View accessible key={feature.title} ref={index === 0 ? first : undefined}>
+                    <LinkRow detail={t(feature.sends)} title={t(feature.title)} />
+                </View>
             ))}
         </SettingsCard>
     );
