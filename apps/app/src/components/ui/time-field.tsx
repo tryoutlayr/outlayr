@@ -130,17 +130,14 @@ function ClockBox({
                     ref={input}
                 />
             </div>
-            <span className="bg-app-fill rounded-app-xs inline-flex shrink-0 gap-0.5 p-0.5">
+            <span className="app-track rounded-app-sm inline-flex shrink-0 gap-0.5 p-0.5">
                 {halves.map((half) => {
                     const active = face.selected !== null && face.half === half;
                     return (
                         <button
                             aria-pressed={active}
-                            className={`text-app-label rounded-app-xs inline-flex h-6 items-center justify-center px-1.5 uppercase ${
-                                active
-                                    ? "bg-app-float text-app-ink shadow-(--shadow-app-segment)"
-                                    : "text-muted-foreground hover:text-app-ink"
-                            }`}
+                            className="app-pill-rest text-app-label text-app-ink rounded-app-xs inline-flex h-6 items-center justify-center px-1.5 uppercase"
+                            data-pressed={active || undefined}
                             key={half}
                             onClick={() => onHalf(half)}
                             onMouseDown={(event) => event.preventDefault()}

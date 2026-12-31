@@ -449,7 +449,7 @@ function EntryCategoryField({
     return (
         <Slot error={error} label={label} labelId={labelId} quiet={quiet}>
             <Pick
-                className="h-auto min-h-10 w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
+                className="min-h-app-control h-auto w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
                 invalid={invalid}
                 labelledBy={labelId}
                 noun={noun}

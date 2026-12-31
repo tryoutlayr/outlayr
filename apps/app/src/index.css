@@ -114,6 +114,11 @@
         outline-offset: 1px;
     }
 
+    /* A surface or the page only holds the focus for what is inside it. */
+    :is(.app-glass, main):focus-visible {
+        outline: none;
+    }
+
     @media (prefers-reduced-motion: no-preference) {
         html {
             scroll-behavior: smooth;
