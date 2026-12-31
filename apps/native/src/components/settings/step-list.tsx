@@ -4,9 +4,23 @@ import { View } from "react-native";
 import { Text } from "@/components/text";
 import { LARGEST_TITLE_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 
+/** Words: a string, or `Text` when part of a step is styled. `below` takes views, which `Text` cannot hold. */
+type Step = ReactNode | { text: ReactNode; below: ReactNode };
+
 export interface StepListProps {
-    /** Words: a string, or `Text` when part of a step is styled. */
-    steps: readonly ReactNode[];
+    steps: readonly Step[];
+}
+
+function StepBody({ step }: { step: Step }) {
+    if (step instanceof Object && "below" in step) {
+        return (
+            <View className="flex-1 gap-1">
+                <Text className="text-subtitle text-foreground">{step.text}</Text>
+                {step.below}
+            </View>
+        );
+    }
+    return <Text className="text-subtitle text-foreground flex-1">{step}</Text>;
 }
 
 /** Numbered instructions. Goes in a `SettingsCard`. */
@@ -25,7 +39,7 @@ export function StepList({ steps }: StepListProps) {
                             {index + 1}
                         </Text>
                     </View>
-                    <Text className="text-subtitle text-foreground flex-1">{step}</Text>
+                    <StepBody step={step} />
                 </View>
             ))}
         </View>

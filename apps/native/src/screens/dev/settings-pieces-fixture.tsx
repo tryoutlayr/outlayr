@@ -177,7 +177,16 @@ export default function SettingsPiecesFixture() {
                 <LogoGrid items={logos} layout="rail" />
             </SettingsCard>
             <SettingsCard title="Steps">
-                <StepList steps={["Open Settings on your iPhone", "Tap Apple Pay, then Outlayr", "Turn it on"]} />
+                <StepList
+                    steps={[
+                        "Open Settings on your iPhone",
+                        {
+                            below: <Text className="text-label text-expense">https://edge.tryoutlayr.com/mcp</Text>,
+                            text: "Name it Outlayr and paste this address",
+                        },
+                        "Turn it on",
+                    ]}
+                />
             </SettingsCard>
             <View className="gap-2.5">
                 <AreaTile
