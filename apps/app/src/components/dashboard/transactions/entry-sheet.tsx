@@ -1122,7 +1122,7 @@ function EntryBody({
                         primary={edit}
                         secondary={
                             logAgain ? (
-                                <Button onClick={logAgain} size="lg" variant="outline">
+                                <Button onClick={logAgain} size="lg" variant="secondary">
                                     <HugeiconsIcon icon={Copy01Icon} size={15} />
                                     {form.logAgain}
                                 </Button>

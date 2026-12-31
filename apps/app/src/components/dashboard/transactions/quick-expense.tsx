@@ -193,7 +193,7 @@ export function QuickExpenseReview({ draft, onSaved, onCancel, inline = false }:
                         {error || form.categoryRequired}
                     </span>
                 ) : null}
-                <Button type="button" variant="ghost" onClick={onCancel}>
+                <Button type="button" variant="secondary" onClick={onCancel}>
                     {record.cancel}
                 </Button>
                 <Button type="button" disabled={!valid} onClick={save}>

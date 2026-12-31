@@ -138,12 +138,12 @@ function PanelFooter({ view }: { view: PlanView }) {
                             viewTransition={viewTransition("push-left")}
                         />
                     }
-                    variant="outline"
+                    variant="secondary"
                 >
                     {menu.open}
                 </Button>
                 {next && view.left > next.remaining ? (
-                    <Button onClick={() => open({ kind: "payAll", planId: view.id })} variant="outline">
+                    <Button onClick={() => open({ kind: "payAll", planId: view.id })} variant="secondary">
                         {menu.payAll({ amount: format(view.left, view.currency) })}
                     </Button>
                 ) : null}

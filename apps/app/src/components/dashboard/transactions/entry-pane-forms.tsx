@@ -236,7 +236,7 @@ export function AmountForm({
                     }}
                     size="sm"
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                 >
                     {record.cancel}
                 </Button>
@@ -339,7 +339,7 @@ export function DateForm({
                     }}
                     size="sm"
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                 >
                     {record.cancel}
                 </Button>

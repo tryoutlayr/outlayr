@@ -168,7 +168,12 @@ function PanelFooter({
     if (state === "active" && dueCharge) {
         footer = (
             <div className="flex items-center gap-2">
-                <Button className={cn("flex-1", tall)} onClick={() => onSkip(schedule)} type="button" variant="outline">
+                <Button
+                    className={cn("flex-1", tall)}
+                    onClick={() => onSkip(schedule)}
+                    type="button"
+                    variant="secondary"
+                >
                     {schedule.due.length > 1 ? copy.log.skipAll({ count: String(schedule.due.length) }) : copy.log.skip}
                 </Button>
                 <Button
@@ -188,7 +193,7 @@ function PanelFooter({
                     disabled={held}
                     onClick={() => actions.pause(schedule)}
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                 >
                     {copy.actions.pause}
                 </Button>
@@ -205,7 +210,7 @@ function PanelFooter({
                     className={cn("flex-1", tall)}
                     onClick={() => actions.edit(schedule)}
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                 >
                     {copy.actions.edit}
                 </Button>

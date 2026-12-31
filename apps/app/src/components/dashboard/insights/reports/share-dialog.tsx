@@ -282,7 +282,7 @@ export function ShareDialog({
                     onClick={askRevoke}
                     ref={revokeButton}
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                 >
                     {sharing.revoke}
                 </Button>

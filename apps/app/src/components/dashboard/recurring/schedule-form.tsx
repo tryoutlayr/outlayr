@@ -677,7 +677,7 @@ function ScheduleFooter({
     if (custom) {
         return (
             <>
-                <Button onClick={leaveCustom} type="button" variant="outline">
+                <Button onClick={leaveCustom} type="button" variant="secondary">
                     {copy.form.back}
                 </Button>
                 <Button

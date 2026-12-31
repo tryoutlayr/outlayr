@@ -499,7 +499,7 @@ function DrawerReview({
                         className="min-h-11 flex-1"
                         onClick={() => actions.confirm(candidate)}
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                     >
                         {copy.detected.editFirst}
                     </Button>

@@ -32,7 +32,7 @@ import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/trans
 import { useCategoryName } from "../home/format";
 import { useWide } from "../insights/use-wide";
 import { useAddEntry } from "./entry-add";
-import { entryMessages, KindTabs, NoteSlot, useRepeatNames } from "./entry-form-parts";
+import { entryMessages, KindTabs, NoteSlot, QUIET_INPUT, useRepeatNames } from "./entry-form-parts";
 import { AccountToken, CategoryToken } from "./entry-pane-pickers";
 import { PaneShell } from "./entry-pane-shell";
 import { PerUsdRateInput } from "./rate-input";
@@ -298,7 +298,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                     {form.addAnother}
                 </label>
             ) : null}
-            <Button onClick={requestCancel} size="sm" type="button" variant="ghost">
+            <Button onClick={requestCancel} size="sm" type="button" variant="secondary">
                 {record.cancel}
             </Button>
             <Button onClick={submit} size="sm" type="button">
@@ -425,7 +425,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                     <span className="text-muted-foreground text-app-label min-w-20">{form.fee}</span>
                     <div className="min-w-0 flex-1">
                         <FeeInput
-                            className="h-9 w-full bg-transparent px-0 text-end font-mono tabular-nums outline-none"
+                            className={`${QUIET_INPUT} px-0! font-mono tabular-nums`}
                             currency={account?.currency ?? values.currency}
                             invalid={problem === "fee"}
                             onChange={(text) => changeValue({ feeText: text })}
