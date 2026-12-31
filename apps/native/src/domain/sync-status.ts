@@ -17,6 +17,7 @@ export interface SyncLabel {
         | "settings.sync.never"
         | "settings.sync.pending"
         | "settings.sync.pendingOne"
+        | "settings.sync.on"
         | "settings.sync.overLimit"
         | "settings.sync.signedOut"
         | "settings.sync.off";
@@ -29,6 +30,8 @@ export interface SyncHeadline {
 
 export interface SyncLabelProbe {
     enabled: boolean;
+    /** From `useEverythingSynced`: covers what `pending` leaves out, which is pulls, photos and joining an account. */
+    everythingSynced: boolean;
     heldByLimit: boolean;
     pending: number;
     signedOut: boolean;
@@ -99,7 +102,14 @@ export function effectiveCapabilityStatus(probe: CapabilityStatusProbe): Effecti
 }
 
 // Signed out and a refused batch are the failures shown; any other stall shows as a pending count that stops falling.
-export function syncStatusLabel({ enabled, heldByLimit, pending, signedOut, syncedAt }: SyncLabelProbe): SyncLabel {
+export function syncStatusLabel({
+    enabled,
+    everythingSynced,
+    heldByLimit,
+    pending,
+    signedOut,
+    syncedAt,
+}: SyncLabelProbe): SyncLabel {
     // With sync off the queue still fills, but nothing of it is on its way.
     if (!enabled) {
         return { key: "settings.sync.off" };
@@ -116,7 +126,10 @@ export function syncStatusLabel({ enabled, heldByLimit, pending, signedOut, sync
     if (pending > 1) {
         return { count: pending, key: "settings.sync.pending" };
     }
-    return syncedAt === null ? { key: "settings.sync.never" } : { key: "settings.sync.upToDate" };
+    if (syncedAt === null) {
+        return { key: "settings.sync.never" };
+    }
+    return { key: everythingSynced ? "settings.sync.upToDate" : "settings.sync.on" };
 }
 
 export function syncPresentation(
@@ -145,17 +158,9 @@ export function syncPresentation(
         : { detail: "settings.sync.offDetail", title: "settings.sync.off" };
 }
 
-/** The page's title. `everythingSynced` covers what the pending count leaves out: pulls, photos, joining an account. */
-export function syncHeadline(
-    { title }: SyncPresentation,
-    { everythingSynced, ...probe }: SyncLabelProbe & { everythingSynced: boolean }
-): SyncHeadline {
-    if (title !== "settings.sync.on") {
-        return { key: title };
-    }
-    const label = syncStatusLabel(probe);
-    return label.key === "settings.sync.upToDate" && !everythingSynced ? { key: title } : label;
-}
+/** The title of the Sync page. */
+export const syncHeadline = ({ title }: SyncPresentation, probe: SyncLabelProbe): SyncHeadline =>
+    title === "settings.sync.on" ? syncStatusLabel(probe) : { key: title };
 
 export function ownsSyncSwitch(kind: EffectiveCapabilityStatus["kind"], adoptionStatus: string): boolean {
     return adoptionStatus === "settled" && (kind === "active" || kind === "syncOff");

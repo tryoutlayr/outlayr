@@ -16,7 +16,7 @@ import { watchable } from "@/lib/test-watch";
 import { Meta } from "./app-meta-core";
 import * as SyncEngine from "./sync-engine";
 import { syncEngineAtom } from "./sync-engine-mount";
-import { setSyncCursor } from "./sync-outbox-core";
+import { setSyncCursor, setSyncEnabled } from "./sync-outbox-core";
 import * as SyncStore from "./sync-store";
 import { invalidateAll } from "./table-invalidation";
 
@@ -286,6 +286,32 @@ describe("sync engine", () => {
         finishFirst();
         await flush();
         expect(syncPass()).toMatchObject({ ended: ended + 1, outcome: "synced", running: false });
+    });
+
+    it("does not count a pass from before sync went off once it is on again", async () => {
+        const switchOff = async () => {
+            await Effect.runPromise(setSyncEnabled(db, false));
+            invalidateAll(["appMeta"]);
+            await flush();
+        };
+        await start();
+        await setGate(true);
+        expect(syncPass()).toMatchObject({ outcome: "synced", running: false });
+        await switchOff();
+        expect(syncPass()).toMatchObject({ outcome: null });
+
+        const finishOld = holdNextPass();
+        await setGate(true);
+        await switchOff();
+        const finishNew = holdNextPass();
+        await setGate(true);
+        finishOld();
+        await flush();
+        expect(syncPass()).toMatchObject({ outcome: null, running: true });
+
+        finishNew();
+        await flush();
+        expect(syncPass()).toMatchObject({ outcome: "synced", running: false });
     });
 
     it("finishes the pass in flight and then lets go of every trigger when unmounted", async () => {

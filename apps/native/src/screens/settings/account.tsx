@@ -27,6 +27,7 @@ import { useSyncStatus } from "@/data/use-sync-status";
 import { accountLabel } from "@/domain/account";
 import type { AccountUser } from "@/domain/account";
 import { syncStatusLabel } from "@/domain/sync-status";
+import { useEverythingSynced } from "@/hooks/use-everything-synced";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import type { AccountLifecycleAction } from "@/lib/account-lifecycle";
@@ -229,15 +230,18 @@ function Failure({ failure }: { failure: AccountExitFailure | null }) {
 function SyncRow() {
     const pages = useRouter();
     const t = useTranslation();
-    const sync = useSyncStatus(useDatabase());
-    const label = syncStatusLabel({ ...sync, heldByLimit: sync.heldByLimit !== null });
+    const db = useDatabase();
+    const sync = useSyncStatus(db);
+    const everythingSynced = useEverythingSynced(db, sync);
+    const label = syncStatusLabel({ ...sync, everythingSynced, heldByLimit: sync.heldByLimit !== null });
     return (
         <LinkRow
+            // Under the title: beside it, most of these are cut off in German and French.
+            detail={label.count === undefined ? t(label.key) : t(label.key, { count: label.count })}
             icon="Cloud"
             onPress={() => pages.push("/settings/sync")}
             tint="blue"
             title={t("settings.row.sync")}
-            value={label.count === undefined ? t(label.key) : t(label.key, { count: label.count })}
         />
     );
 }

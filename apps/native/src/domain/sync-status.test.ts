@@ -10,9 +10,16 @@ import {
 
 const AT = new Date(1_700_000_000_000);
 
-const label = (probe: { enabled: boolean; heldByLimit?: boolean; pending?: number; signedOut?: boolean }) =>
+const label = (probe: {
+    enabled: boolean;
+    everythingSynced?: boolean;
+    heldByLimit?: boolean;
+    pending?: number;
+    signedOut?: boolean;
+}) =>
     syncStatusLabel({
         enabled: probe.enabled,
+        everythingSynced: probe.everythingSynced ?? true,
         heldByLimit: probe.heldByLimit ?? false,
         pending: probe.pending ?? 0,
         signedOut: probe.signedOut ?? false,
@@ -22,7 +29,14 @@ const label = (probe: { enabled: boolean; heldByLimit?: boolean; pending?: numbe
 describe("syncStatusLabel", () => {
     it("does not claim up to date on a device that has never synced", () => {
         expect(
-            syncStatusLabel({ enabled: true, heldByLimit: false, pending: 0, signedOut: false, syncedAt: null })
+            syncStatusLabel({
+                enabled: true,
+                everythingSynced: true,
+                heldByLimit: false,
+                pending: 0,
+                signedOut: false,
+                syncedAt: null,
+            })
         ).toStrictEqual({
             key: "settings.sync.never",
         });
@@ -30,7 +44,14 @@ describe("syncStatusLabel", () => {
 
     it("reports pending work even before a first successful cycle", () => {
         expect(
-            syncStatusLabel({ enabled: true, heldByLimit: false, pending: 3, signedOut: false, syncedAt: null })
+            syncStatusLabel({
+                enabled: true,
+                everythingSynced: false,
+                heldByLimit: false,
+                pending: 3,
+                signedOut: false,
+                syncedAt: null,
+            })
         ).toStrictEqual({
             count: 3,
             key: "settings.sync.pending",

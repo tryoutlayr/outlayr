@@ -12,7 +12,14 @@ const FREE: ProfileProbe = {
     paymentFailed: false,
     plan: "free",
     status: null,
-    sync: { enabled: true, heldByLimit: false, pending: 0, signedOut: false, syncedAt: new Date(2027, 0, 1) },
+    sync: {
+        enabled: true,
+        everythingSynced: true,
+        heldByLimit: false,
+        pending: 0,
+        signedOut: false,
+        syncedAt: new Date(2027, 0, 1),
+    },
 };
 
 const PRO: ProfileProbe = {

@@ -10,16 +10,16 @@ import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import { usePhotosWaiting, useSyncStatus } from "@/data/use-sync-status";
+import { useSyncStatus } from "@/data/use-sync-status";
 import type { SyncStatus } from "@/data/use-sync-status";
 import { formatDayTitle, formatTime } from "@/domain/dates";
 import { syncHeadline, syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
 import type { EffectiveCapabilityStatus } from "@/domain/sync-status";
+import { useEverythingSynced } from "@/hooks/use-everything-synced";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useSyncSwitch } from "@/hooks/use-sync-switch";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useSyncPass } from "@/lib/sync-pass";
 import { DISSOLVE_MS, EASE_DISSOLVE } from "@/theme/motion";
 
 const STATUS_IN = FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE);
@@ -29,14 +29,12 @@ export function Sync() {
     const db = useDatabase();
     const { busy, kind, owned, toggle } = useSyncSwitch(db);
     const status = useSyncStatus(db);
-    const pass = useSyncPass();
-    const caughtUp = owned && status.enabled && status.pending === 0 && !pass.running && pass.outcome === "synced";
-    const photosWaiting = usePhotosWaiting(db, caughtUp);
+    const everythingSynced = useEverythingSynced(db, status);
     return (
         <SyncView
             accountRow={<AccountRow />}
             busy={busy}
-            everythingSynced={caughtUp && !photosWaiting}
+            everythingSynced={everythingSynced}
             kind={kind}
             onToggle={toggle}
             owned={owned}
@@ -48,7 +46,6 @@ export function Sync() {
 export interface SyncViewProps {
     accountRow: ReactNode;
     busy: boolean;
-    /** The last pass sent and received everything, photos included. */
     everythingSynced: boolean;
     kind: EffectiveCapabilityStatus["kind"];
     onToggle: (next: boolean) => void;

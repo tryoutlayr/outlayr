@@ -7,6 +7,7 @@ import type { Database } from "@/db/client";
 import { outbox } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import { newId } from "@/domain/ids";
+import { syncPassForgotten } from "@/lib/sync-pass";
 
 import { Meta } from "./app-meta-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
@@ -51,6 +52,10 @@ export const setSyncEnabled = Effect.fn("SyncOutbox.setSyncEnabled")(function* s
         }),
         failedAt("gate")
     );
+    // Not in the engine, which is unmounted while the cloud is out of reach and would miss it.
+    if (!enabled) {
+        yield* Effect.sync(syncPassForgotten);
+    }
 });
 
 /** Sync off until the same account is back. A ledger whose switch was off already stays as the person left it. */
