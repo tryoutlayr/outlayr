@@ -87,6 +87,17 @@ describe("editedBudget", () => {
         expect(row.fields).toMatchObject({ amount: 300, currency: "EUR" });
     });
 
+    it("saves an amount typed in the limit's own currency in that currency", () => {
+        const row = editedBudget(
+            ledger,
+            "budgets",
+            budget({ amountUsd: null, currency: "KPW" }),
+            { ...draft({ amount: 280 }), currency: "KPW" },
+            NOW
+        );
+        expect(row.fields).toMatchObject({ amount: 280, currency: "KPW" });
+    });
+
     it("keeps a freeze it could not make again when only the name or carry-over changes", () => {
         const euro = budget({ amountUsd: 330, currency: "EUR" });
         const row = editedBudget(

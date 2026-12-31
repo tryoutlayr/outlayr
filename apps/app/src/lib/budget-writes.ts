@@ -23,8 +23,8 @@ export interface BudgetDraft {
     type: number;
 }
 
-/** `amount` null keeps the stored limit in its own currency; a number is in the ledger's currency. */
-export type BudgetEdit = Omit<BudgetDraft, "amount"> & { amount: number | null };
+/** `amount` null keeps the stored limit in its own currency; a number is in `currency`, or the ledger's without one. */
+export type BudgetEdit = Omit<BudgetDraft, "amount"> & { amount: number | null; currency?: string };
 
 const BUDGET_PLAN_NAMESPACE = "5b1f0d8e-7c43-4f6a-9e2d-3a8c61b47f09";
 
@@ -108,12 +108,13 @@ export function editedBudget(
     if (startDay === null && !cadenceChanged && row.startDate !== null) {
         startDay = dayOf(ledger, row.startDate);
     }
+    const edited = draft.currency ?? ledger.currency;
     const amount = draft.amount === null ? row.amount : Math.abs(draft.amount);
     const amountChanged =
-        draft.amount !== null && (amount !== row.amount || (row.currency ?? ledger.currency) !== ledger.currency);
+        draft.amount !== null && (amount !== row.amount || (row.currency ?? ledger.currency) !== edited);
     const anchor = startDay ?? anchorOf(ledger, draft);
     const unchanged = !amountChanged && startOfDay(ledger, anchor) === row.startDate;
-    const currency = amountChanged || row.currency === null ? ledger.currency : row.currency;
+    const currency = amountChanged || row.currency === null ? edited : row.currency;
     const limit = unchanged
         ? { amount: row.amount, amountUsd: row.amountUsd, currency: row.currency, startDate: row.startDate }
         : limitFields(ledger, amount, currency, anchor);
