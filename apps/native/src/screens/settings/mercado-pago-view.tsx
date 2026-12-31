@@ -17,6 +17,7 @@ import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useNow } from "@/data/use-now";
@@ -32,6 +33,8 @@ import { useColors } from "@/theme/use-colors";
 
 const HERO_LOGO = 50;
 const SHEET_BOTTOM = 28;
+/** Below this, in split screen, the buttons and a failure would leave no room to scroll. */
+const PINNED_MIN_HEIGHT = 560;
 
 export type ConnectGate = "personal" | "pro" | "sync";
 
@@ -74,11 +77,14 @@ export function MercadoPagoFrame({ children }: { children: ReactNode }) {
     );
 }
 
-function Body({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+/** Empty while the state loads: it still holds the header's height, which iOS sizes the sheet by. */
+export function MercadoPagoBody({ children, footer }: { children?: ReactNode; footer?: ReactNode }) {
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
     const sheetBottom = useSheetBottomPadding(SHEET_BOTTOM);
+    const { height } = useWindowDimensions();
     // At the largest sizes the buttons alone would fill the sheet, so they scroll with the rest.
-    const pinned = !useAccessibilityTextSize();
+    const largeText = useAccessibilityTextSize();
+    const pinned = !largeText && height >= PINNED_MIN_HEIGHT;
     const actions = footer ? <View className="gap-2 pt-1.5">{footer}</View> : null;
     return (
         <>
@@ -184,7 +190,7 @@ function DisconnectButton({ disabled, disconnect }: { disabled: boolean; disconn
 export function MercadoPagoOffer({ connect }: { connect: MercadoPagoConnect }) {
     const t = useTranslation();
     return (
-        <Body
+        <MercadoPagoBody
             footer={
                 <ConnectButton
                     connect={connect}
@@ -206,17 +212,17 @@ export function MercadoPagoOffer({ connect }: { connect: MercadoPagoConnect }) {
                     title={t("settings.mercadoPago.signin.title")}
                 />
             </SettingsCard>
-        </Body>
+        </MercadoPagoBody>
     );
 }
 
 export function MercadoPagoUnreadable() {
     const t = useTranslation();
     return (
-        <Body>
+        <MercadoPagoBody>
             <HeroLogo />
             <InlineFailure message={t("settings.mercadoPago.error.failed")} />
-        </Body>
+        </MercadoPagoBody>
     );
 }
 
@@ -280,6 +286,12 @@ function AccountCard({ link, nowMs }: { link: MercadoPagoLink; nowMs: number }) 
     const { use24Hour } = useDisplaySettings().state;
     const name = link.account?.name ?? null;
     const email = link.account?.email ?? null;
+    const stacked = useAccessibilityTextSize();
+    const synced = (
+        <Text className={cn("text-caption text-muted", !stacked && "shrink text-right")}>
+            {link.syncedAt === null ? t("common.never") : syncWhen(link.syncedAt, nowMs, use24Hour, language, t)}
+        </Text>
+    );
     return (
         <SettingsCard>
             <LinkRow
@@ -288,12 +300,27 @@ function AccountCard({ link, nowMs }: { link: MercadoPagoLink; nowMs: number }) 
                 title={name ?? email ?? t("settings.mercadoPago.title")}
                 value={t(link.status === "reconnect" ? "settings.mercadoPago.hub.expired" : "settings.hub.connected")}
             />
-            <LinkRow
-                title={t("settings.mercadoPago.lastSync")}
-                value={
-                    link.syncedAt === null ? t("common.never") : syncWhen(link.syncedAt, nowMs, use24Hour, language, t)
-                }
-            />
+            {/* Not a `LinkRow`: on Android it would cut a long time instead of wrapping it. */}
+            <RowShell below={stacked ? synced : undefined} title={t("settings.mercadoPago.lastSync")}>
+                {stacked ? null : synced}
+            </RowShell>
+        </SettingsCard>
+    );
+}
+
+/** A row's look, with a title screen readers can jump to. */
+function Notice({ body, problem = false, title }: { body: string; problem?: boolean; title: string }) {
+    return (
+        <SettingsCard>
+            <View className="min-h-12 justify-center py-2">
+                <Text
+                    accessibilityRole="header"
+                    className={cn("text-subtitle font-sans-semibold", problem ? "text-danger" : "text-foreground")}
+                >
+                    {title}
+                </Text>
+                <Text className="text-footnote text-muted">{body}</Text>
+            </View>
         </SettingsCard>
     );
 }
@@ -314,7 +341,7 @@ export function MercadoPagoLinked({
     const importing = link.status === "importing";
     const expired = link.status === "reconnect";
     return (
-        <Body
+        <MercadoPagoBody
             footer={
                 <>
                     {expired ? (
@@ -330,21 +357,17 @@ export function MercadoPagoLinked({
         >
             <AccountCard link={link} nowMs={nowMs} />
             {importing ? (
-                <SettingsCard>
-                    <LinkRow
-                        detail={t("settings.mercadoPago.importing.body", { count: link.imported })}
-                        title={t("settings.mercadoPago.importing.title")}
-                    />
-                </SettingsCard>
+                <Notice
+                    body={t("settings.mercadoPago.importing.body", { count: link.imported })}
+                    title={t("settings.mercadoPago.importing.title")}
+                />
             ) : null}
             {expired ? (
-                <SettingsCard>
-                    <LinkRow
-                        destructive
-                        detail={t("settings.mercadoPago.expired.body")}
-                        title={t("settings.mercadoPago.expired.title")}
-                    />
-                </SettingsCard>
+                <Notice
+                    body={t("settings.mercadoPago.expired.body")}
+                    problem
+                    title={t("settings.mercadoPago.expired.title")}
+                />
             ) : null}
             {link.recent.length > 0 ? (
                 <SettingsCard title={t(importing ? "settings.mercadoPago.imported" : "settings.mercadoPago.recent")}>
@@ -355,6 +378,6 @@ export function MercadoPagoLinked({
                     </AmountsHiddenContext>
                 </SettingsCard>
             ) : null}
-        </Body>
+        </MercadoPagoBody>
     );
 }

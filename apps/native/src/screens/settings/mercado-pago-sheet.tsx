@@ -15,7 +15,13 @@ import { SILENT } from "@/state/atom-command";
 import { connectMercadoPagoCommand, disconnectMercadoPagoCommand } from "@/state/mercado-pago-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
-import { MercadoPagoFrame, MercadoPagoLinked, MercadoPagoOffer, MercadoPagoUnreadable } from "./mercado-pago-view";
+import {
+    MercadoPagoBody,
+    MercadoPagoFrame,
+    MercadoPagoLinked,
+    MercadoPagoOffer,
+    MercadoPagoUnreadable,
+} from "./mercado-pago-view";
 import type { ConnectGate, MercadoPagoConnect, MercadoPagoDisconnect } from "./mercado-pago-view";
 
 function failureKey(reason: MercadoPagoFailureReason): TranslationKey {
@@ -136,7 +142,7 @@ function Linked({ allowed, link }: { allowed: boolean; link: MercadoPagoLink }) 
 function Content() {
     const result = useMercadoPagoState();
     if (result.kind === "loading" || result.kind === "signedOut") {
-        return null;
+        return <MercadoPagoBody />;
     }
     if (result.kind === "error") {
         return <MercadoPagoUnreadable />;
