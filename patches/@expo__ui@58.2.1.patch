@@ -35,10 +35,19 @@ index b95efa2..9b85ca1 100644
        cancelled = true;
      };
 diff --git a/build/community/bottom-sheet/BottomSheet.android.js b/build/community/bottom-sheet/BottomSheet.android.js
-index a4ac7c4..83a85cc 100644
+index a4ac7c4..6c19e34 100644
 --- a/build/community/bottom-sheet/BottomSheet.android.js
 +++ b/build/community/bottom-sheet/BottomSheet.android.js
-@@ -105,13 +105,18 @@ function findNearestSnapPointIndex(snapPoints, position) {
+@@ -8,6 +8,8 @@ import { BottomSheetContext, BottomSheetInternalContext } from './context';
+ import { SheetScrollContextReset } from './scrollContextReset';
+ import { parseSnapPoint } from './types';
+ export { useBottomSheet } from './context';
++// Material3's `BottomSheetDefaults.SheetMaxWidth`, in dp. The sheet never grows past it on a wide window.
++const SHEET_MAX_WIDTH = 640;
+ function extractBackgroundColor(backgroundStyle) {
+     if (!backgroundStyle) return undefined;
+     return StyleSheet.flatten(backgroundStyle)?.backgroundColor;
+@@ -105,13 +107,18 @@ function findNearestSnapPointIndex(snapPoints, position) {
          fireCloseCallbacks
      ]);
      const methods = useMemo(()=>{
@@ -62,7 +71,7 @@ index a4ac7c4..83a85cc 100644
                  return;
              }
              const clampedIndex = clampIndex(index);
-@@ -131,13 +136,6 @@ function findNearestSnapPointIndex(snapPoints, position) {
+@@ -131,13 +138,6 @@ function findNearestSnapPointIndex(snapPoints, position) {
              }
              onChangeRef.current?.(clampedIndex);
          };
@@ -76,11 +85,30 @@ index a4ac7c4..83a85cc 100644
          return {
              snapToIndex,
              snapToPosition: (position)=>snapToIndex(findNearestSnapPointIndex(snapPointsProp, position)),
+@@ -197,7 +197,7 @@ function findNearestSnapPointIndex(snapPoints, position) {
+                         matchContents: fitToContents,
+                         children: /*#__PURE__*/ _jsx(View, {
+                             style: fitToContents ? {
+-                                width
++                                width: Math.min(width, SHEET_MAX_WIDTH)
+                             } : {
+                                 flexGrow: 1,
+                                 height: 0
 diff --git a/src/community/bottom-sheet/BottomSheet.android.tsx b/src/community/bottom-sheet/BottomSheet.android.tsx
-index b19db95..1b5ed62 100644
+index b19db95..8dfecd7 100644
 --- a/src/community/bottom-sheet/BottomSheet.android.tsx
 +++ b/src/community/bottom-sheet/BottomSheet.android.tsx
-@@ -132,13 +132,19 @@ export function BottomSheet(props: BottomSheetProps) {
+@@ -11,6 +11,9 @@ import { parseSnapPoint } from './types';
+ 
+ export { useBottomSheet } from './context';
+ 
++// Material3's `BottomSheetDefaults.SheetMaxWidth`, in dp. The sheet never grows past it on a wide window.
++const SHEET_MAX_WIDTH = 640;
++
+ function extractBackgroundColor(
+   backgroundStyle: BottomSheetProps['backgroundStyle']
+ ): string | undefined {
+@@ -132,13 +135,19 @@ export function BottomSheet(props: BottomSheetProps) {
    }, [fireCloseCallbacks]);
  
    const methods: BottomSheetMethods = useMemo(() => {
@@ -105,7 +133,7 @@ index b19db95..1b5ed62 100644
          return;
        }
        const clampedIndex = clampIndex(index);
-@@ -159,13 +165,6 @@ export function BottomSheet(props: BottomSheetProps) {
+@@ -159,13 +168,6 @@ export function BottomSheet(props: BottomSheetProps) {
        onChangeRef.current?.(clampedIndex);
      };
  
@@ -119,3 +147,12 @@ index b19db95..1b5ed62 100644
  
      return {
        snapToIndex,
+@@ -214,7 +216,7 @@ export function BottomSheet(props: BottomSheetProps) {
+                   the sheet width while its height stays content-sized. Otherwise flexGrow:1 + height:0
+                   (flex-basis 0) fills RNHostView's measured height without inheriting the scrollable
+                   child's content height, which would block scrolling to the end. */}
+-              <View style={fitToContents ? { width } : { flexGrow: 1, height: 0 }}>
++              <View style={fitToContents ? { width: Math.min(width, SHEET_MAX_WIDTH) } : { flexGrow: 1, height: 0 }}>
+                 <SheetScrollContextReset>{children}</SheetScrollContextReset>
+               </View>
+             </RNHostView>
