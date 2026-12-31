@@ -209,7 +209,7 @@ export const Route = createFileRoute("/_account/_app")({
         }
         return {
             asOf,
-            barCounts: savedBarCounts(activeProfileId ?? userId),
+            barCounts: savedBarCounts(token, activeProfileId ?? userId),
             lostProfileId,
             opening,
             productNewsChecked,
