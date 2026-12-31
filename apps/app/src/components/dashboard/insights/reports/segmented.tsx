@@ -45,10 +45,9 @@ export function SegmentedTabs<Value extends string>({
             <TabsList
                 aria-label={ariaLabel}
                 className={cn(
-                    "bg-app-rail rounded-app-sm h-auto max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden",
+                    "h-auto max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden",
                     full ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex w-fit"
                 )}
-                indicatorClassName="rounded-app-xs"
                 variant="default"
             >
                 {options.map((option) => (

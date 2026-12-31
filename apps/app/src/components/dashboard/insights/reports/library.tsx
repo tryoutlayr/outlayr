@@ -24,7 +24,7 @@ const SORTS = ["opened", "name"] as const;
 type Sort = (typeof SORTS)[number];
 
 const SORT_TRIGGER =
-    "text-app-body text-app-ink hover:bg-app-hover data-open:bg-app-hover h-8 w-fit max-w-[65%] shrink-0 gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8";
+    "text-app-body text-app-ink hover:bg-app-hover data-open:bg-app-hover h-8 w-fit max-w-[65%] shrink-0 gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none data-[size=default]:h-8";
 
 interface LibraryProps {
     actions: ReportActions;

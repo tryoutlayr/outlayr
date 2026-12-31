@@ -136,8 +136,7 @@ export function EvidenceInspector({
                                         </span>
                                     </>
                                 );
-                                const linkClass =
-                                    "text-app-label focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
+                                const linkClass = "text-app-label flex min-h-11 items-center gap-2.5 py-2";
                                 return (
                                     <li className="border-app-rule border-t" key={entry.key}>
                                         {installment ? (

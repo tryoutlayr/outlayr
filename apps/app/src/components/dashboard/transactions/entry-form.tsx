@@ -344,7 +344,7 @@ function EntryTile({ imageUrl, name, onEdit }: { imageUrl?: string; name: string
     return (
         <button
             aria-label={merchant.edit.value}
-            className="focus-visible:ring-ring/30 rounded-app-lg shrink-0 outline-none focus-visible:ring-3"
+            className="rounded-app-lg shrink-0"
             onClick={onEdit}
             title={merchant.edit.value}
             type="button"

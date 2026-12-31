@@ -234,7 +234,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                                 <span className="min-w-0 flex-1">
                                     {entry.installment ? (
                                         <Link
-                                            className="focus-visible:outline-app-tint block truncate font-medium outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                                            className="block truncate font-medium after:absolute after:inset-0"
                                             params={{ planId: entry.installment.planId }}
                                             to="/installments/$planId"
                                             viewTransition={viewTransition("push-left")}

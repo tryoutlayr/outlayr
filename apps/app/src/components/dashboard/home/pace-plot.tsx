@@ -350,7 +350,7 @@ export function PacePlot({
     const unmeasured = box === SERVER_BOX ? "max-lg:hidden" : undefined;
     return (
         <div
-            className="rounded-app-sm has-[svg:focus-visible]:outline-app-tint relative isolate h-full w-full has-[svg:focus-visible]:outline-2 has-[svg:focus-visible]:outline-offset-2 [&_svg]:outline-hidden"
+            className="rounded-app-sm has-[svg:focus-visible]:outline-app-focus relative isolate h-full w-full has-[svg:focus-visible]:outline-2 has-[svg:focus-visible]:outline-offset-2 [&_svg]:outline-hidden"
             data-slot="chart"
             ref={ref}
         >

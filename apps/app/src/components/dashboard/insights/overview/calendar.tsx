@@ -206,8 +206,8 @@ function YearCalendar({ book, onSelect, selected }: CalendarProps & { book: Extr
                             aria-pressed={on}
                             data-chart-active={on ? "" : undefined}
                             className={cn(
-                                "border-app-rule relative min-h-[120px] border-t border-r p-4 text-left transition-colors outline-none md:min-h-[140px] md:p-5",
-                                "focus-visible:outline-app-tint focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
+                                "border-app-rule relative min-h-[120px] border-t border-r p-4 text-left transition-colors md:min-h-[140px] md:p-5",
+                                "focus-visible:-outline-offset-2",
                                 on ? "bg-app-group" : "hover:bg-app-hover"
                             )}
                             data-daybook="cell"
@@ -524,9 +524,9 @@ function DayCalendar({
                 aria-pressed={on}
                 data-chart-active={on ? "" : undefined}
                 className={cn(
-                    "border-app-rule relative min-w-0 border-t border-r p-0 text-left transition-colors outline-none",
+                    "border-app-rule relative min-w-0 border-t border-r p-0 text-left transition-colors",
                     blankClass,
-                    "focus-visible:outline-app-tint focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
+                    "focus-visible:-outline-offset-2",
                     on ? "bg-app-group" : "hover:bg-app-hover"
                 )}
                 data-daybook="cell"

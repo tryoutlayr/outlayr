@@ -230,7 +230,7 @@ export function QuickExpense({ fresh }: { fresh: boolean }) {
     return (
         <div
             data-quick-expense=""
-            className="bg-card border-app-edge rounded-app-lg ph-no-capture focus-within:border-app-tint/60 shrink-0 border p-2.5 shadow-(--shadow-app-panel)"
+            className="bg-card border-app-edge rounded-app-lg ph-no-capture focus-within:outline-app-focus shrink-0 border p-2.5 shadow-(--shadow-app-panel) focus-within:outline-2 focus-within:outline-offset-1"
         >
             {review ? (
                 <QuickExpenseReview

@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { entryNotices } from "./use-delete";
 
 const ADD =
-    "rounded-app-sm text-muted-foreground hover:bg-app-hover focus-visible:ring-ring/30 inline-flex size-6 shrink-0 items-center justify-center outline-none focus-visible:ring-3";
+    "rounded-app-sm text-muted-foreground hover:bg-app-hover inline-flex size-6 shrink-0 items-center justify-center";
 const COUNT = "text-muted-foreground text-app-label ms-auto ps-3 font-mono tabular-nums";
 const ROW = "min-h-app-control text-app-label gap-3 py-2 pr-2 wrap-anywhere whitespace-normal";
 // The row that offers the typed name. Tag ids are UUIDs, so it can share their list.

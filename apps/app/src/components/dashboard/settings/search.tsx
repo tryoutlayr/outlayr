@@ -302,7 +302,7 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
                     <CommandEmpty className="hidden flex-col items-center gap-2 px-2 py-10 text-center data-empty:flex">
                         <span className="text-app-muted text-app-body">{frame.searchEmpty}</span>
                         <button
-                            className="text-app-ink text-app-label rounded-app-sm focus-visible:ring-app-tint/25 px-2 py-1 font-medium outline-none hover:underline focus-visible:ring-2"
+                            className="text-app-ink text-app-label rounded-app-sm px-2 py-1 font-medium hover:underline"
                             onClick={() => setQuery("")}
                             type="button"
                         >

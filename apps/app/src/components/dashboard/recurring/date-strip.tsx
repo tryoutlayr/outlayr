@@ -46,7 +46,7 @@ export function DateStrip({
                             aria-label={`${days.weekday(day)} ${date.full(day)}`}
                             aria-pressed={selected}
                             className={cn(
-                                "focus-visible:outline-app-tint rounded-app-md hover:bg-app-hover flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 text-center transition-[background-color,box-shadow,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [[skullet-loading]_&]:overflow-clip [[skullet-loading]_&]:shadow-none! [[skullet-loading]_&]:ring-0!",
+                                "rounded-app-md hover:bg-app-hover flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 text-center transition-[background-color,box-shadow,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) [[skullet-loading]_&]:overflow-clip [[skullet-loading]_&]:shadow-none! [[skullet-loading]_&]:ring-0!",
                                 selected && "ring-app-tint ring-1 ring-inset",
                                 late && "text-app-danger-text"
                             )}

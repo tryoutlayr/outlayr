@@ -118,7 +118,7 @@ export function CategoriesPanel({ setup }: { setup: SetupState | null }) {
                     {slices.map((slice, index) =>
                         slice.id === "rest" ? (
                             <Link
-                                className="app-home-row-in hover:bg-app-hover rounded-app-sm focus-visible:bg-app-hover -mx-2 flex flex-col gap-2 px-2 py-1 text-start outline-none"
+                                className="app-home-row-in hover:bg-app-hover rounded-app-sm -mx-2 flex flex-col gap-2 px-2 py-1 text-start focus-visible:-outline-offset-2"
                                 key={slice.id}
                                 search={search}
                                 style={staggerStyle(index)}
@@ -130,7 +130,7 @@ export function CategoriesPanel({ setup }: { setup: SetupState | null }) {
                         ) : (
                             <button
                                 aria-pressed={filters.categories.includes(slice.id)}
-                                className="app-home-row-in hover:bg-app-hover aria-pressed:bg-app-selected rounded-app-sm focus-visible:bg-app-hover -mx-2 flex flex-col gap-2 px-2 py-1 text-start outline-none"
+                                className="app-home-row-in hover:bg-app-hover aria-pressed:bg-app-selected rounded-app-sm -mx-2 flex flex-col gap-2 px-2 py-1 text-start focus-visible:-outline-offset-2"
                                 key={slice.id}
                                 onClick={() => toggle(slice.id)}
                                 style={staggerStyle(index)}

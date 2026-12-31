@@ -124,7 +124,7 @@ function MatchAccount({
                 <b className="text-app-body text-app-ink font-medium">{match.noAccountTitle}</b>
                 <span className="text-muted-foreground text-app-label leading-5">{match.noAccountNote}</span>
                 <button
-                    className="text-app-ink focus-visible:ring-app-tint/30 rounded-app-sm text-app-label mt-1 min-h-9 text-start font-medium outline-none hover:underline focus-visible:ring-2 max-sm:min-h-11"
+                    className="text-app-ink rounded-app-sm text-app-label mt-1 min-h-9 text-start font-medium hover:underline max-sm:min-h-11"
                     onClick={() => navigate({ to: "/accounts" })}
                     type="button"
                 >

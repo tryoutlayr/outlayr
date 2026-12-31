@@ -35,7 +35,7 @@ const SORT_GROUPS: readonly (readonly Sort[])[] = [
     ["merchant", "category"],
 ];
 const SORT_TRIGGER =
-    "text-app-label text-app-ink hover:bg-app-hover data-open:bg-app-hover rounded-app-sm focus-visible:ring-app-tint inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-2 font-normal whitespace-nowrap outline-none focus-visible:ring-2";
+    "text-app-label text-app-ink hover:bg-app-hover data-open:bg-app-hover rounded-app-sm inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-2 font-normal whitespace-nowrap";
 const FILTER_BUTTON =
     "text-app-label text-app-ink hover:bg-app-hover data-open:bg-app-hover rounded-app-sm inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 font-normal whitespace-nowrap";
 

@@ -228,7 +228,7 @@ function EndingTabs({ onChange, onInvalid, values }: EndingProps) {
     const choice = values.endDay === null ? "never" : "date";
     return (
         <Tabs className="gap-0" onValueChange={endingOnChange({ onChange, onInvalid, values })} value={choice}>
-            <TabsList aria-label={copy.fields.ending.value} className="bg-app-fill w-full p-1" size="input">
+            <TabsList aria-label={copy.fields.ending.value} className="w-full p-1" size="input">
                 <TabsTrigger className="flex-1" value="never">
                     {copy.form.never}
                 </TabsTrigger>
@@ -433,7 +433,7 @@ function MainFields({
                     onValueChange={(next) => onValues({ categoryId: null, income: next === "income" })}
                     value={values.income ? "income" : "expense"}
                 >
-                    <TabsList aria-label={copy.form.direction.value} className="bg-app-fill w-full p-1" size="input">
+                    <TabsList aria-label={copy.form.direction.value} className="w-full p-1" size="input">
                         <TabsTrigger className="flex-1" value="expense">
                             {copy.form.expense}
                         </TabsTrigger>

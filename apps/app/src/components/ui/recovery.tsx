@@ -194,7 +194,7 @@ export function RecoveryStatus({
             </span>
             {failure.kind === "unavailable" && onRetry ? (
                 <button
-                    className="text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium underline underline-offset-2 outline-none focus-visible:ring-2"
+                    className="text-app-ink rounded-app-xs font-medium underline underline-offset-2"
                     onClick={onRetry}
                     type="button"
                 >

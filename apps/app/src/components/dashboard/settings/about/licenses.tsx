@@ -105,7 +105,7 @@ export function LicensesTab() {
                                     <TableRow key={row.name}>
                                         <TableCell className="max-w-65 min-w-32 font-medium wrap-anywhere">
                                             <button
-                                                className="focus-visible:ring-app-tint/25 rounded-app-xs text-left wrap-anywhere outline-none hover:underline focus-visible:ring-2"
+                                                className="rounded-app-xs text-left wrap-anywhere hover:underline"
                                                 onClick={() => {
                                                     const active = document.activeElement;
                                                     opener.current = active instanceof HTMLElement ? active : null;

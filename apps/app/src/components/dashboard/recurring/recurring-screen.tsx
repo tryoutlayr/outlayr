@@ -318,7 +318,7 @@ function ScreenTabs({
     const toggle = (
         <SegmentedControl
             aria-label={copy.title.value}
-            className="h-app-control rounded-app-lg w-[184px] max-sm:w-[166px]"
+            className="h-app-control w-[184px] max-sm:w-[166px]"
             onValueChange={(value) => {
                 if (value === "list") {
                     setSearch({ day: null, item: null, tab: null });

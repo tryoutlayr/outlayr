@@ -153,7 +153,7 @@ function DayGrid({ cells, className, flow = "row", offset = 0, ...props }: DayGr
                 return (
                     <parts.Cell
                         aria-label={cell.label}
-                        className="focus-visible:ring-ring focus-visible:ring-offset-background relative flex aspect-square w-full cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                        className="relative flex aspect-square w-full cursor-pointer items-center justify-center rounded-full"
                         key={index}
                         value={String(index)}
                     >

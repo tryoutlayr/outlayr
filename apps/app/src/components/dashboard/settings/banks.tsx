@@ -367,7 +367,7 @@ function LinkDialog({
                         <li className="border-app-rule border-b last:border-b-0" key={row.id}>
                             <button
                                 aria-pressed={on}
-                                className="hover:bg-app-hover focus-visible:ring-app-tint/25 flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                                className="hover:bg-app-hover flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left focus-visible:-outline-offset-2"
                                 onClick={() => setPicked(row)}
                                 type="button"
                             >

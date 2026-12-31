@@ -68,7 +68,7 @@ export function EveryDayTrigger({ className }: { className?: string }) {
             <PopoverTrigger
                 aria-busy={pending}
                 className={cn(
-                    "text-app-muted hover:text-app-ink text-app-label focus-visible:rounded-app-xs focus-visible:outline-app-tint inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                    "text-app-muted hover:text-app-ink text-app-label focus-visible:rounded-app-xs inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0",
                     className
                 )}
                 onFocus={warmCalendar}

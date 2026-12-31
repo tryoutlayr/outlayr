@@ -25,7 +25,7 @@ import { typedFigure } from "@/lib/typed-figure";
 import { cn } from "@/lib/utils";
 
 const RATE_ECHO = 1e-4;
-const FOCUS = "focus-visible:ring-ring/30 rounded-app-sm outline-none focus-visible:ring-3";
+const FOCUS = "rounded-app-sm";
 
 export interface ExchangeLeg {
     countUnit?: "currency";
@@ -666,7 +666,7 @@ export function ExchangeField({
                                 >
                                     <SelectTrigger
                                         aria-label={from.label}
-                                        className="text-muted-foreground text-app-label h-7 w-auto gap-1 border-0 bg-transparent px-1.5 font-mono shadow-none focus-visible:ring-2"
+                                        className="text-muted-foreground text-app-label h-7 w-auto gap-1 border-0 bg-transparent px-1.5 font-mono shadow-none"
                                         size="sm"
                                     >
                                         <SelectValue>{from.value}</SelectValue>
@@ -759,7 +759,7 @@ export function ExchangeField({
                                 <button
                                     aria-label={swap.label}
                                     className={cn(
-                                        "text-app-muted hover:text-app-ink focus-visible:ring-ring/30 inline-flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-3",
+                                        "text-app-muted hover:text-app-ink inline-flex size-6 items-center justify-center rounded-full",
                                         "bg-app-fill"
                                     )}
                                     data-setting-control=""

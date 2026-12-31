@@ -332,7 +332,7 @@ function DialogRow({
             ) : (
                 <button
                     className={cn(
-                        "hover:bg-app-hover focus-visible:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-left outline-none focus-visible:ring-2",
+                        "hover:bg-app-hover focus-visible:bg-app-hover rounded-app-sm flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-left",
                         selected && SELECTED
                     )}
                     onClick={onSelect}

@@ -177,7 +177,7 @@ export function MoneyField({ className, codes, label, onDraft, onDraftText, onVa
     return (
         <div
             className={cn(
-                "rounded-app-2xl bg-app-group has-[input:focus-visible]:border-app-tint has-[input:focus-visible]:ring-app-tint/22 flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:ring-3",
+                "rounded-app-2xl bg-app-group has-[input:focus-visible]:outline-app-focus flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1",
                 className
             )}
         >

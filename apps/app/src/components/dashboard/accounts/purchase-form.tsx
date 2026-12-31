@@ -404,9 +404,9 @@ export function PurchaseContext({
                 <Input
                     aria-invalid={nameInvalid || undefined}
                     className={cn(
-                        "text-app-heading placeholder:text-muted-foreground focus-visible:border-app-tint h-auto rounded-none border-0 bg-transparent px-0 leading-tight font-medium tracking-[-0.035em] shadow-none placeholder:font-medium focus-visible:ring-0",
+                        "text-app-heading placeholder:text-muted-foreground h-auto rounded-none border-0 bg-transparent px-0 leading-tight font-medium tracking-[-0.035em] shadow-none placeholder:font-medium",
                         nameInvalid &&
-                            "border-app-warn bg-app-input ring-app-warn/20 focus-visible:border-app-warn focus-visible:ring-app-warn/20 h-app-control rounded-app-sm border px-2.5 leading-normal ring-3"
+                            "border-app-warn bg-app-input ring-app-warn/20 h-app-control rounded-app-sm border px-2.5 leading-normal ring-3"
                     )}
                     id={`${id}-name`}
                     onChange={(event) => onName(event.target.value)}

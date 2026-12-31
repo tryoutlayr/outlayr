@@ -35,10 +35,10 @@ import type { PageQuery, SearchPatch } from "./search";
 const ROW = "grid min-w-0 grid-cols-[minmax(5.5rem,1fr)_minmax(0,1.6fr)] items-center gap-3 py-1";
 const LABEL = "text-muted-foreground text-app-label";
 const SELECT =
-    "border-app-edge bg-app-input text-app-label text-app-ink focus-visible:ring-app-tint flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-app-sm border px-2.5 text-start outline-none focus-visible:ring-2";
+    "border-app-edge bg-app-input text-app-label text-app-ink flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-app-sm border px-2.5 text-start";
 const LIST = "dash-menu-list flex max-h-72 flex-col gap-0.5 overflow-y-auto";
 const OPTION =
-    "hover:bg-app-hover focus-visible:bg-app-hover rounded-app-sm text-app-label flex min-h-8 w-full min-w-0 items-center gap-2 px-2 py-1 text-start outline-none";
+    "hover:bg-app-hover focus-visible:-outline-offset-2 rounded-app-sm text-app-label flex min-h-8 w-full min-w-0 items-center gap-2 px-2 py-1 text-start";
 
 function Trigger({ children, className }: { children: ReactNode; className?: string }) {
     return (
@@ -371,7 +371,7 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                             }}
                             value={mode}
                         >
-                            <TabsList className="bg-app-rail w-full gap-0.5 group-data-horizontal/tabs:h-auto">
+                            <TabsList className="w-full gap-0.5 group-data-horizontal/tabs:h-auto">
                                 <TabsTrigger className="text-app-label h-7 flex-1 px-2.5" value="under">
                                     {words.under}
                                 </TabsTrigger>

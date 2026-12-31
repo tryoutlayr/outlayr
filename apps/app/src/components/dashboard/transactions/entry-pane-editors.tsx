@@ -32,7 +32,7 @@ function useFormsModule(open: boolean) {
 }
 
 const TOKEN_TRIGGER =
-    "group rounded-app-sm hover:bg-app-hover focus-visible:ring-ring/30 data-open:text-app-tint data-open:underline data-open:decoration-app-tint data-open:decoration-1 data-open:underline-offset-4 inline-flex max-w-full min-w-0 items-center gap-1 outline-none focus-visible:ring-3";
+    "group rounded-app-sm hover:bg-app-hover data-open:text-app-tint data-open:underline data-open:decoration-app-tint data-open:decoration-1 data-open:underline-offset-4 inline-flex max-w-full min-w-0 items-center gap-1";
 const POPOVER = "w-[23rem] max-w-[calc(100vw-2rem)] p-3.5";
 
 interface EditorProps {
@@ -196,7 +196,7 @@ export function NoteFact({ commit, details, label, placeholder }: NoteFactProps)
     }
     return (
         <button
-            className="text-app-label rounded-app-sm focus-visible:ring-ring/30 inline-flex min-h-6 max-w-full min-w-0 items-center gap-1.5 outline-none focus-visible:ring-3"
+            className="text-app-label rounded-app-sm inline-flex min-h-6 max-w-full min-w-0 items-center gap-1.5"
             onClick={() => {
                 settled.current = false;
                 setFlash(false);

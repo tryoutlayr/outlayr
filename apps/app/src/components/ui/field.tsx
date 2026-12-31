@@ -75,7 +75,7 @@ function FieldLabel({ className, ...props }: Styled<ComponentProps<typeof FieldL
             className={cn(
                 labelVariants({ look }),
                 look === "app" &&
-                    "group/field-label peer/field-label text-app-body text-app-ink has-data-checked:border-app-tint/30 has-data-checked:bg-app-selected has-[>[data-slot=field]]:rounded-app-sm has-[>[data-slot=field]]:border-app-rule has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-app-hover has-[>[data-slot=field]]:has-[:focus-visible]:border-app-tint has-[>[data-slot=field]]:has-[:focus-visible]:ring-app-tint/22 flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 *:data-[slot=field]:p-2.5",
+                    "group/field-label peer/field-label text-app-body text-app-ink has-data-checked:border-app-tint/30 has-data-checked:bg-app-selected has-[>[data-slot=field]]:rounded-app-sm has-[>[data-slot=field]]:border-app-rule has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-app-hover has-[>[data-slot=field]]:has-[:focus-visible]:outline-app-focus flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-[:focus-visible]:outline-2 has-[>[data-slot=field]]:has-[:focus-visible]:outline-offset-1 *:data-[slot=field]:p-2.5",
                 className
             )}
             {...props}

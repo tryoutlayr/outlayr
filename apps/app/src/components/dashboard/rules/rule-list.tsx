@@ -292,7 +292,7 @@ export function RuleList({
                                 <span className="flex min-w-0 flex-col gap-0.5">
                                     <span className="flex min-w-0 items-start gap-1.5">
                                         <button
-                                            className={`${NAME} ${dim} min-w-0 cursor-pointer text-start wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:underline`}
+                                            className={`${NAME} ${dim} after:rounded-app-sm focus-visible:after:outline-app-focus min-w-0 cursor-pointer text-start wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2`}
                                             onClick={() => actions.onEdit(rule)}
                                             type="button"
                                         >

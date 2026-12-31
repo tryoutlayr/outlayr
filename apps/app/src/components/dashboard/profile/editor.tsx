@@ -30,8 +30,7 @@ import { cn } from "@/lib/utils";
 
 import { ProfileTile } from "./tile";
 
-const CELL =
-    "grid size-8 place-items-center rounded-app-sm border text-app-body transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const CELL = "grid size-8 place-items-center rounded-app-sm border text-app-body transition-colors";
 
 function IconGrid({ onPick, selected }: { onPick: (key: string) => void; selected: string | null }) {
     const copy = useIntlayer("profiles");

@@ -40,7 +40,7 @@ import { sentenceParts } from "./sentence";
 import { entryNotices } from "./use-delete";
 import { useHandler } from "./use-handler";
 
-const FOCUS = "focus-visible:ring-ring/30 rounded-app-sm text-start outline-none focus-visible:ring-3";
+const FOCUS = "rounded-app-sm text-start";
 const ROW = "border-border flex min-h-11 items-center gap-3 border-b";
 
 function useDraftValues(income: boolean) {
@@ -284,7 +284,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     const footer = (
         <>
             <button
-                className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-sm focus-visible:ring-ring/30 inline-flex min-h-6 shrink-0 items-center gap-1.5 outline-none focus-visible:ring-3"
+                className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-sm inline-flex min-h-6 shrink-0 items-center gap-1.5"
                 onClick={() => fileInput.current?.click()}
                 type="button"
             >
@@ -354,7 +354,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 <span className="text-muted-foreground text-app-label">{form.name}</span>
                 <input
                     aria-label={form.name.value}
-                    className="border-app-rule bg-app-input text-app-body text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/22 h-app-control rounded-app-sm w-full min-w-0 border px-3 shadow-(--shadow-app-panel) outline-none focus-visible:ring-3"
+                    className="border-app-rule bg-app-input text-app-body text-app-ink h-app-control rounded-app-sm w-full min-w-0 border px-3 shadow-(--shadow-app-panel)"
                     onChange={(event) => changeValue({ note: event.target.value })}
                     placeholder={form.name.value}
                     value={values.note}

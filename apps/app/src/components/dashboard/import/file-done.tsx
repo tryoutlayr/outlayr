@@ -339,7 +339,7 @@ export function ImportingStep({
                 </output>
                 <div className="mt-4 hidden @min-[56rem]:block">
                     <Tabs value="all">
-                        <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11">
+                        <TabsList className="w-full p-1 group-data-horizontal/tabs:h-11">
                             <TabsTrigger className="h-9 flex-1" disabled value="all">
                                 {copy.review.all} <span className="dash-figure font-normal">{model.rows.length}</span>
                             </TabsTrigger>

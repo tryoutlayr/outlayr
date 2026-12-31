@@ -26,9 +26,9 @@ import { cn } from "@/lib/utils";
 const OTHER_APP = "other";
 
 const CHIP =
-    "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border-0 bg-transparent px-0 font-medium shadow-none hover:bg-transparent focus-visible:ring-2 [&_svg]:size-3.5";
+    "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border-0 bg-transparent px-0 font-medium shadow-none hover:bg-transparent [&_svg]:size-3.5";
 const CHIP_BAD =
-    "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border border-app-warn bg-app-input px-2 font-medium shadow-none ring-3 ring-app-warn/20 focus-visible:ring-app-warn/20 [&_svg]:size-3.5";
+    "text-app-body text-app-ink w-auto max-w-full min-w-0 gap-1.5 rounded-app-sm border border-app-warn bg-app-input px-2 font-medium shadow-none ring-3 ring-app-warn/20 [&_svg]:size-3.5";
 
 function browserRegion() {
     try {
@@ -212,10 +212,7 @@ export function TagsChip({ onTags, tags }: { onTags: (tags: DraftTag[]) => void;
                     <HugeiconsIcon className="text-app-muted flex-none" icon={ArrowDown01Icon} strokeWidth={2} />
                 </>
             }
-            triggerClassName={cn(
-                CHIP,
-                "h-app-control focus-visible:ring-ring/30 inline-flex max-w-40 items-center outline-none"
-            )}
+            triggerClassName={cn(CHIP, "h-app-control inline-flex max-w-40 items-center")}
             triggerLabel={names === "" ? purchase.tags.value : `${purchase.tags.value}: ${names}`}
         />
     );

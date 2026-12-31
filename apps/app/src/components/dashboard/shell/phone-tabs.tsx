@@ -201,7 +201,7 @@ function TabBar({ section }: { section: number }) {
                         const current = index === active;
                         const props = {
                             className:
-                                "focus-visible:ring-app-tint relative flex flex-col items-center justify-center gap-0.5 rounded-app-2xl py-1 font-semibold outline-none focus-visible:ring-2 data-current:text-app-on-selected",
+                                "relative flex flex-col items-center justify-center gap-0.5 rounded-app-2xl py-1 font-semibold data-current:text-app-on-selected",
                             "data-current": current ? "" : undefined,
                             "data-destination": "",
                         };

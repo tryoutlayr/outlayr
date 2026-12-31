@@ -6,7 +6,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-    "group/button focus-visible:border-ring focus-visible:ring-ring/25 aria-invalid:border-destructive aria-invalid:ring-destructive/20 rounded-app-sm text-app-label inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none select-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 motion-safe:active:not-aria-[haspopup]:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "group/button aria-invalid:border-destructive aria-invalid:ring-destructive/20 rounded-app-sm text-app-label inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-(--duration-app-press) ease-(--ease-app-dissolve) select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 motion-safe:active:not-aria-[haspopup]:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     {
         variants: {
             variant: {
@@ -36,7 +36,7 @@ const buttonVariants = cva(
 
 // The design canvas's button, at its 32, 34 and 44px sizes.
 const panelVariants = cva(
-    "focus-visible:ring-ring/40 relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-150 outline-none select-none focus-visible:ring-[3px] active:not-disabled:scale-[0.97] disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress motion-reduce:active:scale-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4",
+    "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-150 select-none active:not-disabled:scale-[0.97] disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress motion-reduce:active:scale-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4",
     {
         variants: {
             variant: {
@@ -46,8 +46,7 @@ const panelVariants = cva(
                 outline:
                     "border-app-edge bg-background text-foreground hover:not-disabled:bg-accent hover:not-disabled:text-accent-foreground dark:bg-input/30 border shadow-xs",
                 ghost: "text-foreground hover:not-disabled:bg-accent hover:not-disabled:text-accent-foreground",
-                destructive:
-                    "bg-destructive hover:not-disabled:bg-destructive/90 focus-visible:ring-destructive/40 text-white shadow-xs",
+                destructive: "bg-destructive hover:not-disabled:bg-destructive/90 text-white shadow-xs",
                 link: "text-foreground underline-offset-4 hover:underline",
             },
             size: {

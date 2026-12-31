@@ -228,7 +228,7 @@ function EditorSurface({
                     {showCloseButton ? (
                         <DialogClose
                             aria-label={closeLabel}
-                            className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
+                            className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink grid size-11 place-items-center rounded-full transition-colors"
                         >
                             <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
                         </DialogClose>
@@ -303,7 +303,7 @@ function SymbolDialog({
     };
     const current = (tab === "icons" ? value.icon : value.emoji) ?? "";
     const itemClass =
-        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 focus-visible:ring-app-tint/25 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-indicator]]:hidden";
+        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-indicator]]:hidden";
     return (
         <EditorSurface
             closeLabel={copy.close.value}

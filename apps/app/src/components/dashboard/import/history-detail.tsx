@@ -221,7 +221,7 @@ export function RecordLine({
         return (
             <button
                 className={cn(
-                    "hover:bg-app-hover focus-visible:ring-app-tint/60 flex min-h-14 w-full min-w-0 items-center gap-3 px-1 py-2.5 text-start transition-[background-color,color,opacity] duration-(--duration-app-dissolve) outline-none focus-visible:ring-2 focus-visible:ring-inset sm:px-2",
+                    "hover:bg-app-hover flex min-h-14 w-full min-w-0 items-center gap-3 px-1 py-2.5 text-start transition-[background-color,color,opacity] duration-(--duration-app-dissolve) focus-visible:-outline-offset-2 sm:px-2",
                     undone && "opacity-60",
                     className
                 )}

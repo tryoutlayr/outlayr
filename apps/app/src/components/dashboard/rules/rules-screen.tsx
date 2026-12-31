@@ -140,10 +140,7 @@ function RuleTabs({
             onValueChange={(value) => setSearch({ tab: value === "all" ? null : String(value) })}
             value={tab}
         >
-            <TabsList
-                aria-label={copy.title.value}
-                className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-auto max-sm:w-full"
-            >
+            <TabsList aria-label={copy.title.value} className="gap-0.5 group-data-horizontal/tabs:h-auto max-sm:w-full">
                 {RULE_TABS.map((each) => (
                     <TabsTrigger
                         className="text-app-label h-7 flex-none px-2.5 max-sm:h-auto max-sm:min-w-0 max-sm:flex-auto max-sm:px-1 max-sm:py-1 max-sm:wrap-anywhere max-sm:whitespace-normal"
@@ -172,7 +169,7 @@ function ConflictNotice({ conflict, onReview }: { conflict: Conflict; onReview: 
                 {conflict.entries.length === 1 ? conflicts.bothOne(names) : conflicts.both({ ...names, count })}
             </span>
             <button
-                className="text-app-tint focus-visible:ring-app-tint rounded-app-xs font-medium hover:underline focus-visible:ring-2 focus-visible:ring-offset-2"
+                className="text-app-tint rounded-app-xs font-medium hover:underline"
                 onClick={onReview}
                 type="button"
             >

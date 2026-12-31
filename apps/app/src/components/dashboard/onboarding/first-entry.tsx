@@ -20,7 +20,7 @@ import { LedgerBand, LedgerPanel } from "./ledger-panel";
 import type { ReminderAnswer, SavedDraft } from "./ledger-panel";
 
 const SLOT = "border-app-rule bg-app-input shadow-(--shadow-app-panel) h-11 rounded-app-sm border";
-const SLOT_FOCUS = "has-focus-visible:border-app-tint has-focus-visible:ring-app-tint/22 has-focus-visible:ring-3";
+const SLOT_FOCUS = "has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-app-focus";
 
 export function FirstEntry({
     onLater,

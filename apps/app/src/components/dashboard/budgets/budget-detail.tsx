@@ -785,7 +785,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
         <Group
             aside={
                 <Link
-                    className="text-app-ink text-app-label focus-visible:ring-ring rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                    className="text-app-ink text-app-label rounded-sm font-medium hover:underline"
                     search={search}
                     to="/transactions"
                     viewTransition={viewTransition("push-left")}
@@ -817,7 +817,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
                             </>
                         );
                         const linkClass =
-                            "text-app-body focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2";
+                            "text-app-body flex min-w-0 flex-1 items-center gap-2 rounded-sm after:absolute after:inset-0";
                         return (
                             <li
                                 className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"

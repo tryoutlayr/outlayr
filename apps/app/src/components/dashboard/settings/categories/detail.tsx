@@ -195,7 +195,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                         <StatusBars />
                         <div className="border-app-rule flex min-h-12 items-center justify-between gap-3 border-b">
                             <Link
-                                className="text-app-title focus-visible:ring-app-tint/25 rounded-app-xs inline-flex min-w-0 items-center gap-2 font-semibold outline-none"
+                                className="text-app-title rounded-app-xs inline-flex min-w-0 items-center gap-2 font-semibold"
                                 to="/settings/categories"
                                 viewTransition={viewTransition("push-left", { back: true })}
                             >
@@ -327,7 +327,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                 <>
                                     {children.map((child) => (
                                         <Link
-                                            className="border-app-rule text-app-body hover:bg-app-hover flex min-h-11 items-center gap-3 border-b py-2.5 outline-none last:border-b-0"
+                                            className="border-app-rule text-app-body hover:bg-app-hover flex min-h-11 items-center gap-3 border-b py-2.5 last:border-b-0 focus-visible:-outline-offset-2"
                                             key={child.localId}
                                             params={{ categoryId: child.localId }}
                                             to="/settings/categories/$categoryId"
@@ -396,7 +396,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                             <span className="flex min-w-0 flex-col items-start gap-0.5">
                                                 {row.installment ? (
                                                     <Link
-                                                        className="focus-visible:outline-app-tint min-w-0 font-medium wrap-anywhere outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                                        className="min-w-0 font-medium wrap-anywhere hover:underline"
                                                         params={{ planId: row.installment.planId }}
                                                         to="/installments/$planId"
                                                     >

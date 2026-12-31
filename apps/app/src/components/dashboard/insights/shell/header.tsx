@@ -170,7 +170,7 @@ function SectionTabs({ active }: { active: SectionId }) {
                         activeOptions={{ exact: true }}
                         aria-current={on ? "page" : undefined}
                         className={cn(
-                            "text-app-body relative inline-flex h-10 shrink-0 items-center font-medium whitespace-nowrap transition-colors outline-none",
+                            "text-app-body relative inline-flex h-10 shrink-0 items-center font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2",
                             on
                                 ? "text-app-ink after:bg-app-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 group-data-measured/sections:after:hidden"
                                 : "text-muted-foreground hover:text-app-ink"

@@ -384,7 +384,7 @@ function Kpis({
     }
     const netFigure = (
         <Link
-            className="rounded-app-xs grid min-w-0 content-start gap-1.5 focus-visible:outline-offset-4"
+            className="rounded-app-xs grid min-w-0 content-start gap-1.5"
             to="/accounts/net-worth"
             viewTransition={viewTransition("push-left")}
         >
@@ -469,7 +469,7 @@ function Freshness({ phone = false, row }: { phone?: boolean; row: AccountRow })
             {check ? (
                 <button
                     className={cn(
-                        "text-app-tint text-app-label h-app-control-sm rounded-app-xs hover:bg-app-hover relative z-10 -my-1 inline-flex flex-none cursor-pointer items-center border-0 bg-transparent px-1.5 py-0 font-[550] focus-visible:outline-offset-1",
+                        "text-app-tint text-app-label h-app-control-sm rounded-app-xs hover:bg-app-hover relative z-10 -my-1 inline-flex flex-none cursor-pointer items-center border-0 bg-transparent px-1.5 py-0 font-[550]",
                         phone && "-my-3 min-h-11"
                     )}
                     onClick={(event) => {
@@ -525,7 +525,7 @@ function AccountRowView({
         return (
             <div
                 className={cn(
-                    "before:rounded-app-sm hover:before:bg-app-hover has-[a:focus-visible]:rounded-app-sm has-[a:focus-visible]:outline-app-tint relative isolate grid min-h-14 grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(10rem,auto)] items-center gap-x-6 border-b before:absolute before:-inset-x-[9px] before:inset-y-0 before:-z-1 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2",
+                    "before:rounded-app-sm hover:before:bg-app-hover has-[a:focus-visible]:rounded-app-sm has-[a:focus-visible]:outline-app-focus relative isolate grid min-h-14 grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(10rem,auto)] items-center gap-x-6 border-b before:absolute before:-inset-x-[9px] before:inset-y-0 before:-z-1 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2",
                     classes.row
                 )}
                 data-flow={row.id}
@@ -561,7 +561,7 @@ function AccountRowView({
     return (
         <div
             className={cn(
-                "before:rounded-app-sm hover:before:bg-app-hover has-[a:focus-visible]:rounded-app-sm has-[a:focus-visible]:outline-app-tint relative isolate flex items-center gap-2.5 border-b before:absolute before:-inset-x-[9px] before:inset-y-0 before:-z-1 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2",
+                "before:rounded-app-sm hover:before:bg-app-hover has-[a:focus-visible]:rounded-app-sm has-[a:focus-visible]:outline-app-focus relative isolate flex items-center gap-2.5 border-b before:absolute before:-inset-x-[9px] before:inset-y-0 before:-z-1 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2",
                 classes.row,
                 phone && "min-h-16"
             )}
@@ -846,7 +846,7 @@ function ArchivedList({ phone, rows }: { phone: boolean; rows: readonly Archived
                         key={row.id}
                     >
                         <Link
-                            className="focus-visible:ring-app-tint/25 flex min-w-0 flex-1 items-center gap-2.5 self-stretch outline-none focus-visible:ring-2"
+                            className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch"
                             search={{ accounts: row.id, span: "all" }}
                             to="/transactions"
                         >
@@ -917,7 +917,7 @@ function PhoneBooks({
         return (
             <button
                 aria-selected={book.code === selected.code}
-                className="text-muted-foreground text-app-label aria-selected:text-app-ink rounded-app-xs aria-selected:after:bg-app-tint relative inline-flex h-11 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-1 font-mono whitespace-nowrap group-data-measured/books:after:hidden focus-visible:outline-offset-2 aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-0.5 aria-selected:after:content-['']"
+                className="text-muted-foreground text-app-label aria-selected:text-app-ink rounded-app-xs aria-selected:after:bg-app-tint relative inline-flex h-11 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-1 font-mono whitespace-nowrap group-data-measured/books:after:hidden aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-0.5 aria-selected:after:content-['']"
                 key={book.code}
                 onClick={() => setPicked(book.code)}
                 onKeyDown={(event) => {

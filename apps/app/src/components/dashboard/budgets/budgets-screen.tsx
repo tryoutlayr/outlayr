@@ -57,7 +57,7 @@ const DANGER_ITEM =
 const OPEN_ACTION =
     "text-app-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 const NAME_LINK =
-    "flex min-w-0 items-center gap-2.25 text-start text-app-body font-medium outline-none after:absolute after:inset-0 focus-visible:underline";
+    "flex min-w-0 items-center gap-2.25 text-start text-app-body font-medium outline-none after:absolute after:inset-0 after:rounded-app-sm focus-visible:after:outline-app-focus focus-visible:after:outline-2 focus-visible:after:-outline-offset-2";
 
 const stagger = (index: number) => ({ animationDelay: `${Math.min(index, 5) * 20}ms` });
 
@@ -759,7 +759,7 @@ function OpenRow({ line }: { line: OpenLine }) {
     return (
         <div className="group border-app-rule relative flex min-w-0 items-center gap-3 border-b py-2.5">
             <Link
-                className="text-app-body flex min-w-0 flex-1 items-center gap-2.25 font-medium outline-none after:absolute after:inset-0 focus-visible:underline"
+                className="text-app-body after:rounded-app-sm focus-visible:after:outline-app-focus flex min-w-0 flex-1 items-center gap-2.25 font-medium outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
                 params={{ categoryId: line.categoryId }}
                 search={(prev) => prev}
                 to="/budgets/$categoryId"
@@ -907,7 +907,7 @@ function NoBudgets({ model }: { model: BudgetsOverview }) {
                         {spent.map((line) => (
                             <li className="border-app-rule border-b" key={line.categoryId}>
                                 <button
-                                    className="hover:bg-app-hover focus-visible:ring-app-tint/25 flex w-full min-w-0 items-center gap-3 py-3 text-start outline-none select-text focus-visible:ring-2"
+                                    className="hover:bg-app-hover flex w-full min-w-0 items-center gap-3 py-3 text-start select-text"
                                     onClick={(event) => {
                                         const selection = window.getSelection();
                                         // Dragging over the row to copy its text ends in a click too.

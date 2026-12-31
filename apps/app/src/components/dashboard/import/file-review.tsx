@@ -595,7 +595,7 @@ function ReviewTabs({
             }}
             value={filter}
         >
-            <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11 max-sm:h-auto!">
+            <TabsList className="w-full p-1 group-data-horizontal/tabs:h-11 max-sm:h-auto!">
                 {tabs.map((tab) => (
                     <TabsTrigger className={TABS_TRIGGER} disabled={locked} key={tab.value} value={tab.value}>
                         <span className="@min-[56rem]:hidden">{tab.short}</span>

@@ -173,7 +173,7 @@ function HeroAmount({
             <InputGroup
                 className={cn(
                     "h-auto w-auto max-w-full justify-center gap-4 rounded-none border-0 bg-transparent p-0 shadow-none",
-                    "has-[[data-slot=input]:focus-visible]:border-transparent has-[[data-slot=input]:focus-visible]:ring-0",
+                    "has-[[data-slot=input]:focus-visible]:outline-none",
                     "has-[[data-slot][aria-invalid=true]]:border-transparent has-[[data-slot][aria-invalid=true]]:ring-0"
                 )}
             >
@@ -187,7 +187,7 @@ function HeroAmount({
                         aria-label={form.amount.value}
                         autoComplete="off"
                         className={cn(
-                            "h-auto min-w-0 rounded-none border-0 bg-transparent p-0 text-start shadow-none placeholder:opacity-100 focus-visible:ring-0",
+                            "h-auto min-w-0 rounded-none border-0 bg-transparent p-0 text-start shadow-none placeholder:opacity-100",
                             font,
                             "placeholder:text-app-muted",
                             bad && "placeholder:text-app-danger-text"
@@ -221,7 +221,7 @@ function HeroAmount({
                         >
                             <SelectTrigger
                                 aria-label={form.currency.value}
-                                className="border-app-rule text-app-label h-[34px] w-auto gap-1 rounded-[7px] border bg-transparent px-2.5 font-medium shadow-none focus-visible:ring-2"
+                                className="border-app-rule text-app-label h-[34px] w-auto gap-1 rounded-[7px] border bg-transparent px-2.5 font-medium shadow-none"
                             >
                                 <SelectValue>{currency}</SelectValue>
                             </SelectTrigger>
@@ -290,7 +290,7 @@ function InlineMoneyField({
                 aria-label={ariaLabel}
                 autoComplete="off"
                 className={cn(
-                    "text-app-body h-auto min-w-0 rounded-none border-0 bg-transparent p-0 text-start font-mono font-medium shadow-none placeholder:opacity-100 focus-visible:ring-0",
+                    "text-app-body h-auto min-w-0 rounded-none border-0 bg-transparent p-0 text-start font-mono font-medium shadow-none placeholder:opacity-100",
                     empty ? "text-app-muted placeholder:text-app-muted" : "text-app-ink"
                 )}
                 data-inline-input
@@ -500,7 +500,7 @@ function PersonPicker({
                     <Button
                         className={cn(
                             ENDPOINT_FONT,
-                            "border-0 bg-transparent p-0 font-[550] shadow-none hover:bg-transparent focus-visible:ring-2 data-open:bg-transparent"
+                            "border-0 bg-transparent p-0 font-[550] shadow-none hover:bg-transparent data-open:bg-transparent"
                         )}
                         type="button"
                         variant="ghost"
@@ -629,7 +629,7 @@ function CategorySelect({
             <SelectTrigger
                 aria-invalid={invalid || undefined}
                 aria-label={form.category.value}
-                className="border-app-rule text-app-body text-app-ink h-[34px] w-auto gap-1 rounded-[7px] bg-transparent px-2.5 shadow-none focus-visible:ring-2 [&_svg]:size-[14px]"
+                className="border-app-rule text-app-body text-app-ink h-[34px] w-auto gap-1 rounded-[7px] bg-transparent px-2.5 shadow-none [&_svg]:size-[14px]"
             >
                 {picked?.icon}
                 <SelectValue placeholder={form.categoryPlaceholder.value} />
@@ -1093,7 +1093,7 @@ function VerbControl({
     return (
         <SegmentedControl
             aria-label={title.value}
-            className="border-app-rule bg-app-bg mt-[18px] grid w-full grid-cols-2 rounded-[10px] border p-[3px] @max-[32rem]:mt-3.5"
+            className="mt-[18px] grid w-full grid-cols-2 @max-[32rem]:mt-3.5"
             onValueChange={(picked) => {
                 if (picked === "lent" || picked === "borrowed" || picked === "bought" || picked === "sold") {
                     onChange(picked);
@@ -1103,7 +1103,7 @@ function VerbControl({
         >
             {choices.map((each) => (
                 <SegmentedControlItem
-                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] leading-[1.1] font-[550] tracking-[-0.03em] hover:bg-transparent data-checked:bg-transparent data-checked:shadow-none"
+                    className="@min-[32rem]:text-app-compact h-[42px] w-full px-1 text-[17px] leading-[1.1] font-[550] tracking-[-0.03em]"
                     key={each}
                     value={each}
                 >

@@ -198,7 +198,7 @@ function MoreRow({
     return (
         <button
             className={cn(
-                "hover:bg-app-hover focus-visible:ring-app-tint/60 text-app-label flex min-h-11 w-full min-w-0 items-center gap-3 px-1 text-start font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                "hover:bg-app-hover text-app-label flex min-h-11 w-full min-w-0 items-center gap-3 px-1 text-start font-medium transition-colors focus-visible:-outline-offset-2",
                 tone
             )}
             onClick={onClick}

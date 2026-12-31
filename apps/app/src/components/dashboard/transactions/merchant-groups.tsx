@@ -47,7 +47,7 @@ const WIDTH = {
     trailing: "hidden w-9 @xl:table-cell",
 };
 const SORT_BUTTON =
-    "-mx-1 inline-flex min-h-9 items-center gap-1 rounded-app-sm px-1 text-start whitespace-nowrap outline-none hover:text-app-ink focus-visible:underline";
+    "-mx-1 inline-flex min-h-9 items-center gap-1 rounded-app-sm px-1 text-start whitespace-nowrap hover:text-app-ink";
 
 const rowStyle = (index: number): CSSProperties & { "--i": number } => ({ "--i": Math.min(index, 12) });
 
@@ -280,7 +280,7 @@ export function MerchantGroups({
                                     <button
                                         aria-expanded={isOpen}
                                         aria-label={copy.chargesAt({ name: label }).value}
-                                        className="flex min-h-11 w-full min-w-0 items-center gap-1 py-1.5 text-start font-medium outline-none after:absolute after:inset-0 focus-visible:underline @xl:gap-2"
+                                        className="after:rounded-app-sm focus-visible:after:outline-app-focus flex min-h-11 w-full min-w-0 items-center gap-1 py-1.5 text-start font-medium outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 @xl:gap-2"
                                         onClick={() => toggle(group.key)}
                                         type="button"
                                     >
@@ -424,7 +424,7 @@ export function MerchantGroups({
                                     {group.rows.map((row) => (
                                         <button
                                             aria-current={selected === row.id ? "true" : undefined}
-                                            className="aria-[current=true]:outline-app-tint text-app-label hover:bg-app-hover focus-visible:ring-ring flex min-h-10 w-full items-center gap-3 border-b px-1 py-2 text-start outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset aria-[current=true]:outline aria-[current=true]:-outline-offset-1"
+                                            className="aria-[current=true]:outline-app-tint text-app-label hover:bg-app-hover flex min-h-10 w-full items-center gap-3 border-b px-1 py-2 text-start last:border-b-0 focus-visible:-outline-offset-2 aria-[current=true]:outline aria-[current=true]:-outline-offset-1"
                                             data-entry-opener={row.id}
                                             key={row.id}
                                             onClick={() => onOpen(row)}

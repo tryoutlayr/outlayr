@@ -285,7 +285,7 @@ export function WaterfallChart({
         const scale = compactXScaleOf(flow, geometry);
         return (
             <div
-                className="has-[input:focus-visible]:outline-app-tint rounded-app-sm min-w-0 outline-none has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
+                className="has-[input:focus-visible]:outline-app-focus rounded-app-sm min-w-0 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
                 ref={ref}
             >
                 {keyboardInput}
@@ -414,7 +414,7 @@ export function WaterfallChart({
     const yOf = yScaleOf(flow, geometry);
     return (
         <div
-            className="has-[input:focus-visible]:outline-app-tint rounded-app-sm min-w-0 outline-none has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
+            className="has-[input:focus-visible]:outline-app-focus rounded-app-sm min-w-0 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
             ref={ref}
         >
             {keyboardInput}

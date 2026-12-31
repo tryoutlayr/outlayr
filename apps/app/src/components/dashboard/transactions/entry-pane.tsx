@@ -53,9 +53,8 @@ import { useHandler } from "./use-handler";
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
 type EntryRow = Extract<FoldedRow, { income: boolean }>;
 const FACT_TRIGGER =
-    "text-app-label rounded-app-sm hover:bg-app-hover focus-visible:ring-ring/30 inline-flex min-h-6 min-w-0 max-w-[calc(100%+0.5rem)] items-center gap-1.5 px-1 -mx-1 py-0.5 outline-none focus-visible:ring-3";
-const HEADING =
-    "text-app-heading text-app-ink rounded-app-sm focus-visible:ring-ring/30 text-start font-semibold wrap-anywhere outline-none focus-visible:ring-3";
+    "text-app-label rounded-app-sm hover:bg-app-hover inline-flex min-h-6 min-w-0 max-w-[calc(100%+0.5rem)] items-center gap-1.5 px-1 -mx-1 py-0.5";
+const HEADING = "text-app-heading text-app-ink rounded-app-sm text-start font-semibold wrap-anywhere";
 
 const LazyEntryAllFields = lazy(() =>
     import("./entry-all-fields").then((module) => ({ default: module.EntryAllFields }))
@@ -417,7 +416,7 @@ function EntrySentenceLine({
             </p>
             {income ? null : (
                 <button
-                    className="text-app-tint text-app-label rounded-app-sm focus-visible:ring-ring/30 font-medium outline-none hover:underline focus-visible:ring-3"
+                    className="text-app-tint text-app-label rounded-app-sm font-medium hover:underline"
                     onClick={onSplit}
                     type="button"
                 >
@@ -956,11 +955,7 @@ function RuleLine({
                 <Sentence slots={slots} template={detail.ruleSuggestion.value} />
             </span>
             <span className="grow" />
-            <button
-                className="text-app-tint rounded-app-sm focus-visible:ring-ring/30 font-medium outline-none hover:underline focus-visible:ring-3"
-                onClick={onOpen}
-                type="button"
-            >
+            <button className="text-app-tint rounded-app-sm font-medium hover:underline" onClick={onOpen} type="button">
                 {bulk.createRule}
             </button>
         </div>

@@ -95,7 +95,7 @@ function MonthButton({
         <button
             aria-pressed={on}
             className={cn(
-                "focus-visible:outline-app-tint rounded-app-xs text-app-label -mx-1 px-1 py-0.5 font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                "rounded-app-xs text-app-label -mx-1 px-1 py-0.5 font-medium",
                 on ? "text-app-ink underline underline-offset-2" : "text-app-ink"
             )}
             data-inspected={on ? "true" : undefined}

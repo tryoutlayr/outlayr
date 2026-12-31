@@ -297,7 +297,7 @@ export function UploadStep({
                 <IntoAccount accountId={intoAccountId} disabled={reading} onPick={onIntoAccount} />
             )}
             <button
-                className="border-app-rule text-app-label hover:text-app-ink focus-visible:ring-app-tint/30 rounded-app-sm border-t pt-4 text-start font-medium outline-none focus-visible:ring-2 max-sm:min-h-11"
+                className="border-app-rule text-app-label hover:text-app-ink rounded-app-sm border-t pt-4 text-start font-medium max-sm:min-h-11"
                 onClick={() => (kind === "pdf" ? onCsvInstead() : onKind("pdf"))}
                 type="button"
             >
@@ -342,7 +342,7 @@ export function UploadStep({
                             {...drop.props}
                             className={cn(
                                 DROPZONE,
-                                "focus-within:outline-primary min-h-[188px] px-4 py-8 focus-within:outline-2 focus-within:-outline-offset-2",
+                                "focus-within:outline-app-focus min-h-[188px] px-4 py-8 focus-within:outline-2 focus-within:-outline-offset-2",
                                 drop.over
                                     ? "border-primary bg-primary/6 outline-primary outline-2 -outline-offset-2"
                                     : "border-app-strong"

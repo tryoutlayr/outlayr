@@ -21,7 +21,7 @@ const renderToast: ToastRegionProps["children"] = (_toast, { index }) => {
             {/* First in the markup and last on screen, so Tab reaches Close before the action, as it always has. */}
             <ToastClose
                 aria-label="Close toast"
-                className="text-app-muted! hover:bg-app-hover! hover:text-app-ink! focus-visible:outline-app-focus order-last inline-flex size-8 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-3.5"
+                className="text-app-muted! hover:bg-app-hover! hover:text-app-ink! order-last inline-flex size-8 shrink-0 items-center justify-center rounded-full [&_svg]:size-3.5"
             >
                 <svg
                     aria-hidden="true"
@@ -40,7 +40,7 @@ const renderToast: ToastRegionProps["children"] = (_toast, { index }) => {
                 <ToastTitle className="text-app-body font-medium" />
                 <ToastDescription className="text-app-label text-app-muted! block truncate" />
             </div>
-            <ToastAction className="rounded-app-sm text-app-body text-app-ink hover:bg-app-hover focus-visible:outline-app-focus decoration-app-tint inline-flex shrink-0 items-center px-2.5 py-2 font-semibold underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2" />
+            <ToastAction className="rounded-app-sm text-app-body text-app-ink hover:bg-app-hover decoration-app-tint inline-flex shrink-0 items-center px-2.5 py-2 font-semibold underline underline-offset-3" />
         </Toast>
     );
 };

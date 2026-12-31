@@ -13,7 +13,7 @@ const textareaVariants = cva(
             // `--frame` is the padding and border the row counts leave out.
             variant: {
                 default:
-                    "border-app-rule bg-app-input focus-visible:border-app-tint focus-visible:ring-app-tint/22 aria-invalid:border-app-warn aria-invalid:ring-app-warn/20 rounded-app-sm border px-3 py-2 shadow-(--shadow-app-panel) [--frame:calc(1rem+2px)] focus-visible:ring-3",
+                    "border-app-rule bg-app-input aria-invalid:border-app-warn aria-invalid:ring-app-warn/20 rounded-app-sm border px-3 py-2 shadow-(--shadow-app-panel) [--frame:calc(1rem+2px)]",
                 ghost: "rounded-none border-0 p-0 shadow-none [--frame:0px]",
             },
         },

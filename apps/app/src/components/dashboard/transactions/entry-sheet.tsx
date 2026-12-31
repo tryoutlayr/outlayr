@@ -236,7 +236,15 @@ function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onL
             <Menu>
                 <MenuTrigger
                     aria-label={detail.more.value}
-                    render={<Button look="panel" size="icon-sm" variant="ghost" />}
+                    // The pane ends where it does, and would cut a ring outside it.
+                    render={
+                        <Button
+                            className="focus-visible:-outline-offset-2"
+                            look="panel"
+                            size="icon-sm"
+                            variant="ghost"
+                        />
+                    }
                 >
                     <HugeiconsIcon icon={MoreVerticalIcon} size={18} />
                 </MenuTrigger>

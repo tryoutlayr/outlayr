@@ -52,7 +52,7 @@ function BuyFooter({
             <div className="border-app-rule flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t pt-3">
                 <span className="flex flex-wrap items-center gap-2" data-setting-field={SETTING_FIELD_IDS.planRestore}>
                     <button
-                        className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
+                        className="text-app-label text-app-ink rounded-app-xs font-medium hover:underline disabled:pointer-events-none disabled:opacity-50"
                         data-setting-control=""
                         disabled={disabled}
                         onClick={onRestore}

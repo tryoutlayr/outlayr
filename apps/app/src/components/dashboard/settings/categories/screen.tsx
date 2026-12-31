@@ -121,10 +121,7 @@ function RowActions({
 function CategoryLink({ child, row }: { child: boolean; row: Category }) {
     return (
         <Link
-            className={cn(
-                "focus-visible:ring-app-tint/25 rounded-app-xs flex min-w-0 items-center gap-2.5 py-1 font-medium outline-none",
-                child && "ps-7"
-            )}
+            className={cn("rounded-app-xs flex min-w-0 items-center gap-2.5 py-1 font-medium", child && "ps-7")}
             params={{ categoryId: row.localId }}
             to="/settings/categories/$categoryId"
             viewTransition={PUSH}

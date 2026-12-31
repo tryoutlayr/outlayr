@@ -191,7 +191,7 @@ export function MoneyGroup({
                             <SelectTrigger
                                 aria-label={currency}
                                 size="sm"
-                                className="text-muted-foreground text-app-label h-7 w-auto gap-1 border-0 bg-transparent px-1.5 font-mono shadow-none focus-visible:ring-2"
+                                className="text-muted-foreground text-app-label h-7 w-auto gap-1 border-0 bg-transparent px-1.5 font-mono shadow-none"
                             >
                                 <SelectValue>{currency}</SelectValue>
                             </SelectTrigger>

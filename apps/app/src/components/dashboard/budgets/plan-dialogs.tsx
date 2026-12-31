@@ -285,7 +285,7 @@ function PlanChart({
                         <button
                             aria-label={names.long(month.key)}
                             aria-pressed={active}
-                            className="group focus-visible:ring-app-tint/70 flex h-full flex-1 touch-none items-end justify-center rounded-sm border-0 bg-transparent p-0 outline-none focus-visible:ring-2 disabled:cursor-default"
+                            className="group flex h-full flex-1 touch-none items-end justify-center rounded-sm border-0 bg-transparent p-0 disabled:cursor-default"
                             disabled={month.locked}
                             key={month.key}
                             onClick={() => onPick(month.key)}

@@ -60,9 +60,9 @@ function netTone(net: number) {
 
 const SUB = "dash-figure text-app-caption text-app-muted";
 const NAME_LINK =
-    "text-app-label text-app-ink min-w-0 font-medium outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline";
+    "text-app-label text-app-ink min-w-0 font-medium outline-none after:absolute after:inset-0 after:content-[''] after:rounded-app-sm focus-visible:after:outline-app-focus focus-visible:after:outline-2 focus-visible:after:-outline-offset-2";
 const SORT_TRIGGER =
-    "text-app-label text-app-ink hover:text-app-tint inline-flex cursor-pointer items-center gap-1 rounded-app-xs border-0 bg-transparent p-0 font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-tint";
+    "text-app-label text-app-ink hover:text-app-tint inline-flex cursor-pointer items-center gap-1 rounded-app-xs border-0 bg-transparent p-0 font-medium";
 const ROW = "app-home-row-in relative grid min-h-9 items-center gap-x-2 gap-y-1 py-1.5 @4xl:items-start @4xl:gap-x-4";
 const ROW_GRID_WITH_ACCOUNT = "grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,1fr)_8.75rem_6.875rem_6.25rem]";
 const ROW_GRID_NO_ACCOUNT = "grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,1fr)_8.75rem_6.25rem]";
@@ -194,7 +194,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                     <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 @4xl:w-auto @4xl:justify-end">
                         <TabsList
                             aria-label={copy.title.value}
-                            className="ring-app-edge shrink-0 rounded-full p-1 ring-1 ring-inset group-data-horizontal/tabs:h-9"
+                            className="shrink-0 rounded-full p-1 group-data-horizontal/tabs:h-9"
                             indicatorClassName="rounded-full"
                         >
                             {TABS.map((each) => (

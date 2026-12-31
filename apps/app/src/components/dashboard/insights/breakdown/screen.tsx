@@ -92,8 +92,7 @@ function Segmented<Value extends string>({
         >
             <TabsList
                 aria-label={ariaLabel}
-                className="bg-app-rail rounded-app-sm inline-flex h-auto w-fit max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden"
-                indicatorClassName="rounded-app-xs"
+                className="inline-flex h-auto w-fit max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden"
                 variant="default"
             >
                 {options.map((option) => (

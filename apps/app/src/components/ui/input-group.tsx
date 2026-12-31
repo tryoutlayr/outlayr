@@ -15,7 +15,7 @@ type Variant = "default" | "spaced" | "panel";
 const InputGroupVariant = createContext<Variant>("default");
 
 const panelVariants = cva(
-    "group/input border-input bg-background dark:bg-input/30 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-ring/30 has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive/20 flex w-full min-w-0 items-center rounded-lg border shadow-xs transition-[border-color,box-shadow] has-[input:disabled]:opacity-50 has-[input:focus-visible]:ring-[3px]",
+    "group/input border-input bg-background dark:bg-input/30 has-[input:focus-visible]:outline-app-focus has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive/20 flex w-full min-w-0 items-center rounded-lg border shadow-xs transition-[border-color,box-shadow] has-[input:disabled]:opacity-50 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1",
     {
         variants: {
             size: {
@@ -54,8 +54,8 @@ function InputGroup({ className, ...props }: InputGroupProps) {
             <InputGroupPrimitive
                 className={cn(
                     variant === "spaced"
-                        ? "border-app-rule bg-app-input text-app-ink focus-within:border-app-tint focus-within:ring-app-tint/22 aria-invalid:border-app-warn has-[[aria-invalid=true]]:border-app-warn h-app-control rounded-app-sm flex w-full min-w-0 items-center gap-2 border px-0 shadow-(--shadow-app-panel) transition-[border-color,box-shadow] outline-none has-[:disabled]:opacity-50 has-[:focus-visible]:ring-3"
-                        : "group/input-group border-app-rule bg-app-input h-app-control rounded-app-sm has-[[data-slot=input]:focus-visible]:border-app-tint has-[[data-slot=input]:focus-visible]:ring-app-tint/22 has-[[data-slot][aria-invalid=true]]:border-app-warn has-[[data-slot][aria-invalid=true]]:ring-app-warn/20 relative flex w-full min-w-0 items-center border shadow-(--shadow-app-panel) transition-[border-color,box-shadow] outline-none has-disabled:opacity-50 has-[[data-slot=input]:focus-visible]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-3 has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
+                        ? "border-app-rule bg-app-input text-app-ink focus-within:outline-app-focus aria-invalid:border-app-warn has-[[aria-invalid=true]]:border-app-warn h-app-control rounded-app-sm flex w-full min-w-0 items-center gap-2 border px-0 shadow-(--shadow-app-panel) transition-[border-color,box-shadow] focus-within:outline-2 focus-within:outline-offset-1 has-[:disabled]:opacity-50"
+                        : "group/input-group border-app-rule bg-app-input h-app-control rounded-app-sm has-[[data-slot=input]:focus-visible]:outline-app-focus has-[[data-slot][aria-invalid=true]]:border-app-warn has-[[data-slot][aria-invalid=true]]:ring-app-warn/20 relative flex w-full min-w-0 items-center border shadow-(--shadow-app-panel) transition-[border-color,box-shadow] has-disabled:opacity-50 has-[[data-slot=input]:focus-visible]:outline-2 has-[[data-slot=input]:focus-visible]:outline-offset-1 has-[[data-slot][aria-invalid=true]]:ring-3 has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
                     className
                 )}
                 {...group}
@@ -164,9 +164,8 @@ function InputGroupText({ className, ...props }: ComponentProps<"span">) {
 }
 
 const CONTROL: Record<Exclude<Variant, "panel">, string> = {
-    default:
-        "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0",
-    spaced: "text-app-body text-app-ink placeholder:text-muted-foreground h-full min-w-0 flex-1 border-0 bg-transparent px-3 shadow-none outline-none focus-visible:ring-0 disabled:cursor-not-allowed",
+    default: "flex-1 rounded-none border-0 bg-transparent shadow-none disabled:bg-transparent aria-invalid:ring-0",
+    spaced: "text-app-body text-app-ink placeholder:text-muted-foreground h-full min-w-0 flex-1 border-0 bg-transparent px-3 shadow-none outline-none disabled:cursor-not-allowed",
 };
 
 function InputGroupInput({ className, size, ...props }: Omit<Extract<InputProps, { look?: "app" }>, "look">) {

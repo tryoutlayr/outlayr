@@ -607,7 +607,7 @@ function AppliedFilters({
             {chips.map((chip) => (
                 <button
                     aria-label={`${chip.label} ×`}
-                    className="text-app-label text-app-ink border-app-rule bg-app-input hover:bg-app-hover focus-visible:ring-app-tint inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 font-medium whitespace-nowrap outline-none focus-visible:ring-2"
+                    className="text-app-label text-app-ink border-app-rule bg-app-input hover:bg-app-hover inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 font-medium whitespace-nowrap"
                     key={chip.key}
                     onClick={() => onRemove(chip.patch)}
                     type="button"
@@ -806,7 +806,7 @@ function DeskSheet({
 const PHONE_NET_LIMIT = 14;
 
 const SELECTION_BUTTON =
-    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[24.3rem]:min-w-10 max-[24.3rem]:px-0 max-[23.4rem]:min-w-9";
+    "hover:bg-app-hover aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] max-[24.3rem]:min-w-10 max-[24.3rem]:px-0 max-[23.4rem]:min-w-9";
 
 function SelectionBar({
     count,

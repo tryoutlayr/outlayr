@@ -109,7 +109,7 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
     const account = notice.kind === "installment" ? notice.plan.account.name : "";
     const meta = [detail, account].filter((part) => part !== "").join(" · ");
     const row =
-        "app-notice-row hover:bg-app-highlight relative flex min-h-12 items-start gap-3 py-2 pr-3 pl-5 outline-none focus-visible:bg-app-highlight";
+        "app-notice-row hover:bg-app-highlight relative flex min-h-12 items-start gap-3 py-2 pr-3 pl-5 focus-visible:-outline-offset-2";
     const body = (
         <>
             {unread ? <span className="bg-app-tint absolute top-5 left-1.5 size-1.5 rounded-full" /> : null}
@@ -206,7 +206,7 @@ export function NoticesSettingsLink({ onNavigate }: { onNavigate: () => void }) 
     return (
         <Link
             aria-label={notifications.settings.value}
-            className="text-app-muted hover:bg-app-highlight hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm ml-auto flex size-8 shrink-0 items-center justify-center outline-none focus-visible:ring-2"
+            className="text-app-muted hover:bg-app-highlight hover:text-app-ink rounded-app-sm ml-auto flex size-8 shrink-0 items-center justify-center"
             onClick={onNavigate}
             to="/settings/notifications"
         >

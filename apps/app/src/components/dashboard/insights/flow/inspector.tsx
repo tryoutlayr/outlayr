@@ -57,8 +57,7 @@ export function EntryList({ categoryColor, entries, searchOf }: EntryListProps) 
     const fmt = useFlowFormat(ledger);
     const categoryLabel = useCategoryLabel();
     const installmentLabel = useInstallmentLabel();
-    const linkClass =
-        "focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
+    const linkClass = "flex min-h-11 items-center gap-2.5 py-2";
     return (
         <ul className="m-0 list-none p-0">
             {entries.map((entry) => {
@@ -288,7 +287,7 @@ function CategoryEvidence({
                     {drill.merchants.map((merchant) => (
                         <li className="border-app-rule border-b last:border-b-0" key={merchant.key}>
                             <button
-                                className="focus-visible:outline-app-tint hover:bg-app-hover flex min-h-11 w-full items-center gap-3 px-1 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+                                className="hover:bg-app-hover flex min-h-11 w-full items-center gap-3 px-1 py-2 text-left"
                                 onClick={() => onOpenDrill(categoryId, merchant.name)}
                                 type="button"
                             >

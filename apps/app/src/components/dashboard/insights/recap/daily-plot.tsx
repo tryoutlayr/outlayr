@@ -41,7 +41,7 @@ export function DailyPlot({ ariaLabel, onSelect, points, selectedDay, ticks }: D
                         <button
                             aria-label={point.label}
                             aria-pressed={selected}
-                            className="group focus-visible:outline-app-tint relative flex h-full min-w-0 flex-1 items-end justify-center rounded-t-[2px] outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
+                            className="group relative flex h-full min-w-0 flex-1 items-end justify-center rounded-t-[2px]"
                             data-inspected={selected ? "true" : undefined}
                             key={index}
                             onClick={() => onSelect(point.day)}

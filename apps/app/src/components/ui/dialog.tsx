@@ -220,7 +220,7 @@ function DialogContent({
                         {showCloseButton ? (
                             <DialogClosePart
                                 aria-label="Close"
-                                className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute end-4 top-4 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 active:scale-95 motion-reduce:transition-none [&_svg]:size-4"
+                                className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground absolute end-4 top-4 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 after:absolute after:-inset-1.5 active:scale-95 motion-reduce:transition-none [&_svg]:size-4"
                             >
                                 <svg
                                     aria-hidden="true"
@@ -409,7 +409,7 @@ function DialogFrame({
                         {showCloseButton ? (
                             <DialogClosePart
                                 aria-label="Close"
-                                className="text-muted-foreground bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-ring/30 absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
+                                className="text-muted-foreground bg-app-fill hover:bg-app-hover hover:text-app-ink absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full transition-colors"
                             >
                                 <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
                             </DialogClosePart>

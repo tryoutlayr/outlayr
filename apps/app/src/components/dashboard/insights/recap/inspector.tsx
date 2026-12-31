@@ -47,8 +47,7 @@ function EntriesList({
     if (entries.length === 0) {
         return null;
     }
-    const linkClass =
-        "focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
+    const linkClass = "flex min-h-11 items-center gap-2.5 py-2";
     return (
         <ul className="m-0 list-none p-0">
             {entries.map((entry) => {

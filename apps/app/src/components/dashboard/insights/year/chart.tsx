@@ -218,7 +218,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                         }).value
                                     }
                                     aria-pressed={selected === month.key}
-                                    className="focus-visible:outline-app-tint block min-w-0 rounded-none border-0 bg-transparent p-0 text-center outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                                    className="block min-w-0 rounded-none border-0 bg-transparent p-0 text-center focus-visible:-outline-offset-2"
                                     data-inspected={selected === month.key ? "true" : undefined}
                                     data-year-month={month.key}
                                     key={index}
