@@ -77,6 +77,18 @@ const dashboardLedger = {
                     ko: "기록 {{count}}개를 삭제할까요?",
                 })
             ),
+            deleteTitleOne: t({
+                en: "Delete 1 entry?",
+                de: "1 Eintrag löschen?",
+                es: "¿Eliminar 1 movimiento?",
+                fr: "Supprimer 1 opération ?",
+                pt: "Excluir 1 lançamento?",
+                "pt-PT": "Eliminar 1 registo?",
+                it: "Eliminare 1 movimento?",
+                nl: "1 transactie verwijderen?",
+                ja: "1件の記録を削除しますか？",
+                ko: "기록 1개를 삭제할까요?",
+            }),
             holdsOthers: t({
                 en: "It has entries added by others, so only the owner can delete it.",
                 de: "Es enthält Einträge von anderen. Nur der Besitzer kann es löschen.",
