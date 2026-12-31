@@ -442,7 +442,15 @@ function AddDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
                         </Button>
                     )
                 }
-                onOpenChange={(next) => next || requestClose()}
+                onOpenChange={(next, details) => {
+                    if (next) {
+                        return;
+                    }
+                    if (busy || (secret === null && url.trim() !== "")) {
+                        details.cancel();
+                    }
+                    requestClose();
+                }}
                 open={open}
                 title={secret === null ? copy.addAddress : copy.secret.signing}
             >

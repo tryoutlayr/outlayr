@@ -74,7 +74,7 @@ function DrawerContent({
             >
                 <GlassBackdrop />
                 {showSwipeHandle ? <DrawerSwipeHandle /> : null}
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] select-text group-data-dragging/drawer:select-none">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit] select-text group-data-dragging/drawer:select-none">
                     {children}
                 </div>
             </DrawerContentPart>

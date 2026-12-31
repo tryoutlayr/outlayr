@@ -17,36 +17,45 @@ interface Choice<Initial, Final> {
  * mounts with focus on the body, so it returns focus to the opener of the one it replaced.
  */
 export function useSurfaceFocus<Initial, Final>({ fallback, finalFocus, initialFocus }: Choice<Initial, Final>) {
-    const [surface, setSurface] = useState<HTMLElement | null>(null);
-    // The surface it landed in, so one that opens later starts over.
-    const [taken, setTaken] = useState<HTMLElement | null>(null);
+    // Where focus first landed in the mounted surface, and whether it is still inside.
+    const [landed, setLanded] = useState<HTMLElement | null>(null);
+    const [inside, setInside] = useState(false);
     const opener = useRef<HTMLElement | null>(null);
     const inherited = useRef<HTMLElement | null>(null);
+    // One that reopens while it still fades out mounts nothing, so `autoFocus` cannot run again.
+    const again = inside ? ("none" as const) : () => landed;
     return {
         part: {
             // Null falls through to the element the kit remembers.
             finalFocus: finalFocus ?? (() => inherited.current),
-            initialFocus: initialFocus ?? (surface !== null && taken === surface ? ("none" as const) : fallback),
+            initialFocus: initialFocus ?? (landed === null ? fallback : again),
         },
         /** For the element the part renders: the kit merges these with the part's own ref and handlers. */
         surface: {
+            onBlurCapture: (event: FocusEvent<HTMLElement>) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setInside(false);
+                }
+            },
             onFocusCapture: (event: FocusEvent<HTMLElement>) => {
                 const from = event.relatedTarget;
                 if (event.currentTarget.contains(from)) {
                     return;
                 }
-                setTaken(event.currentTarget);
+                const { target } = event;
+                setLanded((first) => first ?? target);
+                setInside(true);
                 opener.current ??= from instanceof HTMLElement ? from : null;
             },
             ref: (element: HTMLElement | null) => {
                 if (!element) {
                     return;
                 }
-                setSurface(element);
                 const active = document.activeElement;
                 inherited.current = active === document.body || element.contains(active) ? handover : null;
                 return () => {
-                    setSurface(null);
+                    setLanded(null);
+                    setInside(false);
                     const left = inherited.current ?? opener.current;
                     opener.current = null;
                     handover = left;

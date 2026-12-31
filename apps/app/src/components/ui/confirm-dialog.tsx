@@ -87,7 +87,7 @@ export function ConfirmDialog({
                 </>
             }
             initialFocus={() => cancelButton.current}
-            onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}
+            onOpenChange={(next, details) => (busy ? details.cancel() : onOpenChange(next))}
             open={open}
             role="alertdialog"
             showCloseButton={false}

@@ -311,11 +311,12 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
                     </>
                 )
             }
-            onOpenChange={(next) => {
+            onOpenChange={(next, details) => {
                 if (next) {
                     return;
                 }
                 if (confirming) {
+                    details.cancel();
                     back();
                     return;
                 }

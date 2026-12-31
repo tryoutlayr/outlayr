@@ -62,9 +62,10 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
     const guard = (proceed: () => void) => {
         if (dirty) {
             setPending({ run: proceed });
-        } else {
-            proceed();
+            return false;
         }
+        proceed();
+        return true;
     };
     const name = draft?.name ?? "";
     const body = name === "" ? copy.frame.discardBodyGeneric : copy.frame.discardBody({ name });

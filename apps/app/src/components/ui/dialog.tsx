@@ -324,6 +324,9 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     return band ? createPortal(footer, band) : null;
 }
 
+/** A handler that keeps the dialog open calls `details.cancel()`. */
+type DialogOpenChange = NonNullable<DialogProps["onOpenChange"]>;
+
 interface DialogFrameProps {
     bodyClassName?: string;
     children?: ReactNode;
@@ -333,7 +336,7 @@ interface DialogFrameProps {
     finalFocus?: ContentProps["finalFocus"];
     footer?: ReactNode;
     initialFocus?: ContentProps["initialFocus"];
-    onOpenChange: (open: boolean) => void;
+    onOpenChange: DialogOpenChange;
     /** Runs once the open or close motion has finished. */
     onOpenChangeComplete?: (open: boolean) => void;
     open: boolean;
@@ -443,4 +446,4 @@ export {
     DialogOverlay,
     DialogTitle,
 };
-export type { DialogContentProps };
+export type { DialogContentProps, DialogOpenChange };

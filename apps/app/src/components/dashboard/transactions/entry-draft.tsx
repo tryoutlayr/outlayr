@@ -517,7 +517,15 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     }
     return (
         <Sheet
-            onOpenChange={(next) => (next ? undefined : requestCancel())}
+            onOpenChange={(next, details) => {
+                if (next) {
+                    return;
+                }
+                if (sliding || dirty) {
+                    details.cancel();
+                }
+                requestCancel();
+            }}
             onOpenChangeComplete={(next) => (next ? undefined : onExited?.())}
             open={shown}
             side={wide ? "right" : "bottom"}

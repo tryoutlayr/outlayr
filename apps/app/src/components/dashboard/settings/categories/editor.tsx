@@ -20,6 +20,7 @@ import {
     DialogOverlay,
     DialogTitle,
 } from "@/components/ui/dialog";
+import type { DialogOpenChange } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { GlassBackdrop } from "@/components/ui/glass";
@@ -182,7 +183,7 @@ function EditorSurface({
     closeLabel: string;
     description?: ReactNode;
     footer: ReactNode;
-    onOpenChange: (open: boolean) => void;
+    onOpenChange: DialogOpenChange;
     open: boolean;
     role?: "dialog" | "alertdialog";
     showCloseButton?: boolean;
@@ -841,9 +842,7 @@ function CategoryEditorBody({
     } else if (values.children.length > 1) {
         childLabel = settings.frame.subcategoryMany({ count: String(values.children.length) });
     }
-    const requestClose = () => {
-        draftGuard.guard(onClose);
-    };
+    const requestClose = () => draftGuard.guard(onClose);
     const showType = !values.forcedIncome && values.startParent === null && !values.doc;
     const formFooter = (
         <>
@@ -869,15 +868,16 @@ function CategoryEditorBody({
                     ) : undefined
                 }
                 footer={deleteStep ? deleteStep.footer : formFooter}
-                onOpenChange={(next) => {
+                onOpenChange={(next, details) => {
                     if (next) {
                         return;
                     }
                     if (deleteStep) {
+                        details.cancel();
                         backFromDelete();
-                        return;
+                    } else if (!requestClose()) {
+                        details.cancel();
                     }
-                    requestClose();
                 }}
                 open={open}
                 role={deleteStep ? "alertdialog" : "dialog"}

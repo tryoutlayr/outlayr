@@ -188,11 +188,16 @@ export function ProfileEditor({
     return (
         <>
             <Dialog
-                onOpenChange={(next) => {
-                    if (next || busy) {
+                onOpenChange={(next, details) => {
+                    if (next) {
                         return;
                     }
-                    requestClose();
+                    if (busy || dirty) {
+                        details.cancel();
+                    }
+                    if (!busy) {
+                        requestClose();
+                    }
                 }}
                 open={open}
             >

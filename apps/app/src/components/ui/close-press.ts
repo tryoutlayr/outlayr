@@ -5,6 +5,10 @@ const SURFACE = '[role="dialog"], [role="alertdialog"]';
 const CONTROL = 'button, a[href], input[type="submit"], [role="button"], [role="menuitem"]';
 /** Every overlay is its own element in the top layer, or a Base UI portal until that kit is gone. */
 const LAYER = "[popover], [data-base-ui-portal]";
+/** What catches a press beside a dialog: its backdrop, or the viewport some dialogs sit in. */
+const SCRIM = '[popover][role="presentation"], [popover][data-slot$="-viewport"]';
+/** How far a double click's second press may drift from the first, in CSS pixels. */
+const SLOP = 8;
 
 interface Layer<L> {
     contains: (other: L | null) => boolean;
@@ -68,6 +72,22 @@ function onPointerDown(event: PointerEvent) {
         });
     if (eating) {
         swallow(event);
+        return;
+    }
+    // The kit closes on this press, and once the exit is over it no longer drops the second half itself.
+    const { target } = event;
+    if (!(target instanceof Element) || target.closest(SURFACE)) {
+        return;
+    }
+    const scrim = target.closest<HTMLElement>(SCRIM);
+    if (scrim) {
+        const { clientX: x, clientY: y } = event;
+        pressed = {
+            at: event.timeStamp,
+            layer: scrim,
+            rect: { bottom: y + SLOP, left: x - SLOP, right: x + SLOP, top: y - SLOP },
+            surface: scrim,
+        };
     }
 }
 
@@ -96,14 +116,15 @@ function onClick(event: MouseEvent) {
         eating = false;
         return;
     }
-    // A backdrop press needs no record: the kit drops the second half of a double press on a backdrop itself.
     const control = event.target.closest(CONTROL);
-    pressed = control && {
-        at: event.timeStamp,
-        layer: control.closest(LAYER),
-        rect: control.getBoundingClientRect(),
-        surface: control.closest<HTMLElement>(SURFACE),
-    };
+    if (control) {
+        pressed = {
+            at: event.timeStamp,
+            layer: control.closest(LAYER),
+            rect: control.getBoundingClientRect(),
+            surface: control.closest<HTMLElement>(SURFACE),
+        };
+    }
 }
 
 /**

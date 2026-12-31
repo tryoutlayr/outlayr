@@ -14,7 +14,7 @@ import {
     DialogOverlay,
     DialogTitle,
 } from "@/components/ui/dialog";
-import type { DialogContentProps } from "@/components/ui/dialog";
+import type { DialogContentProps, DialogOpenChange } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 export const CLOSE_BUTTON =
@@ -44,7 +44,7 @@ interface SettingsDialogFrameProps {
     finalFocus?: DialogContentProps["finalFocus"];
     footer?: ReactNode;
     initialFocus?: DialogContentProps["initialFocus"];
-    onOpenChange: (open: boolean) => void;
+    onOpenChange: DialogOpenChange;
     /** Runs once the open or close motion has finished. */
     onOpenChangeComplete?: (open: boolean) => void;
     open: boolean;
@@ -179,7 +179,7 @@ export function SettingsConfirmDialog({
                 </>
             }
             initialFocus={() => cancelButton.current}
-            onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}
+            onOpenChange={(next, details) => (busy ? details.cancel() : onOpenChange(next))}
             open={open}
             role="alertdialog"
             showCloseButton={false}
