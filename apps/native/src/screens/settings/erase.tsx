@@ -165,7 +165,14 @@ interface EraseRowProps {
 
 function EraseRow({ erasing, onPress, owned, title }: EraseRowProps) {
     return (
-        <View accessibilityState={{ busy: erasing }} style={erasing ? { opacity: 0.5 } : undefined}>
+        <View
+            // The row stops being a button while it runs, so the wrapper speaks for it.
+            accessibilityLabel={erasing ? title : undefined}
+            accessibilityRole={erasing ? "button" : undefined}
+            accessibilityState={erasing ? { busy: true, disabled: true } : undefined}
+            accessible={erasing}
+            style={erasing ? { opacity: 0.5 } : undefined}
+        >
             <LinkRow
                 destructive={owned}
                 icon="Trash"

@@ -375,7 +375,7 @@ export const SETTINGS_SEARCH_INDEX = [
     },
     {
         id: "import",
-        title: "settings.controls.import",
+        title: "settings.data.importFile",
         icon: "Download01",
         section: "settings.section.data",
         keywords: "settings.search.keywords.import",
@@ -391,7 +391,7 @@ export const SETTINGS_SEARCH_INDEX = [
     },
     {
         id: "restore",
-        title: "settings.controls.restore",
+        title: "nav.settings.restore",
         icon: "Refresh01",
         section: "settings.section.data",
         keywords: "settings.search.keywords.restore",

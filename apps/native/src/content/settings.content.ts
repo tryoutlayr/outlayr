@@ -1091,7 +1091,7 @@ const settings = {
         }),
         "settings.search.keywords.restore": t({
             en: "backup, recover",
-            de: "Sicherung, wiederherstellen",
+            de: "Sicherung, laden",
             es: "respaldo, recuperar",
             fr: "sauvegarde, récupérer",
             pt: "backup, recuperar",

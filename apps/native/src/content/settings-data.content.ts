@@ -81,12 +81,12 @@ const settingsData = {
             "pt-PT": "Trazer de outra app",
         }),
         "settings.data.exportDetail": t({
-            en: "Take a copy of everything with you.",
-            de: "Nimm eine Kopie von allem mit.",
-            es: "Llévate una copia de todo.",
-            fr: "Emportez une copie de tout.",
-            pt: "Leve uma cópia de tudo.",
-            "pt-PT": "Leve uma cópia de tudo.",
+            en: "Take a full copy of this ledger.",
+            de: "Nimm eine vollständige Kopie dieses Haushaltsbuchs mit.",
+            es: "Llévate una copia completa de este registro.",
+            fr: "Emportez une copie complète de ce journal.",
+            pt: "Leve uma cópia completa destes lançamentos.",
+            "pt-PT": "Leve uma cópia completa destes registos.",
         }),
         "settings.data.importFile": t({
             en: "Import a file",

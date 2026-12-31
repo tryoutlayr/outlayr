@@ -103,9 +103,10 @@ function DeletedRow({ currency, onFailure, onStart, row }: DeletedRowProps) {
         {
             onFailure: (cause) => {
                 console.error("Restore failed", Cause.squash(cause));
-                setRestoring(false);
                 onFailure();
             },
+            // Also on success: a fee whose purchase has a new one is refused without an error, and its row stays.
+            onSettled: () => setRestoring(false),
         },
         SILENT
     );
