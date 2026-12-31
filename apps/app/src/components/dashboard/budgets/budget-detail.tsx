@@ -890,7 +890,10 @@ function DetailLayout({
 }) {
     const motion = useChanged(viewKey);
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6" ref={reflow}>
+        <main
+            className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6 lg:min-h-(--app-page)"
+            ref={reflow}
+        >
             <div className="border-app-rule border-b">{header}</div>
             <LeftOutNote count={leftOut} />
             <div className="mt-5 flex min-w-0 flex-1 flex-col gap-5" data-motion={motion} key={viewKey}>

@@ -524,7 +524,7 @@ function PlanMonthBody({ periodKey }: { periodKey: string }) {
     const view: MonthView = { month, period: periodOf(periodKey, ledger.firstDayOfMonth), plan, year };
     const empty = month.categories.length === 0 && month.goals.length === 0;
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6 lg:min-h-(--app-page)">
             <MonthBar view={view} />
             <LeftOutNote count={plan.leftOutIn(view.period, key)} />
             <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve">

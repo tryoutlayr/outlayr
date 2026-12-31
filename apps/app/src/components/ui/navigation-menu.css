@@ -1,0 +1,34 @@
+/* `followViewport` writes the panel's size. The kit keeps it centred under its trigger at every size. */
+[data-nav-viewport] {
+    width: var(--panel-width, var(--viewport-width));
+    height: var(--panel-height, var(--viewport-height));
+    overflow: clip;
+    transform-origin: top center;
+}
+
+[data-nav-panel] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: max-content;
+    max-height: calc(100dvh - var(--app-top-bar) - 1rem);
+    overflow-y: auto;
+}
+
+/* Drawn by the same spring as the box, because a transition starts frames later and leaves the box empty on its way. */
+[data-nav-panel][data-motion][data-open] {
+    opacity: var(--panel-shown, 1);
+}
+
+/* Only the last two panels have `data-motion`. One still leaving when a third opens has just its ending. */
+[data-nav-panel][data-ending-style] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 80ms var(--ease-app-dissolve);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-nav-panel][data-ending-style] {
+        transition: none;
+    }
+}

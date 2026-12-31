@@ -82,7 +82,11 @@ export function ImportBar({
 }
 
 export function ImportPage({ children }: { children: ReactNode }) {
-    return <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">{children}</main>;
+    return (
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6 lg:min-h-(--app-page)">
+            {children}
+        </main>
+    );
 }
 
 export const SOURCE_ICON: Record<ImportSource, IconSvgElement> = {

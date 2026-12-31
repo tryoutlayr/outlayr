@@ -1,33 +1,23 @@
 import { SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { renderElement } from "@ui-sdk/react/primitive";
 import type { PartProps } from "@ui-sdk/react/primitive";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import * as React from "react";
-import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 import type { Styled } from "@/lib/utils";
 
-const SIDEBAR_WIDTH = "18.75rem";
-const SIDEBAR_WIDTH_ICON = "3.25rem";
-
 interface SidebarContextProps {
-    state: "expanded" | "collapsed";
-    open: boolean;
-    setOpen: (open: boolean) => void;
+    isMobile: boolean;
     openMobile: boolean;
     setOpenMobile: (open: boolean) => void;
-    isMobile: boolean;
     toggleSidebar: () => void;
 }
 
@@ -45,114 +35,36 @@ function useSidebarOptional() {
     return React.useContext(SidebarContext);
 }
 
-// Set on the parts marked `data-fold`, not the wrapper: the whole page would inherit it and restyle every frame.
-function useFold(open: boolean) {
-    const wrapper = React.useRef<HTMLDivElement>(null);
-    const parts = React.useRef<Iterable<HTMLElement>>([]);
-    const spring = React.useRef<ReturnType<typeof createSpring<"amount">>>(null);
-    useLayoutMirror([open], () => {
-        parts.current = wrapper.current?.querySelectorAll<HTMLElement>("[data-fold]") ?? [];
-        const next = { amount: Number(open) };
-        if (spring.current) {
-            spring.current.to(next);
-            return;
-        }
-        spring.current = createSpring(next, "glide", ({ amount }) => {
-            for (const part of parts.current) {
-                part.style.setProperty("--sidebar-open", String(amount));
-                part.style.setProperty("--sidebar-accounts", `${amount}fr`);
-            }
-        });
-    });
-    useOnUnmount(() => spring.current?.stop());
-    return wrapper;
-}
-
-function SidebarProvider({
-    defaultOpen = true,
-    open: openProp,
-    onOpenChange: setOpenProp,
-    className,
-    style,
-    children,
-    ...props
-}: React.ComponentProps<"div"> & {
-    defaultOpen?: boolean;
-    open?: boolean;
-    onOpenChange?: (open: boolean) => void;
-}) {
+function SidebarProvider({ className, children, ...props }: React.ComponentProps<"div">) {
     const isMobile = useIsMobile();
     const [openMobile, setOpenMobile] = React.useState(false);
     // Widening the window unmounts the drawer without closing it, and it would reopen on the way back.
     if (openMobile && !isMobile) {
         setOpenMobile(false);
     }
-    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
-    const open = openProp ?? uncontrolledOpen;
-    const wrapper = useFold(open);
 
-    const setOpen = (next: boolean) => {
-        if (setOpenProp) {
-            setOpenProp(next);
-            return;
-        }
-        setUncontrolledOpen(next);
-    };
-
-    const toggleSidebar = () => {
-        if (isMobile) {
-            setOpenMobile((value) => !value);
-            return;
-        }
-        setOpen(!open);
-    };
+    const toggleSidebar = () => setOpenMobile((value) => !value);
 
     // Works from anywhere on the page, but not from inside a field where the letter is being typed.
-    useHotkey(
-        "Mod+B",
-        () => {
-            if (!isMobile && document.activeElement?.matches('[data-sidebar="trigger"]')) {
-                toggleAndRefocus(toggleSidebar, open);
-                return;
-            }
-            toggleSidebar();
-        },
-        { ignoreDefaultPrevented: true, ignoreInputs: true }
-    );
+    useHotkey("Mod+B", toggleSidebar, {
+        enabled: isMobile,
+        ignoreDefaultPrevented: true,
+        ignoreInputs: true,
+    });
 
-    const state = open ? "expanded" : "collapsed";
-    const contextValue: SidebarContextProps = {
-        state,
-        open,
-        setOpen,
-        isMobile,
-        openMobile,
-        setOpenMobile,
-        toggleSidebar,
-    };
-    const styleVars: React.CSSProperties & { "--sidebar-width": string; "--sidebar-width-icon": string } = {
-        "--sidebar-width": SIDEBAR_WIDTH,
-        "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-        ...style,
-    };
+    const contextValue: SidebarContextProps = { isMobile, openMobile, setOpenMobile, toggleSidebar };
 
     return (
         // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches this value, and useMemo is banned here.
         <SidebarContext.Provider value={contextValue}>
-            <div
-                ref={wrapper}
-                data-slot="sidebar-wrapper"
-                style={styleVars}
-                className={cn("group/sidebar-wrapper flex min-h-svh w-full", className)}
-                {...props}
-            >
+            <div data-slot="sidebar-wrapper" className={cn("flex min-h-svh w-full", className)} {...props}>
                 {children}
             </div>
         </SidebarContext.Provider>
     );
 }
 
-/** Only the floating, left, icon-folding sidebar the shell uses; every other variant's classes cost CSS budget. */
+/** A phone's drawer. A desktop has these places in the bar at the top. */
 function Sidebar({
     className,
     children,
@@ -160,70 +72,33 @@ function Sidebar({
     "aria-label": ariaLabel = "Navigation",
     ...props
 }: React.ComponentProps<"nav">) {
-    const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
-
-    if (isMobile) {
-        return (
-            <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-                <SheetContent
-                    dir={dir}
-                    data-sidebar="sidebar"
-                    data-slot="sidebar"
-                    data-mobile="true"
-                    className="bg-sidebar text-sidebar-foreground border-sidebar-border w-[min(19.5rem,calc(100vw-5rem))] gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
-                >
-                    <SheetHeader className="sr-only">
-                        <SheetTitle>{ariaLabel}</SheetTitle>
-                    </SheetHeader>
-                    <nav
-                        aria-label={ariaLabel}
-                        data-slot="sidebar-container"
-                        className={cn("flex h-full w-full", className)}
-                        {...props}
-                    >
-                        <div data-slot="sidebar-inner" className="text-sidebar-foreground flex size-full flex-col">
-                            {children}
-                        </div>
-                    </nav>
-                </SheetContent>
-            </Sheet>
-        );
-    }
+    const { openMobile, setOpenMobile } = useSidebar();
 
     return (
-        <div
-            className="group peer text-sidebar-foreground relative hidden shrink-0 lg:block"
-            data-fold={state}
-            data-state={state}
-            data-collapsible={state === "collapsed" ? "icon" : ""}
-            data-slot="sidebar"
-        >
-            <nav
-                aria-label={ariaLabel}
-                data-desktop-sidebar
-                data-slot="sidebar-container"
-                className={cn("absolute inset-0 z-10 flex p-3", className)}
-                {...props}
+        <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+            <SheetContent
+                dir={dir}
+                data-sidebar="sidebar"
+                data-slot="sidebar"
+                data-mobile="true"
+                className="bg-sidebar text-sidebar-foreground border-sidebar-border w-[min(19.5rem,calc(100vw-5rem))] gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
             >
-                <div
-                    data-sidebar="sidebar"
-                    data-slot="sidebar-inner"
-                    className="bg-sidebar text-sidebar-foreground ring-sidebar-border rounded-app-xl flex size-full flex-col overflow-hidden shadow-(--shadow-app-popover) ring-1"
+                <SheetHeader className="sr-only">
+                    <SheetTitle>{ariaLabel}</SheetTitle>
+                </SheetHeader>
+                <nav
+                    aria-label={ariaLabel}
+                    data-slot="sidebar-container"
+                    className={cn("flex h-full w-full", className)}
+                    {...props}
                 >
-                    {children}
-                </div>
-            </nav>
-        </div>
+                    <div data-slot="sidebar-inner" className="text-sidebar-foreground flex size-full flex-col">
+                        {children}
+                    </div>
+                </nav>
+            </SheetContent>
+        </Sheet>
     );
-}
-
-/** The fold hides the pressed trigger, so focus moves to the one that replaces it. */
-function toggleAndRefocus(toggle: () => void, wasExpanded: boolean) {
-    flushSync(toggle);
-    const target = wasExpanded
-        ? document.querySelector<HTMLElement>('[data-slot="workspace-bar"] [data-sidebar="trigger"]')
-        : document.querySelector<HTMLElement>('[data-slot="sidebar-header"] [data-sidebar="trigger"]');
-    target?.focus();
 }
 
 function SidebarTrigger({
@@ -241,24 +116,19 @@ function SidebarTrigger({
     if (!sidebar) {
         return null;
     }
-    const { isMobile, openMobile, state, toggleSidebar } = sidebar;
-    const expanded = isMobile ? openMobile : state === "expanded";
+    const { openMobile, toggleSidebar } = sidebar;
 
     return (
         <Button
             data-sidebar="trigger"
-            aria-expanded={expanded}
+            aria-expanded={openMobile}
             type="button"
             variant="ghost"
             size="icon-sm"
             className={cn("text-muted-foreground hover:text-app-ink", className)}
             onClick={(event, details) => {
                 onClick?.(event, details);
-                if (isMobile) {
-                    toggleSidebar();
-                    return;
-                }
-                toggleAndRefocus(toggleSidebar, expanded);
+                toggleSidebar();
             }}
             {...props}
         >
@@ -356,7 +226,7 @@ function SidebarGroupAction({ className, render, ...props }: Styled<PartProps<"b
             "data-sidebar": "group-action",
             "data-slot": "sidebar-group-action",
             className: cn(
-                "text-sidebar-foreground/65 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground rounded-app-sm absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center p-0 transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                "text-sidebar-foreground/65 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground rounded-app-sm absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center p-0 transition-colors after:absolute after:-inset-2 [&>svg]:size-4 [&>svg]:shrink-0",
                 className
             ),
             ...props,
@@ -410,7 +280,7 @@ const sidebarMenuButtonVariants = cva(
             size: {
                 default: "text-app-body h-9.5",
                 sm: "text-app-caption h-7",
-                lg: "text-app-body h-12 group-data-[collapsible=icon]:p-0!",
+                lg: "text-app-body h-12",
             },
         },
         defaultVariants: {
@@ -425,15 +295,12 @@ function SidebarMenuButton({
     isActive = false,
     variant = "default",
     size = "default",
-    tooltip,
     className,
     ...props
 }: Styled<PartProps<"button">> & {
     isActive?: boolean;
-    tooltip?: string;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
-    const { isMobile, state } = useSidebar();
-    const comp = renderElement(
+    return renderElement(
         "button",
         {
             "data-active": isActive ? "" : undefined,
@@ -443,21 +310,7 @@ function SidebarMenuButton({
             className: cn(sidebarMenuButtonVariants({ variant, size }), className),
             ...props,
         },
-        tooltip ? <TooltipTrigger render={render} /> : render
-    );
-
-    if (!tooltip) {
-        return comp;
-    }
-
-    return (
-        // Disabled rather than unwrapped: remounting the link on a fold would drop the focus it holds.
-        <Tooltip disabled={state !== "collapsed" || isMobile}>
-            {comp}
-            <TooltipContent side="right" align="center">
-                {tooltip}
-            </TooltipContent>
-        </Tooltip>
+        render
     );
 }
 
@@ -467,7 +320,7 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"div">) 
             data-slot="sidebar-menu-badge"
             data-sidebar="menu-badge"
             className={cn(
-                "peer-hover/menu-button:text-sidebar-accent-foreground peer-data-active/menu-button:text-sidebar-accent-foreground rounded-app-xs bg-app-tint/15 font-app-mono text-app-micro text-app-tint pointer-events-none absolute right-1.5 flex h-5 min-w-5 items-center justify-center px-1 tabular-nums select-none group-data-[collapsible=icon]:hidden peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1",
+                "peer-hover/menu-button:text-sidebar-accent-foreground peer-data-active/menu-button:text-sidebar-accent-foreground rounded-app-xs bg-app-tint/15 font-app-mono text-app-micro text-app-tint pointer-events-none absolute inset-y-0 right-1.5 my-auto flex h-5 min-w-5 items-center justify-center px-1 tabular-nums select-none",
                 className
             )}
             {...props}

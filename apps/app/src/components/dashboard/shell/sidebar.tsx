@@ -56,7 +56,6 @@ import {
     SidebarTrigger,
     useSidebar,
 } from "@/components/ui/sidebar";
-import { cn } from "@/lib/utils";
 
 import { UserMenu } from "./account-menu";
 import { useNotices } from "./notifications";
@@ -64,7 +63,6 @@ import { setPaletteOpen } from "./palette-open";
 import { usePhoneTabs } from "./phone-tabs";
 import { useReviewCount } from "./review-count";
 import { SidebarAccounts } from "./sidebar-accounts";
-import { SidebarHighlight } from "./sidebar-highlight";
 
 type Path =
     | "/"
@@ -99,12 +97,7 @@ function Destination({
     const { setOpenMobile } = useSidebar();
     return (
         <SidebarMenuItem>
-            <SidebarMenuButton
-                isActive={active}
-                onClick={() => setOpenMobile(false)}
-                render={<Link to={to} />}
-                tooltip={label}
-            >
+            <SidebarMenuButton isActive={active} onClick={() => setOpenMobile(false)} render={<Link to={to} />}>
                 <HugeiconsIcon
                     icon={active ? activeIcon : icon}
                     size={20}
@@ -128,12 +121,7 @@ function TransactionsDestination() {
     const close = () => setOpenMobile(false);
     return (
         <SidebarMenuItem>
-            <SidebarMenuButton
-                isActive={active}
-                onClick={close}
-                render={<Link to="/transactions" />}
-                tooltip={nav.transactions.value}
-            >
+            <SidebarMenuButton isActive={active} onClick={close} render={<Link to="/transactions" />}>
                 <HugeiconsIcon
                     icon={active ? TransactionsActiveIcon : TransactionsIcon}
                     size={20}
@@ -142,13 +130,10 @@ function TransactionsDestination() {
                 <span>{nav.transactions.value}</span>
             </SidebarMenuButton>
             {toReview ? (
-                <SidebarMenuBadge
-                    className="group-data-[collapsible=icon]:text-app-micro pointer-events-auto p-0 group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-0.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0"
-                    key={toReview}
-                >
+                <SidebarMenuBadge className="pointer-events-auto p-0" key={toReview}>
                     <Link
                         aria-label={`${review.dot.value} · ${toReview}`}
-                        className="rounded-app-xs hover:bg-sidebar-accent flex h-5 min-w-5 items-center justify-center px-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:px-0"
+                        className="rounded-app-xs hover:bg-sidebar-accent flex h-5 min-w-5 items-center justify-center px-1"
                         onClick={close}
                         search={{ span: "all", type: "review" }}
                         to="/transactions"
@@ -200,26 +185,14 @@ function Brand({ onNavigate }: { onNavigate: () => void }) {
     );
 }
 
-function NavGroup({ children, label, separator = true }: { children: ReactNode; label: string; separator?: boolean }) {
+function NavGroup({ children, label }: { children: ReactNode; label: string }) {
     const [open, setOpen] = useState(true);
-    const { isMobile, state } = useSidebar();
-    const iconOnly = state === "collapsed" && !isMobile;
     return (
-        <Collapsible
-            className="group/collapsible"
-            onOpenChange={(next, details) => {
-                if (iconOnly) {
-                    details.cancel();
-                } else {
-                    setOpen(next);
-                }
-            }}
-            open={iconOnly ? true : open}
-        >
+        <Collapsible className="group/collapsible" onOpenChange={(next) => setOpen(next)} open={open}>
             <SidebarGroup className="px-4 py-1">
                 <SidebarGroupLabel
-                    className="group/label text-sidebar-foreground/60 ring-sidebar-ring hover:text-sidebar-foreground h-8 cursor-pointer px-2 transition-colors group-data-[collapsible=icon]:pointer-events-none"
-                    render={<CollapsibleTrigger inert={iconOnly} type="button" />}
+                    className="group/label text-sidebar-foreground/60 ring-sidebar-ring hover:text-sidebar-foreground h-8 cursor-pointer px-2 transition-colors"
+                    render={<CollapsibleTrigger type="button" />}
                 >
                     <span>{label}</span>
                     <HugeiconsIcon
@@ -235,11 +208,6 @@ function NavGroup({ children, label, separator = true }: { children: ReactNode; 
                     </SidebarGroupContent>
                 </CollapsibleContent>
             </SidebarGroup>
-            {separator ? (
-                <span aria-hidden data-fold-rule="" className="hidden">
-                    <SidebarSeparator className="mx-4 my-1.5" />
-                </span>
-            ) : null}
         </Collapsible>
     );
 }
@@ -247,8 +215,7 @@ function NavGroup({ children, label, separator = true }: { children: ReactNode; 
 export function Sidebar() {
     const { account, nav } = useIntlayer("dashboard");
     const { overview } = useIntlayer("dashboard-shell");
-    const { state, isMobile, openMobile, setOpenMobile } = useSidebar();
-    const collapsed = state === "collapsed" && !isMobile;
+    const { openMobile, setOpenMobile } = useSidebar();
     const tabbed = usePhoneTabs();
     const router = useRouter();
     useWhen(openMobile, () => router.subscribe("onBeforeNavigate", () => setOpenMobile(false)));
@@ -260,37 +227,27 @@ export function Sidebar() {
             <SidebarHeader className="flex-row items-center gap-2 px-4 py-3 pb-1">
                 <Brand onNavigate={close} />
                 <SidebarTrigger
-                    inert={collapsed}
                     className="text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground shrink-0"
-                    label={isMobile ? nav.close.value : nav.collapse.value}
+                    label={nav.close.value}
                 >
-                    {isMobile ? <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.6} /> : undefined}
+                    <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.6} />
                 </SidebarTrigger>
             </SidebarHeader>
-            {isMobile ? (
-                <>
-                    <SidebarMenu className="px-4 pt-1 pb-2">
-                        <SidebarMenuItem>
-                            <ProfileSwitcher
-                                render={
-                                    <SidebarMenuButton className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground gap-2 px-2" />
-                                }
-                            />
-                        </SidebarMenuItem>
-                    </SidebarMenu>
-                    <Search onOpen={close} />
-                </>
-            ) : null}
-            <SidebarContent className={cn("relative pb-2", isMobile ? "pt-1" : "pt-2")}>
-                {isMobile ? null : <SidebarHighlight />}
+            <SidebarMenu className="px-4 pt-1 pb-2">
+                <SidebarMenuItem>
+                    <ProfileSwitcher
+                        render={
+                            <SidebarMenuButton className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground gap-2 px-2" />
+                        }
+                    />
+                </SidebarMenuItem>
+            </SidebarMenu>
+            <Search onOpen={close} />
+            <SidebarContent className="relative pt-1 pb-2">
                 {tabbed ? null : (
                     <>
-                        <div data-rail-accounts="" inert={collapsed}>
-                            <div className="overflow-hidden">
-                                <SidebarAccounts />
-                                <SidebarSeparator className="mx-3 my-1" />
-                            </div>
-                        </div>
+                        <SidebarAccounts />
+                        <SidebarSeparator className="mx-3 my-1" />
                         <NavGroup label={overview.value}>
                             <Destination
                                 activeIcon={DashboardActiveIcon}
@@ -337,7 +294,7 @@ export function Sidebar() {
                         to="/installments"
                     />
                 </NavGroup>
-                <NavGroup label={nav.tools.value} separator={false}>
+                <NavGroup label={nav.tools.value}>
                     <Destination
                         activeIcon={ImportActiveIcon}
                         icon={ImportIcon}
@@ -345,14 +302,12 @@ export function Sidebar() {
                         to="/import"
                     />
                     <Destination activeIcon={RulesActiveIcon} icon={RulesIcon} label={nav.rules.value} to="/rules" />
-                    {isMobile ? (
-                        <Destination
-                            activeIcon={SettingsActiveIcon}
-                            icon={SettingsIcon}
-                            label={account.settings.value}
-                            to="/settings"
-                        />
-                    ) : null}
+                    <Destination
+                        activeIcon={SettingsActiveIcon}
+                        icon={SettingsIcon}
+                        label={account.settings.value}
+                        to="/settings"
+                    />
                 </NavGroup>
             </SidebarContent>
             <SidebarFooter className="border-sidebar-border border-t p-2">

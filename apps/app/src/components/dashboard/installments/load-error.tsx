@@ -25,7 +25,7 @@ export function InstallmentsLoadError({ onRetry }: { onRetry?: () => void } = {}
             window.location.reload();
         });
     return (
-        <main className="@container min-h-dvh min-w-0 px-4 pb-5 sm:px-6 sm:pb-6">
+        <main className="@container min-h-(--app-page) min-w-0 px-4 pb-5 sm:px-6 sm:pb-6">
             <div className="border-b">
                 <PageBar title={title}>
                     <SkeletonActions />

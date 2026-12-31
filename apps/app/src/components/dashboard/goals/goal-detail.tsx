@@ -453,7 +453,7 @@ function BalanceArea({
 function NotFound() {
     const { back, detail } = useIntlayer("dashboard-goals");
     return (
-        <main className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="@container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-5 sm:px-6">
             <div className="border-b">
                 <PageBar
                     leading={
@@ -543,7 +543,10 @@ function DetailPage({ goalId }: { goalId: string }) {
         <BalanceArea chart={chart} even={even} hasForecast={hasForecast} pastDue={pastDue} phone={phone} view={view} />
     );
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6" ref={reflow}>
+        <main
+            className="app-page-in @container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-5 sm:px-6"
+            ref={reflow}
+        >
             <DetailHeader phone={phone} view={view} />
             {phone ? (
                 <div className="flex min-w-0 flex-col">

@@ -1521,7 +1521,10 @@ export function AccountDetail({ accountId }: { accountId: string }) {
     }
     return (
         <DebtFlowsProvider>
-            <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6" ref={reflow}>
+            <main
+                className="app-page-in @container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-5 sm:px-6"
+                ref={reflow}
+            >
                 <DetailHeader row={row} />
                 <BalanceBand row={row} />
                 <BankSaysRow row={row} />

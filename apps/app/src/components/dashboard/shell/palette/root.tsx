@@ -110,12 +110,12 @@ export function RootPage() {
             },
             value: "action-transfer",
         },
-        ...(sidebar
+        ...(sidebar?.isMobile
             ? [
                   {
                       aside: <CommandShortcut>⌘B</CommandShortcut>,
                       icon: rowIcon(SidebarLeftIcon),
-                      label: nav.collapse.value,
+                      label: nav.open.value,
                       run: () => {
                           close();
                           sidebar.toggleSidebar();

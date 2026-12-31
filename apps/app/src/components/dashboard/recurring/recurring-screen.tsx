@@ -868,7 +868,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const bodyKey = tab === "detected" ? "upcoming" : tab;
 
     return (
-        <main className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 motion-safe:animate-[app-rise-in_var(--duration-app-reveal)_var(--ease-app-dissolve)_both] sm:px-6 [[skullet-loading]_&]:animate-none!">
+        <main className="@container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-6 motion-safe:animate-[app-rise-in_var(--duration-app-reveal)_var(--ease-app-dissolve)_both] sm:px-6 [[skullet-loading]_&]:animate-none!">
             <ScreenHeader add={add} exportCsv={exportCsv} fresh={fresh} />
             <LeftOutNote count={model.schedules.filter((each) => each.unvalued).length} />
             {fresh ? (

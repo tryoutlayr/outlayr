@@ -38,7 +38,7 @@ export const features = {
     navigation: {
         link: "/",
         proves: "Transactions opens the signed-in ledger from Home through the primary navigation.",
-        says: ["tab bar", "sidebar", "navigation"],
+        says: ["tab bar", "top bar", "navigation"],
         steps: [{ press: 'label="Transactions"' }, { see: "Corner coffee" }],
     },
     period: {
@@ -52,6 +52,13 @@ export const features = {
             { press: `text="${monthTitle(1)}"` },
             { see: monthTitle(1) },
         ],
+    },
+    // The bar is wider than a phone, which has these places under More.
+    navigationPanel: {
+        link: "/",
+        proves: "Tools in the top bar opens its panel, and a row in it leads to its page and closes it.",
+        says: ["top bar", "menu", "navigation panel"],
+        steps: [{ press: 'text="Tools"' }, { press: 'text="Rules"' }, { see: "Create rule" }],
     },
     debts: {
         link: "/debts",

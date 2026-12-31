@@ -86,9 +86,9 @@ function DockedInspector({ actions, children, onClose, title }: InspectorContent
         closeRef.current?.focus({ preventScroll: true });
     });
     return (
-        <aside className="bg-app-bg border-app-rule app-dock-in sticky top-0 ms-2 -me-6 -mb-6 flex h-dvh w-[392px] shrink-0 flex-col self-start overflow-hidden border-s max-xl:hidden">
+        <aside className="bg-app-bg border-app-rule app-dock-in ms-2 -me-6 -mb-6 w-[392px] shrink-0 self-stretch overflow-clip border-s max-xl:hidden min-[102.25rem]:me-0 min-[102.25rem]:border-e">
             {/* 391 is the content box: 392 less the left border, fixed so the opening width tween never reflows it. */}
-            <div className="flex h-full w-[391px] shrink-0 flex-col">
+            <div className="sticky top-0 flex h-(--app-page) w-[391px] flex-col">
                 <InspectorHeader actions={actions} closeRef={closeRef} onClose={onClose}>
                     <h2 className="text-app-title min-w-0 flex-1 truncate font-semibold">{title}</h2>
                 </InspectorHeader>

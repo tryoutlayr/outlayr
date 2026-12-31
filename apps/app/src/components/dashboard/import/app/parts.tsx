@@ -105,7 +105,7 @@ function AppBar({ actions, backDisabled = false, onBack, phoneTitle, title }: Ap
 
 export function AppScreen({ bar, children, rail }: { bar: AppBarProps; children: ReactNode; rail?: ReactNode }) {
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6 lg:min-h-(--app-page)">
             <AppBar {...bar} />
             <div className="flex flex-1 flex-col gap-4 pt-4 @min-[56rem]:flex-row @min-[56rem]:items-stretch @min-[56rem]:gap-6 @min-[56rem]:pt-6">
                 {rail}

@@ -32,10 +32,12 @@ import { ProfileEditor } from "./editor";
 export function ProfileSwitcher({
     align = "start",
     render,
+    sideOffset = 6,
 }: {
     /** The side its button sits on. The menu only slides along a window edge, it never swaps sides by itself. */
     align?: "end" | "start";
     render?: ReactElement;
+    sideOffset?: number;
 }) {
     const copy = useIntlayer("profiles");
     const shareCopy = useIntlayer("profile-sharing");
@@ -107,7 +109,7 @@ export function ProfileSwitcher({
                     <span className="text-app-label min-w-0 flex-1 truncate font-[550] tracking-[-0.01em]">{name}</span>
                     <HugeiconsIcon className="shrink-0 opacity-60" icon={UnfoldMoreIcon} size={14} strokeWidth={1.6} />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align={align} className="w-64" side="bottom" sideOffset={6}>
+                <DropdownMenuContent align={align} className="w-64" side="bottom" sideOffset={sideOffset}>
                     <DropdownMenuGroup>
                         <DropdownMenuLabel>{copy.a11ySwitch}</DropdownMenuLabel>
                         <DropdownMenuItem onClick={() => requestSwitch(null)}>

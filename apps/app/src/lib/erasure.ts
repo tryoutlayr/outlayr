@@ -3,6 +3,7 @@ import type { DbClient } from "@tanstack/react-db";
 import { ConvexError } from "convex/values";
 
 import { IMPORTED_KEY } from "./app-import/extras";
+import { forgetBarCounts } from "./bar-counts";
 import { convexClient } from "./convex";
 import { hasJobs, isMark, markErasure, noteErased } from "./erasure-mark";
 import { ledgerCommitter } from "./ledger-committer";
@@ -238,7 +239,7 @@ async function finish(
     }
     const hadTraces = forgetErased(userId, gone);
     void window.cookieStore?.delete({ name: HISTORY_COOKIE, path: "/" }).catch(() => undefined);
-    await clearLedgerCopy();
+    await Promise.all([forgetBarCounts(), clearLedgerCopy()]);
     markErasure(userId, at);
     if (profileId === null) {
         if (isNews || hadTraces) {

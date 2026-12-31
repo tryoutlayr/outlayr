@@ -1072,7 +1072,12 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const target = openers.find((each) => each.dataset.entryOpener === focusRequest.id);
         if (focusRequest.still) {
             // The last checked row can be scrolled away, on another page, deleted, or replaced by the finished queue.
-            const headerEnd = document.querySelector(".dash-mobile-bar")?.getBoundingClientRect().bottom ?? 0;
+            const headerEnd = Math.max(
+                ...[...document.querySelectorAll(".dash-mobile-bar, [data-app-bar] > *")].map(
+                    (bar) => bar.getBoundingClientRect().bottom
+                ),
+                0
+            );
             const tabs = document.querySelector("[data-phone-tabs]")?.getBoundingClientRect();
             const pageEnd = tabs?.height ? tabs.top : window.innerHeight;
             const inView = openers.filter((each) => {
@@ -1862,7 +1867,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
 
     return (
         <main
-            className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-full xl:min-h-0 xl:overflow-clip xl:pb-0"
+            className="@container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-(--app-page) xl:min-h-0 xl:overflow-clip xl:pb-0"
             ref={surface}
         >
             {keys()}

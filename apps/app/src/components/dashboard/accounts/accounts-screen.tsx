@@ -1241,8 +1241,8 @@ export function AccountsScreen({
         return <BooksView books={books} names={names} />;
     };
     return (
-        <main className="app-page-in min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
-            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col" ref={reflow}>
+        <main className="app-page-in min-h-(--app-page) min-w-0 px-4 pb-6 sm:px-6">
+            <div className="@container flex min-h-(--app-page) min-w-0 flex-1 flex-col" ref={reflow}>
                 <div className="border-b">
                     <PageBar title={list.title}>{pageActions}</PageBar>
                 </div>

@@ -52,6 +52,7 @@ import {
 } from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures, overviewOf } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
+import { savedBarCounts } from "@/lib/bar-counts";
 import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions, usePurchaseBusy } from "@/lib/billing";
 import { warmOnIntent } from "@/lib/chunk-reload";
 import { convexClient } from "@/lib/convex";
@@ -90,7 +91,6 @@ import { activeProfileOf, profilesOf, profilesQuery } from "@/lib/profile-regist
 import { removeProfileAndSwitch } from "@/lib/profile-switch";
 import { remember } from "@/lib/remember";
 import { currentToken, onSessionChange, primeSession, userOf } from "@/lib/session";
-import { currentSidebarCollapsed } from "@/lib/sidebar-state";
 import { watchSync } from "@/lib/sync-status";
 import { forgetProfileUnsent, dropOldCopy, forgetLedger } from "@/lib/unsent";
 import { currentViewportWidth } from "@/lib/viewport";
@@ -134,7 +134,6 @@ export const Route = createFileRoute("/_account/_app")({
         }
         primeSession(context.session, token);
         const userId = userOf(token);
-        const sidebarCollapsed = currentSidebarCollapsed();
         const viewportWidth = currentViewportWidth();
         const requestedProfileId = currentProfileId();
         let activeProfileId = requestedProfileId;
@@ -171,7 +170,6 @@ export const Route = createFileRoute("/_account/_app")({
                         profileId: activeProfileId,
                         profileLocked,
                         ratesPublic,
-                        sidebarCollapsed,
                         synced: false,
                         userId,
                         viewportWidth,
@@ -202,7 +200,6 @@ export const Route = createFileRoute("/_account/_app")({
                     profileId: activeProfileId,
                     profileLocked: false,
                     ratesPublic: false,
-                    sidebarCollapsed,
                     synced: false,
                     userId,
                     viewportWidth,
@@ -212,13 +209,13 @@ export const Route = createFileRoute("/_account/_app")({
         }
         return {
             asOf,
+            barCounts: savedBarCounts(token, activeProfileId ?? userId),
             lostProfileId,
             opening,
             productNewsChecked,
             profileId: activeProfileId,
             profileLocked,
             ratesPublic,
-            sidebarCollapsed,
             synced: true,
             userId,
             viewportWidth,

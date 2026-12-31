@@ -1148,8 +1148,8 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
         content = <NoBudgets model={model} />;
     }
     return (
-        <main className="app-page-in @container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
-            <div className="flex min-h-dvh min-w-0 flex-col" ref={reflow}>
+        <main className="app-page-in @container min-h-(--app-page) min-w-0 px-4 pb-6 sm:px-6">
+            <div className="flex min-h-(--app-page) min-w-0 flex-col" ref={reflow}>
                 <div className="border-app-rule border-b">
                     <PageBar title={copy.title}>
                         <div className="flex items-center gap-1">
