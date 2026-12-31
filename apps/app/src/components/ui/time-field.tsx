@@ -1,18 +1,26 @@
-import { Combobox } from "@base-ui/react/combobox";
-import type { ComboboxRootActions } from "@base-ui/react/combobox";
-import type { BaseUIEvent } from "@base-ui/react/types";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import KeyboardIcon from "@hugeicons/core-free-icons/KeyboardIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useEventListener, useLatest, useWhen } from "@outlayr/shared/lifecycle";
+import { useEventListener, useWhen } from "@outlayr/shared/lifecycle";
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxItemIndicator,
+    ComboboxList,
+    createComboboxController,
+} from "@ui-sdk/react/combobox";
+import type { ComboboxProps } from "@ui-sdk/react/combobox";
 import { useId, useRef, useState } from "react";
-import type { KeyboardEvent, MouseEvent, RefObject } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useLocale } from "react-intlayer";
 
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
 import { GlassBackdrop } from "@/components/ui/glass";
+import { popupContainer } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { clockOf } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -22,6 +30,9 @@ import type { DayLexicon } from "@/lib/typed-day";
 const NOW = "now";
 const STEP = 15;
 const SLOTS = (24 * 60) / STEP;
+const EDGE = 5;
+// The list is never narrower than the 12rem its class asks for.
+const LIST_REM = 12;
 const BOX =
     "@container flex h-app-control w-full items-center gap-2 rounded-app-sm border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:border-app-tint focus-within:ring-3 focus-within:ring-app-tint/22";
 
@@ -39,6 +50,18 @@ interface TimeFieldProps {
     value: number | null;
     variant?: "default" | "clock";
     zone?: string;
+}
+
+// The kit slides a list that would cross the window edge back in, which on a phone leaves it away from a narrow
+// time box (92px in an entry's date popover). Hanging it from the box's other edge keeps the two together.
+function alignOf(anchor: HTMLElement | null) {
+    if (anchor === null) {
+        return "start";
+    }
+    const root = document.documentElement;
+    const box = anchor.getBoundingClientRect();
+    const width = Math.max(box.width, LIST_REM * Number.parseFloat(getComputedStyle(root).fontSize));
+    return box.left + width > root.clientWidth - EDGE && box.right - width >= EDGE ? "end" : "start";
 }
 
 function clockFace(
@@ -78,7 +101,6 @@ function ClockBox({
     label,
     labelId,
     onHalf,
-    onInputClick,
     onKeyDown,
     placeholder,
     showLabel,
@@ -92,8 +114,7 @@ function ClockBox({
     label: string | undefined;
     labelId: string;
     onHalf: (half: "am" | "pm") => void;
-    onInputClick: (event: MouseEvent<HTMLInputElement>) => void;
-    onKeyDown: (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => void;
+    onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
     placeholder: string;
     showLabel: boolean | undefined;
     words: ReturnType<typeof useFieldWords>;
@@ -114,18 +135,15 @@ function ClockBox({
                         {face.minute}
                     </span>
                 </span>
-                <Combobox.Input
+                <ComboboxInput
                     aria-invalid={bad || undefined}
                     aria-label={showLabel === true ? undefined : label}
                     aria-labelledby={showLabel === true && label !== undefined ? labelId : undefined}
-                    autoComplete="off"
                     className="absolute inset-0 w-full min-w-0 bg-transparent opacity-0 outline-none"
                     id={id}
-                    onClick={onInputClick}
                     onKeyDown={onKeyDown}
                     placeholder={placeholder}
                     ref={input}
-                    spellCheck={false}
                 />
             </div>
             <span className="bg-app-fill rounded-app-xs inline-flex shrink-0 gap-0.5 p-0.5">
@@ -174,11 +192,19 @@ export function TimeField({
     const { clockTime } = useDisplayFormat();
     const labelId = useId();
     const clock = variant === "clock";
-    const actions = useRef<ComboboxRootActions | null>(null);
+    const [combobox] = useState(() => createComboboxController<string>());
     const input = useRef<HTMLInputElement>(null);
-    const popup = useRef<HTMLDivElement>(null);
-    const selectedRow = useRef<HTMLDivElement>(null);
-    const selectOnClick = useRef(false);
+    const list = useRef<HTMLDivElement>(null);
+    const [trackList] = useState(() => (node: HTMLDivElement | null) => {
+        const stop = highlightList(node);
+        list.current = node;
+        return () => {
+            list.current = null;
+            stop?.();
+        };
+    });
+    const typedOpen = useRef(false);
+    const [align, setAlign] = useState<ReturnType<typeof alignOf>>("start");
     const format = (minute: number | null) => (minute === null ? "" : clockTime(clockOf(minute)));
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState<{ invalid: boolean; query: string | null; typing: boolean }>(() => ({
@@ -194,7 +220,10 @@ export function TimeField({
     };
     useWhen(open, () => {
         input.current?.focus();
-        selectedRow.current?.scrollIntoView({ block: "nearest" });
+        // A list that typing opened starts unmarked, so Enter commits the text and not a slot.
+        if (!typedOpen.current && value !== null) {
+            combobox.highlight(clockOf(value));
+        }
     });
     const times = Array.from({ length: SLOTS }, (_, index) => clockOf(index * STEP));
     if (value !== null && !times.includes(clockOf(value))) {
@@ -239,7 +268,6 @@ export function TimeField({
         pick(read.minute);
         return "committed";
     };
-    const commitLatest = useLatest(commitTyped);
     const commitNow = (): "committed" | "rejected" | "unchanged" => {
         let outcome: "committed" | "rejected" | "unchanged" = "unchanged";
         flushSync(() => {
@@ -247,18 +275,6 @@ export function TimeField({
         });
         return outcome;
     };
-    // A press on the submit button must settle the draft in this event, before the click reads the form.
-    useWhen(open, () => {
-        const onDown = (event: PointerEvent) => {
-            const { target } = event;
-            if (target instanceof Node && (popup.current?.contains(target) || input.current?.contains(target))) {
-                return;
-            }
-            commitLatest.current();
-        };
-        document.addEventListener("pointerdown", onDown, true);
-        return () => document.removeEventListener("pointerdown", onDown, true);
-    });
     // A native listener on the form runs before the event reaches React's root, so stopping it there
     // keeps onSubmit from saving a time the field refused. Capture runs before any bubble handler.
     useEventListener(
@@ -290,49 +306,59 @@ export function TimeField({
             }
         }
     );
-    const change = (next: boolean, reason?: string) => {
-        if (next) {
-            setOpen(true);
-            setNowMinute(now?.() ?? null);
-            if (reason === "input-change") {
-                selectOnClick.current = false;
-            } else if (reason === "input-press") {
-                // Selecting here loses the selection to the click's mouseup, so the click handler does it.
-                selectOnClick.current = true;
-            } else {
-                input.current?.select();
-            }
-            return;
-        }
-        // Clearing the text closes the list by itself; the blank stays visible and blocks save.
-        if (reason === "inputClear") {
-            setOpen(false);
-            markInvalid(true);
-            return;
-        }
-        // Leaving the field commits the draft; picking an item or Escape already settled it.
-        const leaving =
-            reason === undefined ||
-            reason === "focus-out" ||
-            reason === "input-blur" ||
-            reason === "outside-press" ||
-            reason === "trigger-press";
-        if (leaving && commitTyped() === "rejected") {
-            // Unreadable text stays in the open field, with its error, until it is fixed or Escaped.
-            return;
-        }
+    const rest = () => {
         setDraft({ invalid: false, query: null, typing: false });
         onInvalid?.(false);
         setOpen(false);
     };
-    const onKeyDown = (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => {
+    const change: ComboboxProps<string>["onOpenChange"] = (next, details) => {
+        if (next) {
+            // An emptied box asks for the list like any typing; the blank is an error to fix, so it stays closed.
+            if (details.reason === "input-change" && input.current?.value === "") {
+                details.cancel();
+                return;
+            }
+            typedOpen.current = details.reason === "input-change";
+            setAlign(alignOf(input.current));
+            setOpen(true);
+            setNowMinute(now?.() ?? null);
+            if (!typedOpen.current) {
+                input.current?.select();
+            }
+            return;
+        }
+        // Leaving the field commits the draft; picking an item or Escape already settled it.
+        const leaving =
+            details.reason === "focus-out" || details.reason === "outside-press" || details.reason === "window-blur";
+        if (leaving && commitTyped() === "rejected") {
+            // Unreadable text stays in the box, with its error, until it is fixed or Escaped. Only the list goes.
+            setOpen(false);
+            return;
+        }
+        rest();
+    };
+    const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             // Arrows only move through the list; the typed draft is still the value.
+            if (!open && value !== null) {
+                // Prevented, so the kit does not open on the first or last slot: ours opens on the selected one.
+                event.preventDefault();
+                combobox.setOpen(true);
+            } else if (open && combobox.getHighlighted() === (event.key === "ArrowUp" ? slots[0] : slots.at(-1))) {
+                // Past either end the mark leaves the list, so Enter is back to committing the typed text.
+                event.preventDefault();
+                combobox.highlight(null);
+            }
             return;
         }
         if (event.key === "Escape") {
             setDraft({ invalid: false, query: null, typing: false });
             onInvalid?.(false);
+            if (!open && value !== null) {
+                // With the list closed, Escape on a set time ends here, as it did on Base UI: the pane or dialog
+                // around the field would close on it, and the Escape that closed the list is often pressed twice.
+                event.stopPropagation();
+            }
             return;
         }
         if (event.key !== "Enter") {
@@ -341,14 +367,14 @@ export function TimeField({
         if (!draft.typing) {
             return;
         }
-        // A highlighted slot is Base UI's pick; Enter belongs to the list while one is active.
-        if (input.current?.getAttribute("aria-activedescendant")) {
+        // A highlighted slot is the list's pick; Enter belongs to the list while one is active.
+        if (combobox.getHighlighted() !== null) {
             return;
         }
+        // Prevented, so the kit leaves this Enter alone and the form is not submitted by it.
         event.preventDefault();
-        event.preventBaseUIHandler();
         if (commitTyped() !== "rejected") {
-            actions.current?.close();
+            rest();
         }
     };
     const bad = invalid || draft.invalid || error !== undefined;
@@ -360,44 +386,48 @@ export function TimeField({
         const nextHour = (Math.floor(base / 60) % 12) + (half === "pm" ? 12 : 0);
         pick(nextHour * 60 + (base % 60));
     };
-    const inputClick = (event: MouseEvent<HTMLInputElement>) => {
-        if (!selectOnClick.current) {
-            return;
-        }
-        selectOnClick.current = false;
-        event.currentTarget.select();
-    };
     const field = (
         <div className="min-w-0">
-            <Combobox.Root
-                actionsRef={actions}
+            <Combobox
+                controller={combobox}
                 disabled={disabled}
-                filter={() => true}
-                inputValue={query}
-                itemToStringLabel={(item: string) => (item === NOW ? format(nowMinute) : clockTime(item))}
-                items={slots}
-                onInputValueChange={(next, details) => {
-                    // A close restores the selected label with reason "none"; only typing may replace the text.
+                filter={false}
+                onOpenChange={change}
+                onQueryChange={(next, details) => {
                     if (details.reason !== "input-change") {
+                        // A close asks for the selected label back. The draft decides the text, so the ask is refused.
+                        details.cancel();
                         return;
                     }
                     const read = readClockDraft(next, lexicon, now !== undefined);
                     const unreadable = read.kind === "empty" || read.kind === "invalid";
                     setDraft({ invalid: unreadable, query: next, typing: true });
                     onInvalid?.(unreadable);
+                    // Typed text unmarks the list and sends it back to the top, so Enter commits the text.
+                    combobox.highlight(null);
+                    list.current?.scrollTo({ top: 0 });
+                    if (next === "") {
+                        // Clearing the text closes the list; the blank stays visible and blocks save.
+                        setOpen(false);
+                    }
                 }}
-                onOpenChange={(next, details) => change(next, details.reason)}
-                onValueChange={(next) => {
+                onValueChange={(next, details) => {
                     if (next === null) {
+                        // An emptied box asks to clear the time; the blank stays an error instead.
+                        details.cancel();
                         return;
                     }
                     if (next === NOW) {
+                        // Now is a command and never the value, so the kit hears that its ask was refused.
+                        details.cancel();
                         pickNow();
                         return;
                     }
                     const [hours = 0, minutes = 0] = next.split(":").map(Number);
                     pick(hours * 60 + minutes);
                 }}
+                open={open}
+                query={query}
                 value={value === null ? null : clockOf(value)}
             >
                 {clock ? (
@@ -410,7 +440,6 @@ export function TimeField({
                         label={label}
                         labelId={labelId}
                         onHalf={setHalf}
-                        onInputClick={inputClick}
                         onKeyDown={onKeyDown}
                         placeholder={words.addTime}
                         showLabel={showLabel}
@@ -421,17 +450,14 @@ export function TimeField({
                         className={`${BOX} ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
                     >
                         <HugeiconsIcon className="text-app-muted flex-none" icon={Clock01Icon} size={16} />
-                        <Combobox.Input
+                        <ComboboxInput
                             aria-invalid={bad || undefined}
                             aria-label={label}
-                            autoComplete="off"
                             className="text-app-body text-app-ink w-19 shrink-0 bg-transparent font-mono tabular-nums outline-none"
                             id={id}
-                            onClick={inputClick}
                             onKeyDown={onKeyDown}
                             placeholder={words.addTime}
                             ref={input}
-                            spellCheck={false}
                         />
                         {zoneLabel ? (
                             <span className="text-app-label text-app-muted hidden min-w-0 truncate @min-[11rem]:block">
@@ -440,50 +466,42 @@ export function TimeField({
                         ) : null}
                     </div>
                 )}
-                <Combobox.Portal>
-                    <Combobox.Positioner align="start" className="z-60" sideOffset={4}>
-                        <Combobox.Popup
-                            className="app-shell ph-no-capture bg-app-float border-app-rule rounded-app-lg relative flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col border p-1 shadow-(--shadow-app-popover)"
-                            ref={popup}
-                        >
-                            <GlassBackdrop />
-                            <Combobox.List
-                                ref={highlightList}
-                                className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-                            >
-                                {(item: string) => {
-                                    const current = item !== NOW && value !== null && clockOf(value) === item;
-                                    const nowText = nowMinute === null ? "" : clockTime(clockOf(nowMinute));
-                                    const text = item === NOW ? nowText : clockTime(item);
-                                    return (
-                                        <Combobox.Item
-                                            className="rounded-app-sm text-app-label flex h-8 cursor-default items-center gap-2 px-2 font-mono tabular-nums outline-none select-none"
-                                            key={item}
-                                            ref={current ? selectedRow : undefined}
-                                            value={item}
-                                        >
-                                            <span className="flex-1 truncate">{item === NOW ? words.now : text}</span>
-                                            {item === NOW ? (
-                                                <span className="text-app-muted text-app-label">{text}</span>
-                                            ) : null}
-                                            {current ? (
-                                                <span className="text-app-tint flex-none">
-                                                    <HugeiconsIcon icon={Tick02Icon} size={14} />
-                                                </span>
-                                            ) : null}
-                                        </Combobox.Item>
-                                    );
-                                }}
-                            </Combobox.List>
-                            <div className="bg-app-rule my-1 h-px" />
-                            <div className="text-app-caption text-app-muted flex items-center gap-2 px-2 py-1.5">
-                                <HugeiconsIcon className="flex-none" icon={KeyboardIcon} size={14} />
-                                <span>{words.timeHint}</span>
-                            </div>
-                        </Combobox.Popup>
-                    </Combobox.Positioner>
-                </Combobox.Portal>
-            </Combobox.Root>
+                <ComboboxContent
+                    align={align}
+                    className="app-shell ph-no-capture bg-app-bg border-app-rule rounded-app-lg flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col overflow-visible border p-1 shadow-(--shadow-app-popover)"
+                    collisionPadding={EDGE}
+                    container={popupContainer}
+                    sideOffset={4}
+                >
+                    <GlassBackdrop />
+                    <ComboboxList className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={trackList}>
+                        {slots.map((item) => {
+                            const text = item === NOW ? format(nowMinute) : clockTime(item);
+                            return (
+                                <ComboboxItem
+                                    className="rounded-app-sm text-app-label flex h-8 cursor-default items-center gap-2 px-2 font-mono tabular-nums outline-none select-none"
+                                    key={item}
+                                    label={text}
+                                    value={item}
+                                >
+                                    <span className="flex-1 truncate">{item === NOW ? words.now : text}</span>
+                                    {item === NOW ? (
+                                        <span className="text-app-muted text-app-label">{text}</span>
+                                    ) : null}
+                                    <ComboboxItemIndicator className="text-app-tint flex-none">
+                                        <HugeiconsIcon icon={Tick02Icon} size={14} />
+                                    </ComboboxItemIndicator>
+                                </ComboboxItem>
+                            );
+                        })}
+                    </ComboboxList>
+                    <div className="bg-app-rule my-1 h-px" />
+                    <div className="text-app-caption text-app-muted flex items-center gap-2 px-2 py-1.5">
+                        <HugeiconsIcon className="flex-none" icon={KeyboardIcon} size={14} />
+                        <span>{words.timeHint}</span>
+                    </div>
+                </ComboboxContent>
+            </Combobox>
             {message ? (
                 <p
                     className={`text-app-warn mt-1 ${errorClassName ?? (clock ? "text-app-label" : "text-app-caption")}`}
