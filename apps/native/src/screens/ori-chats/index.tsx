@@ -3,17 +3,18 @@ import { useLocalSearchParams } from "expo-router";
 import { useOriChats } from "@/hooks/use-ori-chats";
 
 import { ChatsSheet } from "./chats-sheet";
-import { FixtureChats, isChatsFixture } from "./fixture";
+import { isChatsFixture, useFixtureChats } from "./fixture";
+import type { ChatsFixture } from "./fixture";
 
 export function OriChatsScreen() {
-    const { fixture, from } = useLocalSearchParams<{ fixture?: string; from?: string }>();
-    return __DEV__ && isChatsFixture(fixture) ? (
-        <FixtureChats state={fixture} />
-    ) : (
-        <SavedChats overChat={from !== "settings"} />
-    );
+    const { fixture } = useLocalSearchParams<{ fixture?: string }>();
+    return __DEV__ && isChatsFixture(fixture) ? <FixtureChats state={fixture} /> : <SavedChats />;
 }
 
-function SavedChats({ overChat }: { overChat: boolean }) {
-    return <ChatsSheet {...useOriChats({ everywhere: !overChat })} overChat={overChat} />;
+function FixtureChats({ state }: { state: ChatsFixture }) {
+    return <ChatsSheet {...useFixtureChats(state)} />;
+}
+
+function SavedChats() {
+    return <ChatsSheet {...useOriChats({ everywhere: false })} />;
 }

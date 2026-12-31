@@ -1,3 +1,4 @@
+import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import CheckmarkCircle02Icon from "@hugeicons-pro/core-stroke-rounded/CheckmarkCircle02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
@@ -5,10 +6,13 @@ import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { FadeOut } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import { ActionMenu } from "@/components/action-menu";
+import { useInCard } from "@/components/list/card-rows";
+import { RowShell } from "@/components/list/row-shell";
 import { ROW_TYPE } from "@/components/row-type";
+import { IconTile } from "@/components/settings/icon-tile";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -21,6 +25,8 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useColors } from "@/theme/use-colors";
+
+import { ROW_LEAVES, ROWS_CLOSE } from "./rows-motion";
 
 export type ChatDeletion = "deleting" | "refused";
 
@@ -43,13 +49,13 @@ interface ChatRowProps {
     zone: LedgerZone;
 }
 
+/** In a `SettingsCard` it is a row of that card; in the sheet over the chat it is ruled. */
 export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone }: ChatRowProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
-    const colors = useColors();
-    const surface = useSheetSurface();
-    const largeText = useAccessibilityTextSize();
+    const sheetSurface = useSheetSurface();
+    const inCard = useInCard();
     const swipe = useRef<SwipeableMethods>(null);
     const swiped = useRef(false);
     const deleting = deletion === "deleting";
@@ -66,31 +72,33 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
     }
     const line = problem ?? (slow ? t("oriChats.deleting") : outcomeOf(chat, t));
 
-    const openMark = open ? (
-        <View className="flex-row items-center gap-1">
-            <HugeiconsIcon color={colors.tint} icon={CheckmarkCircle02Icon} size={16} strokeWidth={2} />
-            <Text className="text-tint text-subtitle font-sans-semibold">{t("oriChats.open")}</Text>
-        </View>
-    ) : null;
-    const timeText = <Text className="text-muted text-subtitle tabular-nums">{time}</Text>;
-
     const renderRightActions = () => (
         // Hidden from screen readers, which would meet it before every row; the row carries the same action.
         <Pressable
             accessibilityElementsHidden
-            className="bg-danger-fill my-1 ml-3 items-center justify-center rounded-xl px-6"
+            className={cn(
+                "items-center justify-center px-6",
+                inCard ? "bg-danger" : "bg-danger-fill my-1 ml-3 rounded-xl"
+            )}
             importantForAccessibility="no-hide-descendants"
             onPress={() => {
                 swipe.current?.close();
                 onDelete();
             }}
         >
-            <Text className="font-sans-semibold text-subtitle text-white">{t("common.delete")}</Text>
+            <Text className={cn("font-sans-semibold text-subtitle", inCard ? "text-background" : "text-white")}>
+                {t("common.delete")}
+            </Text>
         </Pressable>
     );
 
     return (
-        <Animated.View exiting={FadeOut.duration(160)}>
+        // The swipe reaches the card's edges, past its inset. The sheet's list moves its own rows.
+        <Animated.View
+            className={inCard ? "-mx-3" : undefined}
+            exiting={ROW_LEAVES}
+            layout={inCard ? ROWS_CLOSE : undefined}
+        >
             <ReanimatedSwipeable
                 {...swipeActivation}
                 enabled={!deleting}
@@ -131,7 +139,10 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
                         accessibilityRole="button"
                         accessibilityState={{ busy: deleting, disabled: deleting, selected: open }}
                         // The menu snapshots this row into its preview, so the row carries its own ground.
-                        className="border-border border-b py-3.5 active:opacity-60"
+                        className={cn(
+                            "active:opacity-60",
+                            inCard ? "bg-settings-card px-3" : "border-border border-b py-3.5"
+                        )}
                         disabled={deleting}
                         onAccessibilityAction={({ nativeEvent }) => {
                             if (nativeEvent.actionName === DELETE_ACTION) {
@@ -144,29 +155,86 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
                                 onOpen();
                             }
                         }}
-                        style={{ backgroundColor: surface }}
+                        style={inCard ? undefined : { backgroundColor: sheetSurface }}
                     >
-                        <View className="flex-row items-center gap-3">
-                            <View className="flex-1 gap-0.5">
-                                <View className={cn(largeText ? "gap-0.5" : "flex-row items-center gap-2")}>
-                                    <Text
-                                        className={cn(ROW_TYPE.name, "text-foreground shrink")}
-                                        numberOfLines={largeText ? 2 : 1}
-                                    >
-                                        {title}
-                                    </Text>
-                                    {openMark}
-                                </View>
-                                <Text className={cn("text-subtitle", problem === null ? "text-muted" : "text-danger")}>
-                                    {line}
-                                </Text>
-                                {largeText ? timeText : null}
-                            </View>
-                            {largeText ? null : timeText}
-                        </View>
+                        <Face line={line} open={open} problem={problem !== null} time={time} title={title} />
                     </Pressable>
                 </ActionMenu>
             </ReanimatedSwipeable>
         </Animated.View>
+    );
+}
+
+interface FaceProps {
+    line: string;
+    open: boolean;
+    /** `line` says what went wrong. */
+    problem: boolean;
+    time: string;
+    title: string;
+}
+
+function OpenMark() {
+    const t = useTranslation();
+    const colors = useColors();
+    return (
+        <View className="flex-row items-center gap-1">
+            <HugeiconsIcon color={colors.tint} icon={CheckmarkCircle02Icon} size={16} strokeWidth={2} />
+            <Text className="text-tint text-subtitle font-sans-semibold">{t("oriChats.open")}</Text>
+        </View>
+    );
+}
+
+function Face(props: FaceProps) {
+    return useInCard() ? <CardFace {...props} /> : <RuledFace {...props} />;
+}
+
+function CardFace({ line, open, problem, time, title }: FaceProps) {
+    const colors = useColors();
+    const largeText = useAccessibilityTextSize();
+    const when = <Text className="text-caption text-muted tabular-nums">{time}</Text>;
+    return (
+        <RowShell
+            attention={problem}
+            below={
+                largeText ? (
+                    <View className="gap-1">
+                        {when}
+                        {open ? <OpenMark /> : null}
+                    </View>
+                ) : undefined
+            }
+            detail={line}
+            leading={<IconTile icon="BubbleChat" tint="green" />}
+            title={title}
+        >
+            {largeText ? null : (
+                <View className="items-end">
+                    {open ? <OpenMark /> : null}
+                    {when}
+                </View>
+            )}
+            <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
+        </RowShell>
+    );
+}
+
+function RuledFace({ line, open, problem, time, title }: FaceProps) {
+    const largeText = useAccessibilityTextSize();
+    const when = <Text className="text-muted text-subtitle tabular-nums">{time}</Text>;
+    return (
+        <View className="flex-row items-center gap-3">
+            <View className="flex-1 gap-0.5">
+                <View className={cn(largeText ? "gap-0.5" : "flex-row items-center gap-2")}>
+                    <Text className={cn(ROW_TYPE.name, "text-foreground shrink")} numberOfLines={largeText ? 2 : 1}>
+                        {title}
+                    </Text>
+                    {open ? <OpenMark /> : null}
+                </View>
+                <Text className={cn("text-subtitle", problem ? "text-danger" : "text-muted")}>{line}</Text>
+                {largeText ? when : null}
+            </View>
+            {largeText ? null : when}
+        </View>
     );
 }

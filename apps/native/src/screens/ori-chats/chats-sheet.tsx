@@ -1,8 +1,6 @@
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { AccessibilityInfo, Alert, Platform, View } from "react-native";
-import { LinearTransition } from "react-native-reanimated";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseToolbar } from "@/components/close-toolbar";
@@ -15,30 +13,22 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatDayTitle } from "@/domain/dates";
-import { ORI_FROM_CHATS } from "@/domain/ori-open";
 import { useLongWait } from "@/hooks/use-long-wait";
 import type { OriChat, OriChats } from "@/hooks/use-ori-chats";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useHaptics } from "@/lib/use-haptics";
-import { EASE_OUT } from "@/theme/motion";
 
 import { ChatRow } from "./chat-row";
-import type { ChatDeletion } from "./chat-row";
 import { dayRows } from "./day-rows";
 import type { DayRow } from "./day-rows";
 import { openOriChat, useOpenOriChat } from "./open-chat";
-
-const ROWS_CLOSE = LinearTransition.duration(220).easing(EASE_OUT);
+import { ROWS_CLOSE } from "./rows-motion";
+import { useChatDeletion } from "./use-chat-deletion";
 
 /** Android lays the sheet out at its full height, so centred text would sit behind the navigation bar at rest. */
 const TOP_ON_ANDROID = "android:justify-start android:pt-14";
 
-interface ChatsSheetProps extends OriChats {
-    /** The chat screen is behind the list, so a pick only has to go back to it. */
-    overChat: boolean;
-}
-
-export function ChatsSheet(props: ChatsSheetProps) {
+/** Over the chat screen, so a pick only has to go back to it. */
+export function ChatsSheet(props: OriChats) {
     const t = useTranslation();
     return (
         <View className="ios:bg-background flex-1" collapsable={false}>
@@ -53,7 +43,7 @@ export function ChatsSheet(props: ChatsSheetProps) {
     );
 }
 
-function SheetBody(props: ChatsSheetProps) {
+function SheetBody(props: OriChats) {
     const t = useTranslation();
     const { chats, failed, offline } = props;
     if (chats !== undefined && chats.length > 0) {
@@ -115,66 +105,14 @@ function ChatRows() {
     );
 }
 
-function ChatList({ chats, loadMore, offline, overChat, remove }: ChatsSheetProps & { chats: readonly OriChat[] }) {
-    const t = useTranslation();
+function ChatList({ chats, loadMore, offline, remove }: OriChats & { chats: readonly OriChat[] }) {
     const { language } = useLanguage();
     const router = useRouter();
-    const haptics = useHaptics();
     const insets = useSafeAreaInsets();
     const zone = useLedgerZone(useDatabase());
     const nowMs = useNow();
     const open = useOpenOriChat();
-    const [deletions, setDeletions] = useState<ReadonlyMap<string, ChatDeletion>>(new Map());
-
-    const mark = (threadId: string, deletion: ChatDeletion) =>
-        setDeletions((current) => new Map(current).set(threadId, deletion));
-
-    const refuse = (threadId: string, message: string) => {
-        mark(threadId, "refused");
-        haptics("error");
-        AccessibilityInfo.announceForAccessibility(message);
-    };
-
-    const deleteChat = async (threadId: string) => {
-        // A mutation sent without signal waits and runs later, long after the person was told it did not work.
-        if (offline) {
-            refuse(threadId, t("oriChats.deleteOffline"));
-            return;
-        }
-        mark(threadId, "deleting");
-        try {
-            await remove(threadId);
-        } catch {
-            refuse(threadId, t("oriChats.deleteFailed"));
-            return;
-        }
-        const shown = openOriChat.get();
-        if (shown.kind === "chat" && shown.threadId === threadId) {
-            openOriChat.startNew();
-        }
-    };
-
-    const confirmDelete = ({ saved, threadId, title, waiting }: OriChat) => {
-        const body = [
-            waiting > 0 ? t("oriChats.delete.waiting", { count: waiting }) : null,
-            saved > 0 ? t("oriChats.delete.saved") : null,
-            t("oriChats.delete.final"),
-        ];
-        Alert.alert(
-            title === null ? t("oriChats.delete.titleUntitled") : t("oriChats.delete.title", { title }),
-            body.filter((sentence) => sentence !== null).join(" "),
-            [
-                { style: "cancel", text: t("common.cancel") },
-                {
-                    onPress: () => {
-                        void deleteChat(threadId);
-                    },
-                    style: "destructive",
-                    text: t("common.delete"),
-                },
-            ]
-        );
-    };
+    const { deletions, confirmDelete } = useChatDeletion({ offline, remove });
 
     return (
         <AnimatedLegendList
@@ -208,9 +146,6 @@ function ChatList({ chats, loadMore, offline, overChat, remove }: ChatsSheetProp
                         onOpen={() => {
                             openOriChat.show(row.chat.threadId);
                             router.back();
-                            if (!overChat) {
-                                router.push(ORI_FROM_CHATS);
-                            }
                         }}
                         open={open.kind === "chat" && open.threadId === row.chat.threadId}
                         zone={zone}
