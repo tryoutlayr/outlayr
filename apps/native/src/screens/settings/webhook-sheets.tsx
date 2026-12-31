@@ -17,7 +17,7 @@ import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useWebhookStatus } from "@/hooks/use-webhook-status";
 import { useTranslation } from "@/i18n/context";
-import { useOnMount, useOnUnmount, useWhen } from "@/lib/lifecycle";
+import { useLayoutMirror, useOnMount, useOnUnmount, useWhen } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { endpointAddress, newSigningSecret } from "@/lib/webhook-settings";
 import type { WebhookEndpoint } from "@/lib/webhook-settings";
@@ -38,6 +38,8 @@ import type { ShownSecret, WebhookSession } from "./webhook-session";
 
 const ANDROID = Platform.OS === "android";
 const SHEET_BOTTOM = 28;
+/** About how many letters of an address the title shows on the narrowest phone. */
+const TITLE_FITS = 24;
 
 /** `fitToContents` measures the body, so nothing here takes `flex-1`. */
 function WebhookSheet({ children, title }: { children: ReactNode; title: string }) {
@@ -112,13 +114,15 @@ export function WebhookSecretSheet() {
     const session = useSheetSession();
     const close = useCloseSheet();
     const { key } = useRoute();
-    // Kept, because closing the sheet clears the session's before the sheet has left the screen.
-    const [secret] = useState(() => session?.secretFor(key) ?? null);
-    useOnMount(() => {
-        if (session !== null && secret === null) {
+    // Kept here, because closing the sheet clears the session's before the sheet has left the screen.
+    const [secret, setSecret] = useState<ShownSecret | null>(null);
+    // Before the first paint, so the sheet is measured with the secret in it.
+    useLayoutMirror([session, key], ([owner, route]) => {
+        const claimed = owner?.claim(route) ?? null;
+        if (claimed !== null) {
+            setSecret(claimed);
+        } else if (owner !== null) {
             close();
-        } else {
-            session?.claim(key);
         }
         return undefined;
     });
@@ -134,6 +138,7 @@ function AddForm({ session }: { session: WebhookSession }) {
     const t = useTranslation();
     const colors = useColors();
     const canManage = useCanManageWebhooks();
+    const { key } = useRoute();
     const open = useOpen();
     const [url, setUrl] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -154,7 +159,7 @@ function AddForm({ session }: { session: WebhookSession }) {
         onSuccess: ({ result, secret: value }) => {
             switch (result.kind) {
                 case "added": {
-                    session.show({ kind: "signing", value });
+                    session.show({ kind: "signing", value }, key);
                     break;
                 }
                 case "invalidUrl": {
@@ -263,6 +268,7 @@ function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; sess
     const t = useTranslation();
     const close = useCloseSheet();
     const canManage = useCanManageWebhooks();
+    const { key } = useRoute();
     const open = useOpen();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -297,7 +303,7 @@ function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; sess
         onSettled,
         onSuccess: ({ saved, secret: value }) => {
             if (saved) {
-                session.show({ kind: "signing", value });
+                session.show({ kind: "signing", value }, key);
             } else {
                 failMint();
             }
@@ -327,11 +333,14 @@ function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; sess
             },
         ]);
 
+    const address = endpointAddress(endpoint.url);
+
     return (
-        <WebhookSheet title={endpointAddress(endpoint.url)}>
+        <WebhookSheet title={address}>
             <Stack.Screen options={{ gestureEnabled: !busy }} />
             <InlineFailure message={error} />
-            <SettingsCard>
+            {/* The title cuts a long address before the end that tells it from another. */}
+            <SettingsCard footer={address.length > TITLE_FITS ? address : undefined}>
                 {canManage ? (
                     <>
                         <WebhookAction

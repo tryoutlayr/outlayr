@@ -12,7 +12,6 @@ export interface ShownSecret {
 const ADD = "settings/integrations/webhooks/add";
 const ADDRESS = "settings/integrations/webhooks/address";
 const SECRET = "settings/integrations/webhooks/secret";
-const SHEETS: ReadonlySet<string> = new Set([ADD, ADDRESS]);
 
 const sessions = new Map<string, WebhookSession>();
 let lastId = 0;
@@ -24,7 +23,11 @@ let lastId = 0;
 class WebhookSession {
     readonly id = String((lastId += 1));
     private minting = false;
-    private onSecret: (() => void) | null = null;
+    /** From sending the stack to a sheet until a screen of this page has focus: a second push would stack two. */
+    private moving = false;
+    private onSecret: ((from: string | undefined) => void) | null = null;
+    /** The route of the sheet that asked for the secret. */
+    private askedBy: string | undefined = undefined;
     /** The route of the sheet that shows the secret. */
     private shownBy: string | null = null;
     private value: ShownSecret | null = null;
@@ -48,29 +51,39 @@ class WebhookSession {
         return this.minting;
     }
 
-    /** The secret, for the one route that shows it. */
-    secretFor(route: string) {
-        return this.shownBy === null || this.shownBy === route ? this.value : null;
-    }
-
-    /** Only from a sheet on screen: one that closed before it was drawn leaves the secret for the next. */
+    /** The secret, for the first sheet that is on screen to show it. */
     claim(route: string) {
         this.shownBy ??= route;
+        return this.shownBy === route ? this.value : null;
     }
 
-    show(secret: ShownSecret) {
+    startMove() {
+        if (this.moving) {
+            return false;
+        }
+        this.moving = true;
+        return true;
+    }
+
+    show(secret: ShownSecret, askedBy?: string) {
         this.value = secret;
+        this.askedBy = askedBy;
         this.present();
     }
 
     /** Nothing once the page is gone: its secret goes with it. */
     present() {
-        if (this.value !== null && this.shownBy === null) {
-            this.onSecret?.();
+        if (this.value !== null && this.shownBy === null && !this.moving) {
+            this.onSecret?.(this.askedBy);
         }
     }
 
-    open(onSecret: () => void) {
+    focused() {
+        this.moving = false;
+        this.present();
+    }
+
+    open(onSecret: (from: string | undefined) => void) {
         this.onSecret = onSecret;
         sessions.set(this.id, this);
         return () => {
@@ -82,19 +95,12 @@ class WebhookSession {
 
 export type { WebhookSession };
 
-interface StackState {
-    index: number;
-    routes: readonly { key: string; name: string }[];
-}
-
-/** How a page's secret gets its sheet: over the page, in place of the page's own sheet, or later. */
-export function secretPlace({ index, routes }: StackState, pageKey: string): "push" | "replace" | "wait" {
-    const top = routes[index];
-    if (top?.key === pageKey) {
+/** How a page's secret gets its sheet: over the page, in place of the sheet that asked for it, or later. */
+export function secretPlace(top: string | undefined, page: string, askedBy?: string): "push" | "replace" | "wait" {
+    if (top === page) {
         return "push";
     }
-    const ownSheet = top !== undefined && SHEETS.has(top.name) && routes[index - 1]?.key === pageKey;
-    return ownSheet ? "replace" : "wait";
+    return top !== undefined && top === askedBy ? "replace" : "wait";
 }
 
 /**
@@ -108,25 +114,20 @@ export function useWebhookSession() {
     const params = { session: session.id };
 
     useOnMount(() =>
-        session.open(() => {
+        session.open((askedBy) => {
             const state = navigation.getState();
-            const place = state === undefined ? "wait" : secretPlace(state, key);
-            if (state === undefined || place === "wait") {
-                return;
+            const top = state?.routes[state.index]?.key;
+            const place = secretPlace(top, key, askedBy);
+            if (state !== undefined && place !== "wait" && session.startMove()) {
+                navigation.dispatch({ ...StackActions[place](SECRET, params), source: top, target: state.key });
             }
-            navigation.dispatch({
-                ...StackActions[place](SECRET, params),
-                source: state.routes[state.index]?.key,
-                target: state.key,
-            });
         })
     );
-    useFocusEffect(() => session.present());
+    useFocusEffect(() => session.focused());
 
-    // A second tap finds the first one's sheet on top.
     const openSheet = (name: string, extra?: { id: string }) => {
         const state = navigation.getState();
-        if (state?.routes[state.index]?.key === key) {
+        if (state?.routes[state.index]?.key === key && session.startMove()) {
             navigation.dispatch({ ...StackActions.push(name, { ...params, ...extra }), target: state.key });
         }
     };
@@ -165,6 +166,6 @@ export function useSheetSession(): WebhookSession | null {
         }
         return undefined;
     });
-    useFocusEffect(() => session?.present());
+    useFocusEffect(() => session?.focused());
     return session;
 }
