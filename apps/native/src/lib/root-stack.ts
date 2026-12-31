@@ -36,7 +36,9 @@ export type RootScreen =
  */
 const IMPORT_SCREENS: readonly RootScreen[] = [
     { chrome: "titled", name: "import/index", titleKey: "appImport.nav.bringDataIn" },
-    { chrome: "titled", name: "import/money-manager/index", titleKey: "appImport.nav.moneyManager" },
+    { chrome: "contentSheet", name: "import/notion", titleKey: "appImport.sources.notion" },
+    // Every app's guide, which writes its own name in the title.
+    { chrome: "contentSheet", name: "import/money-manager/index", titleKey: "appImport.nav.bringDataIn" },
     { chrome: "titled", name: "import/money-manager/open", titleKey: "appImport.nav.moneyManager" },
     { chrome: "titled", name: "import/money-manager/overview", titleKey: "appImport.nav.moneyManager" },
     { chrome: "titled", name: "import/money-manager/accounts", titleKey: "accounts.title" },
@@ -222,6 +224,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "settings/time-zone", titleKey: "settings.time.zoneSection" },
             { chrome: "titled", name: "settings/upcoming", titleKey: "settings.row.upcoming" },
             { chrome: "titled", name: "settings/usage", titleKey: "nav.settings.usage" },
+            { chrome: "contentSheet", name: "import/file", titleKey: "settings.data.importFile" },
             ...IMPORT_SCREENS,
             { chrome: "pushed", name: "accounts/reorder" },
             { chrome: "pushed", name: "accounts/archived" },

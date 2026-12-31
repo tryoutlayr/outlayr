@@ -5,6 +5,7 @@ import { Pressable, View, useWindowDimensions } from "react-native";
 
 import { AmountNumpad } from "@/components/amount-numpad";
 import { AppSymbol } from "@/components/app-symbol";
+import { ContentSheet } from "@/components/content-sheet";
 import { Text } from "@/components/text";
 import { formatDayMonth } from "@/domain/dates";
 import { currencySymbol, numberLocale, symbolPrefix } from "@/domain/money";
@@ -17,7 +18,6 @@ import type { CalculatorRateType } from "./format";
 import { useCalculatorRates } from "./rate-state";
 import type { RateState } from "./rate-state";
 import { calculatorSession, useCalculatorSession } from "./session-store";
-import { CalculatorSheet } from "./sheet-body";
 
 export function CalculatorRateScreen() {
     const t = useTranslation();
@@ -27,9 +27,9 @@ export function CalculatorRateScreen() {
         return null;
     }
     return (
-        <CalculatorSheet title={t("calculator.rate.title")}>
+        <ContentSheet closePlacement="right" title={t("calculator.rate.title")}>
             <RateStep rate={rate} />
-        </CalculatorSheet>
+        </ContentSheet>
     );
 }
 

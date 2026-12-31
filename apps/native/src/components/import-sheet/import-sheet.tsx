@@ -96,12 +96,15 @@ function StepBody({ step, onOpenFeatureLab, onDone }: StepBodyProps) {
 }
 
 interface ImportSheetProps {
+    /** Opened from a route that is itself a sheet, which goes away with an import that landed or moved on. */
+    overSheet?: boolean;
     ref?: Ref<ImportSheetHandle>;
 }
 
-export function ImportSheet({ ref }: ImportSheetProps) {
+export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
     const t = useTranslation();
     const sheetRef = useRef<BottomSheetModal>(null);
+    const toFeatureLab = useRef(false);
     const [presented, setPresented] = useState(false);
     // SAFETY: declared in global.css for both schemes, as in `outlayr-mark`.
     const backgroundColor = useCSSVariable("--background") as string;
@@ -135,14 +138,22 @@ export function ImportSheet({ ref }: ImportSheetProps) {
         setPresented(false);
         if (importDraftStore.getSnapshot().flow.commit.phase === "success") {
             importDraftStore.clear();
+            if (overSheet) {
+                router.back();
+            }
             return;
         }
         importDraftStore.commitDismissal();
+        if (toFeatureLab.current) {
+            toFeatureLab.current = false;
+            router[overSheet ? "replace" : "push"]("/settings/feature-lab");
+        }
     };
 
+    // Moves on once this sheet has left: the one under it cannot close while it does.
     const onOpenFeatureLab = () => {
+        toFeatureLab.current = true;
         dismiss();
-        router.push("/settings/feature-lab");
     };
 
     const back = STEP_BACK[step];

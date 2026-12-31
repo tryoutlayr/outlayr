@@ -964,7 +964,7 @@ export const features = {
         link: "/import",
         proves: "Rial is offered as a source and opens its own export instructions.",
         says: ["import from Rial", "move my data from Rial", "bring in my Rial movements"],
-        steps: [{ press: 'id="import-source-rial"' }, { see: "Export your movements first" }],
+        steps: [{ press: 'id="import-source-rial"' }, { see: "Import from Rial" }],
     },
     "import-tu-caja": {
         link: "/import",
@@ -972,7 +972,7 @@ export const features = {
         says: ["import from Tu Caja", "bring my Tu Caja data", "move from Tu Caja"],
         steps: [
             { press: 'id="import-source-tu-caja"' },
-            { see: "Export your transactions first" },
+            { see: "Import from Tu Caja" },
             { see: "The file starts with transacciones and ends in .xlsx" },
         ],
     },
@@ -982,7 +982,7 @@ export const features = {
         says: ["import from Bluecoins", "bring my Bluecoins data", "move from Bluecoins"],
         steps: [
             { press: 'id="import-source-bluecoins"' },
-            { see: "Back up Bluecoins first" },
+            { see: "Import from Bluecoins" },
             { see: "The file starts with Bluecoins and ends in .fydb" },
         ],
     },
@@ -992,7 +992,7 @@ export const features = {
         says: ["import from Money Pro", "bring my Money Pro data", "move from Money Pro"],
         steps: [
             { press: 'id="import-source-money-pro"' },
-            { see: "Export your transactions first" },
+            { see: "Import from Money Pro" },
             { see: "The Transactions report, saved as a PDF" },
         ],
     },
@@ -1002,9 +1002,26 @@ export const features = {
         says: ["import from Churupitos", "bring my Churupitos data", "move from Churupitos"],
         steps: [
             { press: 'id="import-source-churupitos"' },
-            { see: "Export your data first" },
+            { see: "Import from Churupitos" },
             { see: "The file starts with churupitos and ends in .json" },
         ],
+    },
+    "import-file": {
+        link: "/settings/data",
+        proves: "Data and backup opens the file sheet, and a CSV starts its import over it.",
+        says: ["import a file from Settings", "bring in a CSV or a PDF statement"],
+        steps: [
+            { press: 'label="Import a file"' },
+            { see: "Bank statement PDF" },
+            { press: 'label="CSV file, Any bank or spreadsheet"' },
+            { see: "Choose file" },
+        ],
+    },
+    "import-notion": {
+        link: "/settings/data",
+        proves: "Notion opens its own sheet from its logo, and still takes an exported file.",
+        says: ["import from Notion", "connect Notion", "bring in my Notion ledger"],
+        steps: [{ press: 'label="Notion"' }, { see: "Upload a Notion export" }],
     },
     categories: {
         link: "/settings/categories",
