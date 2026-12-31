@@ -38,6 +38,9 @@
 @source not inline("group-has-[[data-slot=field-error]]/field:hidden");
 @source not inline("group-has-[[aria-invalid=true]]/label:text-destructive");
 
+/* A control that takes nothing. One that is saving is disabled too, and keeps its look. */
+@custom-variant off (&:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], [data-pending]));
+
 @layer base {
     /* Charts lay out in SVG user units, which stay px, so their labels keep the px type scale.
        Text elsewhere scales with the reader's browser font size. Mirrors the rem tokens at 16px. */

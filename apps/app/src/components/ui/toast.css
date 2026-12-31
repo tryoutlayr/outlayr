@@ -111,8 +111,12 @@
     transition-delay: 200ms;
 }
 
-/* Errors warn in amber and success stays ink: red and green stay money only. */
-[data-slot="toast"]:is([data-type="error"], [data-type="warning"]) {
+/* An error wears the red of a field's error, never money's. Success stays ink: green is money's. */
+[data-slot="toast"][data-type="error"] {
+    color: var(--color-app-delete);
+}
+
+[data-slot="toast"][data-type="warning"] {
     color: var(--color-app-warn);
 }
 

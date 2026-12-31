@@ -11,7 +11,7 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
 
-/** Budget money field: ledger currency addon on an InputGroup, right-aligned decimal draft, amber invalid state. */
+/** Budget money field: ledger currency addon on an InputGroup, right-aligned decimal draft. */
 export function MoneyInput({
     amount,
     currency,

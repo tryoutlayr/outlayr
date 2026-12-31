@@ -16,7 +16,7 @@ const SIZE_CLASS = {
 } as const;
 
 const CHECKBOX_CLASS =
-    "group/checkbox border-app-strong bg-app-input shadow-xs dark:border-app-ghost dark:bg-app-edge/30 dark:data-checked:border-app-tint dark:data-indeterminate:border-app-tint hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint data-indeterminate:border-app-tint data-indeterminate:bg-app-tint dark:data-checked:bg-app-tint dark:data-indeterminate:bg-app-tint aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[0.3rem] border p-0 transition-[background-color,border-color,box-shadow] duration-(--duration-app-press) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
+    "group/checkbox border-app-control-edge bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-control-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint data-indeterminate:border-app-tint data-indeterminate:bg-app-tint dark:data-checked:bg-app-tint dark:data-indeterminate:bg-app-tint aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[0.3rem] border p-0 transition-[background-color,border-color,box-shadow] duration-(--duration-app-press) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
 
 export function Checkbox({ className, label, size = "md", ...props }: CheckboxProps) {
     return (

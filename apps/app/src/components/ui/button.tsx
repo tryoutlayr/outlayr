@@ -6,17 +6,19 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-    "group/button aria-invalid:border-destructive aria-disabled:not-aria-busy:not-data-pending:text-app-muted disabled:not-aria-busy:not-data-pending:text-app-muted relative inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-(--duration-app-press) ease-(--ease-app-dissolve) select-none disabled:pointer-events-none disabled:not-aria-busy:not-data-pending:border-transparent disabled:not-aria-busy:not-data-pending:bg-transparent aria-busy:cursor-progress aria-disabled:not-aria-busy:not-data-pending:border-transparent aria-disabled:not-aria-busy:not-data-pending:bg-transparent motion-safe:active:not-aria-[haspopup]:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "group/button off:text-app-muted aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-(--duration-app-press) ease-(--ease-app-dissolve) select-none disabled:pointer-events-none aria-busy:cursor-progress motion-safe:active:not-aria-[haspopup]:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     {
         variants: {
             variant: {
                 default:
-                    "bg-primary text-primary-foreground hover:bg-primary/90 aria-busy:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)] data-pending:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)]",
-                secondary: "bg-app-well text-app-ink hover:bg-app-well-hover data-open:bg-app-well-hover",
-                outline: "border-app-edge bg-app-input text-app-ink hover:bg-muted data-open:bg-muted",
-                ghost: "hover:bg-app-highlight hover:text-foreground data-open:bg-app-highlight data-open:text-foreground",
+                    "bg-primary text-primary-foreground hover:bg-primary/90 off:bg-primary/10 aria-busy:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)] data-pending:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)]",
+                secondary:
+                    "bg-app-well text-app-ink hover:bg-app-well-hover data-open:bg-app-well-hover off:bg-app-well/50",
+                outline:
+                    "border-app-edge bg-app-input text-app-ink hover:bg-muted data-open:bg-muted off:border-app-rule off:bg-transparent",
+                ghost: "hover:bg-app-highlight hover:text-foreground data-open:bg-app-highlight data-open:text-foreground off:bg-transparent",
                 destructive:
-                    "bg-app-danger hover:bg-app-danger/90 text-(--color-app-on-danger) aria-busy:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)] data-pending:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)]",
+                    "bg-app-danger hover:bg-app-danger/90 off:bg-app-danger/10 text-(--color-app-on-danger) aria-busy:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)] data-pending:shadow-[inset_0_0_0_2px_color-mix(in_srgb,currentColor_24%,transparent)]",
                 link: "text-foreground underline-offset-4 hover:underline",
             },
             size: {

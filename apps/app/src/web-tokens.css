@@ -52,6 +52,8 @@
     --color-app-well-hover: color-mix(in srgb, var(--color-app-ink) 17%, var(--color-app-paper));
     /* The dashed edge of a field that takes nothing. */
     --color-app-disabled: color-mix(in srgb, var(--color-app-ink) 35%, transparent);
+    /* The edge of an empty checkbox, radio or switch: 3:1 on every ground, since nothing else shows it. */
+    --color-app-control-edge: #8a8980;
     /* The one focus ring, 3:1 or better on every ground, for any accent. */
     --color-app-focus: color-mix(in oklab, var(--color-app-tint) 68%, #000);
 }
@@ -97,6 +99,7 @@
     --color-app-fill: #292823;
     --color-app-ghost: #77746b;
     --color-app-worth: #89c6ff;
+    --color-app-control-edge: #77746b;
     --color-app-income: #49dba7;
     --color-app-trace: #fa805b;
     --color-app-spend: #fa816c;

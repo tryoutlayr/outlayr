@@ -29,7 +29,7 @@ const RADIO_SIZE_CLASS = {
 } as const;
 
 const RADIO_CLASS =
-    "group/radio border-app-strong bg-app-input shadow-xs dark:border-app-ghost dark:bg-app-edge/30 dark:data-checked:border-app-tint hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
+    "group/radio border-app-control-edge bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-control-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
 
 export function Radio({
     className,
@@ -68,7 +68,7 @@ function RadioCard({
             <span
                 aria-hidden="true"
                 data-slot="radio-card-indicator"
-                className="border-app-edge bg-app-bg group-data-checked/card:border-app-tint relative z-10 mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-[border-color,border-width] duration-(--duration-app-dissolve) group-data-checked/card:border-[1.5px]"
+                className="border-app-control-edge bg-app-bg group-data-checked/card:border-app-tint relative z-10 mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-[border-color,border-width] duration-(--duration-app-dissolve) group-data-checked/card:border-[1.5px]"
             >
                 <span className="bg-app-tint size-[46%] scale-0 rounded-full transition-transform duration-(--duration-app-settle) ease-(--ease-app-settle) group-data-checked/card:scale-100 motion-reduce:transition-none" />
             </span>
