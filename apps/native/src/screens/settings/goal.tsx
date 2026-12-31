@@ -1,5 +1,6 @@
 import * as Cause from "effect/Cause";
-import { useNavigation, useRouter } from "expo-router";
+import { useNavigation, useRoute } from "expo-router";
+import { StackActions } from "expo-router/react-navigation";
 import { useRef } from "react";
 import { Platform, View } from "react-native";
 
@@ -19,8 +20,8 @@ const GOALS = ["spendLess", "save", "payDebt", "track"] as const satisfies reado
 
 export function GoalSheet() {
     const db = useDatabase();
-    const router = useRouter();
     const navigation = useNavigation();
+    const route = useRoute();
     const t = useTranslation();
     const haptics = useHaptics();
     const chosen = useMeta(db, "moneyGoal");
@@ -34,10 +35,12 @@ export function GoalSheet() {
                 saving.current = false;
             },
             onSuccess: () => {
-                // Swiped away while it saved: going back now would close the page under the sheet.
-                if (navigation.isFocused()) {
-                    router.back();
-                }
+                // Named by key: swiped away while it saved, a plain back would close the page under the sheet.
+                navigation.dispatch({
+                    ...StackActions.pop(),
+                    source: route.key,
+                    target: navigation.getState()?.key,
+                });
             },
         },
         SILENT
