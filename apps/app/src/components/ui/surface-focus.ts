@@ -17,24 +17,26 @@ if (typeof document !== "undefined") {
     });
 }
 
+const canHold = (each: HTMLElement) =>
+    each.isConnected && each.getClientRects().length > 0 && !each.closest("[data-closed], [inert]");
+
 /** A list that takes focus only from code hands it to its first control, as the kit would stop on the list itself. */
 function landing(target: HTMLElement | null | undefined) {
     if (!target || target.tabIndex >= 0) {
         return target;
     }
     const controls = target.querySelectorAll<HTMLElement>(":enabled, a[href], [tabindex]");
-    return (
-        [...controls].find(
-            (each) => each.tabIndex >= 0 && each.getClientRects().length > 0 && !each.closest("[inert]")
-        ) ?? target
-    );
+    return [...controls].find((each) => each.tabIndex >= 0 && canHold(each)) ?? target;
 }
 
 /** For a surface whose opener left the page with it. The kit has looked near the opener by then, and found nothing. */
 function recover() {
-    if (document.activeElement === document.body) {
-        trail.find((each) => each.isConnected && !each.closest("[data-closed], [inert]"))?.focus();
+    if (document.activeElement !== document.body) {
+        return;
     }
+    // A text field would bring the keyboard up on a phone.
+    const touch = matchMedia("(pointer: coarse)").matches;
+    trail.find((each) => canHold(each) && !(touch && each.matches("input, textarea, [contenteditable]")))?.focus();
 }
 
 /** Where focus goes on close. Null leaves it to the kit, which remembers the opener. */
