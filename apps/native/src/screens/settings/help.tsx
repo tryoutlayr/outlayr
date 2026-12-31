@@ -40,7 +40,7 @@ export function HelpSettings() {
                                 icon="Tap01"
                                 onPress={() => {
                                     setReplayPending(true);
-                                    router.navigate("/");
+                                    router.dismissTo("/");
                                 }}
                                 title={t("settings.row.tour")}
                             />

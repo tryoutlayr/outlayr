@@ -32,7 +32,7 @@ export function LogSettings() {
                         <RowAnchor id="accounts">
                             <LinkRow
                                 icon="Landmark"
-                                onPress={() => router.navigate(BALANCES_ACCOUNTS)}
+                                onPress={() => router.dismissTo(BALANCES_ACCOUNTS)}
                                 title={t("settings.row.accounts")}
                                 value={String(accountCount)}
                             />
