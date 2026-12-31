@@ -33,7 +33,7 @@ private const val POP_TIMEOUT_MS = 3000L
 /** How much of the page's width a full back drag takes away. */
 private const val DRAG_SHRINK = 0.14f
 private const val SCRIM = 0.24f
-private const val TILE_RADIUS_DP = 22f
+private const val TILE_RADIUS_DP = 20f
 private const val LIFT_DP = 8f
 
 /** Material's emphasized curve. */
@@ -77,7 +77,6 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     }
 
     override fun handleOnBackPressed() {
-      if (closing) return
       // JavaScript decides what Back means here: an open search may take it, and only a pop comes back as `close`.
       isEnabled = false
       activity?.onBackPressedDispatcher?.onBackPressed()
@@ -91,20 +90,23 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
   /** Only a pop that never came leaves the page attached: bring it back instead of leaving the screen empty. */
   private val returnUnlessPopped = Runnable {
     closing = false
-    page?.visibility = VISIBLE
     settle()
   }
 
   /** Back can arrive before the page has a size, and a flight without one divides by zero. */
-  private val canFly get() = ValueAnimator.areAnimatorsEnabled() && page.let { it != null && it.width > 0 && it.height > 0 }
+  private val canFly
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ValueAnimator.areAnimatorsEnabled() &&
+      page.let { it != null && it.width > 0 && it.height > 0 }
 
   private val activity get() = appContext.currentActivity as? ComponentActivity
 
   // A turn or a fold moves both ends of the flight, so it lands at once instead of heading for the old place.
   // The page's first layout, from nothing to its full size, is not one.
   private val resized = View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
-    if (oldR > oldL && (r - l != oldR - oldL || b - t != oldB - oldT)) post { animator?.end() }
+    if (oldR > oldL && (r - l != oldR - oldL || b - t != oldB - oldT)) post(land)
   }
+
+  private val land = Runnable { animator?.end() ?: if (dragging) settle() else Unit }
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
@@ -123,7 +125,10 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
   override fun onDetachedFromWindow() {
     removeCallbacks(restoreUnlessClosing)
     removeCallbacks(returnUnlessPopped)
+    removeCallbacks(land)
     animator?.cancel()
+    // A page opened over this one cuts its close short; Back has to work again once that page is gone.
+    closing = false
     settle()
     back.remove()
     page?.removeOnLayoutChangeListener(resized)
@@ -141,6 +146,7 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     val start = tilePose()
     if (closing || start == null || !canFly) return
     prepare()
+    cover?.capture(TileView.find(tile))
     show(start)
     fly(fullPose(), OPEN_MS, Fades.OPEN) { settle() }
   }
@@ -154,13 +160,18 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
       return
     }
     prepare()
+    cover?.capture(TileView.find(tile))
     fly(tilePose() ?: awayPose(), if (dragging) RELEASE_MS else CLOSE_MS, Fades.CLOSE) {
       // The pop arrives from JavaScript a few frames later; until then the page must not sit over its tile.
       page?.visibility = INVISIBLE
       below?.foreground = null
       onClosed(emptyMap<String, Any>())
-      postDelayed(returnUnlessPopped, POP_TIMEOUT_MS)
     }
+  }
+
+  /** Called once JavaScript has asked for the pop. Busy with a theme change, it can take seconds to get that far. */
+  fun expectPop() {
+    if (closing) postDelayed(returnUnlessPopped, POP_TIMEOUT_MS)
   }
 
   private fun restore() {
@@ -193,10 +204,7 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     val page = page ?: return
     if (cover != null) return
     pose = fullPose()
-    cover = TileCover().also {
-      it.capture(TileView.find(tile))
-      page.foreground = it
-    }
+    cover = TileCover().also { page.foreground = it }
     page.pivotX = 0f
     page.pivotY = 0f
     page.elevation = LIFT_DP * resources.displayMetrics.density
@@ -231,6 +239,7 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     below?.foreground = null
     cover = null
     val page = page ?: return
+    page.visibility = VISIBLE
     page.foreground = null
     page.clipToOutline = false
     page.outlineProvider = ViewOutlineProvider.BACKGROUND
@@ -266,7 +275,7 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     )
   }
 
-  /** With no tile to land on, the page leaves the way Android closes any other: a little smaller, and gone. */
+  /** With no tile to land on, the page shrinks a little and fades: the stack would drop it without any animation. */
   private fun awayPose(): Pose {
     val full = fullPose()
     val inset = full.rect.width() * DRAG_SHRINK / 2

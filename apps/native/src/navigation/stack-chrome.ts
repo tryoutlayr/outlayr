@@ -37,7 +37,7 @@ export interface StackChrome {
     /** `minimal` drops the back title, which would otherwise read the cover's title from behind it. */
     firstRunStep: Options;
     headless: Options;
-    /** Laid over a page's own options when a tile opened it (`TileLink`). iOS pushes it like any other. */
+    /** Laid under a page's own options when a tile opened it (`TileLink`), so a sheet stays one. iOS adds nothing. */
     tilePage: Options;
 }
 

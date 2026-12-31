@@ -70,6 +70,7 @@ import { useAccountOffer } from "@/lib/use-account-offer";
 import { useColdReminderDeadline, useSubscriptionReminderTaps } from "@/lib/use-subscription-reminder-taps";
 import { useWalletPushTaps } from "@/lib/use-wallet-push-taps";
 import { useScreenTracking } from "@/navigation/analytics";
+import { openedFromTile } from "@/navigation/opened-from-tile";
 import { screenFrameLayout } from "@/navigation/screen-frame";
 import { useStackChrome } from "@/navigation/stack-chrome";
 import type { TileParams } from "@/navigation/tile-page";
@@ -413,10 +414,10 @@ function RootStack() {
                             <Stack.Screen
                                 key={screen.name}
                                 name={screen.name}
-                                options={({ route }: { route: { params?: TileParams } }) =>
-                                    route.params?.tile === undefined
+                                options={({ route }: { route: { name: string; params?: TileParams } }) =>
+                                    openedFromTile(route) === undefined
                                         ? screenOptions(screen)
-                                        : { ...screenOptions(screen), ...chrome.tilePage }
+                                        : { ...chrome.tilePage, ...screenOptions(screen) }
                                 }
                             />
                         ))}

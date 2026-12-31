@@ -25,6 +25,7 @@ class TileTransitionModule : Module() {
       Prop("focused") { view, focused: Boolean -> view.focused = focused }
 
       AsyncFunction("close") { view: TilePageView -> view.close() }
+      AsyncFunction("expectPop") { view: TilePageView -> view.expectPop() }
     }
   }
 }
@@ -56,7 +57,6 @@ class TileView(context: Context, appContext: AppContext) : ExpoView(context, app
 
   companion object {
     private val tiles = mutableMapOf<String, WeakReference<TileView>>()
-
 
     /** Null when the tile is gone or mostly scrolled away: there is nothing to land on. */
     fun find(tile: String): TileView? {

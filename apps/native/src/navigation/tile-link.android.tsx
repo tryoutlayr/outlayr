@@ -22,7 +22,8 @@ export const TileLink: typeof TileLinkBase = ({ children, color, href, onPress, 
     const still = useTileStill();
     const navigation = useNavigation();
     return (
-        <NativeTile color={processColor(color)} style={style} tile={href}>
+        // Unnamed while still, so a page that opened on a folded screen does not fly back into a wide one.
+        <NativeTile color={processColor(color)} style={style} tile={still ? "" : href}>
             <Link
                 asChild
                 href={still ? href : `${href}?tile=${encodeURIComponent(href)}`}
