@@ -4,7 +4,6 @@ import { useIntlayer } from "react-intlayer";
 
 import { BudgetMeter, TodayKey } from "@/components/dashboard/budgets/budget-meter";
 import { useBudgetFlows } from "@/components/dashboard/budgets/flow-context";
-import { todayShareOf } from "@/components/dashboard/budgets/meter-share";
 import { isNear } from "@/components/dashboard/budgets/near";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,7 @@ import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { staggerStyle, useCategoryName, useWholeMoney } from "./format";
-import { budgetRows, rangeBudgets } from "./model";
+import { budgetRows, budgetTodayShare, rangeBudgets } from "./model";
 import type { SetupState } from "./model";
 
 const LINK =
@@ -81,10 +80,11 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
                         className="bg-app-track h-[3px]"
                         color={color}
                         index={index}
+                        left={standing.remaining}
                         limit={standing.effectiveLimit}
                         name={name}
                         spent={standing.spent}
-                        todayShare={todayShareOf(standing.from, standing.to, ledger.today)}
+                        todayShare={budgetTodayShare(ledger, filters.range, standing)}
                     />
                 </div>
             )}
@@ -134,9 +134,7 @@ export function Budgets({ setup }: { setup: SetupState | null }) {
     if (rows.length === 0) {
         return <NoBudgets setup={setup} />;
     }
-    const marked = rows.some(
-        ({ standing }) => !standing.ownLimit && todayShareOf(standing.from, standing.to, ledger.today) !== null
-    );
+    const marked = rows.some(({ standing }) => budgetTodayShare(ledger, filters.range, standing) !== null);
     return (
         <section className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

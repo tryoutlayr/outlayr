@@ -11,7 +11,7 @@ interface Point {
 }
 
 interface Place {
-    /** The empty share of the row's progress bar, as in `--progress-gap`. */
+    /** Where the row's bar rests: `--progress-gap` for a progress bar, its width for a meter. */
     bar: string;
     /** The nearest marked ancestor, which carries this element along when it travels. */
     carrier: Place | undefined;
@@ -26,8 +26,13 @@ interface Place {
     width: number;
 }
 
-const BAR = '[data-slot="progress-indicator"]';
+const METER = '[data-slot="meter-indicator"]';
+const BAR = `[data-slot="progress-indicator"],${METER}`;
 const barIn = (node: Element) => node.querySelector<HTMLElement>(BAR);
+/** Our progress bar slides back by its empty share, while the kit's meter is as wide as its value. */
+const glidesBy = (bar: Element) => (bar.matches(METER) ? "width" : "translate");
+const restOf = (bar: HTMLElement | null) =>
+    bar?.style.getPropertyValue(glidesBy(bar) === "width" ? "width" : "--progress-gap") ?? "";
 
 const now = () => Number(document.timeline.currentTime);
 
@@ -95,7 +100,7 @@ function offsetIn(root: HTMLElement, node: HTMLElement) {
 }
 
 const measure = (root: HTMLElement, node: HTMLElement) => ({
-    bar: barIn(node)?.style.getPropertyValue("--progress-gap") ?? "",
+    bar: restOf(barIn(node)),
     display: getComputedStyle(node).display,
     height: node.offsetHeight,
     node,
@@ -275,7 +280,7 @@ export function reflow(root: HTMLElement | null) {
     root.addEventListener(
         "transitionrun",
         ({ propertyName, target }) => {
-            if (propertyName !== "translate" || !(target instanceof HTMLElement) || !target.matches(BAR)) {
+            if (!(target instanceof HTMLElement) || !target.matches(BAR) || propertyName !== glidesBy(target)) {
                 return;
             }
             const run = target.getAnimations().find((each) => each instanceof CSSTransition);
@@ -283,7 +288,7 @@ export function reflow(root: HTMLElement | null) {
                 const { duration, easing } = run.effect.getTiming();
                 glides.set(target, {
                     at: now() - Number(run.currentTime),
-                    frames: run.effect.getKeyframes().map(({ translate }) => ({ translate: String(translate) })),
+                    frames: run.effect.getKeyframes().map((frame) => ({ [propertyName]: String(frame[propertyName]) })),
                     timing: { duration: Number(duration), easing },
                 });
             }
@@ -300,28 +305,29 @@ export function reflow(root: HTMLElement | null) {
         }
         const replay = bar.animate(glide.frames, glide.timing);
         replay.currentTime = passed;
-        const { translate } = getComputedStyle(bar);
+        const drawn = getComputedStyle(bar)[glidesBy(bar)];
         replay.cancel();
-        return translate;
+        return drawn;
     };
 
     /** When React moves a node, the browser replays every entrance inside it and cancels every transition. */
-    const resume = (node: HTMLElement, gap: string) => {
+    const resume = (node: HTMLElement, rest: string) => {
         skipEntrance(node);
         const bar = barIn(node);
-        if (!bar || !gap) {
+        if (!bar || !rest) {
             return;
         }
-        const sign = getComputedStyle(bar).direction === "rtl" ? "" : "-";
-        const target = bar.style.getPropertyValue("--progress-gap");
-        const from = midway(bar) ?? (gap === target ? undefined : `${sign}${gap}`);
+        const property = glidesBy(bar);
+        const sign = property === "width" || getComputedStyle(bar).direction === "rtl" ? "" : "-";
+        const target = restOf(bar);
+        const from = midway(bar) ?? (rest === target ? undefined : `${sign}${rest}`);
         if (from !== undefined) {
             const timing = {
                 duration: Number.parseFloat(style.getPropertyValue("--duration-app-dissolve")),
                 easing: style.getPropertyValue("--ease-app-dissolve").trim() || "ease-out",
             };
-            bar.animate([{ translate: from }, {}], timing);
-            const frames = [{ translate: from }, { translate: `${sign}${target}` }];
+            bar.animate([{ [property]: from }, {}], timing);
+            const frames = [{ [property]: from }, { [property]: `${sign}${target}` }];
             glides.set(bar, { at: now(), frames, timing });
         }
     };

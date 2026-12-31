@@ -160,13 +160,14 @@ export interface BudgetsOverview {
 export function headline(model: BudgetsOverview) {
     const { lines, overall, totals } = model;
     if (overall) {
-        const { effectiveLimit, overBudget, remaining, spent } = overall.standing;
-        return { left: remaining, limit: effectiveLimit, over: overBudget, spent };
+        const { effectiveLimit, overBudget, ownLimit, remaining, spent } = overall.standing;
+        return { known: ownLimit === null, left: remaining, limit: effectiveLimit, over: overBudget, spent };
     }
     // Limits no rate converts can't say the month is over them.
     const known = lines.every((line) => line.standing.ownLimit === null);
     const left = totals.limits - totals.spent;
     return {
+        known,
         left: known ? left : Math.max(left, 0),
         limit: totals.limits,
         over: known && left < 0,

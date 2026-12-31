@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { BudgetMeter, TodayLabel } from "@/components/dashboard/budgets/budget-meter";
-import { todayShareOf } from "@/components/dashboard/budgets/meter-share";
+import { todayShareOf, usedShareOf } from "@/components/dashboard/budgets/meter-share";
 import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat, usePeriodTitle } from "@/components/dashboard/home/format";
 import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
@@ -160,7 +160,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     });
     const shown = figures.rows.slice(0, ENTRIES_SHOWN);
     const names = ledger.categories;
-    const todayShare = budget ? todayShareOf(budget.from, budget.to, ledger.today) : null;
+    const todayShare = budget ? todayShareOf(budget, ledger.today, period) : null;
     const budgetAmount = budget ? money(Math.abs(budget.remaining), ledger.currency) : "";
     let limitCaption: ReactNode = undefined;
     if (budget) {
@@ -262,7 +262,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                             <div className="flex items-center justify-between gap-3">
                                 <span className="text-app-muted text-app-label">{copy.monthlyBudget}</span>
                                 <span className="text-app-label font-app-mono tabular-nums">
-                                    {percent(budget.effectiveLimit > 0 ? budget.spent / budget.effectiveLimit : 0)}
+                                    {percent(usedShareOf(budget.effectiveLimit, budget.spent))}
                                 </span>
                             </div>
                             <div className="mt-2">
@@ -272,6 +272,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                 <BudgetMeter
                                     className="bg-app-fill h-1.5"
                                     color="var(--color-app-ink)"
+                                    left={budget.remaining}
                                     limit={budget.effectiveLimit}
                                     name={copy.monthlyBudget.value}
                                     spent={budget.spent}

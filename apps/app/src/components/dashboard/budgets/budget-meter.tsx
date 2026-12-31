@@ -14,32 +14,32 @@ export function BudgetMeter({
     className,
     color,
     index = 0,
+    left,
     limit,
     name,
     spent,
     todayShare = null,
-    valueText,
 }: {
     /** The track's height and color. */
     className?: string;
     color: string;
     index?: number;
+    /** The amount the row prints, below zero when over. Null when `limit` is only the scale the bar is drawn on. */
+    left: number | null;
     limit: number;
     name: string;
     spent: number;
     todayShare?: number | null;
-    /** Said instead of the limit, when `limit` is only the scale the bar is drawn on. */
-    valueText?: string;
 }) {
     const copy = useIntlayer("budget-meter");
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const say = (amount: number) => money(amount, ledger.currency);
-    const said = (spent > limit ? copy.over : copy.left)({
-        amount: say(Math.abs(limit - spent)),
-        limit: say(limit),
-        spent: say(spent),
-    }).value;
+    const said =
+        left === null
+            ? say(spent)
+            : (left < 0 ? copy.over : copy.left)({ amount: say(Math.abs(left)), limit: say(limit), spent: say(spent) })
+                  .value;
     // A meter needs a range, and a limit of zero has none: anything spent fills it.
     const range = limit > 0 ? { max: limit, value: spent } : { max: 1, value: spent > 0 ? 1 : 0 };
     return (
@@ -47,7 +47,7 @@ export function BudgetMeter({
             {...range}
             aria-label={name}
             className="relative block"
-            getValueLabel={() => valueText ?? said}
+            getValueLabel={() => said}
             style={{ "--bar": color, "--i": index }}
         >
             <MeterTrack className={cn("bg-[color-mix(in_oklab,var(--bar)_22%,transparent)]", className)}>
@@ -85,7 +85,7 @@ export function TodayLabel({
     return (
         <span className={cn("relative flex", className)}>
             <span
-                className={cn("min-w-max", children !== undefined && "pe-1.5")}
+                className={cn("min-w-max", children !== undefined && "pe-1")}
                 style={{ flexBasis: `${before}%`, flexShrink: Math.max(after, 1) }}
             >
                 {children}

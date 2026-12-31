@@ -56,7 +56,7 @@ const HEAD_CELL = "text-muted-foreground text-app-label h-9 px-0 font-medium";
 const OPEN_ACTION =
     "text-app-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 const NAME_LINK =
-    "flex min-w-0 items-center gap-2.25 text-start text-app-body font-medium outline-none after:absolute after:inset-0 after:rounded-app-sm focus-visible:after:outline-app-focus focus-visible:after:outline-2 focus-visible:after:-outline-offset-2";
+    "flex min-w-0 items-center gap-2.25 text-start text-app-body font-medium outline-none after:absolute after:inset-0 after:z-1 after:rounded-app-sm focus-visible:after:outline-app-focus focus-visible:after:outline-2 focus-visible:after:-outline-offset-2";
 
 const stagger = (index: number) => ({ animationDelay: `${Math.min(index, 5) * 20}ms` });
 
@@ -328,6 +328,7 @@ function LineRow({
                 {line.standing.ownLimit ? null : (
                     <BudgetMeter
                         color={line.color}
+                        left={left}
                         limit={line.effective}
                         name={name}
                         spent={line.standing.spent}
@@ -375,11 +376,14 @@ function LineRow({
 
 function CompactLine({
     index,
+    labelled,
     line,
     model,
     todayShare,
 }: {
     index: number;
+    /** Whether this row's bar carries the word "Today" for the list. */
+    labelled: boolean;
     line: BudgetLine;
     model: BudgetsOverview;
     todayShare: number | null;
@@ -430,11 +434,12 @@ function CompactLine({
                         <LeftAmount left={left} />
                     </p>
                     <div className="mt-2">
-                        {index === 0 && todayShare !== null ? (
+                        {labelled && todayShare !== null ? (
                             <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />
                         ) : null}
                         <BudgetMeter
                             color={line.color}
+                            left={left}
                             limit={line.effective}
                             name={name}
                             spent={line.standing.spent}
@@ -479,7 +484,7 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
     const money = useMoney();
-    const { left, limit, over, spent } = headline(model);
+    const { known, left, limit, over, spent } = headline(model);
     const current = model.phase === "current";
     const { pace } = model;
     const status = statusFor(model.phase, limit, spent, ledger.currency, over);
@@ -503,13 +508,16 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
                 </Link>
             </TableCell>
             <TableCell className="px-2 align-middle">
-                <BudgetMeter
-                    color="var(--color-app-muted)"
-                    limit={limit}
-                    name={copy.allBudgets.value}
-                    spent={spent}
-                    todayShare={todayShare}
-                />
+                {known ? (
+                    <BudgetMeter
+                        color="var(--color-app-muted)"
+                        left={left}
+                        limit={limit}
+                        name={copy.allBudgets.value}
+                        spent={spent}
+                        todayShare={todayShare}
+                    />
+                ) : null}
             </TableCell>
             <TableCell align="end" className="dash-figure px-2 align-middle whitespace-nowrap">
                 {money(spent)}
@@ -567,7 +575,7 @@ function CompactAll({
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
     const money = useMoney();
-    const { left, limit, over, spent } = headline(model);
+    const { known, left, limit, over, spent } = headline(model);
     const { pace } = model;
     const status = statusFor(model.phase, limit, spent, ledger.currency, over);
     return (
@@ -603,16 +611,19 @@ function CompactAll({
                 {left < 0 ? null : <>{copy.kpi.left} </>}
                 <LeftAmount left={left} />
             </p>
-            <div className="mt-2">
-                {todayShare === null ? null : <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />}
-                <BudgetMeter
-                    color="var(--color-app-muted)"
-                    limit={limit}
-                    name={copy.allBudgets.value}
-                    spent={spent}
-                    todayShare={todayShare}
-                />
-            </div>
+            {known ? (
+                <div className="mt-2">
+                    {todayShare === null ? null : <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />}
+                    <BudgetMeter
+                        color="var(--color-app-muted)"
+                        left={left}
+                        limit={limit}
+                        name={copy.allBudgets.value}
+                        spent={spent}
+                        todayShare={todayShare}
+                    />
+                </div>
+            ) : null}
         </li>
     );
 }
@@ -668,61 +679,71 @@ function Ledger({
 }) {
     const { ledger } = useDashboard();
     const current = model.phase === "current";
-    const todayShare = ({ from, to }: { from: string; to: string }) =>
-        current ? todayShareOf(from, to, ledger.today) : null;
     if (!showHead && lines.length === 0) {
         return null;
     }
     if (showHead && !model.overall && lines.length === 0) {
         return null;
     }
-    const headShare = todayShare(model.overall?.standing ?? model.pace?.window ?? model.period);
+    const offset = showHead ? 1 : 0;
+    const markOf = ({ standing }: BudgetLine) =>
+        standing.ownLimit ? null : todayShareOf(standing, ledger.today, model.period);
+    const marks = lines.map(markOf);
     let compactHead: ReactNode = null;
     let tableHead: ReactNode = null;
     if (showHead) {
-        if (model.overall) {
-            compactHead = <CompactLine index={0} line={model.overall} model={model} todayShare={headShare} />;
-            tableHead = <LineRow index={0} line={model.overall} model={model} todayShare={headShare} />;
+        const { overall } = model;
+        const allMark = headline(model).known
+            ? todayShareOf(model.pace?.window ?? model.period, ledger.today, model.period)
+            : null;
+        const mark = overall ? markOf(overall) : allMark;
+        marks.unshift(mark);
+        if (overall) {
+            compactHead = <CompactLine index={0} labelled line={overall} model={model} todayShare={mark} />;
+            tableHead = <LineRow index={0} line={overall} model={model} todayShare={mark} />;
         } else {
-            compactHead = <CompactAll index={0} model={model} todayShare={headShare} />;
-            tableHead = <AllRow index={0} model={model} todayShare={headShare} />;
+            compactHead = <CompactAll index={0} model={model} todayShare={mark} />;
+            tableHead = <AllRow index={0} model={model} todayShare={mark} />;
         }
     }
+    // The word "Today" goes over the first bar that has a marker: lines can run on different windows.
+    const labelAt = marks.findIndex((mark) => mark !== null);
     return (
         <div className="min-w-0">
             <ul className="min-w-0 @[54.5rem]:hidden">
                 {compactHead}
                 {lines.map((line, index) => (
                     <CompactLine
-                        index={index + (showHead ? 1 : 0)}
+                        index={index + offset}
                         key={`${line.table}:${line.id}`}
+                        labelled={index + offset === labelAt}
                         line={line}
                         model={model}
-                        todayShare={todayShare(line.standing)}
+                        todayShare={marks[index + offset] ?? null}
                     />
                 ))}
             </ul>
             <div className="hidden min-w-0 @[54.5rem]:block">
                 <Table className="table-fixed border-collapse">
                     <colgroup>
-                        <col className="w-[21%]" />
-                        <col className="w-[14%]" />
+                        <col className="w-[20%]" />
+                        <col className="w-[15%]" />
                         <col className="w-[10%]" />
                         <col className="w-[10%]" />
                         <col className="w-[13%]" />
                         <col className="w-[27%]" />
                         <col className="w-[5%]" />
                     </colgroup>
-                    <ColumnHeads current={current} todayShare={headShare} />
+                    <ColumnHeads current={current} todayShare={marks[labelAt] ?? null} />
                     <TableBody>
                         {tableHead}
                         {lines.map((line, index) => (
                             <LineRow
-                                index={index + (showHead ? 1 : 0)}
+                                index={index + offset}
                                 key={`${line.table}:${line.id}`}
                                 line={line}
                                 model={model}
-                                todayShare={todayShare(line.standing)}
+                                todayShare={marks[index + offset] ?? null}
                             />
                         ))}
                     </TableBody>

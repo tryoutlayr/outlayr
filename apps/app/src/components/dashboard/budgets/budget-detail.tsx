@@ -718,7 +718,6 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
                 {detail.history.map((window) => {
                     const left = window.limit === null ? null : round(ledger, window.limit - window.spent);
                     const rowLabel = label(window.from, cadence);
-                    const limit = window.limit !== null && window.limit > 0 ? window.limit : null;
                     return (
                         <div
                             className={cn(
@@ -733,10 +732,10 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
                             <BudgetMeter
                                 className="h-1.5"
                                 color={detail.color}
-                                limit={limit ?? top}
+                                left={left}
+                                limit={window.limit ?? top}
                                 name={rowLabel}
                                 spent={window.spent}
-                                valueText={limit === null ? money(window.spent) : undefined}
                             />
                             <span className="dash-figure text-end whitespace-nowrap">{money(window.spent)}</span>
                             {showLeft ? (

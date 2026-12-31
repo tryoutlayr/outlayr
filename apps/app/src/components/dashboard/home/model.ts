@@ -26,6 +26,7 @@ import {
 } from "../../../lib/dashboard-series-period";
 import type { RangeKind, Period } from "../../../lib/dashboard-series-period";
 import type { DayLevel } from "../../ui/day-grid";
+import { todayShareOf } from "../budgets/meter-share";
 import { figureOf, foldFees } from "./rows";
 import type { FoldedRow } from "./rows";
 
@@ -85,6 +86,15 @@ export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string,
         }
     }
     return sums;
+}
+
+/**
+ * Where Today falls on a Home budget's bar. Several months are summed there, and a weekly limit's windows don't add up
+ * to one stretch of days, so only a range read as a single month has a marker.
+ */
+export function budgetTodayShare(ledger: Ledger, range: Period, standing: CategoryBudget) {
+    const started = monthsOf(ledger, range).filter((month) => month.from <= ledger.today);
+    return standing.ownLimit || started.length > 1 ? null : todayShareOf(standing, ledger.today, range);
 }
 
 export function everyMonth(ledger: Ledger, range: Period, scope: Scope, categories: readonly string[]) {
