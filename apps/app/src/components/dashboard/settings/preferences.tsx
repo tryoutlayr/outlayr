@@ -30,7 +30,7 @@ import { SETTING_FIELD_IDS } from "./registry";
 const PAGE = "flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5";
 const STACK = "flex min-w-0 flex-col gap-6 max-sm:gap-5";
 const LINK_ROW =
-    "border-app-rule hover:bg-app-hover focus-visible:bg-app-hover focus-visible:ring-app-tint/25 text-app-body text-app-ink flex min-h-11 w-full items-center gap-3 py-2 text-left font-medium outline-none focus-visible:ring-2";
+    "border-app-rule hover:bg-app-hover focus-visible:bg-app-hover text-app-body text-app-ink flex min-h-11 w-full items-center gap-3 py-2 text-left font-medium";
 
 export function Preferences() {
     const copy = useIntlayer("dashboard-settings");

@@ -57,10 +57,7 @@ function DayCard({ amount, day }: { amount: number; day: string }) {
     const { money } = useDisplayFormat();
     const entries = dayEntries(ledger, day, { accounts: filters.accounts }, filters.categories);
     return (
-        <div
-            aria-hidden
-            className="bg-app-float text-app-ink border-app-edge rounded-app-lg border p-3 wrap-anywhere shadow-(--shadow-app-popover)"
-        >
+        <div aria-hidden className="app-glass rounded-app-lg p-3 wrap-anywhere">
             <div className="text-app-caption text-muted-foreground flex justify-between gap-2">
                 <span className="dash-figure">{date.weekday(day)}</span>
                 <span>{entries.length === 1 ? copy.oneEntry : copy.manyEntries({ count: entries.length })}</span>
@@ -170,7 +167,7 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
             <div className="relative isolate z-10" ref={box}>
                 <GlassLens
                     animated={animated}
-                    className="outline-app-tint hidden rounded-full! outline-2 outline-offset-2"
+                    className="outline-app-focus hidden rounded-full! outline-2 outline-offset-2"
                     kind="selection"
                     width={MARKER_SIZE}
                     height={MARKER_SIZE}

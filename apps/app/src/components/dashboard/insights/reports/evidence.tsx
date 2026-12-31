@@ -274,7 +274,7 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                                     </>
                                 );
                                 const className = "flex min-h-12 items-center gap-2.5 py-2";
-                                const linkClass = `${className} focus-visible:outline-app-tint outline-none focus-visible:outline-2 focus-visible:outline-offset-2`;
+                                const linkClass = `${className} focus-visible:-outline-offset-2`;
                                 let rowContent: ReactNode;
                                 if (installment) {
                                     rowContent = (

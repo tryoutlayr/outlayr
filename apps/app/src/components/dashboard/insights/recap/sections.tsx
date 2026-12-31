@@ -151,7 +151,7 @@ export function RecapTopDays({
                             <button
                                 aria-pressed={selected}
                                 className={cn(
-                                    "focus-visible:outline-app-tint hover:bg-app-hover flex min-h-14 w-full items-center gap-2.5 px-1 py-2.5 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                                    "hover:bg-app-hover flex min-h-14 w-full items-center gap-2.5 px-1 py-2.5 text-left transition-colors",
                                     selected && "bg-app-group"
                                 )}
                                 data-inspected={selected ? "true" : undefined}
@@ -225,7 +225,7 @@ export function RecapChanges({
                             <button
                                 aria-pressed={selected}
                                 className={cn(
-                                    "focus-visible:outline-app-tint hover:bg-app-hover flex min-h-14 w-full items-center gap-2.5 px-1 py-2.5 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                                    "hover:bg-app-hover flex min-h-14 w-full items-center gap-2.5 px-1 py-2.5 text-left transition-colors",
                                     selected && "bg-app-group"
                                 )}
                                 data-inspected={selected ? "true" : undefined}

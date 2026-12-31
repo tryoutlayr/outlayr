@@ -13,7 +13,7 @@ import type { EntryProblem, EntryValues } from "@/lib/entry-writes";
 
 import { useCategoryName } from "../home/format";
 
-export const QUIET_INPUT = "border-transparent! bg-transparent! text-right shadow-none! focus-visible:border-ring!";
+export const QUIET_INPUT = "border-transparent! bg-transparent! text-right shadow-none!";
 
 export function entryMessages(form: ReturnType<typeof useIntlayer<"dashboard-transactions">>["form"]) {
     return {
@@ -174,7 +174,7 @@ export function KindTabs({
             }}
             value={value}
         >
-            <TabsList className="bg-app-fill w-full p-1" size="input">
+            <TabsList className="w-full p-1" size="input">
                 <TabsTrigger className="flex-1 px-2" disabled={disabled} value="expense">
                     {kind.expense}
                 </TabsTrigger>

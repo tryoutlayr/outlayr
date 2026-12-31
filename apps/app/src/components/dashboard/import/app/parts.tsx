@@ -192,10 +192,7 @@ export function LineRow({
     if (onClick) {
         return (
             <button
-                className={cn(
-                    base,
-                    "hover:bg-app-hover focus-visible:ring-app-tint/30 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
-                )}
+                className={cn(base, "hover:bg-app-hover transition-colors focus-visible:-outline-offset-2")}
                 data-edit={String(title)}
                 onClick={onClick}
                 type="button"
@@ -330,7 +327,7 @@ export function RadioRow({ children, hint, value }: { children: ReactNode; hint?
             <label
                 className={cn(
                     ROW_HEAD,
-                    "has-data-checked:bg-app-fill flex min-h-[60px] w-full cursor-pointer items-start gap-3 px-3 py-3 text-start select-none has-data-checked:after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
+                    "has-data-checked:bg-app-fill flex min-h-[60px] w-full cursor-pointer items-start gap-3 px-3 py-3 text-start select-none has-data-checked:after:shadow-[inset_0_0_0_1px_var(--color-app-focus)]"
                 )}
             >
                 <Radio className="z-10 mt-0.5 flex-none" value={value} />

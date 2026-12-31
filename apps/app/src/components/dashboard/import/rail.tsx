@@ -112,7 +112,7 @@ function RailSteps({ steps }: { steps: readonly RailStep[] }) {
         <div className="relative isolate min-w-0" data-flow-key="steps" ref={railMark}>
             <span
                 aria-hidden
-                className="bg-app-hover rounded-app-sm pointer-events-none absolute inset-x-0 top-0 -z-1 shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
+                className="bg-app-hover rounded-app-sm pointer-events-none absolute inset-x-0 top-0 -z-1 shadow-[inset_0_0_0_1px_var(--color-app-focus)]"
                 data-flow-mark
                 hidden
             />
@@ -194,7 +194,7 @@ export function Rail(props: RailProps) {
             <div className="border-app-rule min-w-0 border-b @min-[56rem]:hidden" ref={summaryMotion}>
                 <button
                     data-flow-group
-                    className="focus-visible:ring-app-tint/30 rounded-app-sm flex min-h-[60px] w-full items-center gap-3 px-1 py-3 text-start outline-none focus-visible:ring-2"
+                    className="rounded-app-sm flex min-h-[60px] w-full items-center gap-3 px-1 py-3 text-start"
                     onClick={() => setOpen(true)}
                     type="button"
                 >
@@ -216,7 +216,7 @@ export function Rail(props: RailProps) {
                 <RailBody {...props} ref={railMotion} />
             </aside>
             <Drawer onOpenChange={setOpen} open={open} showSwipeHandle>
-                <DrawerContent className="app-shell bg-app-group text-app-ink border-app-rule rounded-t-app-2xl max-h-[90dvh]">
+                <DrawerContent className="max-h-[90dvh]">
                     <div className="flex shrink-0 items-center gap-2 px-5 pt-2">
                         <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 leading-5 font-semibold">
                             {copy.fileSummary}

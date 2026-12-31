@@ -146,21 +146,19 @@ export function ConfirmCancel({
             footer={
                 <>
                     {/* Full ink, not the muted default, so the safe answer reads as clearly as the primary one. */}
-                    <Button onClick={close} ref={cancel} type="button" variant="ghost">
+                    <Button onClick={close} ref={cancel} type="button" variant="secondary">
                         {keepPro}
                     </Button>
                     {/* aria-disabled, not disabled, so focus stays on it for the retry. */}
                     <Button
                         aria-busy={leaving}
                         aria-disabled={blocked}
-                        className="aria-disabled:opacity-50"
                         onClick={() => {
                             if (!blocked) {
                                 portal.start();
                             }
                         }}
                         type="button"
-                        variant="default"
                     >
                         {leaving ? opening : confirm.toStripe}
                         {leaving ? null : <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} strokeWidth={2} />}

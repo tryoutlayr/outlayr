@@ -19,7 +19,6 @@ import { flushSync } from "react-dom";
 import { useLocale } from "react-intlayer";
 
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { clockOf } from "@/lib/ledger";
@@ -31,7 +30,7 @@ const NOW = "now";
 const STEP = 15;
 const SLOTS = (24 * 60) / STEP;
 const BOX =
-    "@container flex h-app-control w-full items-center gap-2 rounded-app-sm border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:border-app-tint focus-within:ring-3 focus-within:ring-app-tint/22";
+    "@container flex h-app-control w-full items-center gap-2 rounded-app-md border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-app-focus";
 
 interface TimeFieldProps {
     disabled?: boolean;
@@ -107,7 +106,7 @@ function ClockBox({
     const halves = ["am", "pm"] as const;
     return (
         <div
-            className={`h-app-control rounded-app-sm border-app-rule bg-app-input hover:border-app-strong focus-within:border-app-tint focus-within:ring-app-tint/22 flex w-full min-w-0 items-center gap-1 border px-1 ps-2 shadow-(--shadow-app-panel) transition-none focus-within:ring-3 ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+            className={`h-app-control rounded-app-md border-app-rule bg-app-input hover:border-app-strong focus-within:outline-app-focus flex w-full min-w-0 items-center gap-1 border px-1 ps-2 shadow-(--shadow-app-panel) transition-none focus-within:outline-2 focus-within:outline-offset-1 ${bad ? "border-destructive" : ""} ${disabled ? "border-app-disabled text-app-muted pointer-events-none border-dashed shadow-none" : ""}`}
         >
             <div className="relative flex min-w-0 flex-1 items-center">
                 <span
@@ -131,17 +130,14 @@ function ClockBox({
                     ref={input}
                 />
             </div>
-            <span className="bg-app-fill rounded-app-xs inline-flex shrink-0 gap-0.5 p-0.5">
+            <span className="app-track rounded-app-sm inline-flex shrink-0 gap-0.5 p-0.5">
                 {halves.map((half) => {
                     const active = face.selected !== null && face.half === half;
                     return (
                         <button
                             aria-pressed={active}
-                            className={`text-app-label rounded-app-xs inline-flex h-6 items-center justify-center px-1.5 uppercase ${
-                                active
-                                    ? "bg-app-float text-app-ink shadow-(--shadow-app-segment)"
-                                    : "text-muted-foreground hover:text-app-ink"
-                            }`}
+                            className="app-pill-rest text-app-label text-app-ink rounded-app-xs inline-flex h-6 items-center justify-center px-1.5 uppercase"
+                            data-pressed={active || undefined}
                             key={half}
                             onClick={() => onHalf(half)}
                             onMouseDown={(event) => event.preventDefault()}
@@ -449,7 +445,7 @@ export function TimeField({
                     />
                 ) : (
                     <div
-                        className={`${BOX} ${bad ? "border-app-warn ring-app-warn/20 ring-3" : ""} ${disabled ? "pointer-events-none opacity-50" : ""}`}
+                        className={`${BOX} ${bad ? "border-destructive" : ""} ${disabled ? "border-app-disabled text-app-muted pointer-events-none border-dashed shadow-none" : ""}`}
                     >
                         <HugeiconsIcon className="text-app-muted flex-none" icon={Clock01Icon} size={16} />
                         <ComboboxInput
@@ -470,12 +466,11 @@ export function TimeField({
                 )}
                 <ComboboxContent
                     align="start"
-                    className="app-shell ph-no-capture bg-app-bg border-app-rule rounded-app-lg flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col border p-1 shadow-(--shadow-app-popover)"
+                    className="app-shell app-glass ph-no-capture flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col p-1"
                     collisionPadding={popupEdge}
                     container={popupContainer}
                     sideOffset={4}
                 >
-                    <GlassBackdrop />
                     <ComboboxList
                         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
                         onPointerLeave={(event) => {
@@ -499,7 +494,7 @@ export function TimeField({
                                     {item === NOW ? (
                                         <span className="text-app-muted text-app-label">{text}</span>
                                     ) : null}
-                                    <ComboboxItemIndicator className="text-app-tint flex-none">
+                                    <ComboboxItemIndicator className="flex-none">
                                         <HugeiconsIcon icon={Tick02Icon} size={14} />
                                     </ComboboxItemIndicator>
                                 </ComboboxItem>
@@ -515,7 +510,7 @@ export function TimeField({
             </Combobox>
             {message ? (
                 <p
-                    className={`text-app-warn mt-1 ${errorClassName ?? (clock ? "text-app-label" : "text-app-caption")}`}
+                    className={`text-destructive mt-1 ${errorClassName ?? (clock ? "text-app-label" : "text-app-caption")}`}
                 >
                     {message}
                 </p>

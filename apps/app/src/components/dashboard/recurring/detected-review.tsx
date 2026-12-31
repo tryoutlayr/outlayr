@@ -396,7 +396,7 @@ function RailReview({
                         <Button onClick={() => actions.confirm(candidate)} size="sm" type="button" variant="outline">
                             {copy.detected.editFirst}
                         </Button>
-                        <Button onClick={() => onConfirm(candidate)} size="sm" type="button" variant="default">
+                        <Button onClick={() => onConfirm(candidate)} size="sm" type="button">
                             {copy.detected.confirm}
                         </Button>
                     </div>
@@ -499,16 +499,11 @@ function DrawerReview({
                         className="min-h-11 flex-1"
                         onClick={() => actions.confirm(candidate)}
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                     >
                         {copy.detected.editFirst}
                     </Button>
-                    <Button
-                        className="min-h-11 flex-1"
-                        onClick={() => onConfirm(candidate)}
-                        type="button"
-                        variant="default"
-                    >
+                    <Button className="min-h-11 flex-1" onClick={() => onConfirm(candidate)} type="button">
                         {copy.detected.confirm}
                     </Button>
                 </div>

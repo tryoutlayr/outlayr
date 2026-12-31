@@ -62,7 +62,7 @@ function FrameRowButton({ className, ...props }: ComponentProps<"button">) {
             data-slot="frame-row"
             className={cn(
                 ROW,
-                "hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                "hover:bg-muted/60 focus-visible:bg-muted/60 cursor-pointer transition-colors focus-visible:-outline-offset-2",
                 className
             )}
             type="button"

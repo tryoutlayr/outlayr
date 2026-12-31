@@ -39,7 +39,7 @@ const TRACK = "relative block h-1.5 w-full rounded-app-xs bg-[color-mix(in_srgb,
 const FILL = "app-chart-in bg-app-ink block h-full rounded-full";
 const TICK = "bg-app-ink block h-3.5 w-0.5 rounded-xs shadow-[0_0_0_1px_var(--color-app-bg)]";
 const TICK_BUTTON =
-    "focus-visible:outline-app-tint absolute top-1/2 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center rounded-app-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
+    "absolute top-1/2 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center rounded-app-xs";
 
 /**
  * Savings progress in ink only: the track is fixed, the fill wipes in once, and the pace tick sits over it.
@@ -88,7 +88,7 @@ export function GoalBar({
                             </button>
                         }
                     />
-                    <TooltipContent className="rounded-app-sm px-[11px] py-1.5" side="top" sideOffset={6}>
+                    <TooltipContent className="px-[11px] py-1.5" side="top" sideOffset={6}>
                         {label}
                     </TooltipContent>
                 </Tooltip>

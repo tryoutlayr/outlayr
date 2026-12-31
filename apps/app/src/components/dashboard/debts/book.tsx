@@ -179,7 +179,6 @@ export function NewDebtButton() {
             className="max-sm:min-h-10"
             onClick={() => open({ kind: "new", personId: null, verb: "lent" })}
             type="button"
-            variant="default"
         >
             <Glyph icon={Add01Icon} size={15} />
             {newDebt}

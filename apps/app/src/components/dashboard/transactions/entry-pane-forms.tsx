@@ -224,25 +224,23 @@ export function AmountForm({
             />
             {needsOwnRate ? ownRateLine : detailLine}
             {problem === null ? null : (
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {refusalText(problem)}
                 </p>
             )}
             <div className={ACTIONS}>
                 <Button
-                    look="panel"
                     onClick={() => {
                         cancelledRef.current = true;
                         onClose();
                     }}
                     size="sm"
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                 >
                     {record.cancel}
                 </Button>
                 <Button
-                    look="panel"
                     onClick={() => {
                         save(false);
                     }}
@@ -329,26 +327,24 @@ export function DateForm({
                 variant="stacked"
             />
             {problem === null ? null : (
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {refusalText(problem)}
                 </p>
             )}
             <div className={ACTIONS}>
                 <Button
-                    look="panel"
                     onClick={() => {
                         cancelledRef.current = true;
                         onClose();
                     }}
                     size="sm"
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                 >
                     {record.cancel}
                 </Button>
                 <Button
                     disabled={dayInvalid || timeInvalid}
-                    look="panel"
                     onClick={() => {
                         save(false);
                     }}

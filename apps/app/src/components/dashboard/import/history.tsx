@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils";
 import { useRowsEnter } from "../use-rows-enter";
 import { usePhoneDialog } from "./dialogs";
 import {
-    DANGER_ITEM,
     ForgetDialog,
     HistoryDetail,
     MS_PER_DAY,
@@ -134,7 +133,7 @@ function RowMenu({ record, store }: { record: ImportRecord; store: ImportStore }
                     {record.undoneAt === null ? (
                         <DropdownMenuItem onClick={() => see(record)}>{home.seeEntries}</DropdownMenuItem>
                     ) : null}
-                    <DropdownMenuItem className={DANGER_ITEM} onClick={() => setForgetOpen(true)} variant="destructive">
+                    <DropdownMenuItem onClick={() => setForgetOpen(true)} variant="destructive">
                         {home.forget}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -429,10 +428,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                     open
                     showSwipeHandle
                 >
-                    <DrawerContent
-                        className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh]"
-                        finalFocus={() => rowOf(active.id)}
-                    >
+                    <DrawerContent className="ph-no-capture max-h-[92dvh]" finalFocus={() => rowOf(active.id)}>
                         <DrawerTitle className="sr-only">{active.name}</DrawerTitle>
                         <div
                             className="app-rise-in flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]"

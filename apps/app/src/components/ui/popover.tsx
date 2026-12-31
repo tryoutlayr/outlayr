@@ -1,7 +1,6 @@
 import { PopoverContent as PopoverPopup, PopoverTitle as PopoverHeading } from "@ui-sdk/react/popover";
 import type * as React from "react";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { popupMotion, POPUP_MOTION } from "@/components/ui/popup-motion";
@@ -21,13 +20,12 @@ function PopoverContent({
             collisionPadding={popupEdge}
             container={popupContainer}
             className={cn(
-                "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body flex max-h-(--room-height) w-72 origin-(--transform-origin) flex-col gap-2.5 border p-2.5 shadow-(--shadow-app-popover) outline-hidden",
+                "app-shell app-glass ph-no-capture text-app-ink text-app-body flex max-h-(--room-height) w-72 origin-(--transform-origin) flex-col gap-2.5 p-2.5 outline-hidden",
                 !instant && POPUP_MOTION,
                 className
             )}
             {...props}
         >
-            <GlassBackdrop />
             <OverlayHotkeys>{children}</OverlayHotkeys>
         </PopoverPopup>
     );

@@ -242,7 +242,7 @@ export function ReceiptDialog({
                 <Button onClick={onClose} type="button" variant="secondary">
                     {cancel}
                 </Button>
-                <Button onClick={choose} type="button" variant="default">
+                <Button onClick={choose} type="button">
                     {words.choose}
                 </Button>
             </>
@@ -265,7 +265,7 @@ export function ReceiptDialog({
         body = (
             <div className="flex flex-col gap-3">
                 {file ? <FileBox file={file} /> : null}
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {failures[reason]}
                 </p>
                 <Button
@@ -292,7 +292,6 @@ export function ReceiptDialog({
                             openPaywall("captures");
                         }}
                         type="button"
-                        variant="default"
                     >
                         {action.plan}
                     </Button>
@@ -306,7 +305,6 @@ export function ReceiptDialog({
                             }
                         }}
                         type="button"
-                        variant="default"
                     >
                         {retry ? words.retry : words.chooseAnother}
                     </Button>

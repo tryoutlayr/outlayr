@@ -170,7 +170,6 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                     </span>
                 ) : null}
                 <Button
-                    look="panel"
                     onClick={() => navigate({ search: { redirect: href }, to: "/login" })}
                     size="sm"
                     variant="outline"
@@ -207,7 +206,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                     )}
                 </output>
                 {replayable > 0 ? (
-                    <Button look="panel" onClick={committer.resume} size="sm" variant="ghost">
+                    <Button onClick={committer.resume} size="sm" variant="ghost">
                         {loadError.retry}
                     </Button>
                 ) : (

@@ -271,7 +271,6 @@ export function Overview({ draft, onBack, onCancel, onImport, onOpen }: Props) {
                         disabled={count === 0 || unresolved > 0}
                         onClick={onImport}
                         type="button"
-                        variant="default"
                     >
                         {importLabel}
                     </Button>

@@ -78,12 +78,11 @@ function RunBody({
                 </div>
             </DialogBody>
             <DialogFooter>
-                <Button look="panel" onClick={onClose} variant="secondary">
+                <Button onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
                 <Button
                     disabled={count === 0}
-                    look="panel"
                     onClick={() => {
                         onRun(changes);
                         onClose();
@@ -156,7 +155,6 @@ function DuplicateBody({
                             aria-invalid={invalid ? true : undefined}
                             autoComplete="off"
                             id={nameId}
-                            look="panel"
                             onChange={(event) => {
                                 setName(event.target.value);
                                 setInvalid(false);
@@ -179,10 +177,10 @@ function DuplicateBody({
                 </form>
             </DialogBody>
             <DialogFooter>
-                <Button look="panel" onClick={onClose} variant="secondary">
+                <Button onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
-                <Button form={formId} look="panel" type="submit">
+                <Button form={formId} type="submit">
                     {menu.duplicate}
                 </Button>
             </DialogFooter>
@@ -220,11 +218,10 @@ function DeleteBody({
                 </DialogDescription>
             </DialogBody>
             <DialogFooter>
-                <Button look="panel" onClick={onClose} variant="secondary">
+                <Button onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
                 <Button
-                    look="panel"
                     onClick={() => {
                         onDelete();
                         onClose();

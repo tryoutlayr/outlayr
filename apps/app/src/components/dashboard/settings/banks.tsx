@@ -367,7 +367,7 @@ function LinkDialog({
                         <li className="border-app-rule border-b last:border-b-0" key={row.id}>
                             <button
                                 aria-pressed={on}
-                                className="hover:bg-app-hover focus-visible:ring-app-tint/25 flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                                className="hover:bg-app-hover flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left focus-visible:-outline-offset-2"
                                 onClick={() => setPicked(row)}
                                 type="button"
                             >
@@ -405,15 +405,10 @@ function LinkDialog({
         <SettingsDialogFrame
             footer={
                 <>
-                    <Button onClick={onCancel} type="button" variant="ghost">
+                    <Button onClick={onCancel} type="button" variant="secondary">
                         {copy.cancel}
                     </Button>
-                    <Button
-                        variant="default"
-                        disabled={picked === null}
-                        onClick={() => picked && onContinue(picked)}
-                        type="button"
-                    >
+                    <Button disabled={picked === null} onClick={() => picked && onContinue(picked)} type="button">
                         {provider ? copy.continueTo({ provider }) : copy.continue}
                     </Button>
                 </>
@@ -426,7 +421,7 @@ function LinkDialog({
                 <p className="text-app-body">{copy.repairUnavailable}</p>
             ) : (
                 <div className="flex min-w-0 flex-col gap-2">
-                    <InputGroup variant="spaced">
+                    <InputGroup>
                         <InputGroupAddon>
                             <HugeiconsIcon icon={Search01Icon} size={16} />
                         </InputGroupAddon>
@@ -469,10 +464,10 @@ function ConsentDialog({
         <SettingsDialogFrame
             footer={
                 <>
-                    <Button onClick={onCancel} type="button" variant="ghost">
+                    <Button onClick={onCancel} type="button" variant="secondary">
                         {copy.cancel}
                     </Button>
-                    <Button variant="default" onClick={onContinue} type="button">
+                    <Button onClick={onContinue} type="button">
                         {copy.continueTo({ provider })}
                     </Button>
                 </>
@@ -512,7 +507,7 @@ function ResultDialog({
         <SettingsDialogFrame
             description={copy.resultBody}
             footer={
-                <Button variant="default" onClick={onDone} type="button">
+                <Button onClick={onDone} type="button">
                     {copy.done}
                 </Button>
             }
@@ -581,10 +576,10 @@ function FailedDialog({
                             <RecoveryMessage failure={recovery} />
                         </span>
                     ) : null}
-                    <Button onClick={onClose} type="button" variant="ghost">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {copy.notNow}
                     </Button>
-                    <Button disabled={limited} variant="default" onClick={onRetry} type="button">
+                    <Button disabled={limited} onClick={onRetry} type="button">
                         {copy.tryAgain}
                     </Button>
                 </>

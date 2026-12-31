@@ -41,7 +41,7 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
         return (
             <Empty
                 action={
-                    <Button look="panel" onClick={onBack} size="sm" variant="outline">
+                    <Button onClick={onBack} size="sm" variant="outline">
                         {test.back}
                     </Button>
                 }
@@ -124,7 +124,7 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
             })}
             {shown < run.matched.length ? (
                 <div className="border-border border-t px-6 py-2">
-                    <Button look="panel" onClick={more} size="sm" variant="outline">
+                    <Button onClick={more} size="sm" variant="outline">
                         {test.showMore}
                     </Button>
                 </div>

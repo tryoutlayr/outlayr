@@ -296,7 +296,7 @@ export function Usage() {
                                     {text.hourlyRefills}
                                 </h2>
                                 <CollapsibleTrigger
-                                    className="text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs text-app-label shrink-0 outline-none hover:underline focus-visible:ring-2"
+                                    className="text-app-muted hover:text-app-ink rounded-app-xs text-app-label shrink-0 hover:underline"
                                     data-setting-control=""
                                     type="button"
                                 >

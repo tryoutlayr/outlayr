@@ -46,7 +46,7 @@ export function AiConsentActions({ onAllow, onDecline }: { onAllow: () => void; 
             <Button onClick={onDecline} type="button" variant="secondary">
                 {notNow}
             </Button>
-            <Button onClick={onAllow} type="button" variant="default">
+            <Button onClick={onAllow} type="button">
                 {allow}
             </Button>
         </>

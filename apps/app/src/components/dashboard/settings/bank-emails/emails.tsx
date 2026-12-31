@@ -52,8 +52,7 @@ export function foldEmails(emails: readonly Email[], isTransfer: (entryId: strin
     return [...folded.values()];
 }
 
-const ROW =
-    "hover:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm -mx-2 block min-w-0 px-2 outline-none focus-visible:ring-2";
+const ROW = "hover:bg-app-hover rounded-app-sm -mx-2 block min-w-0 px-2";
 
 function useEntryFigure() {
     const { ledger } = useDashboard();

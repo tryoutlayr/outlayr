@@ -190,7 +190,7 @@ function Brand({ onNavigate }: { onNavigate: () => void }) {
     return (
         <Link
             aria-label={nav.home.value}
-            className="focus-visible:ring-sidebar-ring rounded-app-sm flex h-9 min-w-0 flex-1 items-center gap-2.5 px-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="rounded-app-sm flex h-9 min-w-0 flex-1 items-center gap-2.5 px-1 focus-visible:-outline-offset-2"
             onClick={onNavigate}
             to="/"
         >

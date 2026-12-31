@@ -15,7 +15,6 @@ interface FloatingBarProps {
     children: ReactNode;
     className: string;
     open: boolean;
-    surfaceClassName?: string;
 }
 
 /** Layout moves an item at once. This holds it where it was and lets it glide over with the glass. */
@@ -50,7 +49,12 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     let height = node.offsetHeight;
     const lift = createSpring({ at: 0 }, "glide", ({ at }) => {
         node.style.translate = `0 ${(1 - at) * (height + 20)}px`;
-        node.style.opacity = String(at);
+        // Not on their parent: inside one that is fading, the glass would see no page to blur.
+        for (const part of [surface, surface.nextElementSibling]) {
+            if (part instanceof HTMLElement) {
+                part.style.opacity = String(at);
+            }
+        }
         if (exiting && at === 0) {
             onExit();
         }
@@ -133,7 +137,7 @@ export function Steady({ children, className, widest }: { children: ReactNode; c
 }
 
 /** A glass bar that rises over the content, resizes with what it holds and leaves the same way. */
-export function FloatingBar({ anchor = "center", children, className, open, surfaceClassName }: FloatingBarProps) {
+export function FloatingBar({ anchor = "center", children, className, open }: FloatingBarProps) {
     const node = useRef<HTMLDivElement>(null);
     const surface = useRef<HTMLDivElement>(null);
     const motion = useRef<ReturnType<typeof rise> | null>(null);
@@ -166,9 +170,8 @@ export function FloatingBar({ anchor = "center", children, className, open, surf
             <div className="pointer-events-auto relative isolate max-w-full" ref={node}>
                 <GlassSurface
                     className={cn(
-                        "absolute bottom-0 -z-1 size-full rounded-full",
-                        anchor === "end" ? "end-0" : "left-1/2 -translate-x-1/2",
-                        surfaceClassName
+                        "absolute bottom-0 -z-1 size-full",
+                        anchor === "end" ? "end-0" : "left-1/2 -translate-x-1/2"
                     )}
                     ref={surface}
                 />

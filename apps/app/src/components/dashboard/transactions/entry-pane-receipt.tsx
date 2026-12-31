@@ -53,7 +53,7 @@ export function ReceiptSection({ amount, currency, editable, entryId, merchant, 
                 <span className="grow" />
                 {receiptFile === undefined ? null : (
                     <button
-                        className="text-muted-foreground hover:text-app-ink rounded-app-sm text-app-label focus-visible:ring-ring/30 inline-flex items-center gap-1 outline-none focus-visible:ring-3"
+                        className="text-muted-foreground hover:text-app-ink rounded-app-sm text-app-label inline-flex items-center gap-1"
                         onClick={() => setViewer(receiptFile)}
                         type="button"
                     >
@@ -131,7 +131,7 @@ export function PaneFiles({ currency, editable, entryId, merchant, receiptText }
             {editable ? (
                 <>
                     <button
-                        className="text-app-ink rounded-app-sm hover:bg-app-hover focus-visible:ring-ring/30 text-app-label -ms-1.5 inline-flex items-center gap-2 px-1.5 py-1 font-medium outline-none focus-visible:ring-3 disabled:opacity-50"
+                        className="text-app-ink rounded-app-sm hover:bg-app-hover text-app-label -ms-1.5 inline-flex items-center gap-2 px-1.5 py-1 font-medium disabled:opacity-50"
                         disabled={uploading || files.length >= MAX_FILES}
                         onClick={() => picker.current?.click()}
                         type="button"
@@ -156,7 +156,7 @@ export function PaneFiles({ currency, editable, entryId, merchant, receiptText }
             ) : null}
             {files.length > 0 ? (
                 <Popover>
-                    <PopoverTrigger className="text-muted-foreground hover:text-app-ink rounded-app-sm text-app-caption focus-visible:ring-ring/30 font-mono tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-3">
+                    <PopoverTrigger className="text-muted-foreground hover:text-app-ink rounded-app-sm text-app-caption font-mono tabular-nums underline-offset-4 hover:underline">
                         {record.fileCount({ count: String(files.length), max: String(MAX_FILES) })}
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-72 p-2" side="top" sideOffset={6}>
@@ -171,7 +171,7 @@ export function PaneFiles({ currency, editable, entryId, merchant, receiptText }
                 </Popover>
             ) : null}
             {problem === null ? null : (
-                <p className="text-app-warn text-app-label w-full" role="alert">
+                <p className="text-destructive text-app-label w-full" role="alert">
                     {record[problem]}
                 </p>
             )}

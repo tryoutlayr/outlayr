@@ -29,7 +29,7 @@ const RADIO_SIZE_CLASS = {
 } as const;
 
 const RADIO_CLASS =
-    "group/radio border-app-strong bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-edge),var(--color-app-ink)_25%)] focus-visible:ring-2 focus-visible:ring-app-tint focus-visible:ring-offset-2 focus-visible:ring-offset-background data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-app-warn relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border outline-none transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
+    "group/radio border-app-control-edge bg-app-input shadow-xs dark:bg-app-edge/30 hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-control-edge),var(--color-app-ink)_25%)] data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[border-color,border-width,box-shadow] duration-(--duration-app-dissolve) after:absolute after:-inset-2 after:content-[''] data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45";
 
 export function Radio({
     className,
@@ -60,7 +60,7 @@ function RadioCard({
     return (
         <RadioPrimitive
             className={cn(
-                "group/card border-app-rule bg-app-bg dark:bg-app-edge/20 focus-visible:ring-app-tint focus-visible:ring-offset-background data-checked:border-app-tint rounded-app-lg relative flex w-full min-w-0 cursor-pointer items-start gap-3 overflow-hidden border p-3.5 text-start shadow-xs outline-none select-none hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-rule),var(--color-app-ink)_18%)] focus-visible:ring-2 focus-visible:ring-offset-2 data-checked:shadow-[0_0_0_1px_var(--color-app-tint)] data-disabled:cursor-not-allowed data-disabled:opacity-50",
+                "group/card border-app-rule bg-app-bg dark:bg-app-edge/20 data-checked:border-app-tint rounded-app-lg relative flex w-full min-w-0 cursor-pointer items-start gap-3 overflow-hidden border p-3.5 text-start shadow-xs select-none hover:not-data-disabled:border-[color-mix(in_oklab,var(--color-app-rule),var(--color-app-ink)_18%)] data-checked:shadow-[0_0_0_1px_var(--color-app-tint)] data-disabled:cursor-not-allowed data-disabled:opacity-50",
                 className
             )}
             {...props}
@@ -68,7 +68,7 @@ function RadioCard({
             <span
                 aria-hidden="true"
                 data-slot="radio-card-indicator"
-                className="border-app-edge bg-app-bg group-data-checked/card:border-app-tint relative z-10 mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-[border-color,border-width] duration-(--duration-app-dissolve) group-data-checked/card:border-[1.5px]"
+                className="border-app-control-edge bg-app-bg group-data-checked/card:border-app-tint relative z-10 mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-[border-color,border-width] duration-(--duration-app-dissolve) group-data-checked/card:border-[1.5px]"
             >
                 <span className="bg-app-tint size-[46%] scale-0 rounded-full transition-transform duration-(--duration-app-settle) ease-(--ease-app-settle) group-data-checked/card:scale-100 motion-reduce:transition-none" />
             </span>

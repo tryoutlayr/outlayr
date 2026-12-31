@@ -43,7 +43,8 @@
 
 /* The glass has no size until the bar is measured, so the server's page fills the tab itself. */
 :root:not([style*="--phone-tabs"]) [data-destination][data-current] {
-    background: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
+    border-radius: var(--radius-app-2xl);
+    background: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-paper));
 }
 
 [data-fold="collapsed"] {

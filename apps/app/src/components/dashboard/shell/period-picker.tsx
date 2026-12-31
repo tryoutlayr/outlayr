@@ -17,7 +17,7 @@ import type { FilterPatch } from "@/components/dashboard/shell/filters";
 import { periodKeysOf } from "@/components/dashboard/shell/period-keys";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupSeparator } from "@/components/ui/button-group";
-import { monthGrid } from "@/components/ui/calendar";
+import { dayClass, monthGrid } from "@/components/ui/calendar";
 import { Item, ItemGroup } from "@/components/ui/item";
 import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
@@ -204,7 +204,7 @@ function MonthGrid({
                 {letters.map((letter, index) => (
                     <span
                         aria-hidden
-                        className={`text-app-muted text-app-micro flex h-7 items-center justify-center ${weekend(index)}`}
+                        className={`text-app-muted text-app-caption flex h-7 items-center justify-center font-medium ${weekend(index)}`}
                         key={`${letter}-${index}`}
                     >
                         {letter}
@@ -213,11 +213,7 @@ function MonthGrid({
             </div>
             <div className="grid grid-cols-7" ref={grid}>
                 {lead.map((day, index) => (
-                    <span
-                        aria-hidden
-                        className={`text-app-muted/50 flex h-8 items-center justify-center ${weekend(index)}`}
-                        key={day}
-                    >
+                    <span aria-hidden className={cn(dayClass({ outside: true }), weekend(index))} key={day}>
                         {Number(day.slice(8))}
                     </span>
                 ))}
@@ -237,17 +233,12 @@ function MonthGrid({
                                 aria-label={date.full(day)}
                                 data-cursor=""
                                 aria-pressed={edge}
-                                className={`disabled:text-app-muted/40 relative flex size-8 items-center justify-center rounded-full ${edge ? "bg-app-tint text-(--color-app-on-tint)" : ""}`}
+                                className={cn("size-8", dayClass({ chosen: edge, today: day === ledger.today }))}
                                 disabled={off}
                                 onClick={() => onPick(day)}
                                 type="button"
                             >
                                 {Number(day.slice(8))}
-                                {day === ledger.today ? (
-                                    <span
-                                        className={`absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full ${edge ? "bg-(--color-app-on-tint)" : "bg-app-tint"}`}
-                                    />
-                                ) : null}
                             </button>
                         </span>
                     );
@@ -393,7 +384,7 @@ function CustomRange({
                         {copy.clear}
                     </Button>
                     <Button
-                        className="bg-app-tint hover:bg-app-tint h-8 px-2.5 text-(--color-app-on-tint) hover:text-(--color-app-on-tint) max-lg:h-9"
+                        className="max-lg:h-9"
                         onClick={() => apply({ period: null, range: customKeyOf(draft.from, draft.to) })}
                     >
                         {copy.range.apply}

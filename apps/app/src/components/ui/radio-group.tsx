@@ -18,7 +18,7 @@ function RadioGroupItem({
     return (
         <RadioPrimitive
             className={cn(
-                "border-app-strong bg-app-input data-checked:border-app-tint data-checked:bg-app-tint focus-visible:ring-app-tint/25 aria-invalid:border-app-warn rounded-app-lg grid size-4 shrink-0 cursor-pointer place-items-center border p-0 text-start outline-none focus-visible:ring-3 disabled:opacity-45 data-disabled:cursor-not-allowed data-disabled:opacity-45",
+                "border-app-control-edge bg-app-input data-checked:border-app-tint data-checked:bg-app-tint aria-invalid:border-destructive rounded-app-lg grid size-4 shrink-0 cursor-pointer place-items-center border p-0 text-start disabled:opacity-45 data-disabled:cursor-not-allowed data-disabled:opacity-45",
                 className
             )}
             {...props}

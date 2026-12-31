@@ -300,7 +300,7 @@ function RuleForm({ onCreated, onDone, onOpenChange, open, picked }: RuleFormPro
                         value={name}
                     />
                     {tried && problems.name !== null ? (
-                        <span className="text-app-warn text-app-label" role="alert">
+                        <span className="text-destructive text-app-label" role="alert">
                             {copy.nameRequired}
                         </span>
                     ) : null}

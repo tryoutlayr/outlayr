@@ -116,6 +116,7 @@ export function Sync() {
             <SectionHead
                 action={
                     <Button
+                        variant="ghost"
                         className="max-sm:h-11"
                         data-setting-field="sync.now"
                         disabled={status === "syncing"}

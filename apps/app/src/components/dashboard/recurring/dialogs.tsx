@@ -112,14 +112,13 @@ export function PauseDialog({
         <FormShell
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {copy.actions.cancel}
                     </Button>
                     <Button
                         disabled={mode === "until" && (resumes === null || untilInvalid)}
                         onClick={() => onPause(mode, until)}
                         type="button"
-                        variant="default"
                     >
                         {copy.actions.pause}
                     </Button>
@@ -253,7 +252,7 @@ export function LogDialog({
             <FormShell
                 footer={
                     <>
-                        <Button onClick={onClose} type="button" variant="outline">
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {copy.actions.cancel}
                         </Button>
                         <Button
@@ -264,7 +263,6 @@ export function LogDialog({
                                 }
                             }}
                             type="button"
-                            variant="default"
                         >
                             {copy.actions.logIt}
                         </Button>
@@ -340,7 +338,7 @@ export function DeleteDialog({
     const count = entries.length;
     const footer = (
         <>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {copy.actions.cancel}
             </Button>
             <Button onClick={() => onDelete(also)} type="button" variant="destructive">
@@ -474,10 +472,10 @@ export function ConfirmDialog({
         <FormShell
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="outline">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {copy.actions.cancel}
                     </Button>
-                    <Button disabled={!valid} onClick={confirm} type="button" variant="default">
+                    <Button disabled={!valid} onClick={confirm} type="button">
                         {copy.confirm.confirm}
                     </Button>
                 </>

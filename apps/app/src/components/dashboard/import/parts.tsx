@@ -39,7 +39,7 @@ export function BackToData() {
     return (
         <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
             <Link
-                className="text-app-body text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-1.5 outline-none focus-visible:ring-2"
+                className="text-app-body text-app-muted hover:text-app-ink rounded-app-sm flex min-h-11 items-center gap-1.5"
                 to="/settings/data"
             >
                 <Glyph icon={ArrowLeft01Icon} size={16} />

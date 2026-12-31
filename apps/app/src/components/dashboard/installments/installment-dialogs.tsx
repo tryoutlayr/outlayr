@@ -115,10 +115,10 @@ function EditInstallment({ item, view, ...dialog }: DialogState & { item: Instal
             footerLead={phone ? undefined : deleteButton}
             footer={
                 <>
-                    <Button onClick={dialog.onClose} type="button" variant="outline">
+                    <Button onClick={dialog.onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
-                    <Button disabled={invalid || !dialog.open} form={formId} type="submit" variant="default">
+                    <Button disabled={invalid || !dialog.open} form={formId} type="submit">
                         {edit.save}
                     </Button>
                 </>
@@ -234,7 +234,7 @@ function DeletePending({ view, ...dialog }: DialogState & { view: PlanView }) {
             title={copy.title}
             footer={
                 <>
-                    <Button onClick={dialog.onClose} type="button" variant="outline">
+                    <Button onClick={dialog.onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
                     <Button disabled={!dialog.open} onClick={remove} type="button" variant="destructive">

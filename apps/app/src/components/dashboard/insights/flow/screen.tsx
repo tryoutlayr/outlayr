@@ -121,7 +121,7 @@ function EmptyFlow({ incomeTracking }: { incomeTracking: boolean }) {
             </EmptyHeader>
             <EmptyContent className="flex-row flex-wrap justify-center">
                 {month ? (
-                    <Button onClick={() => setFilters({ period: month.key })} type="button" variant="default">
+                    <Button onClick={() => setFilters({ period: month.key })} type="button">
                         {period.periodBack({ period: fmt.spanName(month) })}
                     </Button>
                 ) : null}

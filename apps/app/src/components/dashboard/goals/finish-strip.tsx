@@ -90,7 +90,7 @@ export function FinishStrip({
                     <Tooltip key={markerClass}>
                         <TooltipTrigger
                             aria-label={label}
-                            className="goal-finish-marker focus-visible:outline-app-tint absolute top-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-sm focus-visible:outline-2"
+                            className="goal-finish-marker absolute top-1/2 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-sm"
                             style={{ left: `${position}%` }}
                         >
                             <span aria-hidden className={cn("border-app-ink size-[11px] border-2", markerClass)} />

@@ -149,7 +149,7 @@ function OverviewDesktop() {
                 <SettingsSection
                     action={
                         <Link
-                            className="text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs outline-none hover:underline focus-visible:ring-2"
+                            className="text-app-ink rounded-app-xs hover:underline"
                             to="/settings/connections"
                             viewTransition={viewTransition("dissolve")}
                         >

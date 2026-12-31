@@ -64,7 +64,7 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
         <SettingsDialogFrame
             description={copy.connectBody}
             footer={
-                <Button variant="default" onClick={onClose} type="button">
+                <Button onClick={onClose} type="button">
                     {copy.done}
                 </Button>
             }
@@ -74,7 +74,7 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
         >
             <Field className="min-w-0 gap-1.5">
                 <FieldLabel htmlFor={serverId}>{copy.server}</FieldLabel>
-                <InputGroup variant="spaced">
+                <InputGroup>
                     <InputGroupInput
                         id={serverId}
                         className="font-app-mono text-app-label"
@@ -84,7 +84,7 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
                     />
                     <InputGroupAddon align="inline-end">
                         <InputGroupButton
-                            className="text-app-muted hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 me-1 size-7 shrink-0 p-0 focus-visible:ring-2"
+                            className="text-app-muted hover:bg-app-hover hover:text-app-ink me-1 size-7 shrink-0 p-0"
                             size="icon-xs"
                             aria-label={copy.copyServer.value}
                             onClick={write}
@@ -315,7 +315,7 @@ export function Connections() {
     };
 
     const connectButton = (
-        <Button variant="default" className="max-sm:h-11" onClick={() => setConnecting(true)} size="sm">
+        <Button className="max-sm:h-11" onClick={() => setConnecting(true)} size="sm">
             {copy.connect}
         </Button>
     );
@@ -391,7 +391,7 @@ export function Connections() {
                 <BankEmailSection />
                 <SettingsSection field="connections.webhooks" title={webhooks.webhooks}>
                     <Link
-                        className="hover:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm -mx-2 flex min-h-11 min-w-0 items-center gap-3 px-2 py-3 text-left outline-none focus-visible:ring-2"
+                        className="hover:bg-app-hover rounded-app-sm -mx-2 flex min-h-11 min-w-0 items-center gap-3 px-2 py-3 text-left"
                         to="/settings/connections/webhooks"
                     >
                         <span className="bg-app-fill text-app-muted rounded-app-sm grid size-7 shrink-0 place-items-center">

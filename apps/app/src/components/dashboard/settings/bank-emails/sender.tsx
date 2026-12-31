@@ -88,7 +88,7 @@ export function DecideSender({ id }: { id: string | undefined }) {
                 <Button disabled={busy} onClick={() => decide("block")} variant="outline">
                     {copy.deny}
                 </Button>
-                <Button disabled={busy} onClick={() => decide("allow")} variant="default">
+                <Button aria-busy={busy} disabled={busy} onClick={() => decide("allow")}>
                     {copy.allow}
                 </Button>
             </Foot>

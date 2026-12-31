@@ -6,7 +6,6 @@ import {
 } from "@ui-sdk/react/menu";
 import type * as React from "react";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { menuMotion, POPUP_MOTION } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
@@ -59,14 +58,13 @@ function MenuContent({
             collisionPadding={popupEdge}
             container={popupContainer}
             className={cn(
-                "app-shell ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink max-h-(--room-height) w-62 max-w-[calc(100vw-1rem)] min-w-48 overflow-y-auto border p-1 shadow-(--shadow-app-popover) outline-none",
+                "app-shell app-glass ph-no-capture text-app-body text-app-ink max-h-(--room-height) w-62 max-w-[calc(100vw-1rem)] min-w-48 overflow-y-auto p-1 outline-none",
                 POPUP_MOTION,
                 className
             )}
             sideOffset={sideOffset}
             {...props}
         >
-            <GlassBackdrop />
             {header ? (
                 <>
                     <div className="flex items-start gap-2.5 px-2 pt-1.5 pb-2.5">
@@ -99,9 +97,9 @@ function MenuItem({
         <MenuRow
             data-variant={variant}
             className={cn(
-                "min-h-app-control rounded-app-sm text-app-label data-highlighted:bg-app-highlight data-highlighted:text-app-ink data-disabled:text-app-muted [&>svg:first-child]:text-muted-foreground flex cursor-default items-center gap-3 px-2 py-2 wrap-anywhere outline-none select-none data-disabled:pointer-events-none data-disabled:items-start data-disabled:py-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4 data-disabled:[&>svg:first-child]:mt-0.5 data-disabled:[&>svg:first-child]:opacity-60 data-highlighted:[&>svg:first-child]:text-current",
+                "min-h-app-control rounded-app-md text-app-label data-highlighted:bg-app-highlight data-highlighted:text-app-ink data-disabled:text-app-muted [&>svg:first-child]:text-muted-foreground flex cursor-default items-center gap-3 px-2 py-2 wrap-anywhere outline-none select-none data-disabled:pointer-events-none data-disabled:items-start data-disabled:py-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4 data-disabled:[&>svg:first-child]:mt-0.5 data-disabled:[&>svg:first-child]:opacity-60 data-highlighted:[&>svg:first-child]:text-current",
                 variant === "destructive" &&
-                    "text-app-spend data-highlighted:bg-app-highlight-spend data-highlighted:text-app-spend [&>svg:first-child]:text-app-spend",
+                    "text-app-delete data-highlighted:text-app-delete [&>svg:first-child]:text-app-delete",
                 className
             )}
             {...props}

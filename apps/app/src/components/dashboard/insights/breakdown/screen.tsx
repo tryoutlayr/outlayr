@@ -92,8 +92,7 @@ function Segmented<Value extends string>({
         >
             <TabsList
                 aria-label={ariaLabel}
-                className="bg-app-rail rounded-app-sm inline-flex h-auto w-fit max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden"
-                indicatorClassName="rounded-app-xs"
+                className="inline-flex h-auto w-fit max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden"
                 variant="default"
             >
                 {options.map((option) => (
@@ -249,7 +248,7 @@ function Nothing({ filtered, metric, onClear }: { filtered: boolean; metric: Met
         <div className="mt-6">
             <EmptyPanel
                 action={
-                    <Button onClick={() => open({ kind: "entry" })} size="sm" type="button">
+                    <Button variant="ghost" onClick={() => open({ kind: "entry" })} size="sm" type="button">
                         <Glyph icon={Add01Icon} size={16} />
                         {copy.empty.add}
                     </Button>

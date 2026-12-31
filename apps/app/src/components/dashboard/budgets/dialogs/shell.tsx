@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -74,8 +75,8 @@ function CloseButton({ className, onClose }: { className?: string; onClose: () =
 
 function ShellFooter({ children, lead }: { children: ReactNode; lead?: ReactNode }) {
     return (
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">
-            {lead ? <div className="me-auto flex min-w-0 items-center">{lead}</div> : null}
+        <div className={cn(ACTIONS, "border-app-rule border-t px-5 py-3.5")}>
+            {lead ? <div className={ACTIONS_LEAD}>{lead}</div> : null}
             {children}
         </div>
     );
@@ -112,7 +113,7 @@ export function DialogShell({
         >
             <DialogContent
                 className={cn(
-                    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog)",
+                    "ph-no-capture flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0",
                     WIDTHS[size]
                 )}
                 initialFocus={initialFocus}
@@ -173,12 +174,9 @@ export function DrawerShell({
             open={open}
             showSwipeHandle
         >
-            <DrawerContent
-                className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh]"
-                initialFocus={initialFocus}
-            >
+            <DrawerContent className="ph-no-capture max-h-[90dvh]" initialFocus={initialFocus}>
                 <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
-                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-center">
+                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-start">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <DrawerTitle className="text-app-title text-app-ink text-left leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] whitespace-normal">
                                 {title}
@@ -205,8 +203,8 @@ export function DrawerShell({
                 >
                     {children}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 pt-3 pb-5">
-                    {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
+                <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
+                    {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                     {footer}
                 </div>
             </DrawerContent>
@@ -240,10 +238,10 @@ export function DeleteShell({
                 description={description}
                 footer={
                     <>
-                        <Button className="flex-1" onClick={rest.onClose} type="button" variant="outline">
+                        <Button onClick={rest.onClose} type="button" variant="secondary">
                             {cancelLabel}
                         </Button>
-                        <Button className="flex-1" onClick={onConfirm} type="button" variant="destructive">
+                        <Button onClick={onConfirm} type="button" variant="destructive">
                             {confirmLabel}
                         </Button>
                     </>
@@ -265,17 +263,13 @@ export function DeleteShell({
             }}
             open={rest.open}
         >
-            <AlertDialogContent className="bg-app-group border-app-rule rounded-app-2xl w-[448px] max-w-[calc(100%-2rem)]">
+            <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="text-app-title leading-6 font-semibold tracking-[-0.01em]">
-                        {rest.title}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-app-body text-app-ink text-wrap">
-                        {description}
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>{rest.title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className="flex flex-row justify-end gap-2">
-                    <AlertDialogCancel onClick={rest.onClose} variant="outline">
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={rest.onClose} variant="secondary">
                         {cancelLabel}
                     </AlertDialogCancel>
                     <AlertDialogAction onClick={onConfirm} variant="destructive">

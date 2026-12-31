@@ -37,7 +37,7 @@ function Segment({ ariaLabel, color, onSelect, selected, stack, width }: Segment
         <Button
             aria-label={ariaLabel}
             aria-pressed={selected}
-            className="focus-visible:outline-app-tint relative z-0 block h-6 min-w-0 flex-none cursor-pointer rounded-none border-0 p-0 outline-none hover:bg-transparent focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-2 @2xl:h-8"
+            className="relative z-0 block h-6 min-w-0 flex-none cursor-pointer rounded-none border-0 p-0 hover:bg-transparent focus-visible:z-1 @2xl:h-8"
             data-inspected={selected ? "true" : undefined}
             data-report="bar"
             onClick={onSelect}

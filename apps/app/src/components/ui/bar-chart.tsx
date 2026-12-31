@@ -261,7 +261,7 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                         {...handlers}
                         aria-label={label}
                         aria-roledescription="chart"
-                        className="group/bars focus-visible:ring-ring block size-full overflow-visible rounded-lg outline-none focus-visible:ring-2"
+                        className="group/bars block size-full overflow-visible rounded-lg"
                         data-still={animated ? undefined : ""}
                         ref={svg}
                         style={{ "--baseline": `${geometry.baseline}px` }}
@@ -304,7 +304,7 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                 {geometry && current ? (
                     <output
                         className={cn(
-                            "bg-popover text-popover-foreground pointer-events-none invisible absolute top-0 left-0 z-1 max-w-[min(24rem,80%)] scale-96 rounded-xl border px-[0.55rem] py-[0.4rem] wrap-anywhere opacity-0 shadow-lg select-none [font:500_0.75rem/1.3_system-ui,sans-serif]",
+                            "app-glass rounded-app-lg pointer-events-none invisible absolute top-0 left-0 z-1 max-w-[min(24rem,80%)] scale-96 px-[0.55rem] py-[0.4rem] wrap-anywhere opacity-0 select-none [font:500_0.75rem/1.3_system-ui,sans-serif]",
                             "transition-[opacity,scale,visibility] duration-160 ease-[cubic-bezier(0.333,0.667,0.667,1)] data-shown:visible data-shown:scale-100 data-shown:opacity-100 data-travels:transition-[opacity,scale,translate,visibility]",
                             "data-pinned:pointer-events-auto data-pinned:select-text data-still:transition-none"
                         )}

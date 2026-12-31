@@ -70,11 +70,7 @@ export function SetupHero({ setup }: { setup: SetupState }) {
                     })}
                 </ol>
             </div>
-            <Button
-                className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground h-app-control px-3 shadow-(--shadow-app-tint)"
-                onClick={start}
-                type="button"
-            >
+            <Button onClick={start} type="button">
                 <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
                 {cta}
             </Button>
@@ -82,7 +78,7 @@ export function SetupHero({ setup }: { setup: SetupState }) {
     );
 }
 
-export function PhoneButton(button: Omit<Extract<ComponentProps<typeof Button>, { look: "panel" }>, "look">) {
+export function PhoneButton(button: ComponentProps<typeof Button>) {
     const { phoneHint } = useIntlayer("dashboard-home").setup;
-    return <Button aria-disabled look="panel" title={phoneHint.value} {...button} />;
+    return <Button aria-disabled title={phoneHint.value} {...button} />;
 }

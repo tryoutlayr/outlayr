@@ -490,7 +490,7 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
             }}
             value={tab}
         >
-            <TabsList className="bg-app-fill w-full p-1" size="input">
+            <TabsList className="w-full p-1" size="input">
                 {TABS.map((each) => (
                     <TabsTrigger className="flex-1 px-1" key={each} value={each}>
                         {titles[each]}
@@ -629,7 +629,7 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
     return (
         <div className="flex flex-col gap-3">
             <InputGroup>
-                <InputGroupAddon align="inline-start" className="pl-2.5">
+                <InputGroupAddon align="inline-start">
                     <Glyph icon={link === null ? Search01Icon : Link01Icon} size={16} />
                 </InputGroupAddon>
                 <InputGroupInput
@@ -735,7 +735,7 @@ export function IdentityPicker({
                 <DrawerTrigger aria-label={label} ref={trigger} render={triggerButton}>
                     {triggerContent}
                 </DrawerTrigger>
-                <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl">
+                <DrawerContent className="ph-no-capture">
                     <DrawerHeader className="flex flex-row items-center justify-between gap-2 px-4 pt-4 pb-1 text-left">
                         <DrawerTitle className="text-app-title font-semibold">{flows.identityTitle}</DrawerTitle>
                         <DrawerClose

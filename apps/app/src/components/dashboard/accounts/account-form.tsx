@@ -33,7 +33,6 @@ import { addDays } from "@/lib/ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { logoUrl, photoSrc } from "@/lib/photo-src";
-import { cn } from "@/lib/utils";
 
 import { focusNode } from "./fields";
 import { useAccountFlows } from "./flows";
@@ -120,7 +119,6 @@ function AccountCapStatus({
 function AccountSaveAction({
     before,
     caps,
-    dim,
     draft,
     formId,
     onClose,
@@ -129,7 +127,6 @@ function AccountSaveAction({
 }: {
     before: { kind: string; name: string } | null;
     caps: ReturnType<typeof fullAccountCaps>;
-    dim: boolean;
     draft: { kind: string; name: string };
     formId: string;
     onClose: () => void;
@@ -140,13 +137,7 @@ function AccountSaveAction({
     const cap = formCapOf(caps, draft, before);
     if (cap === null) {
         return (
-            <Button
-                className={dim ? "opacity-50" : undefined}
-                disabled={recasting}
-                form={formId}
-                type="submit"
-                variant="default"
-            >
+            <Button disabled={recasting} form={formId} type="submit">
                 {saveLabel}
             </Button>
         );
@@ -158,7 +149,6 @@ function AccountSaveAction({
                 openPaywall(cap);
             }}
             type="button"
-            variant="default"
         >
             {getPro}
         </Button>
@@ -287,11 +277,7 @@ function TypeTabs({ onPick, value }: { onPick: (type: AccountType) => void; valu
             }}
             value={value}
         >
-            <TabsList
-                aria-label={flows.accountType.value}
-                className="bg-app-fill w-full p-1 max-[24rem]:h-auto!"
-                size="input"
-            >
+            <TabsList aria-label={flows.accountType.value} className="w-full p-1 max-[24rem]:h-auto!" size="input">
                 {types.map((type) => (
                     <TabsTrigger
                         className="flex-1 px-2 max-[24rem]:min-h-7 max-[24rem]:min-w-0 max-[24rem]:px-1 max-[24rem]:whitespace-normal"
@@ -439,7 +425,6 @@ export function AccountForm({
     const identity = useStore(form.store, (state) => state.values.identity);
     const identityByHand = useStore(form.store, (state) => state.values.identityByHand);
     const name = useStore(form.store, (state) => state.values.name);
-    const attempted = useStore(form.store, (state) => state.submissionAttempts > 0);
     const seenPhoto = photoSrc(account?.imageKey);
     const editing = account !== null;
     const codes = [
@@ -475,7 +460,6 @@ export function AccountForm({
     };
     const card = !editing && type === "card";
     const createTitle = card ? flows.newCardTitle : flows.newTitle;
-    const dim = name.trim() === "" && !attempted;
     const recasting = account !== null && ledger.opening !== null && currency !== account.currency;
     const draftNow = { currency, kind: liability ? "liability" : "asset", name };
     const suggestion = editing || identityByHand ? null : logoFor(name.trim());
@@ -491,7 +475,6 @@ export function AccountForm({
                     <AccountSaveAction
                         before={before}
                         caps={caps}
-                        dim={dim}
                         draft={draftNow}
                         formId={id}
                         onClose={onClose}
@@ -529,10 +512,7 @@ export function AccountForm({
                         return (
                             <Field className="gap-1.5" data-invalid={error ? true : undefined}>
                                 <FieldLabel htmlFor={nameId}>{flows.name}</FieldLabel>
-                                <InputGroup
-                                    className={cn(error && "has-[[data-slot][aria-invalid=true]]:ring-3")}
-                                    ref={setNameGroup}
-                                >
+                                <InputGroup ref={setNameGroup}>
                                     <InputGroupAddon
                                         align="inline-start"
                                         className="border-app-rule cursor-default gap-0 border-r pr-1 pl-1.5"

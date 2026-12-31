@@ -21,7 +21,7 @@ export function FindSettingButton({ showKeycap = true }: { showKeycap?: boolean 
     const search = useSettingsSearch();
     return (
         <button
-            className="border-app-rule bg-app-input text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm text-app-label flex h-[38px] w-full shrink-0 items-center gap-2 border px-3 transition-[border-color,color,box-shadow] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:ring-3"
+            className="border-app-rule bg-app-input text-app-muted hover:text-app-ink rounded-app-sm text-app-label flex h-[38px] w-full shrink-0 items-center gap-2 border px-3 transition-[border-color,color,box-shadow] duration-(--duration-app-press) ease-(--ease-app-dissolve)"
             data-settings-search-trigger
             onClick={search.open}
             type="button"
@@ -42,7 +42,7 @@ function RailRow({ hint, id }: { hint?: SettingHint; id: SectionId }) {
         <Link
             activeOptions={{ exact: false }}
             activeProps={{ "aria-current": "page", "data-on": "" }}
-            className="app-settings-nav-row text-app-label text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 group rounded-app-sm relative flex h-[38px] min-w-0 items-center gap-[10px] px-3 font-medium outline-none focus-visible:ring-2"
+            className="app-settings-nav-row text-app-label text-app-muted hover:text-app-ink group rounded-app-sm relative flex h-[38px] min-w-0 items-center gap-[10px] px-3 font-medium focus-visible:-outline-offset-2"
             data-setting-section={id}
             to={to}
             viewTransition={viewTransition("dissolve")}
@@ -117,7 +117,7 @@ export function SettingsHubList() {
                         const hint = live.hints[id];
                         return (
                             <Link
-                                className="text-app-body text-app-ink hover:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-3 px-1 outline-none focus-visible:ring-2"
+                                className="text-app-body text-app-ink hover:bg-app-hover rounded-app-sm flex min-h-11 items-center gap-3 px-1"
                                 data-setting-section={id}
                                 key={id}
                                 to={to}

@@ -48,7 +48,7 @@ export function FullError({ error, kind, path }: { error?: Error; kind: Kind; pa
     const title = kind === "crash" ? copy.crash.title : copy.lost.title;
     const body = kind === "crash" ? copy.crash.bodyPage : copy.lost.body;
     const backButton = canGoBack ? (
-        <Button look="panel" onClick={() => router.history.back()} size="lg" type="button" variant="outline">
+        <Button onClick={() => router.history.back()} size="lg" type="button" variant="outline">
             {copy.lost.back}
         </Button>
     ) : null;
@@ -79,19 +79,14 @@ export function FullError({ error, kind, path }: { error?: Error; kind: Kind; pa
                     </div>
                     <div className="mt-6 flex flex-col gap-2">
                         {kind === "crash" ? (
-                            <Button look="panel" onClick={reload} size="lg" type="button">
+                            <Button onClick={reload} size="lg" type="button">
                                 <HugeiconsIcon icon={ReloadIcon} strokeWidth={2} />
                                 {copy.crash.reload}
                             </Button>
                         ) : (
                             backButton
                         )}
-                        <Button
-                            look="panel"
-                            render={<Link to="/" />}
-                            size="lg"
-                            variant={kind === "crash" ? "outline" : "default"}
-                        >
+                        <Button render={<Link to="/" />} size="lg" variant={kind === "crash" ? "outline" : "default"}>
                             {copy.toDashboard}
                         </Button>
                     </div>

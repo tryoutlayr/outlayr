@@ -163,8 +163,7 @@ export function YearEvidence({
                                             </span>
                                         </>
                                     );
-                                    const linkClass =
-                                        "focus-visible:outline-app-tint flex min-h-12 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
+                                    const linkClass = "flex min-h-12 items-center gap-2.5 py-2";
                                     return (
                                         <li className="border-app-rule border-b last:border-b-0" key={entry.key}>
                                             {installment ? (

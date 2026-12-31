@@ -18,7 +18,7 @@ export function SettingsDialogContent({
     return (
         <DialogContent
             {...props}
-            className={cn("app-settings-dialog bg-app-group", className)}
+            className={cn("app-settings-dialog", className)}
             showCloseButton={false}
             variant="plain"
         >

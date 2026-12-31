@@ -49,7 +49,7 @@ export function HomeHeader({ quiet, setup }: { quiet: boolean; setup: SetupState
                         ) : null}
                     </div>
                     <Button
-                        className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground shadow-(--shadow-app-tint) @max-4xl:h-9 @max-4xl:w-9 @max-4xl:px-0"
+                        className="@max-4xl:h-9 @max-4xl:w-9 @max-4xl:px-0"
                         onClick={() => open({ kind: "entry" })}
                         type="button"
                     >

@@ -80,7 +80,12 @@ export function RecapOfferFooter({ month }: { month: Period }) {
                     <Button onClick={dismiss} variant="ghost">
                         {copy.notNow}
                     </Button>
-                    <Button disabled={offer === null || busy || checkout.recovery.blocked} onClick={buy}>
+                    <Button
+                        aria-busy={busy}
+                        disabled={offer === null || busy || checkout.recovery.blocked}
+                        onClick={buy}
+                        variant="secondary"
+                    >
                         {copy.cta}
                     </Button>
                 </div>

@@ -182,10 +182,7 @@ export function StatStrip({ className, items }: { className?: string; items: rea
                 );
                 return item.to ? (
                     <Link
-                        className={cn(
-                            cellClass,
-                            "hover:bg-app-hover focus-visible:outline-app-tint -outline-offset-2 focus-visible:outline-2"
-                        )}
+                        className={cn(cellClass, "hover:bg-app-hover -outline-offset-2")}
                         data-setting-field={item.field}
                         key={index}
                         to={item.to}
@@ -317,16 +314,13 @@ export function Row({
                         settings ? "-my-3.5 basis-28 py-3.5" : "-my-2 py-2"
                     )}
                     htmlFor={labelFor}
-                    look="panel"
                 >
                     <span className="block">{label}</span>
                     {hint ? <span className={cn("text-app-muted block font-normal", hintClass)}>{hint}</span> : null}
                 </Label>
             ) : (
                 <div className={cn("min-w-0 flex-1", settings && "basis-28")}>
-                    <Label className="block" look="panel">
-                        {label}
-                    </Label>
+                    <Label className="block">{label}</Label>
                     {hint ? <p className={cn("text-app-muted", hintClass)}>{hint}</p> : null}
                 </div>
             )}
@@ -382,7 +376,7 @@ export function useSaveSettings() {
 }
 
 const SWATCH =
-    "size-7 rounded-full border-0 outline-offset-2 focus-visible:ring-2 focus-visible:ring-ring data-checked:outline-2 data-checked:outline-solid data-checked:outline-current hover:not-data-checked:outline-2 hover:not-data-checked:outline-solid hover:not-data-checked:outline-current/35 [&>[data-slot=radio-indicator]]:hidden";
+    "size-7 rounded-full border-0 outline-offset-2 data-checked:outline-2 data-checked:outline-solid data-checked:outline-current hover:not-data-checked:outline-2 hover:not-data-checked:outline-solid hover:not-data-checked:outline-current/35 [&>[data-slot=radio-indicator]]:hidden";
 
 export function Swatches<Value extends string>({
     className,

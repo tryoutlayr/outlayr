@@ -6,9 +6,11 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { LogoMark } from "@/components/logo-mark";
+import { ACTIONS } from "@/components/ui/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 import { useInsightsFormat } from "../format";
 import type { Daybook } from "../overview/days";
@@ -147,10 +149,7 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, recap }: Sh
 
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open>
-            <DialogContent
-                className="rounded-app-xl max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-md"
-                showCloseButton
-            >
+            <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-md" showCloseButton>
                 <DialogHeader className="pe-8 pb-4">
                     <DialogTitle className="text-app-title leading-6 font-semibold">
                         {copy.dialog.title({ month: monthShort }).value}
@@ -189,11 +188,11 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, recap }: Sh
                         </p>
                     ) : null}
                 </div>
-                <div className="mt-5 flex gap-2 [&>*]:flex-1">
-                    <Button onClick={onClose} type="button" variant="outline">
+                <div className={cn(ACTIONS, "mt-5")}>
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {copy.dialog.cancel}
                     </Button>
-                    <Button disabled={ready === null} onClick={download} type="button" variant="default">
+                    <Button disabled={ready === null} onClick={download} type="button">
                         {copy.dialog.save}
                     </Button>
                 </div>

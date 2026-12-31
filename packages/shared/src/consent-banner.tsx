@@ -11,7 +11,16 @@ export interface ConsentBannerLabels {
     label: string;
 }
 
-export function ConsentBanner({ labels, privacyLink }: { labels: ConsentBannerLabels; privacyLink: ReactNode }) {
+export function ConsentBanner({
+    className = "glass rounded-3xl",
+    labels,
+    privacyLink,
+}: {
+    /** The surface it is drawn on. */
+    className?: string;
+    labels: ConsentBannerLabels;
+    privacyLink: ReactNode;
+}) {
     const asking = useSyncExternalStore(subscribeConsent, askForConsent, () => false);
     if (!asking) {
         return null;
@@ -19,7 +28,7 @@ export function ConsentBanner({ labels, privacyLink }: { labels: ConsentBannerLa
     return (
         <section
             aria-label={labels.label}
-            className="glass fixed bottom-4 left-4 z-40 w-[min(24rem,calc(100vw-2rem))] rounded-3xl p-6 print:hidden"
+            className={`${className} fixed bottom-4 left-4 z-40 w-[min(24rem,calc(100vw-2rem))] p-6 print:hidden`}
             data-consent-banner=""
         >
             <div className="flex items-baseline justify-between gap-4">

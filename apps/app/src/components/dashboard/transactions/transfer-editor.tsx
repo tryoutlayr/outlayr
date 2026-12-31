@@ -357,7 +357,6 @@ export function TransferEditor({
                                 <Button
                                     aria-label={form.removeFee.value}
                                     className="text-muted-foreground -me-2"
-                                    look="panel"
                                     onClick={() => {
                                         feeDraftOf(side).report(false);
                                         pick({
@@ -365,7 +364,7 @@ export function TransferEditor({
                                             feeTexts: { ...values.feeTexts, [side]: null },
                                         });
                                     }}
-                                    size="icon-sm"
+                                    size="icon-md"
                                     type="button"
                                     variant="ghost"
                                 >
@@ -379,7 +378,6 @@ export function TransferEditor({
                     <Slot label={detail.fee} quiet>
                         <Button
                             className="text-muted-foreground -me-2 ml-auto w-fit"
-                            look="panel"
                             onClick={() => change({ feeTexts: { ...values.feeTexts, source: "" } })}
                             size="sm"
                             type="button"
@@ -394,7 +392,6 @@ export function TransferEditor({
             {children}
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
                 <Button
-                    look="panel"
                     onClick={() => {
                         // The swap replaces every leg, so its drafts must clear before the save below reads them.
                         amountDraft.report(false);
@@ -412,9 +409,8 @@ export function TransferEditor({
                 </Button>
                 <span className="flex-1" />
                 <Button
-                    className="text-app-spend"
+                    className="text-destructive"
                     disabled={deleteBlocked}
-                    look="panel"
                     onClick={onDelete}
                     size="sm"
                     variant="ghost"

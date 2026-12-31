@@ -142,7 +142,7 @@ export function Segments<Value extends string>({
             }}
             value={value}
         >
-            <TabsList className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-auto">
+            <TabsList className="gap-0.5 group-data-horizontal/tabs:h-auto">
                 {options.map((option) => (
                     <TabsTrigger
                         className="text-app-label h-7 flex-none px-2.5"

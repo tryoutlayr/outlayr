@@ -23,7 +23,6 @@ import {
 import type { DialogOpenChange } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { popupMotion } from "@/components/ui/popup-motion";
@@ -211,11 +210,10 @@ function EditorSurface({
             <DialogOverlay className="data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit)" />
             <DialogContent
                 ref={popupMotion}
-                className="bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
+                className="app-glass app-glass-sheet text-app-ink fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] flex max-h-[92dvh] flex-col overflow-hidden rounded-b-none border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
                 role={role}
                 variant="bare"
             >
-                <GlassBackdrop />
                 <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                         <DialogTitle className="text-app-title min-w-0 font-semibold wrap-anywhere">
@@ -230,7 +228,7 @@ function EditorSurface({
                     {showCloseButton ? (
                         <DialogClose
                             aria-label={closeLabel}
-                            className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
+                            className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink grid size-11 place-items-center rounded-full transition-colors"
                         >
                             <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
                         </DialogClose>
@@ -305,7 +303,7 @@ function SymbolDialog({
     };
     const current = (tab === "icons" ? value.icon : value.emoji) ?? "";
     const itemClass =
-        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 focus-visible:ring-app-tint/25 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-indicator]]:hidden";
+        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-indicator]]:hidden";
     return (
         <EditorSurface
             closeLabel={copy.close.value}
@@ -321,7 +319,7 @@ function SymbolDialog({
                     >
                         {copy.remove}
                     </Button>
-                    <Button variant="default" onClick={onClose} type="button">
+                    <Button onClick={onClose} type="button">
                         {copy.done}
                     </Button>
                 </>
@@ -348,7 +346,7 @@ function SymbolDialog({
                 </SegmentedControlItem>
             </SegmentedControl>
             {tab === "icons" ? (
-                <InputGroup variant="spaced" className="max-sm:h-11">
+                <InputGroup className="max-sm:h-11">
                     <InputGroupAddon>
                         <HugeiconsIcon icon={Search01Icon} size={15} />
                     </InputGroupAddon>
@@ -846,10 +844,10 @@ function CategoryEditorBody({
     const showType = !values.forcedIncome && values.startParent === null && !values.doc;
     const formFooter = (
         <>
-            <Button onClick={onClose} type="button" variant="ghost">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {copy.cancel}
             </Button>
-            <Button variant="default" form={formId} type="submit">
+            <Button form={formId} type="submit">
                 {submitLabel}
             </Button>
         </>

@@ -109,7 +109,7 @@ export function ErrorDetails({
                 </>
             ) : null}
             <dd className="col-span-full sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:justify-self-end">
-                <Button look="panel" onClick={write} size="sm" variant="ghost">
+                <Button onClick={write} size="sm" variant="ghost">
                     {copyLabel}
                 </Button>
             </dd>
@@ -155,21 +155,13 @@ function Controls({
                     <RecoveryMessage failure={recovery} />
                 </span>
             ) : null}
-            <Button
-                aria-controls={detailsId}
-                aria-expanded={open}
-                look="panel"
-                onClick={onToggle}
-                size="sm"
-                variant="ghost"
-            >
+            <Button aria-controls={detailsId} aria-expanded={open} onClick={onToggle} size="sm" variant="ghost">
                 {open ? copy.hideDetails : copy.details}
             </Button>
             {action ?? (
                 <Button
                     aria-disabled={retrying || limited || undefined}
                     className={retrying || limited ? "aria-disabled:opacity-50" : undefined}
-                    look="panel"
                     onClick={() => {
                         if (!retrying && !limited) {
                             onRetry();
@@ -290,7 +282,6 @@ export function StaleLine({
                 <Button
                     aria-controls={id}
                     aria-expanded={open}
-                    look="panel"
                     onClick={() => setOpen((current) => !current)}
                     size="sm"
                     variant="ghost"
@@ -301,7 +292,6 @@ export function StaleLine({
                     <Button
                         aria-disabled={retrying || recovery.limited || undefined}
                         className={retrying || recovery.limited ? "aria-disabled:opacity-50" : undefined}
-                        look="panel"
                         onClick={() => {
                             if (!retrying && !recovery.limited) {
                                 onRetry();

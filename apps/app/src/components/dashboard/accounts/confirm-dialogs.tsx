@@ -8,6 +8,7 @@ import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committe
 import {
     AlertDialog,
     AlertDialogAction,
+    AlertDialogBody,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -72,18 +73,18 @@ export function ArchiveDialog({
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{flows.archiveTitle({ name: account.name })}</AlertDialogTitle>
-                    <AlertDialogDescription className="text-wrap">{flows.archiveBody}</AlertDialogDescription>
+                    <AlertDialogDescription>{flows.archiveBody}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <Skeleton loading={known === null}>
-                    <div>
+                    <AlertDialogBody>
                         <Row label={flows.balance}>{money(facts.balance, account.currency)}</Row>
                         <Row label={flows.transactionsKept}>{facts.transactions}</Row>
                         <Row label={flows.netWorthAfter}>{money(facts.netAfter, ledger.currency)}</Row>
-                    </div>
+                    </AlertDialogBody>
                 </Skeleton>
-                <AlertDialogFooter className="grid grid-cols-2 gap-2">
+                <AlertDialogFooter>
                     <AlertDialogCancel variant="secondary">{flows.cancel}</AlertDialogCancel>
-                    <AlertDialogAction disabled={known === null} onClick={archive} variant="default">
+                    <AlertDialogAction disabled={known === null} onClick={archive}>
                         {flows.archive}
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -138,10 +139,10 @@ export function DeleteDialog({
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{flows.deleteTitle({ name: account.name })}</AlertDialogTitle>
-                    <AlertDialogDescription className="text-wrap">{body}</AlertDialogDescription>
+                    <AlertDialogDescription>{body}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <Skeleton loading={known === null}>
-                    <div>
+                    <AlertDialogBody>
                         {nothing ? (
                             <Row label={flows.balance}>{money(facts.balance, account.currency)}</Row>
                         ) : (
@@ -155,9 +156,9 @@ export function DeleteDialog({
                         <Row label={flows.netWorthAfter}>
                             {money(netAfterDelete(ledger, account) ?? 0, ledger.currency)}
                         </Row>
-                    </div>
+                    </AlertDialogBody>
                 </Skeleton>
-                <AlertDialogFooter className="grid grid-cols-2 gap-2">
+                <AlertDialogFooter>
                     <AlertDialogCancel variant="secondary">{flows.cancel}</AlertDialogCancel>
                     <AlertDialogAction disabled={known === null || blocked} onClick={remove} variant="destructive">
                         {flows.deleteAccount}

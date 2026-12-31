@@ -68,7 +68,7 @@ export function FileViewer({ currency, editable, file, merchant, onClose }: File
                 </DialogBody>
                 {editable ? (
                     <DialogFooter>
-                        <Button look="panel" onClick={remove} type="button" variant="outline">
+                        <Button onClick={remove} type="button" variant="outline">
                             <HugeiconsIcon icon={Delete02Icon} size={14} />
                             {record.removeFile}
                         </Button>

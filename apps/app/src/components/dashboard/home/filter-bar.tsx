@@ -30,7 +30,7 @@ function useFilterSearch(searchLabel: string) {
         }
     };
     const search = (
-        <InputGroup className="mb-1.5 shrink-0" variant="panel">
+        <InputGroup className="mb-1.5 shrink-0">
             <InputGroupAddon>
                 <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
             </InputGroupAddon>
@@ -53,9 +53,9 @@ function useFilterSearch(searchLabel: string) {
 }
 
 const SENTENCE_LINK =
-    "text-app-ink decoration-app-rule hover:decoration-app-ink text-app-label inline cursor-pointer align-baseline border-0 bg-transparent p-0 underline decoration-1 underline-offset-[3px] transition-colors outline-none focus-visible:rounded-app-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-tint";
+    "text-app-ink decoration-app-rule hover:decoration-app-ink text-app-label inline cursor-pointer align-baseline border-0 bg-transparent p-0 underline decoration-1 underline-offset-[3px] transition-colors focus-visible:rounded-app-xs";
 const SENTENCE_ROW =
-    "hover:bg-app-hover rounded-app-sm text-app-label flex min-h-8.5 w-full shrink-0 items-center gap-2 px-2 py-1.5 text-start outline-none focus-visible:bg-app-hover wrap-anywhere whitespace-normal";
+    "hover:bg-app-hover rounded-app-sm text-app-label flex min-h-8.5 w-full shrink-0 items-center gap-2 px-2 py-1.5 text-start focus-visible:-outline-offset-2 wrap-anywhere whitespace-normal";
 
 function Tick({ show }: { show: boolean }) {
     return show ? (

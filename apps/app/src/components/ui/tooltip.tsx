@@ -13,10 +13,15 @@ function Tooltip({ delay = 0, ...props }: React.ComponentProps<typeof TooltipRoo
 }
 
 function TooltipContent({
+    card = false,
     className,
     children,
     ...props
-}: Omit<React.ComponentProps<typeof TooltipPopup>, "children"> & { children?: React.ReactNode }) {
+}: Omit<React.ComponentProps<typeof TooltipPopup>, "children"> & {
+    /** A card of figures: the material of a menu, whose colors money can wear, and no arrow. */
+    card?: boolean;
+    children?: React.ReactNode;
+}) {
     // The kit keeps a closed tooltip in the page, so the server writes it in place. React would adopt that element
     // for a portal and later look for it in the body, so the move waits until the page has hydrated.
     const hydrated = useHydrated();
@@ -27,14 +32,17 @@ function TooltipContent({
             collisionPadding={popupEdge}
             container={hydrated ? popupContainer : undefined}
             className={cn(
-                "app-shell ph-no-capture bg-app-ink text-app-bg! rounded-app-xs text-app-caption inline-flex w-fit max-w-xs items-center gap-1.5 px-2 py-1.5",
+                "app-shell app-glass ph-no-capture text-app-caption inline-flex w-fit max-w-xs items-center gap-1.5 px-2 py-1.5",
+                card ? undefined : "app-glass-tip text-white!",
                 POPUP_MOTION,
                 className
             )}
             {...props}
         >
             {children}
-            <TooltipArrow className="bg-app-ink size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+            {card ? null : (
+                <TooltipArrow className="size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-(--glass-tip) data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+            )}
         </TooltipPopup>
     );
 }

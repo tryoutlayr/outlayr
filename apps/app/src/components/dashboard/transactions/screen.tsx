@@ -607,7 +607,7 @@ function AppliedFilters({
             {chips.map((chip) => (
                 <button
                     aria-label={`${chip.label} ×`}
-                    className="text-app-label text-app-ink border-app-rule bg-app-input hover:bg-app-hover focus-visible:ring-app-tint inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 font-medium whitespace-nowrap outline-none focus-visible:ring-2"
+                    className="text-app-label text-app-ink border-app-rule bg-app-input hover:bg-app-hover inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 font-medium whitespace-nowrap"
                     key={chip.key}
                     onClick={() => onRemove(chip.patch)}
                     type="button"
@@ -624,7 +624,6 @@ function AppliedFilters({
             ))}
             <Button
                 className="text-app-tint text-app-label h-7 px-1.5 font-medium hover:bg-transparent"
-                look="panel"
                 onClick={onClearAll}
                 size="sm"
                 variant="ghost"
@@ -655,7 +654,7 @@ function OutsideNotice({
     return (
         <div className="text-app-label flex items-center justify-between gap-2 border-t py-1">
             {label}
-            <Button look="panel" onClick={() => onShow(row)} size="sm" variant="ghost">
+            <Button onClick={() => onShow(row)} size="sm" variant="ghost">
                 {showDay}
             </Button>
         </div>
@@ -806,7 +805,7 @@ function DeskSheet({
 const PHONE_NET_LIMIT = 14;
 
 const SELECTION_BUTTON =
-    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[24.3rem]:min-w-10 max-[24.3rem]:px-0 max-[23.4rem]:min-w-9";
+    "hover:bg-app-hover aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] max-[24.3rem]:min-w-10 max-[24.3rem]:px-0 max-[23.4rem]:min-w-9";
 
 function SelectionBar({
     count,
@@ -1659,7 +1658,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             <LeftOutNote count={filed.flatMap((row) => [row, ...row.fees]).filter((row) => row.unvalued).length} />
             {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
-                    <Button look="panel" onClick={allReview} size="sm" variant="link">
+                    <Button onClick={allReview} size="sm" variant="link">
                         {actions.allReview} <span className="font-mono tabular-nums">{count(list.review.size)}</span>
                     </Button>
                 </div>

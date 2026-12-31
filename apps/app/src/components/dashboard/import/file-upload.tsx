@@ -49,7 +49,7 @@ function useProblemText(kind: Kind): Record<UploadProblem, ProblemText> {
 function Choose({ kind, open }: { kind: Kind; open: () => void }) {
     const { upload } = useIntlayer("dashboard-import");
     return (
-        <Button data-edit="file" className="mt-4 max-sm:min-h-11" onClick={open} type="button" variant="default">
+        <Button data-edit="file" className="mt-4 max-sm:min-h-11" onClick={open} type="button">
             <Glyph icon={kind === "pdf" ? Pdf02Icon : SOURCE_ICON.csv} size={16} />
             {kind === "pdf" ? upload.choosePdf : upload.chooseCsv}
         </Button>
@@ -201,7 +201,7 @@ function ProblemActions({
                 >
                     {upload.viewPlan}
                 </Button>
-                <Button className="max-sm:min-h-11" onClick={onCsvInstead} type="button" variant="default">
+                <Button className="max-sm:min-h-11" onClick={onCsvInstead} type="button">
                     {upload.importCsvInstead}
                 </Button>
             </>
@@ -209,14 +209,14 @@ function ProblemActions({
     }
     if (problem === "aiOff") {
         return (
-            <Button className="max-sm:min-h-11" onClick={() => onTurnOnAi(file)} type="button" variant="default">
+            <Button className="max-sm:min-h-11" onClick={() => onTurnOnAi(file)} type="button">
                 {upload.turnOn}
             </Button>
         );
     }
     if (problem === "offline" || problem === "service" || problem === "cantOpen") {
         return (
-            <Button className="max-sm:min-h-11" onClick={() => onFile(file)} type="button" variant="default">
+            <Button className="max-sm:min-h-11" onClick={() => onFile(file)} type="button">
                 {retry}
             </Button>
         );
@@ -224,7 +224,7 @@ function ProblemActions({
     return (
         <FilePicker accept={ACCEPT[kind]} onFile={onDifferentFile}>
             {(open) => (
-                <Button className="max-sm:min-h-11" onClick={open} type="button" variant="default">
+                <Button className="max-sm:min-h-11" onClick={open} type="button">
                     {match.chooseDifferent}
                 </Button>
             )}
@@ -297,7 +297,7 @@ export function UploadStep({
                 <IntoAccount accountId={intoAccountId} disabled={reading} onPick={onIntoAccount} />
             )}
             <button
-                className="border-app-rule text-app-label hover:text-app-ink focus-visible:ring-app-tint/30 rounded-app-sm border-t pt-4 text-start font-medium outline-none focus-visible:ring-2 max-sm:min-h-11"
+                className="border-app-rule text-app-label hover:text-app-ink rounded-app-sm border-t pt-4 text-start font-medium max-sm:min-h-11"
                 onClick={() => (kind === "pdf" ? onCsvInstead() : onKind("pdf"))}
                 type="button"
             >
@@ -342,7 +342,7 @@ export function UploadStep({
                             {...drop.props}
                             className={cn(
                                 DROPZONE,
-                                "focus-within:outline-primary min-h-[188px] px-4 py-8 focus-within:outline-2 focus-within:-outline-offset-2",
+                                "focus-within:outline-app-focus min-h-[188px] px-4 py-8 focus-within:outline-2 focus-within:-outline-offset-2",
                                 drop.over
                                     ? "border-primary bg-primary/6 outline-primary outline-2 -outline-offset-2"
                                     : "border-app-strong"

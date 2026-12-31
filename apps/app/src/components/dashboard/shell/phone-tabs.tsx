@@ -45,7 +45,7 @@ const ROOM = ":root{--phone-tabs:calc(62px + max(14px, env(safe-area-inset-botto
  * without the bar would drop the rules while its old picture still fades.
  */
 const ABOVE_PAGE =
-    "[data-phone-tabs]{view-transition-name:phone-tabs}::view-transition-old(phone-tabs){display:none}::view-transition-new(phone-tabs){animation:none}";
+    "[data-phone-tabs] .app-glass{view-transition-name:phone-tabs}::view-transition-group(phone-tabs){border-radius:var(--radius-app-3xl)}::view-transition-old(phone-tabs){display:none}::view-transition-new(phone-tabs){animation:none}";
 /** How far above or below the bar a drag may end and still pick a tab. */
 const REACH = 32;
 
@@ -184,12 +184,12 @@ function TabBar({ section }: { section: number }) {
             <style>{ROOM}</style>
             <div ref={inset}>
                 <GlassSurface
-                    className="pointer-events-auto flex touch-pan-y items-stretch rounded-full p-1 select-none"
+                    className="pointer-events-auto flex touch-pan-y items-stretch p-1 select-none"
                     {...handlers}
                 >
                     <GlassLens
                         animated
-                        className="rounded-full"
+                        className="rounded-app-2xl"
                         height={0}
                         kind="selection"
                         motionRef={lens}
@@ -201,7 +201,7 @@ function TabBar({ section }: { section: number }) {
                         const current = index === active;
                         const props = {
                             className:
-                                "focus-visible:ring-app-tint relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1 font-semibold outline-none focus-visible:ring-2 data-current:text-app-on-selected",
+                                "relative flex flex-col items-center justify-center gap-0.5 rounded-app-2xl py-1 font-semibold data-current:text-app-on-selected",
                             "data-current": current ? "" : undefined,
                             "data-destination": "",
                         };

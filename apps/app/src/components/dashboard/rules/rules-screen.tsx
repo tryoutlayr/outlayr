@@ -140,10 +140,7 @@ function RuleTabs({
             onValueChange={(value) => setSearch({ tab: value === "all" ? null : String(value) })}
             value={tab}
         >
-            <TabsList
-                aria-label={copy.title.value}
-                className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-auto max-sm:w-full"
-            >
+            <TabsList aria-label={copy.title.value} className="gap-0.5 group-data-horizontal/tabs:h-auto max-sm:w-full">
                 {RULE_TABS.map((each) => (
                     <TabsTrigger
                         className="text-app-label h-7 flex-none px-2.5 max-sm:h-auto max-sm:min-w-0 max-sm:flex-auto max-sm:px-1 max-sm:py-1 max-sm:wrap-anywhere max-sm:whitespace-normal"
@@ -172,7 +169,7 @@ function ConflictNotice({ conflict, onReview }: { conflict: Conflict; onReview: 
                 {conflict.entries.length === 1 ? conflicts.bothOne(names) : conflicts.both({ ...names, count })}
             </span>
             <button
-                className="text-app-tint focus-visible:ring-app-tint rounded-app-xs font-medium hover:underline focus-visible:ring-2 focus-visible:ring-offset-2"
+                className="text-app-tint rounded-app-xs font-medium hover:underline"
                 onClick={onReview}
                 type="button"
             >
@@ -399,7 +396,6 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         <Button
                             aria-label={copy.runPast.value}
                             disabled={active === 0}
-                            look="panel"
                             onClick={() => setRunning("all")}
                             variant="outline"
                         >
@@ -407,11 +403,11 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                             <span className="max-sm:hidden">{copy.runPast}</span>
                         </Button>
                         {tab === "conflicts" && conflicts.length > 0 ? (
-                            <Button disabled={undecided} look="panel" onClick={saveChoices}>
+                            <Button disabled={undecided} onClick={saveChoices}>
                                 {copy.conflicts.save}
                             </Button>
                         ) : (
-                            <Button look="panel" onClick={create}>
+                            <Button onClick={create}>
                                 <Glyph icon={Add01Icon} size={16} />
                                 {copy.create}
                             </Button>
@@ -426,7 +422,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
                             <RuleTabs counts={counts} setSearch={setSearch} tab={tab} />
                             {tab === "all" ? (
-                                <InputGroup className="ms-auto w-full sm:w-64" variant="panel">
+                                <InputGroup className="ms-auto w-full sm:w-64">
                                     <InputGroupAddon>
                                         <Glyph className="text-muted-foreground" icon={Search01Icon} size={16} />
                                     </InputGroupAddon>
@@ -447,17 +443,13 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                                 action={
                                     <>
                                         {suggestions.length > 0 ? (
-                                            <Button
-                                                look="panel"
-                                                onClick={() => setSearch({ tab: "suggested" })}
-                                                variant="outline"
-                                            >
+                                            <Button onClick={() => setSearch({ tab: "suggested" })} variant="outline">
                                                 {suggestions.length === 1
                                                     ? copy.empty.seeOne
                                                     : copy.empty.see({ count: String(suggestions.length) })}
                                             </Button>
                                         ) : null}
-                                        <Button look="panel" onClick={create}>
+                                        <Button onClick={create}>
                                             <Glyph icon={Add01Icon} size={16} />
                                             {copy.create}
                                         </Button>
@@ -470,7 +462,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         {noMatch ? (
                             <RuleEmpty
                                 action={
-                                    <Button look="panel" onClick={() => setQuery("")} size="sm" variant="outline">
+                                    <Button onClick={() => setQuery("")} size="sm" variant="outline">
                                         {copy.empty.clear}
                                     </Button>
                                 }

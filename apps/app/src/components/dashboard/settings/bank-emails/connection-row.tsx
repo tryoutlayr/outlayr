@@ -83,7 +83,7 @@ export function BankEmailSection() {
     return (
         <SettingsSection field="connections.bankEmails" title={row.section}>
             <Link
-                className="hover:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm -mx-2 flex min-h-11 min-w-0 items-center gap-3 px-2 py-3 text-left outline-none focus-visible:ring-2"
+                className="hover:bg-app-hover rounded-app-sm -mx-2 flex min-h-11 min-w-0 items-center gap-3 px-2 py-3 text-left"
                 to={PAGE}
                 viewTransition={viewTransition("push-left")}
             >

@@ -77,7 +77,6 @@ function DetailHeader({ view }: { view: PlanView }) {
                         <Button
                             onClick={() => open({ installmentId: next.id, kind: "pay", planId: view.id })}
                             type="button"
-                            variant="default"
                         >
                             {menu.pay({ amount: format(next.remaining, view.currency) })}
                         </Button>

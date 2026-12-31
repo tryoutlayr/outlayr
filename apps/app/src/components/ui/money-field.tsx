@@ -177,7 +177,7 @@ export function MoneyField({ className, codes, label, onDraft, onDraftText, onVa
     return (
         <div
             className={cn(
-                "rounded-app-2xl bg-app-group has-[input:focus-visible]:border-app-tint has-[input:focus-visible]:ring-app-tint/22 flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:ring-3",
+                "rounded-app-2xl bg-app-group has-[input:focus-visible]:outline-app-focus flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1",
                 className
             )}
         >
@@ -189,7 +189,7 @@ export function MoneyField({ className, codes, label, onDraft, onDraftText, onVa
                     aria-describedby={warned ? warnId : undefined}
                     aria-invalid={warned || undefined}
                     autoComplete="off"
-                    className="dash-figure rounded-app-sm aria-invalid:text-app-warn text-app-display min-w-0 flex-1 bg-transparent text-start font-medium tracking-tight outline-none"
+                    className="dash-figure rounded-app-sm aria-invalid:text-destructive text-app-display min-w-0 flex-1 bg-transparent text-start font-medium tracking-tight outline-none"
                     data-slot="money-input"
                     id={inputId}
                     inputMode="decimal"
@@ -205,7 +205,7 @@ export function MoneyField({ className, codes, label, onDraft, onDraftText, onVa
                 <CurrencyControl code={code} codes={codes} labelId={labelId} onPick={pick} options={options} />
             </div>
             {warned ? (
-                <span className="text-app-warn text-app-label" id={warnId} role="alert">
+                <span className="text-destructive text-app-label" id={warnId} role="alert">
                     {form.amountRequired}
                 </span>
             ) : null}

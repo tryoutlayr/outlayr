@@ -22,7 +22,6 @@ import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
@@ -36,9 +35,9 @@ const TRIGGER =
     "h-app-control min-h-min min-w-0 shrink px-3 py-1 text-start text-app-label font-normal whitespace-normal";
 // A short list opens from a field of its own. A searchable one opens from a Button.
 const FIELD =
-    "group/select-trigger inline-flex cursor-pointer items-center gap-2 rounded-lg outline-none transition-[background-color,border-color,box-shadow,color] duration-150 select-none focus-visible:ring-[3px] focus-visible:ring-ring/30 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4";
+    "group/select-trigger inline-flex cursor-pointer items-center gap-2 rounded-app-md transition-[background-color,border-color,box-shadow,color] duration-150 select-none data-disabled:cursor-not-allowed data-disabled:text-app-muted [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4";
 const POPUP =
-    "app-shell app-list ph-no-capture transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--room-height) min-w-[min(var(--anchor-width),var(--room-width))] max-w-[min(20rem,var(--room-width))] flex-col overflow-hidden p-1 outline-none";
+    "app-shell app-glass app-list ph-no-capture transition-none flex max-h-(--room-height) min-w-[min(var(--anchor-width),var(--room-width))] max-w-[min(20rem,var(--room-width))] flex-col overflow-hidden p-1 outline-none";
 const OPTION =
     "data-disabled:text-app-muted data-disabled:pointer-events-none data-highlighted:bg-(--color-app-highlight) data-highlighted:text-app-ink flex cursor-default items-center gap-2 rounded-app-sm py-0.75 text-app-body outline-none select-none";
 const SEARCH_ROW =
@@ -191,7 +190,7 @@ function Row({
                 </span>
             ) : null}
             {ticked ? (
-                <span className="text-app-tint ms-auto flex-none">
+                <span className="ms-auto flex-none">
                     <HugeiconsIcon icon={Tick02Icon} size={16} />
                 </span>
             ) : (
@@ -331,7 +330,7 @@ export function Pick({
                 <SelectTrigger
                     {...trigger}
                     className={cn(triggerClasses(quiet, align), className)}
-                    render={(props) => <Button {...props} look="panel" variant={quiet ? "ghost" : "outline"} />}
+                    render={(props) => <Button {...props} variant={quiet ? "ghost" : "outline"} />}
                 >
                     {selected?.icon}
                     <span
@@ -375,7 +374,6 @@ export function Pick({
                     ref={popupMotion}
                     sideOffset={6}
                 >
-                    <GlassBackdrop />
                     <div className={SEARCH_ROW}>
                         <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} />
                         <SelectInput

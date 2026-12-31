@@ -49,7 +49,7 @@ function CommandDialog({
         <Dialog {...props}>
             <DialogContent
                 className={cn(
-                    "rounded-app-2xl top-[8.5rem] block w-[min(36.25rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] translate-y-0 gap-0 overflow-hidden p-0 shadow-(--shadow-app-dialog) transition-none sm:max-w-[36.25rem]",
+                    "app-glass-command top-[8.5rem] block w-[min(36.25rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] translate-y-0 gap-0 overflow-hidden p-0 transition-none sm:max-w-[36.25rem]",
                     className
                 )}
                 finalFocus={finalFocus}

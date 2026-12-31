@@ -377,7 +377,7 @@ export function RunningNetChart({
 
     return (
         <div
-            className="has-[input:focus-visible]:outline-app-tint rounded-app-sm min-w-0 outline-none has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
+            className="has-[input:focus-visible]:outline-app-focus rounded-app-sm min-w-0 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2"
             ref={ref}
             style={{ touchAction: "pan-y" }}
         >
@@ -585,7 +585,7 @@ export function RunningNetChart({
                         x={xOf(activePoint?.index ?? 0)}
                     >
                         {callout === null ? null : (
-                            <div className="dash-figure border-app-strong bg-app-float text-app-ink rounded-app-lg text-app-label max-w-56 border px-2.5 py-1.5 font-medium wrap-anywhere shadow-(--shadow-app-popover)">
+                            <div className="app-glass dash-figure rounded-app-lg text-app-label max-w-56 px-2.5 py-1.5 font-medium wrap-anywhere">
                                 {callout}
                             </div>
                         )}

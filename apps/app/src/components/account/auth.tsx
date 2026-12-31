@@ -105,7 +105,6 @@ export function BackLink({ disabled, label, onClick }: { disabled?: boolean; lab
         <Button
             className="text-muted-foreground mb-5 -ml-1.5 h-7 gap-1.5 px-1.5"
             disabled={disabled}
-            look="panel"
             onClick={onClick}
             size="sm"
             type="button"
@@ -136,9 +135,9 @@ export function PasswordField({
     const copy = useIntlayer("sign-in");
     const [shown, setShown] = useState(false);
     return (
-        <Field invalid={error ? true : undefined} look="panel">
+        <Field invalid={error ? true : undefined}>
             <FieldLabel>{label}</FieldLabel>
-            <InputGroup size="lg" variant="panel">
+            <InputGroup size="lg">
                 <InputGroupInput {...input} type={shown ? "text" : "password"} />
                 <InputGroupAddon align="inline-end">
                     <IconButton
@@ -180,9 +179,9 @@ export function CodeField({
     const slotTone = (slot: number) => {
         const ring = focused && slot === active;
         if (error) {
-            return ring ? "border-app-warn ring-app-warn/30 ring-3" : "border-app-warn";
+            return "border-destructive";
         }
-        return ring ? "border-app-tint ring-app-tint/30 ring-3" : "border-input";
+        return ring ? "border-input outline-app-focus outline-2 outline-offset-1" : "border-input";
     };
     const slot = (index: number) => (
         <span
@@ -228,7 +227,7 @@ export function CodeField({
                 />
             </div>
             {error ? (
-                <p className="text-app-warn text-app-label mt-2" id={`${id}-error`} role="alert">
+                <p className="text-destructive text-app-label mt-2" id={`${id}-error`} role="alert">
                     {error}
                 </p>
             ) : null}

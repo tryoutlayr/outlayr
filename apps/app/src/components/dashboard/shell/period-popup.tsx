@@ -45,7 +45,7 @@ export function PeriodPopup({ align = "end", anchor, children, ranges = false, r
                     {children}
                 </DrawerTrigger>
                 <Suspense fallback={null}>
-                    <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl">
+                    <DrawerContent className="ph-no-capture">
                         <DrawerTitle className="sr-only">{copy.period.value}</DrawerTitle>
                         <OverlayHotkeys>{picker}</OverlayHotkeys>
                     </DrawerContent>

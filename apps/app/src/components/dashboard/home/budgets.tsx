@@ -21,13 +21,18 @@ import type { SetupState } from "./model";
 
 const PERCENT = 100;
 const LINK =
-    "text-app-ink decoration-app-rule hover:decoration-app-ink text-app-label inline-flex h-auto cursor-pointer items-center rounded-app-xs px-0 py-0 font-medium underline decoration-1 underline-offset-[3px] outline-none hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-tint";
+    "text-app-ink decoration-app-rule hover:decoration-app-ink text-app-label inline-flex h-auto cursor-pointer items-center rounded-app-xs px-0 py-0 font-medium underline decoration-1 underline-offset-[3px] hover:bg-transparent";
 
 function AddBudget({ categoryId, className }: { categoryId: string | null; className?: string }) {
     const { setup: copy } = useIntlayer("dashboard-home");
     const { open } = useBudgetFlows();
     return (
-        <Button className={cn(LINK, className)} onClick={() => open({ categoryId, kind: "new" })} type="button">
+        <Button
+            variant="ghost"
+            className={cn(LINK, className)}
+            onClick={() => open({ categoryId, kind: "new" })}
+            type="button"
+        >
             {copy.addBudget}
         </Button>
     );
@@ -49,7 +54,7 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
     const color = over ? "var(--color-app-danger-text)" : underColor;
     return (
         <button
-            className={`app-home-row-in focus-visible:rounded-app-sm focus-visible:outline-app-tint block w-full text-start wrap-anywhere outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ${dimmed ? "opacity-40" : ""}`}
+            className={`app-home-row-in focus-visible:rounded-app-sm block w-full text-start wrap-anywhere focus-visible:-outline-offset-2 ${dimmed ? "opacity-40" : ""}`}
             onClick={() => setFilters({ category: category.topId })}
             style={staggerStyle(index)}
             type="button"

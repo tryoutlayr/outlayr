@@ -29,7 +29,7 @@ const DIME_REPO = "https://github.com/rafsoh/dimeApp";
 const GPL_LINK = "https://www.gnu.org/licenses/gpl-3.0.html";
 
 const ROW =
-    "border-app-rule hover:bg-app-hover focus-visible:ring-app-tint/25 text-app-body text-app-ink focus-visible:bg-app-hover flex min-h-11 w-full items-center gap-2 py-3 text-left font-medium outline-none focus-visible:ring-2";
+    "border-app-rule hover:bg-app-hover text-app-body text-app-ink focus-visible:bg-app-hover flex min-h-11 w-full items-center gap-2 py-3 text-left font-medium";
 
 async function copyText(value: string) {
     try {

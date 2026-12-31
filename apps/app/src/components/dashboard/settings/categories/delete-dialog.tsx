@@ -72,7 +72,7 @@ export function useCategoryDeletePrompt({
             children: null,
             description: copy.deleteLast,
             footer: (
-                <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
+                <Button onClick={onClose} ref={cancel} type="button" variant="secondary">
                     {copy.cancel}
                 </Button>
             ),
@@ -99,14 +99,11 @@ export function useCategoryDeletePrompt({
             ),
             footer: (
                 <>
-                    <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
+                    <Button onClick={onClose} ref={cancel} type="button" variant="secondary">
                         {copy.cancel}
                     </Button>
                     {/* All dates, filtered to the top-level category. Nothing is preselected or moved. */}
-                    <Button
-                        variant="default"
-                        render={<Link search={{ category: check.filterId, span: "all" }} to="/transactions" />}
-                    >
+                    <Button render={<Link search={{ category: check.filterId, span: "all" }} to="/transactions" />}>
                         {copy.openTransactions}
                     </Button>
                 </>
@@ -127,7 +124,7 @@ export function useCategoryDeletePrompt({
         ),
         footer: (
             <>
-                <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
+                <Button onClick={onClose} ref={cancel} type="button" variant="secondary">
                     {copy.cancel}
                 </Button>
                 <Button

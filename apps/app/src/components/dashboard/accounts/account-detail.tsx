@@ -533,7 +533,7 @@ function EntryLine({
             <EntryGlyph entry={entry} />
             <div className="min-w-0 flex-1">
                 <button
-                    className="text-app-body focus-visible:after:outline-app-tint block w-full min-w-0 cursor-pointer text-start font-medium wrap-anywhere outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
+                    className="text-app-body focus-visible:after:outline-app-focus block w-full min-w-0 cursor-pointer text-start font-medium wrap-anywhere outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
                     onClick={() => onOpen()}
                     type="button"
                 >
@@ -1360,7 +1360,7 @@ function DetailHeader({ row }: { row: AccountRow }) {
         <div className="border-b">
             <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 py-3">
                 <Link
-                    className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-xs inline-flex items-center gap-1 transition-colors focus-visible:outline-offset-2"
+                    className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-xs inline-flex items-center gap-1 transition-colors"
                     to="/accounts"
                     viewTransition={viewTransition("push-left", { back: true })}
                 >
@@ -1445,7 +1445,7 @@ function FooterActions({ row }: { row: AccountRow }) {
                     {flows.archive}
                 </Button>
                 <Button
-                    className="text-app-spend hover:text-app-spend"
+                    className="text-destructive hover:text-destructive"
                     onClick={() => open({ accountId: row.id, kind: "delete" })}
                     variant="ghost"
                 >

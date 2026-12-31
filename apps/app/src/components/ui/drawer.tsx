@@ -8,7 +8,6 @@ import {
 import type { DrawerProps } from "@ui-sdk/react/drawer";
 import * as React from "react";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
 import type { Styled } from "@/lib/utils";
@@ -38,7 +37,7 @@ function DrawerSwipeHandle() {
     return (
         <div
             aria-hidden="true"
-            className="after:bg-app-edge relative z-10 flex h-3 w-full shrink-0 cursor-grab items-end justify-center after:block after:h-1 after:w-24 after:shrink-0 after:rounded-full active:cursor-grabbing"
+            className="after:bg-app-soft relative z-10 flex h-3 w-full shrink-0 cursor-grab items-end justify-center after:block after:h-[5px] after:w-9 after:shrink-0 after:rounded-full active:cursor-grabbing"
             data-slot="drawer-swipe-handle"
         />
     );
@@ -58,11 +57,11 @@ function DrawerContent({
     return (
         <>
             {/* A drawer opened from inside a dialog adds no second dim over the one below it. */}
-            <DrawerBackdrop className="bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] data-nested:hidden" />
+            <DrawerBackdrop className="app-glass-dim data-nested:hidden" />
             <DrawerContentPart
                 className={cn(
                     // The strip under the bottom edge covers the gap a pull past the top opens.
-                    "app-shell group/drawer bg-popover text-popover-foreground after:bg-popover relative flex max-h-[calc(100dvh-6rem)] min-h-0 flex-col text-sm outline-none select-none after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-12 data-[side=bottom]:rounded-t-xl data-[side=bottom]:border-t",
+                    "app-shell app-glass app-glass-sheet group/drawer text-popover-foreground after:bg-app-paper relative flex max-h-[calc(100dvh-6rem)] min-h-0 flex-col text-sm outline-none select-none after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-12 data-[side=bottom]:rounded-b-none data-[side=bottom]:border-x-0 data-[side=bottom]:border-b-0",
                     // The kit lifts a drawer above the on-screen keyboard, so it has to fit in the room left there.
                     "in-data-keyboard:max-h-[calc(var(--available-height)-max(0.75rem,env(safe-area-inset-top)))]!",
                     className
@@ -72,7 +71,6 @@ function DrawerContent({
                 render={<div role={role} {...focus.surface} />}
                 {...props}
             >
-                <GlassBackdrop />
                 {showSwipeHandle ? <DrawerSwipeHandle /> : null}
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit] select-text group-data-dragging/drawer:select-none">
                     {children}

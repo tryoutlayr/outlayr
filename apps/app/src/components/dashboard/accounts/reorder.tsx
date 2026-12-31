@@ -81,13 +81,9 @@ function SortTabs({ onPick, value }: { onPick: (sort: AccountSort) => void; valu
             }}
             value={value}
         >
-            <TabsList className="bg-app-rail rounded-app-sm h-8 p-0.75" indicatorClassName="rounded-app-xs">
+            <TabsList className="h-8 p-0.75">
                 {SORTS.map((each) => (
-                    <TabsTrigger
-                        className="text-app-label rounded-app-xs flex-none px-3 font-medium shadow-none"
-                        key={each}
-                        value={each}
-                    >
+                    <TabsTrigger className="text-app-label flex-none px-3 font-medium" key={each} value={each}>
                         {each === "balance" ? flows.balance : flows.myOrder}
                     </TabsTrigger>
                 ))}
@@ -324,7 +320,7 @@ function CheckDate({ row }: { row: AccountRow }) {
             </span>
             {check ? (
                 <button
-                    className="text-app-tint text-app-label hover:bg-app-hover rounded-app-xs -my-0.5 cursor-pointer px-1.5 py-0 font-[550] focus-visible:outline-offset-1"
+                    className="text-app-tint text-app-label hover:bg-app-hover rounded-app-xs -my-0.5 cursor-pointer px-1.5 py-0 font-[550]"
                     onClick={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
@@ -423,7 +419,7 @@ export function ReorderAccounts() {
             <div className="border-b">
                 <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 py-3">
                     <Link
-                        className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-xs inline-flex items-center gap-1 transition-colors focus-visible:outline-offset-2"
+                        className="text-muted-foreground hover:text-app-ink text-app-label inline-flex items-center gap-1 transition-colors"
                         to="/accounts"
                         viewTransition={viewTransition("push-left", { back: true })}
                     >
@@ -440,7 +436,9 @@ export function ReorderAccounts() {
                         >
                             {flows.cancel}
                         </Button>
-                        <Button onClick={done}>{flows.reorderDone}</Button>
+                        <Button variant="ghost" onClick={done}>
+                            {flows.reorderDone}
+                        </Button>
                     </div>
                 </header>
                 <StatusBars />

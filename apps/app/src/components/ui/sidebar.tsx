@@ -232,7 +232,7 @@ function SidebarTrigger({
     label,
     children,
     ...props
-}: Omit<Extract<React.ComponentProps<typeof Button>, { look?: "app" }>, "children"> & {
+}: Omit<React.ComponentProps<typeof Button>, "children"> & {
     children?: React.ReactNode;
     label?: string;
 }) {
@@ -340,7 +340,7 @@ function SidebarGroupLabel({ className, render, ...props }: Styled<PartProps<"di
             "data-sidebar": "group-label",
             "data-slot": "sidebar-group-label",
             className: cn(
-                "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium [&>svg]:size-4 [&>svg]:shrink-0",
                 className
             ),
             ...props,
@@ -356,7 +356,7 @@ function SidebarGroupAction({ className, render, ...props }: Styled<PartProps<"b
             "data-sidebar": "group-action",
             "data-slot": "sidebar-group-action",
             className: cn(
-                "text-sidebar-foreground/65 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground rounded-app-sm absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center p-0 outline-hidden transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                "text-sidebar-foreground/65 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground rounded-app-sm absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center p-0 transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 [&>svg]:size-4 [&>svg]:shrink-0",
                 className
             ),
             ...props,
@@ -399,7 +399,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-    "peer/menu-button group/menu-button ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-primary rounded-app-sm text-app-body flex w-full items-center gap-2.5 overflow-hidden px-3 py-2 text-left outline-hidden transition-colors focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:font-medium [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+    "peer/menu-button group/menu-button ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-primary rounded-app-sm text-app-body flex w-full items-center gap-2.5 overflow-hidden px-3 py-2 text-left transition-colors disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:font-medium [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-child]:truncate",
     {
         variants: {
             variant: {

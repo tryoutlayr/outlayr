@@ -101,6 +101,7 @@ function Page({ children, title }: { children: ReactNode; title: ReactNode }) {
             <SectionHead
                 action={
                     <Button
+                        variant="ghost"
                         className="max-lg:hidden"
                         render={
                             <Link

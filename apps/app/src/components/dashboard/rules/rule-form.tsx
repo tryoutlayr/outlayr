@@ -41,7 +41,7 @@ function Remove({ className = "", label, onClick }: { className?: string; label:
 
 function Add({ children, onClick }: { children: ReactNode; onClick: () => void }) {
     return (
-        <Button className="text-muted-foreground -ms-2" look="panel" onClick={onClick} size="sm" variant="ghost">
+        <Button className="text-muted-foreground -ms-2" onClick={onClick} size="sm" variant="ghost">
             <Glyph icon={Add01Icon} size={14} />
             {children}
         </Button>
@@ -99,7 +99,6 @@ function ConditionRow({
                     aria-label={fields[row.field].value}
                     className={`${FIGURE} text-app-label! col-span-3 sm:col-span-1`}
                     inputMode={amount ? "decimal" : undefined}
-                    look="panel"
                     onChange={(event) => onChange({ ...row, text: event.target.value })}
                     placeholder={amount ? "0.00" : sheet.valuePlaceholder.value}
                     value={row.text}
@@ -181,7 +180,6 @@ function ActionRow({
                         aria-label={sheet.addTag.value}
                         className="col-span-2 sm:col-span-1"
                         list={tagListId}
-                        look="panel"
                         maxLength={TAG_NAME_LIMIT}
                         onChange={(event) => onChange({ ...row, name: event.target.value })}
                         placeholder={sheet.tagPlaceholder.value}
@@ -254,7 +252,6 @@ export function RuleForm({
                 aria-invalid={problems?.name ? true : undefined}
                 autoComplete="off"
                 id={nameId}
-                look="panel"
                 onChange={(event) => onChange({ ...draft, name: event.target.value })}
                 placeholder={sheet.namePlaceholder.value}
                 value={draft.name}
@@ -268,7 +265,7 @@ export function RuleForm({
                     onValueChange={(value) => onChange({ ...draft, match: value === "any" ? "any" : "all" })}
                     value={draft.match}
                 >
-                    <TabsList className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-7">
+                    <TabsList className="gap-0.5 group-data-horizontal/tabs:h-7">
                         <TabsTrigger className="text-app-caption h-full flex-none px-2.5" value="all">
                             {sheet.all}
                         </TabsTrigger>

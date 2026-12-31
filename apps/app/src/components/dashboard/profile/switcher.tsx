@@ -95,7 +95,12 @@ export function ProfileSwitcher({
                 <DropdownMenuTrigger
                     aria-label={`${copy.a11ySwitch.value}: ${name}`}
                     render={
-                        render ?? <Button className="text-app-ink min-w-0 shrink justify-start gap-2 px-2 text-start" />
+                        render ?? (
+                            <Button
+                                variant="ghost"
+                                className="text-app-ink min-w-0 shrink justify-start gap-2 px-2 text-start"
+                            />
+                        )
                     }
                 >
                     <HugeiconsIcon className="shrink-0 opacity-65" icon={Home01Icon} size={16} strokeWidth={1.6} />

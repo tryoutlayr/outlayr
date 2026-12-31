@@ -2,6 +2,7 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
 
+import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogContent,
@@ -18,10 +19,10 @@ import { cn } from "@/lib/utils";
 import { usePhoneDialog } from "./budgets/dialogs/shell";
 
 const DESKTOP =
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog) [--spacing-app-control:36px]";
+    "ph-no-capture flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 [--spacing-app-control:36px]";
 
 const TABBED = cn(
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container fixed top-[68px] left-1/2 z-50 flex max-h-[calc(100dvh-5.5rem)] w-[636px] max-w-[calc(100%-2rem)] -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden rounded-[18px] border p-0 shadow-(--shadow-app-dialog) sm:max-w-[636px]",
+    "ph-no-capture @container fixed top-[68px] left-1/2 flex max-h-[calc(100dvh-5.5rem)] w-[636px] max-w-[calc(100%-2rem)] -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[636px]",
     "transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-reduce:transition-none"
 );
 
@@ -96,10 +97,6 @@ export function ResponsiveDialog({
         Description = AlertDialogDescription;
     }
 
-    const mobileFooter =
-        footerAlign === "end"
-            ? "flex-wrap px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&_button]:min-h-11 [&>*]:min-w-0"
-            : "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&>*]:min-h-11 [&>*]:min-w-0 [&>*]:flex-1";
     const body = tabbed ? (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex h-[54px] shrink-0 items-center gap-2 px-[17px] @min-[32rem]:h-[60px] @min-[32rem]:px-7">
@@ -122,10 +119,9 @@ export function ResponsiveDialog({
             </div>
             <footer
                 className={cn(
-                    "border-app-rule bg-app-band flex shrink-0 items-center justify-end gap-2 border-t px-[17px]",
-                    "pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] @min-[32rem]:px-7 @min-[32rem]:pt-3.5 @min-[32rem]:pb-3.5",
-                    "[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-[8px] [&_button]:px-4 [&_button]:text-[15px] [&_button]:font-[550]",
-                    "@min-[32rem]:[&_button]:text-app-body @min-[32rem]:[&_button]:h-[38px] @min-[32rem]:[&_button]:px-4"
+                    ACTIONS,
+                    "border-app-rule border-t px-[17px] pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+                    "@min-[32rem]:px-7 @min-[32rem]:pt-3.5 @min-[32rem]:pb-3.5"
                 )}
             >
                 {footer}
@@ -133,7 +129,13 @@ export function ResponsiveDialog({
         </div>
     ) : (
         <>
-            <div className={cn("flex shrink-0 items-start gap-2 pb-2", phone ? "px-4 pt-1" : "px-5 pt-5")}>
+            <div
+                className={cn(
+                    "flex shrink-0 items-start gap-2",
+                    asking ? "pb-1.5" : "pb-2",
+                    phone ? "px-4 pt-1" : "px-5 pt-5"
+                )}
+            >
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <Title className="text-app-title text-app-ink flex min-w-0 flex-wrap items-baseline gap-x-3 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                         <span className="min-w-0">{title}</span>
@@ -169,7 +171,8 @@ export function ResponsiveDialog({
             </div>
             <div
                 className={cn(
-                    "@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-1 pb-2",
+                    "@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto",
+                    asking ? "pb-4" : "pt-1 pb-2",
                     phone ? "px-4" : "px-5",
                     !phone && actions && "gap-4",
                     bodyClassName
@@ -186,13 +189,13 @@ export function ResponsiveDialog({
             </div>
             <div
                 className={cn(
-                    "flex shrink-0 items-center justify-end gap-2",
-                    phone ? mobileFooter : "flex-wrap px-5 pt-2 pb-4"
+                    ACTIONS,
+                    phone
+                        ? "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+                        : "border-app-rule border-t px-5 py-3.5"
                 )}
             >
-                {footerLead && !(phone && actions) ? (
-                    <div className="me-auto flex min-w-0 items-center">{footerLead}</div>
-                ) : null}
+                {footerLead && !(phone && actions) ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                 {footer}
             </div>
         </>
@@ -205,8 +208,8 @@ export function ResponsiveDialog({
                     role={resolvedRole}
                     className={
                         tabbed
-                            ? "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container rounded-t-[18px] border-0 [--spacing-app-control:44px]"
-                            : "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
+                            ? "ph-no-capture @container [--spacing-app-control:44px]"
+                            : "ph-no-capture max-h-[90dvh] [--spacing-app-control:44px]"
                     }
                     style={
                         tabbed ? { height: "calc(100dvh - 5.25rem)", maxHeight: "calc(100dvh - 5.25rem)" } : undefined

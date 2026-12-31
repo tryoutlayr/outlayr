@@ -53,7 +53,7 @@ function UsageLink() {
     const { sections } = useIntlayer("dashboard-settings");
     return (
         <Link
-            className="text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs text-app-label font-medium outline-none hover:underline focus-visible:ring-2"
+            className="text-app-muted hover:text-app-ink rounded-app-xs text-app-label font-medium hover:underline"
             data-setting-control=""
             to="/settings/usage"
         >
@@ -248,7 +248,7 @@ function Payments({ plan }: { plan: Held }) {
                     <p className="text-app-body text-app-ink font-medium">{copy.noPayments}</p>
                     <span className="flex flex-wrap items-center justify-center gap-2">
                         <button
-                            className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
+                            className="text-app-label text-app-ink rounded-app-xs font-medium hover:underline disabled:pointer-events-none disabled:opacity-50"
                             data-setting-control=""
                             data-setting-field={SETTING_FIELD_IDS.planRestore}
                             disabled={restoreBlocked}
@@ -585,6 +585,7 @@ function HeldPlan({
                     provider="Stripe"
                 />
                 <Button
+                    variant="ghost"
                     aria-busy={headPortal.isPending}
                     className="max-sm:h-11"
                     data-setting-control=""

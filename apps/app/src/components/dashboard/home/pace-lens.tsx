@@ -402,7 +402,7 @@ export function PaceLens({
             />
             <div
                 aria-hidden
-                className="border-app-edge bg-app-float text-app-ink text-app-caption rounded-app-lg pointer-events-none invisible absolute top-0 left-0 z-10 border px-2.5 py-2 leading-relaxed shadow-(--shadow-app-popover)"
+                className="app-glass text-app-caption rounded-app-lg pointer-events-none invisible absolute top-0 left-0 z-10 px-2.5 py-2 leading-relaxed"
                 ref={card}
                 style={{ width: cardWidth }}
             >

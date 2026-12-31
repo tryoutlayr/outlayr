@@ -266,7 +266,7 @@ function BulkBar({
         />
     );
     return (
-        <SelectionDock open={bulk} spacerClassName="@min-[56rem]:h-20" surfaceClassName="rounded-app-2xl">
+        <SelectionDock open={bulk} spacerClassName="@min-[56rem]:h-20">
             <div className="text-app-label flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <b className="text-app-body text-app-ink font-medium">{reviewCopy.review.bulkEdit}</b>
@@ -481,7 +481,7 @@ function ReviewFooter({
                         {copy.tabs.history}
                     </Button>
                 ) : (
-                    <Button data-recovery disabled={retryDisabled} onClick={onImport} type="button" variant="default">
+                    <Button data-recovery disabled={retryDisabled} onClick={onImport} type="button">
                         {copy.retry}
                     </Button>
                 )}
@@ -495,7 +495,7 @@ function ReviewFooter({
                 <Button disabled={backDisabled} onClick={onBack} size="sm" type="button" variant="ghost">
                     {copy.back}
                 </Button>
-                <Button disabled={importDisabled} onClick={onImport} type="button" variant="default">
+                <Button disabled={importDisabled} onClick={onImport} type="button">
                     {label}
                 </Button>
             </div>
@@ -595,7 +595,7 @@ function ReviewTabs({
             }}
             value={filter}
         >
-            <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11 max-sm:h-auto!">
+            <TabsList className="w-full p-1 group-data-horizontal/tabs:h-11 max-sm:h-auto!">
                 {tabs.map((tab) => (
                     <TabsTrigger className={TABS_TRIGGER} disabled={locked} key={tab.value} value={tab.value}>
                         <span className="@min-[56rem]:hidden">{tab.short}</span>

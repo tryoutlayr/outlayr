@@ -3,9 +3,11 @@ import type { ReactElement, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogAction,
+    AlertDialogBody,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -17,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { cn } from "@/lib/utils";
 
 import { usePhoneDialog } from "../budgets/dialogs/shell";
 
@@ -49,7 +52,7 @@ interface DialogShellProps {
 }
 
 const DESKTOP_DIALOG =
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] w-[480px] max-w-[calc(100%-2rem)] sm:max-w-[480px] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog)";
+    "ph-no-capture flex max-h-[calc(100dvh-2rem)] w-[480px] max-w-[calc(100%-2rem)] sm:max-w-[480px] flex-col gap-0 overflow-hidden p-0";
 
 /** A 480px dialog on desktop that becomes a bottom Drawer on phones. */
 export function ImportDialog({ children, footer, footerLead, onClose, onExited, open, title }: DialogShellProps) {
@@ -71,7 +74,7 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                 open={open}
                 showSwipeHandle
             >
-                <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]">
+                <DrawerContent className="ph-no-capture max-h-[90dvh] [--spacing-app-control:44px]">
                     <div className="flex shrink-0 items-center gap-2 px-4 pt-1 pb-1">
                         <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                             {title}
@@ -93,8 +96,8 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                     <div className="@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-1 pb-2">
                         {children}
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&_button]:min-h-11">
-                        {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
+                    <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
+                        {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                         {footer}
                     </div>
                 </DrawerContent>
@@ -128,8 +131,8 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                 <div className="@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pt-1 pb-2">
                     {children}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">
-                    {footerLead ? <div className="me-auto flex min-w-0 items-center">{footerLead}</div> : null}
+                <div className={cn(ACTIONS, "border-app-rule border-t px-5 py-3.5")}>
+                    {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                     {footer}
                 </div>
             </DialogContent>
@@ -148,9 +151,6 @@ interface ConfirmProps {
     open: boolean;
     title: ReactNode;
 }
-
-const DESKTOP_CONFIRM =
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex w-[448px] max-w-[calc(100%-2rem)] flex-col sm:max-w-[448px] gap-0 overflow-hidden p-0 shadow-(--shadow-app-dialog)";
 
 /** A destructive confirmation: AlertDialog without a close X on desktop, a Drawer on phones. */
 export function ImportConfirm({
@@ -179,10 +179,7 @@ export function ImportConfirm({
                 showSwipeHandle
             >
                 {trigger ? <DrawerTrigger render={trigger} /> : null}
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
-                    role="alertdialog"
-                >
+                <DrawerContent className="ph-no-capture max-h-[90dvh] [--spacing-app-control:44px]" role="alertdialog">
                     <div className="flex shrink-0 items-start gap-2 px-4 pt-1 pb-1">
                         <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                             {title}
@@ -192,8 +189,8 @@ export function ImportConfirm({
                         <p className="text-app-body text-app-ink text-wrap">{description}</p>
                         {children}
                     </div>
-                    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&_button]:min-h-11">
-                        <Button onClick={onClose} type="button" variant="ghost">
+                    <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {cancelLabel}
                         </Button>
                         <Button onClick={onConfirm} type="button" variant="destructive">
@@ -215,18 +212,14 @@ export function ImportConfirm({
             open={open}
         >
             {trigger ? <AlertDialogTrigger render={trigger} /> : null}
-            <AlertDialogContent className={DESKTOP_CONFIRM}>
-                <AlertDialogHeader className="gap-2 px-6 pt-5 pb-2">
-                    <AlertDialogTitle className="text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
-                        {title}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-app-body text-app-ink text-wrap">
-                        {description}
-                    </AlertDialogDescription>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
-                {children ? <div className="px-6">{children}</div> : null}
-                <AlertDialogFooter className="mt-3 flex flex-row justify-end gap-2 px-6 py-4">
-                    <AlertDialogCancel onClick={onClose} variant="ghost">
+                {children ? <AlertDialogBody>{children}</AlertDialogBody> : null}
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={onClose} variant="secondary">
                         {cancelLabel}
                     </AlertDialogCancel>
                     <AlertDialogAction onClick={onConfirm} variant="destructive">

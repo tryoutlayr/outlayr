@@ -38,15 +38,31 @@
     --text-app-statement-sm--line-height: 3.5rem;
     --text-app-statement-sm--letter-spacing: -0.03em;
     --font-figures: "Fraunces Variable", Georgia, serif;
-    --spacing-app-control: 34px;
     --color-app-selected: color-mix(in srgb, var(--color-app-tint) 8%, var(--color-app-rail));
+    /* What a floating surface is made of, and the muted text that still reads on it over any page. */
+    --color-app-paper: #fffefb;
+    --color-app-soft: #3d3b30;
+    /* A delete on a floating surface. Spend is money's red, and too light there. */
+    --color-app-delete: #781708;
+    /* The fill of a delete, with its text. */
+    --color-app-danger: #b53928;
+    --color-app-on-danger: #fff;
+    /* The quiet fill: a cancel, and the track a pill travels in. */
+    --color-app-well: color-mix(in srgb, var(--color-app-ink) 11%, var(--color-app-paper));
+    --color-app-well-hover: color-mix(in srgb, var(--color-app-ink) 17%, var(--color-app-paper));
+    /* The dashed edge of a field that takes nothing. */
+    --color-app-disabled: color-mix(in srgb, var(--color-app-ink) 35%, transparent);
+    /* The edge of an empty checkbox, radio or switch: 3:1 on every ground, since nothing else shows it. */
+    --color-app-control-edge: #8a8980;
+    /* The one focus ring, 3:1 or better on every ground, for any accent. */
+    --color-app-focus: color-mix(in oklab, var(--color-app-tint) 68%, #000);
 }
 
 :root {
     --spacing-app-sidebar: 236px;
     --color-app-on-tint: #fff;
-    --color-app-scrim: rgb(35 30 24);
-    --opacity-app-sheet-dim: 0.2;
+    --color-app-scrim: rgb(30 26 19);
+    --opacity-app-sheet-dim: 0.14;
     /* Rows that recede beside an open entry: text stays above 4.5:1 on the page, below its usual contrast. */
     --color-app-recede: #696762;
     --color-app-recede-muted: #6e6c68;
@@ -60,7 +76,7 @@
     --color-app-tint: #ed7855;
     --color-tint: var(--color-app-tint);
     --color-app-scrim: rgb(6 5 4);
-    --opacity-app-sheet-dim: 0.53;
+    --opacity-app-sheet-dim: 0.38;
     --color-app-recede: #949392;
     --color-app-recede-muted: #898886;
     --opacity-app-quiet: 0.5;
@@ -83,10 +99,18 @@
     --color-app-fill: #292823;
     --color-app-ghost: #77746b;
     --color-app-worth: #89c6ff;
+    --color-app-control-edge: #77746b;
     --color-app-income: #49dba7;
     --color-app-trace: #fa805b;
     --color-app-spend: #fa816c;
+    --color-app-warn: #e0b04f;
     --color-app-kept: #b6a4ff;
+    --color-app-paper: #25241c;
+    --color-app-soft: #d2d1cb;
+    --color-app-delete: #ffcbc0;
+    --color-app-danger: #fa816c;
+    --color-app-on-danger: #17150f;
+    --color-app-focus: color-mix(in oklab, var(--color-app-tint) 33%, #fff);
 }
 
 :root :is(.app-shell, [data-slot="toast-region"]),

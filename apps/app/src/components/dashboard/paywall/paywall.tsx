@@ -199,7 +199,7 @@ function PlanUnbilled({
             <div className="mt-5">
                 <Notice text={restoreMessage ?? planCopy.unbilled.footer} />
             </div>
-            <Button className="mt-4 w-full" onClick={() => window.location.reload()} size="lg" variant="default">
+            <Button className="mt-4 w-full" onClick={() => window.location.reload()} size="lg">
                 {copy.tryAgain}
             </Button>
             <div className="border-app-rule mt-4 border-t pt-4">
@@ -379,10 +379,10 @@ function LifetimePro({
                                     </Button>
                                 ) : null}
                                 <Button
+                                    aria-busy={refresh.isPending}
                                     disabled={refresh.isPending || refreshRecovery.blocked}
                                     onClick={() => refresh.mutate()}
                                     size="lg"
-                                    variant="default"
                                 >
                                     {unconfirmed ? copy.checkAgain : copy.openDashboard}
                                 </Button>
@@ -481,10 +481,10 @@ function AlreadyPro({
                             <div className="flex flex-wrap items-center gap-2">
                                 {plan.store === "stripe" ? (
                                     <Button
+                                        aria-busy={manage.isPending}
                                         disabled={manage.isPending || manage.recovery.blocked}
                                         onClick={() => manage.mutate()}
                                         size="lg"
-                                        variant="default"
                                     >
                                         {copy.managePlan}
                                     </Button>
@@ -664,7 +664,6 @@ function BuyOffer({
                                             href={`/login?${new URLSearchParams({ redirect })}`}
                                         />
                                     }
-                                    variant="default"
                                 >
                                     {copy.signIn}
                                 </Button>
@@ -860,7 +859,6 @@ function ConfirmingOffer({
                 disabled={confirm.isFetching || restoring || confirmRecovery.limited}
                 onClick={() => confirm.refetch()}
                 size="lg"
-                variant="default"
             >
                 {copy.tryAgain}
             </Button>
@@ -969,7 +967,7 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                     <Notice text={restoreMessage ?? copy.didNotUnlock} />
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <Button disabled={disabledRestore} onClick={onRestore} size="lg" variant="default">
+                    <Button disabled={disabledRestore} onClick={onRestore} size="lg">
                         {restoring ? copy.restoring : copy.restore}
                     </Button>
                     <Button
@@ -1047,13 +1045,7 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                         text={restoreMessage ?? copy.restoreNotConfirmed}
                     />
                 </div>
-                <Button
-                    className="mt-4 w-full"
-                    disabled={restoring}
-                    onClick={() => window.location.reload()}
-                    size="lg"
-                    variant="default"
-                >
+                <Button className="mt-4 w-full" disabled={restoring} onClick={() => window.location.reload()} size="lg">
                     {copy.tryAgain}
                 </Button>
                 <div className="border-app-rule mt-4 border-t pt-4">

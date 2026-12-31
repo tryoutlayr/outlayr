@@ -79,7 +79,7 @@ export function SectionSelect() {
             <SelectTrigger
                 data-settings-heading
                 aria-label={`${copy.frame.settingsSection.value}: ${sections[current].value}`}
-                className="border-app-rule bg-app-input text-app-body text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/22 rounded-app-sm h-11 min-w-[10rem] flex-1 justify-start gap-[9px] border px-3 text-start font-medium shadow-none"
+                className="border-app-rule bg-app-input text-app-body text-app-ink rounded-app-sm h-11 min-w-[10rem] flex-1 justify-start gap-[9px] border px-3 text-start font-medium shadow-none"
             >
                 <HugeiconsIcon className="text-app-muted size-[17px] shrink-0" icon={CurrentIcon} strokeWidth={1.6} />
                 <span className="min-w-0 flex-1 wrap-anywhere">{sections[current]}</span>
@@ -135,7 +135,7 @@ export function PhoneSectionBar({ setActionSlot }: { setActionSlot: Dispatch<Set
         <div className="bg-app-page sticky top-[calc(52px+env(safe-area-inset-top))] z-10 -mx-4 flex min-h-[58px] flex-wrap items-center gap-2 px-4 py-2 sm:-mx-6 sm:px-6 lg:hidden">
             <Link
                 aria-label={copy.backToSettings.value}
-                className="text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm -ms-2 grid size-11 shrink-0 place-items-center outline-none focus-visible:ring-2"
+                className="text-app-muted hover:text-app-ink rounded-app-sm -ms-2 grid size-11 shrink-0 place-items-center"
                 to="/settings"
                 viewTransition={viewTransition("push-left", { back: true })}
             >

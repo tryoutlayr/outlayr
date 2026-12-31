@@ -126,7 +126,7 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
         <ImportDialog
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="ghost">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
                     <FilePicker accept=".zip,application/zip" onFile={(file) => upload(file)}>
@@ -144,7 +144,6 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
                                     }
                                 }}
                                 type="button"
-                                variant="default"
                             >
                                 {way === "upload" ? notion.continueUpload : notion.connectNotion}
                             </Button>
@@ -198,7 +197,7 @@ function MoreRow({
     return (
         <button
             className={cn(
-                "hover:bg-app-hover focus-visible:ring-app-tint/60 text-app-label flex min-h-11 w-full min-w-0 items-center gap-3 px-1 text-start font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                "hover:bg-app-hover text-app-label flex min-h-11 w-full min-w-0 items-center gap-3 px-1 text-start font-medium transition-colors focus-visible:-outline-offset-2",
                 tone
             )}
             onClick={onClick}
@@ -330,7 +329,7 @@ function MoreSection({
                         </MoreRow>
                     )}
                 </FilePicker>
-                <MoreRow icon={Unlink01Icon} onClick={onDisconnect} tone="text-app-danger-text">
+                <MoreRow icon={Unlink01Icon} onClick={onDisconnect} tone="text-destructive">
                     {notion.disconnect}
                 </MoreRow>
             </div>
@@ -458,7 +457,7 @@ function DatabasesDialog({
         <ImportDialog
             footer={
                 <>
-                    <Button onClick={onClose} type="button" variant="ghost">
+                    <Button onClick={onClose} type="button" variant="secondary">
                         {cancel}
                     </Button>
                     <Button
@@ -466,7 +465,6 @@ function DatabasesDialog({
                         disabled={primaryDisabled}
                         onClick={primaryAction}
                         type="button"
-                        variant="default"
                     >
                         {primaryLabel}
                     </Button>

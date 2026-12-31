@@ -640,9 +640,9 @@ export function CalendarView({
                                                         }`}
                                                         aria-pressed={isSelected}
                                                         className={cn(
-                                                            "rounded-app-sm after:rounded-app-sm relative flex h-[38px] min-w-0 flex-col items-center gap-0.75 pt-1 transition-[background-color,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none after:pointer-events-none after:absolute after:inset-0 after:content-[''] focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)]",
+                                                            "rounded-app-sm after:rounded-app-sm relative flex h-[38px] min-w-0 flex-col items-center gap-0.75 pt-1 transition-[background-color,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none after:pointer-events-none after:absolute after:inset-0 after:content-[''] focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-app-focus)]",
                                                             isSelected &&
-                                                                "bg-app-fill after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]",
+                                                                "bg-app-fill after:shadow-[inset_0_0_0_1px_var(--color-app-focus)]",
                                                             tone
                                                         )}
                                                         data-day={each}

@@ -122,7 +122,7 @@ function PersonBar({ item, row }: { item: DueRow; row: DebtRow }) {
                                 {settle.submit({ amount: money(item.left, currency) })}
                             </Button>
                         ) : null}
-                        <Button onClick={payNow} type="button" variant="default">
+                        <Button onClick={payNow} type="button">
                             {payLabel}
                         </Button>
                     </>

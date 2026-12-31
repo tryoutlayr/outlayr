@@ -11,10 +11,13 @@ import { accountRows } from "@/components/dashboard/accounts/model";
 import { usePhoneDialog } from "@/components/dashboard/budgets/dialogs/shell";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { ACTIONS } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogContent,
     AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -120,13 +123,7 @@ export function Failed({ draft, onRetry }: { draft: Draft; onRetry: () => void }
             <div role="alert">
                 <Notice
                     action={
-                        <Button
-                            className="max-sm:min-h-11"
-                            data-recovery
-                            onClick={onRetry}
-                            type="button"
-                            variant="default"
-                        >
+                        <Button className="max-sm:min-h-11" data-recovery onClick={onRetry} type="button">
                             {failed.retry}
                         </Button>
                     }
@@ -159,17 +156,10 @@ function UndoDialog({
     const body = fill(done.undoBody.value, { day, n: count.toLocaleString() });
     const footer = (
         <>
-            <Button
-                className="max-sm:min-h-11"
-                onClick={() => onOpenChange(false)}
-                ref={cancelRef}
-                size="sm"
-                type="button"
-                variant="ghost"
-            >
+            <Button onClick={() => onOpenChange(false)} ref={cancelRef} type="button" variant="secondary">
                 {bar.cancel}
             </Button>
-            <Button className="max-sm:min-h-11" onClick={onConfirm} size="default" type="button" variant="destructive">
+            <Button onClick={onConfirm} type="button" variant="destructive">
                 {done.undo}
             </Button>
         </>
@@ -177,19 +167,16 @@ function UndoDialog({
     if (phone) {
         return (
             <Drawer onOpenChange={onOpenChange} open={open} showSwipeHandle>
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh]"
-                    initialFocus={() => cancelRef.current}
-                >
-                    <div className="flex shrink-0 flex-col gap-2 px-5 pt-2 pb-1">
+                <DrawerContent className="ph-no-capture max-h-[90dvh]" initialFocus={() => cancelRef.current}>
+                    <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
                         <DrawerTitle className="text-app-title text-app-ink text-start leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                             {title}
                         </DrawerTitle>
-                        <DrawerDescription className="text-muted-foreground text-app-body text-start leading-5">
+                        <DrawerDescription className="text-app-ink text-app-body text-start text-wrap">
                             {body}
                         </DrawerDescription>
                     </div>
-                    <div className="flex shrink-0 items-center justify-end gap-2 px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                    <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
                         {footer}
                     </div>
                 </DrawerContent>
@@ -198,15 +185,12 @@ function UndoDialog({
     }
     return (
         <AlertDialog onOpenChange={onOpenChange} open={open}>
-            <AlertDialogContent
-                className="bg-app-group border-app-rule rounded-app-2xl w-[448px] max-w-[calc(100%-2rem)] gap-0 border p-0"
-                initialFocus={() => cancelRef.current}
-            >
-                <div className="flex flex-col gap-2 px-5 pt-5 pb-2">
+            <AlertDialogContent initialFocus={() => cancelRef.current}>
+                <AlertDialogHeader>
                     <AlertDialogTitle>{title}</AlertDialogTitle>
                     <AlertDialogDescription>{body}</AlertDialogDescription>
-                </div>
-                <div className="flex items-center justify-end gap-2 px-5 py-4">{footer}</div>
+                </AlertDialogHeader>
+                <AlertDialogFooter>{footer}</AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     );
@@ -341,7 +325,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
             {undone ? (
                 <Notice
                     action={
-                        <Button className="max-sm:min-h-11" render={<Link to="/transactions" />} variant="default">
+                        <Button className="max-sm:min-h-11" render={<Link to="/transactions" />}>
                             {done.openTransactions}
                         </Button>
                     }
@@ -464,7 +448,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
                         <Notice
                             action={
                                 <Button
-                                    className="text-app-danger-text gap-1.5 max-sm:min-h-11"
+                                    className="text-destructive gap-1.5 max-sm:min-h-11"
                                     onClick={() => setAsking(true)}
                                     size="sm"
                                     type="button"
@@ -480,11 +464,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
                     {failed ? <Notice detail={done.undoFailedBody} title={done.undoFailedTitle} /> : null}
                     <ActionBar
                         actions={
-                            <Button
-                                className="max-sm:min-h-11 max-sm:w-full"
-                                render={<Link to="/transactions" />}
-                                variant="default"
-                            >
+                            <Button className="max-sm:min-h-11 max-sm:w-full" render={<Link to="/transactions" />}>
                                 {done.openTransactions}
                             </Button>
                         }

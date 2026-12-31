@@ -123,7 +123,7 @@ function SourceRow({
         <li data-source={source}>
             <button
                 className={cn(
-                    "hover:bg-app-hover focus-visible:ring-app-tint/60 rounded-app-sm flex min-h-[68px] w-full min-w-0 items-center gap-3 px-1 py-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                    "hover:bg-app-hover rounded-app-sm flex min-h-[68px] w-full min-w-0 items-center gap-3 px-1 py-3 text-start transition-colors focus-visible:-outline-offset-2",
                     over && "bg-app-fill rounded-app-lg ring-primary ring-2"
                 )}
                 onClick={onClick}
@@ -182,7 +182,7 @@ function DropTarget({ onChoose, over }: { onChoose: (file: File) => void; over: 
             {over ? null : (
                 <FilePicker accept={ACCEPT} onFile={onChoose}>
                     {(open) => (
-                        <Button className="flex-none max-sm:min-h-11" onClick={open} type="button" variant="default">
+                        <Button className="flex-none max-sm:min-h-11" onClick={open} type="button">
                             {home.chooseFile}
                         </Button>
                     )}
@@ -195,7 +195,7 @@ function DropTarget({ onChoose, over }: { onChoose: (file: File) => void; over: 
 function NewImportButton({ onClick }: { onClick: () => void }) {
     const { history } = useIntlayer("dashboard-import");
     return (
-        <Button className="max-sm:hidden" onClick={onClick} type="button" variant="default">
+        <Button className="max-sm:hidden" onClick={onClick} type="button">
             {history.newImport}
         </Button>
     );

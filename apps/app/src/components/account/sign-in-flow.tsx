@@ -279,7 +279,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
     const sendable = (action: Action, ready: boolean) => ({
         "aria-busy": pending === action,
         "aria-disabled": pending === action || undefined,
-        className: "w-full aria-disabled:opacity-50",
+        className: "w-full",
         disabled: (busy && pending !== action) || !ready,
     });
     const forgotRow = (
@@ -290,7 +290,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 <Button
                     className="h-auto px-0 font-medium"
                     disabled={busy}
-                    look="panel"
                     onClick={requestReset}
                     size="sm"
                     type="button"
@@ -307,7 +306,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             <Button
                 className="h-auto px-0 align-baseline font-medium"
                 disabled={busy}
-                look="panel"
                 onClick={onResend}
                 size="sm"
                 type="button"
@@ -323,14 +321,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             <AuthSplit
                 anchored
                 actions={
-                    <Button
-                        disabled={busy}
-                        look="panel"
-                        onClick={() => go("sign-in")}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                    >
+                    <Button disabled={busy} onClick={() => go("sign-in")} size="sm" type="button" variant="ghost">
                         {copy.signIn}
                     </Button>
                 }
@@ -362,12 +353,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                         />
                     </div>
                     {band}
-                    <Button
-                        {...sendable("create", Boolean(email) && newPasswordReady)}
-                        look="panel"
-                        size="lg"
-                        type="submit"
-                    >
+                    <Button {...sendable("create", Boolean(email) && newPasswordReady)} size="lg" type="submit">
                         {label("create", copy.createAccount, copy.creating)}
                     </Button>
                 </form>
@@ -407,7 +393,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 {band}
                 <Button
                     {...sendable("verify", code.length === CODE_LENGTH)}
-                    look="panel"
                     onClick={() => verify(code)}
                     size="lg"
                     type="button"
@@ -449,7 +434,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                     {band}
                     <Button
                         {...sendable("reset", code.length === CODE_LENGTH && newPasswordReady)}
-                        look="panel"
                         size="lg"
                         type="submit"
                     >
@@ -492,7 +476,7 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 </div>
                 {forgotRow}
                 {band}
-                <Button {...sendable("sign-in", Boolean(email && password))} look="panel" size="lg" type="submit">
+                <Button {...sendable("sign-in", Boolean(email && password))} size="lg" type="submit">
                     {label("sign-in", copy.signIn, copy.signingIn)}
                 </Button>
             </form>
@@ -501,7 +485,6 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                 <Button
                     className="text-foreground h-auto px-0 font-medium"
                     disabled={busy}
-                    look="panel"
                     onClick={() => go("create")}
                     size="sm"
                     type="button"
@@ -522,7 +505,6 @@ function SocialRow({ disabled, onApple, onGoogle }: { disabled: boolean; onApple
                 aria-label={copy.apple.value}
                 className="w-full"
                 disabled={disabled}
-                look="panel"
                 onClick={onApple}
                 size="lg"
                 type="button"
@@ -535,7 +517,6 @@ function SocialRow({ disabled, onApple, onGoogle }: { disabled: boolean; onApple
                 aria-label={copy.google.value}
                 className="w-full"
                 disabled={disabled}
-                look="panel"
                 onClick={onGoogle}
                 size="lg"
                 type="button"

@@ -10,9 +10,8 @@ import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currenc
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
-import { cn } from "@/lib/utils";
 
-/** Budget money field: ledger currency addon on an InputGroup, right-aligned decimal draft, amber invalid state. */
+/** Budget money field: ledger currency addon on an InputGroup, right-aligned decimal draft. */
 export function MoneyInput({
     amount,
     currency,
@@ -159,7 +158,7 @@ export function MoneyInput({
     return (
         <Field className="gap-1.5" data-invalid={bad ? true : undefined}>
             <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-            <InputGroup className={cn(bad && "has-[[data-slot][aria-invalid=true]]:ring-3")}>
+            <InputGroup>
                 <InputGroupAddon align="inline-start">
                     <InputGroupText className="text-muted-foreground text-app-label font-mono">
                         {currency}

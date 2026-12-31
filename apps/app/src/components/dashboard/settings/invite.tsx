@@ -161,10 +161,8 @@ function ClaimBody({
                         <RecoveryStatus failure={recovery.failure} onRetry={claim} provider="billing" />
                     </span>
                 ) : null}
-                <DialogClose render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
-                    {copy.claim.notNow}
-                </DialogClose>
-                <Button variant="default" aria-busy={busy} disabled={busy || recovery.blocked} onClick={claim}>
+                <DialogClose render={<Button disabled={busy} variant="secondary" />}>{copy.claim.notNow}</DialogClose>
+                <Button aria-busy={busy} disabled={busy || recovery.blocked} onClick={claim}>
                     <SwapText swapKey={busy}>{busy ? copy.claim.claiming : copy.claim.confirm}</SwapText>
                 </Button>
             </SettingsDialogFooter>
@@ -439,10 +437,9 @@ function RewardLanded({ onShare, overview }: { onShare: () => void; overview: Re
                     />
                 </DialogBody>
                 <SettingsDialogFooter>
-                    <Button onClick={dismiss} variant="ghost">
-                        {copy.landed.done}
-                    </Button>
+                    <Button onClick={dismiss}>{copy.landed.done}</Button>
                     <Button
+                        variant="secondary"
                         onClick={() => {
                             dismiss();
                             onShare();
@@ -505,7 +502,7 @@ export function Invite() {
             <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead
                     action={
-                        <Button data-setting-control="" disabled={code === null} onClick={share} variant="default">
+                        <Button data-setting-control="" disabled={code === null} onClick={share}>
                             {copy.share}
                         </Button>
                     }

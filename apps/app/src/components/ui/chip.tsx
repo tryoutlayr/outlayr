@@ -25,7 +25,7 @@ export function Chip({
             {children}
             <button
                 aria-label={removeLabel}
-                className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring relative ms-1 -me-1 inline-flex size-4 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-1.5 focus-visible:ring-2"
+                className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground relative ms-1 -me-1 inline-flex size-4 cursor-pointer items-center justify-center rounded-full after:absolute after:-inset-1.5"
                 data-slot="chip-remove"
                 onClick={onRemove}
                 onKeyDown={(event) => {

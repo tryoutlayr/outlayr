@@ -236,7 +236,8 @@ function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onL
             <Menu>
                 <MenuTrigger
                     aria-label={detail.more.value}
-                    render={<Button look="panel" size="icon-sm" variant="ghost" />}
+                    // The pane ends where it does, and would cut a ring outside it.
+                    render={<Button className="focus-visible:-outline-offset-2" size="icon-md" variant="ghost" />}
                 >
                     <HugeiconsIcon icon={MoreVerticalIcon} size={18} />
                 </MenuTrigger>
@@ -1031,14 +1032,14 @@ function EntryBody({
     const done = (
         <Actions
             primary={
-                <Button className="min-w-32 flex-1" look="panel" onClick={() => setEditing(undefined)} size="lg">
+                <Button className="min-w-32 flex-1" onClick={() => setEditing(undefined)} size="lg">
                     {detail.done}
                 </Button>
             }
         />
     );
     const edit = (
-        <Button className="min-w-32 flex-1" look="panel" onClick={() => setEditing("edit")} size="lg">
+        <Button className="min-w-32 flex-1" onClick={() => setEditing("edit")} size="lg">
             <HugeiconsIcon icon={PencilEdit02Icon} size={15} />
             {detail.edit}
         </Button>
@@ -1121,7 +1122,7 @@ function EntryBody({
                         primary={edit}
                         secondary={
                             logAgain ? (
-                                <Button look="panel" onClick={logAgain} size="lg" variant="outline">
+                                <Button onClick={logAgain} size="lg" variant="secondary">
                                     <HugeiconsIcon icon={Copy01Icon} size={15} />
                                     {form.logAgain}
                                 </Button>

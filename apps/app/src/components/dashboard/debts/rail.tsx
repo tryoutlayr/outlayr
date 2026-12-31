@@ -160,7 +160,7 @@ export function NextThirtyDays({ rows }: { rows: readonly DueRow[] }) {
                                           leadTone === "late" &&
                                               "bg-[color-mix(in_oklab,var(--color-app-ink)_4%,transparent)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--color-app-danger-text)]",
                                           leadTone === "today" &&
-                                              "bg-app-fill after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
+                                              "bg-app-fill after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_var(--color-app-focus)]"
                                       )
                                     : "border-app-rule border-t"
                             )}

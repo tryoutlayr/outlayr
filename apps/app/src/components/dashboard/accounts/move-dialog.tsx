@@ -89,7 +89,7 @@ export function MoveDialog({
                     <Button onClick={onClose} type="button" variant="secondary">
                         {flows.cancel}
                     </Button>
-                    <Button disabled={ready === null} onClick={move} type="button" variant="default">
+                    <Button disabled={ready === null} onClick={move} type="button">
                         {flows.moveTitle}
                     </Button>
                 </>
@@ -151,7 +151,7 @@ export function MoveDialog({
                 </Button>
             ) : null}
             {changed ? (
-                <p className="text-app-warn text-app-label text-wrap" role="alert">
+                <p className="text-destructive text-app-label text-wrap" role="alert">
                     {flows.moveChanged}
                 </p>
             ) : null}

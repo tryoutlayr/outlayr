@@ -242,20 +242,12 @@ function Foot({ answer, busy, onSkip }: { answer: Answer; busy: boolean; onSkip:
     const { ready, saving } = answer;
     return (
         <span className="ms-auto flex shrink-0 items-center gap-2">
-            <Button
-                className="text-app-ink"
-                disabled={busy || saving}
-                look="panel"
-                onClick={onSkip}
-                type="button"
-                variant="ghost"
-            >
+            <Button className="text-app-ink" disabled={busy || saving} onClick={onSkip} type="button" variant="ghost">
                 {skip}
             </Button>
             <Button
                 aria-busy={saving || undefined}
                 disabled={busy || saving || !ready}
-                look="panel"
                 onClick={answer.answer}
                 type="button"
             >
@@ -343,7 +335,7 @@ export function QuestionPane({
                         value={amount}
                     />
                 )}
-                <p aria-live="polite" className="text-app-warn text-app-label mt-4 empty:hidden" key="problem">
+                <p aria-live="polite" className="text-destructive text-app-label mt-4 empty:hidden" key="problem">
                     {problem === null ? null : words.problems[problem]}
                 </p>
                 <Section key="email" title={words.fromEmail}>

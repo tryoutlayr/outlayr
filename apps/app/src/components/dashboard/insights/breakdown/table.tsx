@@ -88,7 +88,7 @@ export function SubcategoryTable({
                                             <span className="truncate font-medium">{row.name}</span>
                                         ) : (
                                             <Link
-                                                className="focus-visible:ring-ring rounded-app-xs truncate font-medium outline-none hover:underline focus-visible:ring-2"
+                                                className="rounded-app-xs truncate font-medium hover:underline"
                                                 search={{ ...transactions, category: row.categoryId }}
                                                 to="/transactions"
                                                 viewTransition={viewTransition("push-left")}

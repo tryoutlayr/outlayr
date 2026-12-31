@@ -44,7 +44,7 @@ export function useTurnOn() {
 }
 
 export const Problem = ({ children }: { children: string | null }) => (
-    <p aria-live="polite" className="text-app-warn empty:hidden">
+    <p aria-live="polite" className="text-destructive empty:hidden">
         {children}
     </p>
 );
@@ -121,10 +121,7 @@ export function ProIntro() {
             </Part>
             <Say>{pro.privacy}</Say>
             <Foot start={<GetHelp />}>
-                <Button
-                    render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
-                    variant="default"
-                >
+                <Button render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}>
                     {row.seePro}
                 </Button>
             </Foot>
@@ -164,7 +161,6 @@ export function Start() {
                     aria-busy={busy || undefined}
                     disabled={!allowed || busy}
                     onClick={() => turnOn({ aiConsent: AI_CONSENT_VERSION })}
-                    variant="default"
                 >
                     {start.show}
                 </Button>
@@ -197,7 +193,7 @@ export function Making({ kind }: { kind: keyof typeof MAKING }) {
             <Foot key="foot" start={kind === "full" ? null : <GetHelp />}>
                 {kind === "full" ? <GetHelp variant="outline" /> : null}
                 {kind === "creating" ? null : (
-                    <Button aria-busy={busy || undefined} disabled={busy} onClick={() => turnOn({})} variant="default">
+                    <Button aria-busy={busy || undefined} disabled={busy} onClick={() => turnOn({})}>
                         {making.tryAgain}
                     </Button>
                 )}
@@ -224,7 +220,7 @@ export function InPersonal() {
         <Split>
             <Lead title={personal.heading}>{personal.body}</Lead>
             <Foot start={<GetHelp />}>
-                <Button aria-busy={busy || undefined} disabled={busy} onClick={open} variant="default">
+                <Button aria-busy={busy || undefined} disabled={busy} onClick={open}>
                     {personal.open}
                 </Button>
             </Foot>

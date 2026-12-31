@@ -19,7 +19,6 @@ import type { ComboboxController, ComboboxOpenChangeReason, ComboboxProps } from
 import { createContext, useContext, useRef, useState } from "react";
 import type { ComponentProps, Dispatch, KeyboardEvent, ReactNode, SetStateAction } from "react";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
@@ -175,7 +174,7 @@ function ComboboxContent({
             ref={popupMotion}
             anchor={anchor ?? button}
             className={cn(
-                "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body *:data-[slot=input-group]:border-app-rule *:data-[slot=input-group]:bg-app-input max-h-(--room-height) w-(--anchor-width) max-w-(--room-width) min-w-[calc(var(--anchor-width)+1.75rem)] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) outline-hidden transition-none *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:shadow-none",
+                "app-shell app-glass ph-no-capture text-app-ink text-app-body *:data-[slot=input-group]:border-app-rule *:data-[slot=input-group]:bg-app-input max-h-(--room-height) w-(--anchor-width) max-w-(--room-width) min-w-[calc(var(--anchor-width)+1.75rem)] origin-(--transform-origin) overflow-hidden outline-hidden transition-none *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:shadow-none",
                 className
             )}
             collisionPadding={popupEdge}
@@ -183,7 +182,6 @@ function ComboboxContent({
             sideOffset={sideOffset}
             {...props}
         >
-            <GlassBackdrop />
             {children}
         </ComboboxPopup>
     );
@@ -218,7 +216,7 @@ function ComboboxItem<Value = string>({
             {...props}
         >
             {children}
-            <ComboboxItemIndicator className="text-app-tint pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+            <ComboboxItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
                 <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="pointer-events-none" />
             </ComboboxItemIndicator>
         </ComboboxItemPart>

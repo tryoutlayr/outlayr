@@ -10,14 +10,11 @@ import type { VariantProps } from "class-variance-authority";
 import { createContext, useContext } from "react";
 import type { ComponentProps } from "react";
 
-import { labelVariants } from "@/components/ui/label";
+import { LABEL } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { Styled } from "@/lib/utils";
 
-type Look = "app" | "panel";
-
-/** The look a field gives its label, description and error ("panel" is the design canvas's field), null outside one. */
-const FieldLook = createContext<Look | null>(null);
+const InsideField = createContext(false);
 
 function FieldGroup({ className, ...props }: Styled<ComponentProps<typeof FieldGroupPrimitive>>) {
     return (
@@ -31,7 +28,7 @@ function FieldGroup({ className, ...props }: Styled<ComponentProps<typeof FieldG
     );
 }
 
-const fieldVariants = cva("group/field data-invalid:text-app-warn flex w-full gap-2", {
+const fieldVariants = cva("group/field flex w-full min-w-0 gap-2", {
     variants: {
         orientation: {
             vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
@@ -48,34 +45,26 @@ const fieldVariants = cva("group/field data-invalid:text-app-warn flex w-full ga
 
 function Field({
     className,
-    look = "app",
     orientation = "vertical",
     ...props
-}: Styled<ComponentProps<typeof FieldPrimitive>> & VariantProps<typeof fieldVariants> & { look?: Look }) {
+}: Styled<ComponentProps<typeof FieldPrimitive>> & VariantProps<typeof fieldVariants>) {
     return (
-        <FieldLook value={look}>
+        <InsideField value>
             <FieldPrimitive
                 data-orientation={orientation}
-                className={cn(
-                    look === "panel"
-                        ? "group/field flex w-full min-w-0 flex-col gap-2"
-                        : fieldVariants({ orientation }),
-                    className
-                )}
+                className={cn(fieldVariants({ orientation }), className)}
                 {...props}
             />
-        </FieldLook>
+        </InsideField>
     );
 }
 
 function FieldLabel({ className, ...props }: Styled<ComponentProps<typeof FieldLabelPrimitive>>) {
-    const look = useContext(FieldLook) ?? "app";
     return (
         <FieldLabelPrimitive
             className={cn(
-                labelVariants({ look }),
-                look === "app" &&
-                    "group/field-label peer/field-label text-app-body text-app-ink has-data-checked:border-app-tint/30 has-data-checked:bg-app-selected has-[>[data-slot=field]]:rounded-app-sm has-[>[data-slot=field]]:border-app-rule has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-app-hover has-[>[data-slot=field]]:has-[:focus-visible]:border-app-tint has-[>[data-slot=field]]:has-[:focus-visible]:ring-app-tint/22 flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 *:data-[slot=field]:p-2.5",
+                LABEL,
+                "group/field-label peer/field-label has-data-checked:border-app-tint/30 has-data-checked:bg-app-selected has-[>[data-slot=field]]:rounded-app-sm has-[>[data-slot=field]]:border-app-rule has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-app-hover has-[>[data-slot=field]]:has-[:focus-visible]:outline-app-focus flex w-fit gap-2 has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-[:focus-visible]:outline-2 has-[>[data-slot=field]]:has-[:focus-visible]:outline-offset-1 *:data-[slot=field]:p-2.5",
                 className
             )}
             {...props}
@@ -84,13 +73,10 @@ function FieldLabel({ className, ...props }: Styled<ComponentProps<typeof FieldL
 }
 
 function FieldDescription({ className, ...props }: Styled<ComponentProps<typeof FieldDescriptionPrimitive>>) {
-    const look = useContext(FieldLook);
     return (
         <FieldDescriptionPrimitive
             className={cn(
-                look === "panel"
-                    ? "text-muted-foreground text-xs leading-4 group-has-[[data-slot=field-error]]/field:hidden"
-                    : "text-app-caption text-app-muted [&>a]:text-app-tint text-left leading-normal font-normal group-has-data-[slot=field-error]/field:hidden last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4 [[data-variant=legend]+&]:-mt-1.5",
+                "text-app-caption text-app-muted [&>a]:text-app-tint text-left leading-4 font-normal group-has-data-[slot=field-error]/field:hidden last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4 [[data-variant=legend]+&]:-mt-1.5",
                 className
             )}
             {...props}
@@ -105,21 +91,19 @@ function FieldError({
     match = true,
     ...props
 }: Styled<ComponentProps<typeof FieldErrorPrimitive>>) {
-    const look = useContext(FieldLook);
+    const inside = useContext(InsideField);
     if (!children) {
         return null;
     }
     return (
         <FieldErrorPrimitive
             className={cn(
-                look === "panel"
-                    ? "text-destructive text-xs leading-4 transition-[opacity,translate] duration-200 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0"
-                    : "text-app-caption text-app-warn font-normal",
+                "text-destructive text-app-caption leading-4 font-medium transition-[opacity,translate] duration-200 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0",
                 className
             )}
             match={match}
             // The kit announces an error only inside a field. A form's own error has to announce itself.
-            role={look ? undefined : "alert"}
+            role={inside ? undefined : "alert"}
             {...props}
         >
             {children}

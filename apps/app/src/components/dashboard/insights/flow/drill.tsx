@@ -147,7 +147,7 @@ function MerchantBars({
                         <li key={merchant.key}>
                             <button
                                 aria-pressed={selected}
-                                className="focus-visible:outline-app-tint hover:bg-app-hover data-[inspected]:bg-app-fill flex min-h-12 w-full items-center gap-3 rounded-none px-0 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+                                className="hover:bg-app-hover data-[inspected]:bg-app-fill flex min-h-12 w-full items-center gap-3 rounded-none px-0 py-2 text-left"
                                 data-inspected={selected ? "" : undefined}
                                 onClick={() => onSelectMerchant(merchant.name)}
                                 type="button"

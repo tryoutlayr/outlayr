@@ -94,7 +94,6 @@ export function PerUsdRateInput({
                 aria-label={form.ratePerUsd.value}
                 className="w-24 font-mono tabular-nums"
                 inputMode="decimal"
-                look="panel"
                 onBlur={blur}
                 onChange={change}
                 onFocus={() => {

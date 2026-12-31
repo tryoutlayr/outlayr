@@ -3,7 +3,7 @@ export function RowMark() {
     return (
         <span
             aria-hidden
-            className="bg-app-fill rounded-app-sm pointer-events-none absolute top-0 left-0 -z-1 opacity-0 shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
+            className="bg-app-fill rounded-app-sm pointer-events-none absolute top-0 left-0 -z-1 opacity-0 shadow-[inset_0_0_0_1px_var(--color-app-focus)]"
             data-row-mark
         />
     );

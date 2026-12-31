@@ -60,7 +60,7 @@ export function PaneShell({ children, foot, tabIndex }: { children: ReactNode; f
 
 export function PaneDone({ children, onClick }: { children: ReactNode; onClick: () => void }) {
     return (
-        <Button look="panel" onClick={onClick} type="button">
+        <Button onClick={onClick} type="button">
             {children}
         </Button>
     );

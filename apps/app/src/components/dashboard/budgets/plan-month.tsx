@@ -102,7 +102,6 @@ function MonthBar({ view }: { view: MonthView }) {
                             }
                             size="default"
                             type="button"
-                            variant="default"
                         >
                             <Glyph icon={Add01Icon} size={16} />
                             {copy.month.addCategoryShort}
@@ -169,10 +168,7 @@ function EntryName({ meta, view }: { meta: PlanCategoryMeta | undefined; view: M
     }
     return (
         <button
-            className={cn(
-                base,
-                "focus-visible:ring-ring rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
-            )}
+            className={cn(base, "rounded-sm hover:underline")}
             onClick={() => open({ categoryId: meta.id, income: meta.income, kind: "plan", month: view.month.key })}
             type="button"
         >

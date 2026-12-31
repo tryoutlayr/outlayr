@@ -32,7 +32,7 @@ import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/trans
 import { useCategoryName } from "../home/format";
 import { useWide } from "../insights/use-wide";
 import { useAddEntry } from "./entry-add";
-import { entryMessages, KindTabs, NoteSlot, useRepeatNames } from "./entry-form-parts";
+import { entryMessages, KindTabs, NoteSlot, QUIET_INPUT, useRepeatNames } from "./entry-form-parts";
 import { AccountToken, CategoryToken } from "./entry-pane-pickers";
 import { PaneShell } from "./entry-pane-shell";
 import { PerUsdRateInput } from "./rate-input";
@@ -40,7 +40,7 @@ import { sentenceParts } from "./sentence";
 import { entryNotices } from "./use-delete";
 import { useHandler } from "./use-handler";
 
-const FOCUS = "focus-visible:ring-ring/30 rounded-app-sm text-start outline-none focus-visible:ring-3";
+const FOCUS = "rounded-app-sm text-start";
 const ROW = "border-border flex min-h-11 items-center gap-3 border-b";
 
 function useDraftValues(income: boolean) {
@@ -284,7 +284,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     const footer = (
         <>
             <button
-                className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-sm focus-visible:ring-ring/30 inline-flex min-h-6 shrink-0 items-center gap-1.5 outline-none focus-visible:ring-3"
+                className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-sm inline-flex min-h-6 shrink-0 items-center gap-1.5"
                 onClick={() => fileInput.current?.click()}
                 type="button"
             >
@@ -298,10 +298,10 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                     {form.addAnother}
                 </label>
             ) : null}
-            <Button onClick={requestCancel} size="sm" type="button" variant="ghost">
+            <Button onClick={requestCancel} size="sm" type="button" variant="secondary">
                 {record.cancel}
             </Button>
-            <Button onClick={submit} size="sm" type="button" variant="default">
+            <Button onClick={submit} size="sm" type="button">
                 {add.entry}
             </Button>
         </>
@@ -354,7 +354,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 <span className="text-muted-foreground text-app-label">{form.name}</span>
                 <input
                     aria-label={form.name.value}
-                    className="border-app-rule bg-app-input text-app-body text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/22 h-app-control rounded-app-sm w-full min-w-0 border px-3 shadow-(--shadow-app-panel) outline-none focus-visible:ring-3"
+                    className="border-app-rule bg-app-input text-app-body text-app-ink h-app-control rounded-app-sm w-full min-w-0 border px-3 shadow-(--shadow-app-panel)"
                     onChange={(event) => changeValue({ note: event.target.value })}
                     placeholder={form.name.value}
                     value={values.note}
@@ -384,7 +384,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 </div>
             ) : null}
             {problem === "category" || (foreign && values.rateType !== "custom") ? (
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {foreign ? form.rateMissing.value : form.categoryRequired.value}
                 </p>
             ) : null}
@@ -425,7 +425,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                     <span className="text-muted-foreground text-app-label min-w-20">{form.fee}</span>
                     <div className="min-w-0 flex-1">
                         <FeeInput
-                            className="h-9 w-full bg-transparent px-0 text-end font-mono tabular-nums outline-none"
+                            className={`${QUIET_INPUT} px-0! font-mono tabular-nums`}
                             currency={account?.currency ?? values.currency}
                             invalid={problem === "fee"}
                             onChange={(text) => changeValue({ feeText: text })}
@@ -463,7 +463,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 </div>
             </div>
             {message === null ? null : (
-                <p className="text-app-warn text-app-label" role="alert">
+                <p className="text-destructive text-app-label" role="alert">
                     {message}
                 </p>
             )}

@@ -127,7 +127,7 @@ export function emptyOf({
     if (fresh) {
         return {
             action: (
-                <Button onClick={onAdd} size="default" type="button">
+                <Button variant="ghost" onClick={onAdd} size="default" type="button">
                     {transfers ? words.page.newTransfer : add.entry}
                 </Button>
             ),
@@ -143,7 +143,7 @@ export function emptyOf({
                         {reviewDesk.done.back}
                     </Button>
                     {allReviewCount > 0 ? (
-                        <Button onClick={allReview} size="default" type="button">
+                        <Button variant="ghost" onClick={allReview} size="default" type="button">
                             {actions.allReview}{" "}
                             <span className="font-mono tabular-nums">{allReviewCount.toLocaleString(locale)}</span>
                         </Button>

@@ -16,7 +16,6 @@ import { titled, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SingleCalendar } from "@/components/ui/calendar";
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { clockOf, daysBetween } from "@/lib/ledger";
@@ -27,11 +26,11 @@ import type { DayLexicon, DayPreset, DayTimeParse, Lean } from "@/lib/typed-day"
 import { OverlayHotkeys } from "./overlay-hotkeys";
 
 const POPUP =
-    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
+    "app-shell app-glass relative ph-no-capture transition-none flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
-    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-open:border-app-tint data-open:ring-3 data-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
+    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-md border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong aria-invalid:border-destructive data-open:outline-2 data-open:outline-offset-1 data-open:outline-app-focus disabled:pointer-events-none disabled:border-app-disabled disabled:text-app-muted disabled:border-dashed disabled:shadow-none";
 const QUIET =
-    "inline-flex h-7 w-auto items-center gap-1.5 rounded-app-sm px-2 text-app-label font-normal hover:bg-app-hover focus-visible:ring-3 focus-visible:ring-app-tint/22 disabled:opacity-50";
+    "inline-flex h-7 w-auto items-center gap-1.5 rounded-app-sm px-2 text-app-label font-normal hover:bg-app-hover disabled:text-app-muted";
 
 interface DateFieldBase {
     ariaLabel?: string;
@@ -579,7 +578,6 @@ export function DateField(props: DateFieldProps) {
                 ref={trackPopup}
                 sideOffset={4}
             >
-                <GlassBackdrop />
                 <OverlayHotkeys>
                     {rail ? (
                         <fieldset
@@ -593,7 +591,7 @@ export function DateField(props: DateFieldProps) {
                                 let railEnd: ReactNode = null;
                                 if (picked) {
                                     railEnd = (
-                                        <span className="text-app-tint ms-auto flex-none">
+                                        <span className="ms-auto flex-none">
                                             <HugeiconsIcon icon={Tick02Icon} size={14} />
                                         </span>
                                     );
@@ -639,7 +637,7 @@ export function DateField(props: DateFieldProps) {
                     <div className="order-1 flex w-68 flex-none flex-col sm:order-2">
                         <div className="px-3 pt-2.5">
                             <label
-                                className="rounded-app-sm border-app-tint ring-app-tint/22 h-app-control-sm flex items-center gap-2 border px-2.5 ring-3"
+                                className="rounded-app-sm border-app-rule has-focus:outline-app-focus has-aria-invalid:border-destructive h-app-control-sm flex items-center gap-2 border px-2.5 outline-offset-1 has-focus:outline-2"
                                 data-slot="date-typed-box"
                                 htmlFor={typedId}
                             >
@@ -669,7 +667,7 @@ export function DateField(props: DateFieldProps) {
                                     value={typed}
                                 />
                                 <span
-                                    className={`text-app-micro min-w-0 truncate ${focusReason === null ? "text-app-muted" : "text-app-warn"}`}
+                                    className={`text-app-micro min-w-0 truncate ${focusReason === null ? "text-app-muted" : "text-destructive"}`}
                                     id={`${typedId}-hint`}
                                 >
                                     {preview ?? words.hint}

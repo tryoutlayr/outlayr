@@ -344,7 +344,7 @@ function EntryTile({ imageUrl, name, onEdit }: { imageUrl?: string; name: string
     return (
         <button
             aria-label={merchant.edit.value}
-            className="focus-visible:ring-ring/30 rounded-app-lg shrink-0 outline-none focus-visible:ring-3"
+            className="rounded-app-lg shrink-0"
             onClick={onEdit}
             title={merchant.edit.value}
             type="button"
@@ -449,7 +449,7 @@ function EntryCategoryField({
     return (
         <Slot error={error} label={label} labelId={labelId} quiet={quiet}>
             <Pick
-                className="h-auto min-h-10 w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
+                className="min-h-app-control h-auto w-full min-w-0 whitespace-normal [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal"
                 invalid={invalid}
                 labelledBy={labelId}
                 noun={noun}
@@ -1045,7 +1045,7 @@ export function EntryDialog({
         <DialogFrame
             footer={
                 <>
-                    <Button form={formId} type="submit" variant="default">
+                    <Button form={formId} type="submit">
                         {add.entry}
                     </Button>
                     {/* Enter must keep saving, so this stays after Save in the DOM and moves left in the flex row. */}

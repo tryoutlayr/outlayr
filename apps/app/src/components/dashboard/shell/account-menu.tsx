@@ -72,7 +72,7 @@ const LINKS = [
 ] as const;
 
 const SHEET_ROW =
-    "hover:bg-app-hover focus-visible:bg-app-hover text-app-body text-app-ink flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left font-medium outline-none";
+    "hover:bg-app-hover focus-visible:-outline-offset-2 text-app-body text-app-ink flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left font-medium";
 
 const isDark = () => document.documentElement.dataset.theme === "dark";
 

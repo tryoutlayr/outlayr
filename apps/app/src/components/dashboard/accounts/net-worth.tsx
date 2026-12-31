@@ -212,13 +212,9 @@ function RangeTabs({ onPick, value }: { onPick: (range: WorthRange) => void; val
             }}
             value={value}
         >
-            <TabsList className="bg-app-rail rounded-app-sm h-9 p-0.75" indicatorClassName="rounded-app-xs">
+            <TabsList className="h-9 p-0.75">
                 {RANGES.map((each) => (
-                    <TabsTrigger
-                        className="text-app-label rounded-app-xs w-14 flex-none px-2.5 font-medium shadow-none"
-                        key={each}
-                        value={each}
-                    >
+                    <TabsTrigger className="text-app-label w-14 flex-none px-2.5 font-medium" key={each} value={each}>
                         {copy[each]}
                     </TabsTrigger>
                 ))}
@@ -407,7 +403,7 @@ export function NetWorthScreen() {
             <div className="border-b">
                 <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 py-3">
                     <Link
-                        className="text-muted-foreground hover:text-app-ink text-app-label rounded-app-xs inline-flex items-center gap-1 transition-colors focus-visible:outline-offset-2"
+                        className="text-muted-foreground hover:text-app-ink text-app-label inline-flex items-center gap-1 transition-colors"
                         to="/accounts"
                         viewTransition={viewTransition("push-left", { back: true })}
                     >

@@ -138,12 +138,12 @@ function PanelFooter({ view }: { view: PlanView }) {
                             viewTransition={viewTransition("push-left")}
                         />
                     }
-                    variant="outline"
+                    variant="secondary"
                 >
                     {menu.open}
                 </Button>
                 {next && view.left > next.remaining ? (
-                    <Button onClick={() => open({ kind: "payAll", planId: view.id })} variant="outline">
+                    <Button onClick={() => open({ kind: "payAll", planId: view.id })} variant="secondary">
                         {menu.payAll({ amount: format(view.left, view.currency) })}
                     </Button>
                 ) : null}
@@ -153,7 +153,6 @@ function PanelFooter({ view }: { view: PlanView }) {
                     className="h-11 w-full"
                     onClick={() => open({ installmentId: next.id, kind: "pay", planId: view.id })}
                     type="button"
-                    variant="default"
                 >
                     {pay.submit({ amount: format(next.remaining, view.currency) })}
                 </Button>
@@ -194,10 +193,7 @@ export function PlanPanel({
                 physics={{ response: 0.28 }}
                 showSwipeHandle
             >
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-group text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[94dvh] gap-0 data-[side=bottom]:border-t-0"
-                    finalFocus={() => openerOf(shown.id)}
-                >
+                <DrawerContent className="ph-no-capture max-h-[94dvh] gap-0" finalFocus={() => openerOf(shown.id)}>
                     <DrawerTitle className="sr-only">{shown.name}</DrawerTitle>
                     <PanelHeader onClose={onClose} phone={phone} view={shown} />
                     <PanelBody view={shown} />
@@ -209,7 +205,7 @@ export function PlanPanel({
     return (
         <Sheet onOpenChange={(next) => (next ? undefined : onClose())} open={view !== null}>
             <SheetContent
-                className="app-ins-sheet app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-xl inset-y-3! right-3! h-auto! w-[min(384px,calc(100vw-1.5rem))] max-w-none gap-0 p-0 shadow-(--shadow-app-sheet)"
+                className="app-ins-sheet ph-no-capture w-[min(384px,calc(100vw-1.5rem))] max-w-none gap-0 p-0"
                 finalFocus={() => openerOf(shown.id)}
                 initialFocus={docked ? "content" : "auto"}
                 side="right"

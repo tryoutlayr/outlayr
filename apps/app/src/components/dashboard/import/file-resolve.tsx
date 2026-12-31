@@ -270,7 +270,7 @@ export function ResolveStep({
             >
                 <TabsList
                     aria-label={resolve.all.value}
-                    className="bg-app-fill rounded-app-sm h-10 w-full p-[3px] max-sm:h-auto! max-sm:min-h-11"
+                    className="h-10 w-full p-[3px] max-sm:h-auto! max-sm:min-h-11"
                     variant="default"
                 >
                     {tabs.map((tab) => (
@@ -364,7 +364,7 @@ export function ResolveStep({
                         >
                             {copy.back}
                         </Button>
-                        <Button onClick={review} type="button" variant="default">
+                        <Button onClick={review} type="button">
                             {copy.continue}
                         </Button>
                     </>

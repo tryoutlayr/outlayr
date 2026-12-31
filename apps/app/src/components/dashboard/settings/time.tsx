@@ -305,7 +305,7 @@ function HomeZone({
                         <DialogTitle>{time.homeTimeZone}</DialogTitle>
                     </DialogHeader>
                     <DialogBody>
-                        <InputGroup variant="spaced" className="h-10">
+                        <InputGroup>
                             <InputGroupAddon>
                                 <HugeiconsIcon icon={Search01Icon} size={16} />
                             </InputGroupAddon>
@@ -337,7 +337,7 @@ function HomeZone({
                                         <button
                                             aria-current={selected ? "true" : undefined}
                                             className={cn(
-                                                "hover:bg-app-hover focus-visible:bg-app-hover focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left outline-none focus-visible:ring-2",
+                                                "hover:bg-app-hover focus-visible:bg-app-hover rounded-app-sm flex min-h-11 w-full items-center gap-3 px-2 py-2 text-left",
                                                 selected && SELECTED
                                             )}
                                             data-current={selected ? "true" : undefined}
@@ -373,9 +373,7 @@ function HomeZone({
                         )}
                     </DialogBody>
                     <SettingsDialogFooter>
-                        <DialogClose render={<Button className="h-app-control!" variant="ghost" />}>
-                            {account.cancel}
-                        </DialogClose>
+                        <DialogClose render={<Button variant="secondary" />}>{account.cancel}</DialogClose>
                     </SettingsDialogFooter>
                 </SettingsDialogContent>
             </Dialog>

@@ -228,7 +228,7 @@ function EndingTabs({ onChange, onInvalid, values }: EndingProps) {
     const choice = values.endDay === null ? "never" : "date";
     return (
         <Tabs className="gap-0" onValueChange={endingOnChange({ onChange, onInvalid, values })} value={choice}>
-            <TabsList aria-label={copy.fields.ending.value} className="bg-app-fill w-full p-1" size="input">
+            <TabsList aria-label={copy.fields.ending.value} className="w-full p-1" size="input">
                 <TabsTrigger className="flex-1" value="never">
                     {copy.form.never}
                 </TabsTrigger>
@@ -433,7 +433,7 @@ function MainFields({
                     onValueChange={(next) => onValues({ categoryId: null, income: next === "income" })}
                     value={values.income ? "income" : "expense"}
                 >
-                    <TabsList aria-label={copy.form.direction.value} className="bg-app-fill w-full p-1" size="input">
+                    <TabsList aria-label={copy.form.direction.value} className="w-full p-1" size="input">
                         <TabsTrigger className="flex-1" value="expense">
                             {copy.form.expense}
                         </TabsTrigger>
@@ -665,7 +665,7 @@ function ScheduleFooter({
         const { action, actionVariant, approve } = confirmView;
         return (
             <>
-                <Button className={ANSWER} onClick={backFromStop} ref={cancelStopRef} type="button" variant="outline">
+                <Button className={ANSWER} onClick={backFromStop} ref={cancelStopRef} type="button" variant="secondary">
                     {copy.actions.cancel}
                 </Button>
                 <Button className={ANSWER} onClick={approve} type="button" variant={actionVariant}>
@@ -677,14 +677,13 @@ function ScheduleFooter({
     if (custom) {
         return (
             <>
-                <Button onClick={leaveCustom} type="button" variant="outline">
+                <Button onClick={leaveCustom} type="button" variant="secondary">
                     {copy.form.back}
                 </Button>
                 <Button
                     disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
                     onClick={applyCustom}
                     type="button"
-                    variant="default"
                 >
                     {copy.form.done}
                 </Button>
@@ -693,15 +692,10 @@ function ScheduleFooter({
     }
     return (
         <>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={onClose} type="button" variant="secondary">
                 {copy.actions.cancel}
             </Button>
-            <Button
-                disabled={problems.size > 0 || startShownInvalid || endShownInvalid}
-                onClick={save}
-                type="button"
-                variant="default"
-            >
+            <Button disabled={problems.size > 0 || startShownInvalid || endShownInvalid} onClick={save} type="button">
                 {schedule ? copy.actions.save : copy.form.add}
             </Button>
         </>
@@ -884,7 +878,7 @@ function FormBody({
         if (showStop && !phone) {
             footerLead = (
                 <Button
-                    className="text-app-danger-text hover:text-app-danger-text px-0"
+                    className="text-destructive hover:text-destructive px-0"
                     onClick={openStop}
                     ref={stopButtonRef}
                     type="button"
@@ -974,7 +968,7 @@ function FormBody({
                 {custom ? customBody : null}
                 {phone && !custom && showStop ? (
                     <Button
-                        className="text-app-danger-text hover:text-app-danger-text h-11 w-full"
+                        className="text-destructive hover:text-destructive h-11 w-full"
                         onClick={openStop}
                         ref={stopButtonRef}
                         type="button"

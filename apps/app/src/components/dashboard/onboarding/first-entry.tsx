@@ -20,7 +20,7 @@ import { LedgerBand, LedgerPanel } from "./ledger-panel";
 import type { ReminderAnswer, SavedDraft } from "./ledger-panel";
 
 const SLOT = "border-app-rule bg-app-input shadow-(--shadow-app-panel) h-11 rounded-app-sm border";
-const SLOT_FOCUS = "has-focus-visible:border-app-tint has-focus-visible:ring-app-tint/22 has-focus-visible:ring-3";
+const SLOT_FOCUS = "has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-app-focus";
 
 export function FirstEntry({
     onLater,
@@ -141,10 +141,10 @@ export function FirstEntry({
             current="first-entry"
             footer={
                 <div className="flex items-center gap-2">
-                    <Button className="ml-auto" look="panel" onClick={onLater} size="lg" variant="ghost">
+                    <Button className="ml-auto" onClick={onLater} size="lg" variant="ghost">
                         {firstEntry.later}
                     </Button>
-                    <Button className="flex-1 lg:flex-none" disabled={!ready} look="panel" onClick={save} size="lg">
+                    <Button className="flex-1 lg:flex-none" disabled={!ready} onClick={save} size="lg">
                         {firstEntry.save}
                     </Button>
                 </div>
@@ -192,7 +192,7 @@ export function FirstEntry({
                 </div>
                 <p className={`mt-4 ${QUIET}`}>{firstEntry.hint}</p>
                 {problem === null ? null : (
-                    <p className="text-app-spend text-app-label mt-3" role="alert">
+                    <p className="text-destructive text-app-label mt-3" role="alert">
                         {problem === "rateMissing" ? firstEntry.rateMissing : firstEntry.failed}
                     </p>
                 )}

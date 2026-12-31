@@ -40,10 +40,10 @@ export function Currency({
             footer={
                 <div className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button className="mr-auto" look="panel" onClick={onLeave} size="lg" variant="ghost">
+                        <Button className="mr-auto" onClick={onLeave} size="lg" variant="ghost">
                             {currency.account}
                         </Button>
-                        <Button look="panel" onClick={onContinue} size="lg">
+                        <Button onClick={onContinue} size="lg">
                             {currency.continue}
                         </Button>
                     </div>

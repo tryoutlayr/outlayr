@@ -67,8 +67,8 @@ function SelectTrigger({
             data-size={size}
             className={cn(
                 spacious
-                    ? "border-app-rule bg-app-input text-app-body text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/22 dark:focus-visible:ring-app-tint/22 aria-invalid:border-app-warn h-app-control rounded-app-sm data-open:border-app-strong flex w-fit min-w-0 cursor-pointer items-center gap-2 border px-3 text-left shadow-(--shadow-app-panel) transition-[border-color,box-shadow,background-color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0"
-                    : "border-app-rule bg-app-input text-app-body text-app-ink placeholder:text-app-muted focus-visible:border-app-tint focus-visible:ring-app-tint/22 aria-invalid:border-app-warn rounded-app-sm data-placeholder:text-app-muted data-[size=default]:h-app-control data-[size=sm]:h-app-control-sm flex w-full min-w-0 items-center justify-between gap-2 border px-3 shadow-(--shadow-app-panel) outline-none select-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                    ? "border-app-rule bg-app-input text-app-body text-app-ink aria-invalid:border-destructive h-app-control rounded-app-md data-open:border-app-strong disabled:border-app-disabled disabled:text-app-muted flex w-fit min-w-0 cursor-pointer items-center gap-2 border px-3 text-left shadow-(--shadow-app-panel) transition-[border-color,box-shadow,background-color] duration-(--duration-app-press) ease-(--ease-app-dissolve) disabled:pointer-events-none disabled:border-dashed disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0"
+                    : "border-app-rule bg-app-input text-app-body text-app-ink placeholder:text-app-muted aria-invalid:border-destructive data-placeholder:text-app-muted data-[size=default]:h-app-control data-[size=default]:rounded-app-md data-[size=sm]:h-app-control-sm data-[size=sm]:rounded-app-sm disabled:border-app-disabled disabled:text-app-muted flex w-full min-w-0 items-center justify-between gap-2 border px-3 shadow-(--shadow-app-panel) select-none disabled:pointer-events-none disabled:border-dashed disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
             {...props}
@@ -131,7 +131,7 @@ function SelectItem<Value = string>({
                 className={
                     spacious
                         ? "text-app-ink ms-auto flex shrink-0 items-center"
-                        : "text-app-tint pointer-events-none absolute right-2 flex size-4 items-center justify-center"
+                        : "pointer-events-none absolute right-2 flex size-4 items-center justify-center"
                 }
             >
                 <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} size={16} className="pointer-events-none" />

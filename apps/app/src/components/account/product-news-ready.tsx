@@ -67,7 +67,7 @@ export function ProductNewsReady({ email, onOpen }: { email: string; onOpen: (ch
                     label={copy.productNewsLabel}
                     onChange={setOn}
                 />
-                <Button look="panel" size="lg" type="submit">
+                <Button size="lg" type="submit">
                     {copy.openLedger}
                 </Button>
             </form>

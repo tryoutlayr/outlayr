@@ -91,7 +91,7 @@ function NameForm({ except, filters, initial, onCancel, onSubmit, open, submit, 
                         value={name}
                     />
                     {error ? (
-                        <span className="text-app-warn text-app-label" role="alert">
+                        <span className="text-destructive text-app-label" role="alert">
                             {error}
                         </span>
                     ) : null}

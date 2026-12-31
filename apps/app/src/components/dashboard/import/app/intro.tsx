@@ -116,7 +116,7 @@ export function Intro({
                     {(open) => (
                         <div
                             className={cn(
-                                "rounded-app-lg focus-within:outline-primary flex min-h-[240px] flex-col items-center justify-center border border-dashed px-4 text-center transition-colors focus-within:outline-2 focus-within:-outline-offset-2",
+                                "rounded-app-lg focus-within:outline-app-focus flex min-h-[240px] flex-col items-center justify-center border border-dashed px-4 text-center transition-colors focus-within:outline-2 focus-within:-outline-offset-2",
                                 drop.over
                                     ? "border-primary bg-primary/6 outline-primary outline-2 -outline-offset-2"
                                     : "border-app-strong"
@@ -130,13 +130,7 @@ export function Intro({
                                 {appName} · {FORMAT[app]}
                             </small>
                             {drop.over ? null : (
-                                <Button
-                                    className="mt-4 max-sm:min-h-11"
-                                    data-edit="file"
-                                    onClick={open}
-                                    type="button"
-                                    variant="default"
-                                >
+                                <Button className="mt-4 max-sm:min-h-11" data-edit="file" onClick={open} type="button">
                                     {copy.choose}
                                 </Button>
                             )}
@@ -255,13 +249,7 @@ export function WrongFile({
                 action={
                     <FilePicker accept={accept} onFile={onFile}>
                         {(open) => (
-                            <Button
-                                className="max-sm:min-h-11"
-                                data-edit="file"
-                                onClick={open}
-                                type="button"
-                                variant="default"
-                            >
+                            <Button className="max-sm:min-h-11" data-edit="file" onClick={open} type="button">
                                 {wrong.chooseOther}
                             </Button>
                         )}

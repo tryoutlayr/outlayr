@@ -37,7 +37,7 @@ const TRIGGER =
 const TAB_LIST =
     "ring-app-edge flex-none justify-start rounded-full p-1 ring-1 ring-inset group-data-horizontal/tabs:h-9";
 const VIEWS_TRIGGER =
-    "text-app-label text-app-muted hover:bg-app-hover hover:text-app-ink data-open:bg-app-hover data-open:text-app-ink rounded-app-sm inline-flex h-9 max-w-40 shrink-0 items-center gap-1 border-0 bg-transparent px-1.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-app-tint";
+    "text-app-label text-app-muted hover:bg-app-hover hover:text-app-ink data-open:bg-app-hover data-open:text-app-ink rounded-app-sm inline-flex h-9 max-w-40 shrink-0 items-center gap-1 border-0 bg-transparent px-1.5 font-medium";
 const VIEWS_ROW =
     "group/dropdown-menu-item data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-sm text-app-label relative flex min-h-8.5 cursor-default items-center gap-3 px-2 py-1.5 outline-hidden select-none";
 

@@ -189,14 +189,14 @@ export function QuickExpenseReview({ draft, onSaved, onCancel, inline = false }:
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
                 {error || categories.length === 0 ? (
-                    <span className="text-app-label text-app-warn me-auto" role="alert">
+                    <span className="text-app-label text-destructive me-auto" role="alert">
                         {error || form.categoryRequired}
                     </span>
                 ) : null}
-                <Button type="button" variant="ghost" onClick={onCancel}>
+                <Button type="button" variant="secondary" onClick={onCancel}>
                     {record.cancel}
                 </Button>
-                <Button type="button" variant="default" disabled={!valid} onClick={save}>
+                <Button type="button" disabled={!valid} onClick={save}>
                     {record.save}
                 </Button>
             </div>
@@ -230,7 +230,7 @@ export function QuickExpense({ fresh }: { fresh: boolean }) {
     return (
         <div
             data-quick-expense=""
-            className="bg-card border-app-edge rounded-app-lg ph-no-capture focus-within:border-app-tint/60 shrink-0 border p-2.5 shadow-(--shadow-app-panel)"
+            className="bg-card border-app-edge rounded-app-lg ph-no-capture focus-within:outline-app-focus shrink-0 border p-2.5 shadow-(--shadow-app-panel) focus-within:outline-2 focus-within:outline-offset-1"
         >
             {review ? (
                 <QuickExpenseReview

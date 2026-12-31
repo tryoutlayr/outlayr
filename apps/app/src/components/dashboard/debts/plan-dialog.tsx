@@ -128,7 +128,7 @@ export function PlanDialog({
             footer={
                 capped ? (
                     <>
-                        <Button onClick={onClose} type="button" variant="outline">
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {cancel}
                         </Button>
                         <Button
@@ -137,23 +137,16 @@ export function PlanDialog({
                                 openPaywall("payoff_plans");
                             }}
                             type="button"
-                            variant="default"
                         >
                             {getPro}
                         </Button>
                     </>
                 ) : (
                     <>
-                        <Button onClick={onClose} type="button" variant="outline">
+                        <Button onClick={onClose} type="button" variant="secondary">
                             {cancel}
                         </Button>
-                        <Button
-                            className={disabled ? "opacity-50" : undefined}
-                            disabled={disabled}
-                            form={formId}
-                            type="submit"
-                            variant="default"
-                        >
+                        <Button disabled={disabled} form={formId} type="submit">
                             {plan.save}
                         </Button>
                     </>
@@ -162,7 +155,7 @@ export function PlanDialog({
             footerLead={
                 live ? (
                     <Button
-                        className="text-app-danger-text hover:text-app-danger-text px-2 max-sm:px-0"
+                        className="text-destructive hover:text-destructive px-2 max-sm:px-0"
                         onClick={() => {
                             removePlan(account.id);
                             onClose();
@@ -231,7 +224,7 @@ export function PlanDialog({
                     <SummaryRow label={plan.plan} value={late ? "–" : ask(account.balance, account.currency, day)} />
                 </div>
                 {problem === null ? null : (
-                    <p className="text-app-danger-text text-app-label" role="alert">
+                    <p className="text-destructive text-app-label" role="alert">
                         {plan.noRate}
                     </p>
                 )}

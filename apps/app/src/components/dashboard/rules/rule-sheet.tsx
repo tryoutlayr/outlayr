@@ -176,7 +176,6 @@ function Body({
                                     >
                                         <Button
                                             disabled={!ready}
-                                            look="panel"
                                             onClick={() => view(true)}
                                             size="sm"
                                             variant="outline"
@@ -209,7 +208,6 @@ function Body({
                 {existing && !testing ? (
                     <Button
                         className="text-destructive hover:text-destructive mr-auto"
-                        look="panel"
                         onClick={() => onDelete(existing)}
                         variant="ghost"
                     >
@@ -220,19 +218,17 @@ function Body({
                 {tried && problems.count > 0 && !testing ? (
                     <span className="text-destructive text-app-label mr-auto">{fixes}</span>
                 ) : null}
-                <Button look="panel" onClick={onClose} variant="ghost">
+                <Button onClick={onClose} variant="secondary">
                     {existing && testing ? close : cancel}
                 </Button>
                 {existing && testing ? (
-                    <Button disabled={run.changes.length === 0} look="panel" onClick={() => onRun(rule)}>
+                    <Button disabled={run.changes.length === 0} onClick={() => onRun(rule)}>
                         {run.changes.length === 0 ? runCopy.nothing : null}
                         {run.changes.length === 1 ? runCopy.confirmOne : null}
                         {run.changes.length > 1 ? runCopy.confirm({ count: String(run.changes.length) }) : null}
                     </Button>
                 ) : (
-                    <Button look="panel" onClick={save}>
-                        {existing ? sheet.save : create}
-                    </Button>
+                    <Button onClick={save}>{existing ? sheet.save : create}</Button>
                 )}
             </SheetFooter>
         </>

@@ -29,7 +29,7 @@ const ROW =
     "border-app-rule flex min-h-12 items-center justify-between gap-3 border-b py-3 text-app-body leading-6 last:border-b-0";
 const NOTE = "text-muted-foreground text-app-caption leading-4";
 const LIFETIME_TRIGGER =
-    "text-app-body text-app-ink hover:bg-app-hover data-open:bg-app-hover h-8 max-w-full gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8";
+    "text-app-body text-app-ink hover:bg-app-hover data-open:bg-app-hover h-8 max-w-full gap-1.5 rounded-app-xs border-0 bg-transparent px-2 py-0 font-normal shadow-none data-[size=default]:h-8";
 
 export interface ShareOptions {
     amounts: boolean;
@@ -277,16 +277,16 @@ export function ShareDialog({
         footer = (
             <>
                 <Button
-                    className="border-destructive text-destructive hover:bg-app-highlight-spend hover:text-destructive"
+                    className="text-destructive hover:text-destructive"
                     disabled={busy}
                     onClick={askRevoke}
                     ref={revokeButton}
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                 >
                     {sharing.revoke}
                 </Button>
-                <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                <Button aria-busy={busy} disabled={busy || held} onClick={submit} type="button">
                     {sharing.update}
                 </Button>
             </>
@@ -294,10 +294,10 @@ export function ShareDialog({
     } else {
         footer = (
             <>
-                <Button onClick={onClose} type="button" variant="outline">
+                <Button onClick={onClose} type="button" variant="secondary">
                     {words.copy.saving.cancel}
                 </Button>
-                <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                <Button aria-busy={busy} disabled={busy || held} onClick={submit} type="button">
                     {sharing.publish}
                 </Button>
             </>

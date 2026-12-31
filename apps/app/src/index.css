@@ -6,6 +6,7 @@
 @import "@fontsource-variable/fraunces";
 @import "@outlayr/shared/tokens.css";
 @import "./web-tokens.css";
+@import "./components/ui/glass.css";
 @source "../../../packages/shared/src";
 @source "../node_modules/panelui-web/dist/components/alert/index.js";
 @source "../node_modules/panelui-web/dist/components/alert-dialog/index.js";
@@ -36,6 +37,9 @@
 @source not inline("group-has-[[data-slot=command-footer]]/command:[mask-image:linear-gradient(to_bottom,black_calc(100%-6rem),transparent_calc(100%-1.5rem))]");
 @source not inline("group-has-[[data-slot=field-error]]/field:hidden");
 @source not inline("group-has-[[aria-invalid=true]]/label:text-destructive");
+
+/* A control that takes nothing. One that is saving is disabled too, and keeps its look. */
+@custom-variant off (&:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"], [data-pending]));
 
 @layer base {
     /* Charts lay out in SVG user units, which stay px, so their labels keep the px type scale.
@@ -107,9 +111,15 @@
         color: var(--color-white);
     }
 
+    /* The one focus ring. A control flush with a clipped edge only moves it inside. */
     :focus-visible {
-        outline: 2px solid var(--color-tint);
-        outline-offset: 3px;
+        outline: 2px solid var(--color-app-focus);
+        outline-offset: 1px;
+    }
+
+    /* A surface or the page only holds the focus for what is inside it. */
+    :is(.app-glass, main):focus-visible {
+        outline: none;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -134,9 +144,9 @@
     --color-accent: var(--color-app-fill);
     --color-accent-foreground: var(--color-app-ink);
     --color-muted-foreground: var(--color-app-muted);
-    --color-destructive: var(--color-app-spend);
+    --color-destructive: var(--color-app-delete);
     --color-input: var(--color-app-edge);
-    --color-ring: var(--color-app-tint);
+    --color-ring: var(--color-app-focus);
     --color-success: var(--color-app-income);
     --color-info: var(--color-app-info);
     --color-warning: var(--color-app-warning-fill);
@@ -145,7 +155,6 @@
     --color-app-on-selected: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 20%);
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
-    --color-app-danger: oklch(0.56 0.218 21);
     --color-app-danger-text: var(--app-danger-text);
     /* The floating sidebar stays on the dark palette in both themes. */
     --color-sidebar: #151411;
@@ -155,7 +164,7 @@
     --color-sidebar-accent: #292823;
     --color-sidebar-accent-foreground: #fafaf9;
     --color-sidebar-border: #393832;
-    --color-sidebar-ring: var(--color-app-tint);
+    --color-sidebar-ring: var(--color-app-focus);
 }
 
 /* Over-limit and negative amounts: crimson at hue 21 so they never read as the vermilion tint. */
@@ -192,7 +201,7 @@
     --popover-foreground: var(--color-app-ink);
     --primary: var(--color-app-tint);
     --primary-foreground: var(--color-app-on-tint);
-    --destructive: var(--color-app-spend);
+    --destructive: var(--color-app-delete);
     --success: var(--color-success);
     --info: var(--color-info);
     --warning: var(--color-app-warning-fill);
@@ -335,31 +344,15 @@ html:has(.app-sheet-phone) body::after {
     border-color: color-mix(in srgb, var(--color-app-tint) 35%, var(--color-app-bg));
 }
 
-.app-shell :is([data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *)) {
-    background-color: var(--color-app-input);
-}
-
-.app-shell :is([data-slot="input-group"], [data-slot="input"]).h-9 {
-    height: 38px;
-}
-
-.app-shell :is([data-slot="input-group"]:has(:focus-visible), [data-slot="input"]:focus-visible) {
-    --tw-ring-color: color-mix(in srgb, var(--color-app-tint) 13%, transparent);
-}
-
 /* Outside the layer, so a list keeps this frame whatever classes a screen passes it. */
 .app-list {
-    border-radius: var(--radius-app-lg);
-    background-color: var(--color-app-float);
-    border-color: var(--color-app-strong);
-    box-shadow: var(--shadow-app-popover);
     transition: none;
 }
 
 .app-pick-trigger[data-open],
 .app-shell [data-slot="select-trigger"][data-open] {
-    border-color: var(--color-app-strong);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-app-tint) 22%, transparent);
+    outline: 2px solid var(--color-app-focus);
+    outline-offset: 1px;
 }
 
 .app-list [data-slot="select-item"] {
@@ -395,16 +388,6 @@ html:has(.app-sheet-phone) body::after {
 }
 
 /* Consent is shared with the site and mounts outside the shell. */
-[data-consent-banner] {
-    border: 1px solid var(--color-app-edge);
-    border-radius: var(--radius-app-lg);
-    background-color: var(--color-app-group);
-    box-shadow: var(--shadow-app-popover);
-    color: var(--color-app-ink);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-
 [data-consent-banner] p {
     color: var(--color-app-muted);
     font-size: var(--text-app-label);
@@ -993,23 +976,6 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     flex: 1 1 0%;
 }
 
-/* Invalid fields warn in amber, never red: red belongs to money. Unlayered so it beats @layer utilities. */
-.app-shell [aria-invalid="true"] {
-    border-color: var(--color-app-warn);
-    --tw-ring-color: color-mix(in oklab, var(--color-app-warn) 20%, transparent);
-}
-
-.app-shell [data-slot="input-group"]:has([aria-invalid="true"]),
-.app-shell [data-slot="date-typed-box"]:has([aria-invalid="true"]) {
-    border-color: var(--color-app-warn);
-    --tw-ring-color: color-mix(in oklab, var(--color-app-warn) 20%, transparent);
-}
-
-.app-shell [data-slot="field"][data-invalid] > [data-slot="field-label"],
-.app-shell [data-slot="field-error"] {
-    color: var(--color-app-warn);
-}
-
 .app-shell [data-slot="field-error"] {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
@@ -1062,9 +1028,9 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     content: "";
     position: absolute;
     inset: 1px var(--tx-reach, 0px) calc(1px + var(--tx-drop, 0px)) 0;
-    border: 1px solid var(--color-app-tint);
-    border-radius: var(--radius-app-sm);
-    background-color: color-mix(in oklab, var(--color-app-tint) 7%, transparent);
+    border: 1px solid var(--color-app-focus);
+    border-radius: var(--radius-app-md);
+    background-color: color-mix(in srgb, var(--color-app-ink) 6%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
@@ -1221,12 +1187,8 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     transition-timing-function: var(--ease-app-dissolve);
 }
 
-/* Settings dialogs use the flat Settings surface and their own timings. */
+/* Settings dialogs keep their own timings. */
 .app-settings-dialog {
-    border-radius: var(--radius-app-2xl);
-    border-color: var(--color-app-rule);
-    background-color: var(--color-app-group);
-    box-shadow: var(--shadow-app-dialog);
     transition-property: opacity, scale, translate;
     transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
@@ -1330,7 +1292,7 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 
 .app-goal-row:has([data-recurring-opener]:focus-visible) {
     border-radius: var(--radius-app-sm);
-    outline: 2px solid var(--color-app-tint);
+    outline: 2px solid var(--color-app-focus);
     outline-offset: -2px;
 }
 

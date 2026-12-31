@@ -109,7 +109,7 @@ function SheetInspector({
     return (
         <Sheet onOpenChange={(next) => (next ? undefined : onClose())} open={open}>
             <SheetContent
-                className="rounded-app-lg bg-app-bg inset-y-3 right-3 h-[calc(100dvh-1.5rem)] w-[min(24rem,calc(100vw-1.5rem))] max-w-none gap-0 border-0 border-l-0 p-0 shadow-(--shadow-app-sheet)"
+                className="w-[min(24rem,calc(100vw-1.5rem))] max-w-none gap-0 p-0"
                 finalFocus={finalFocus}
                 side="right"
             >
@@ -132,10 +132,7 @@ function DrawerInspector({
 }: InspectorContentProps & { finalFocus: () => HTMLElement | undefined; open: boolean }) {
     return (
         <Drawer onOpenChange={(next) => (next ? undefined : onClose())} open={open} showSwipeHandle>
-            <DrawerContent
-                className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[85dvh] data-[side=bottom]:border-t-0"
-                finalFocus={finalFocus}
-            >
+            <DrawerContent className="ph-no-capture max-h-[85dvh]" finalFocus={finalFocus}>
                 <InspectorHeader actions={actions} onClose={onClose}>
                     <DrawerTitle className="text-app-title min-w-0 flex-1 truncate font-semibold">{title}</DrawerTitle>
                 </InspectorHeader>
