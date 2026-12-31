@@ -36,6 +36,7 @@ import mcpManagementSpec from "../mcpManagement.spec";
 import mcpPhotosSpec from "../mcpPhotos.spec";
 import mcpSchedulesSpec from "../mcpSchedules.spec";
 import mcpSpec from "../mcp.spec";
+import mercadopagoSpec from "../mercadopago.spec";
 import merchantKnowledgeSpec from "../merchantKnowledge.spec";
 import notificationReadSpec from "../notificationRead.spec";
 import notionSpec from "../notion.spec";
@@ -102,6 +103,7 @@ const spec: Spec.Spec<{
   readonly mcpManagement: GroupSpec_.NamedAt<typeof mcpManagementSpec, "mcpManagement">;
   readonly mcpPhotos: GroupSpec_.NamedAt<typeof mcpPhotosSpec, "mcpPhotos">;
   readonly mcpSchedules: GroupSpec_.NamedAt<typeof mcpSchedulesSpec, "mcpSchedules">;
+  readonly mercadopago: GroupSpec_.NamedAt<typeof mercadopagoSpec, "mercadopago">;
   readonly merchantKnowledge: GroupSpec_.NamedAt<typeof merchantKnowledgeSpec, "merchantKnowledge">;
   readonly notificationRead: GroupSpec_.NamedAt<typeof notificationReadSpec, "notificationRead">;
   readonly notion: GroupSpec_.NamedAt<typeof notionSpec, "notion">;
@@ -160,6 +162,7 @@ const spec: Spec.Spec<{
   ["mcpManagement"]: mcpManagementSpec,
   ["mcpPhotos"]: mcpPhotosSpec,
   ["mcpSchedules"]: mcpSchedulesSpec,
+  ["mercadopago"]: mercadopagoSpec,
   ["merchantKnowledge"]: merchantKnowledgeSpec,
   ["notificationRead"]: notificationReadSpec,
   ["notion"]: notionSpec,

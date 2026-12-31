@@ -1355,6 +1355,12 @@ export const features = {
         says: ["webhooks", "connect Zapier or IFTTT", "send entries to my server"],
         steps: [{ press: 'label="Create token"' }, { see: "Copy it now. You won't see it again." }],
     },
+    "mercado-pago": {
+        link: "/settings/integrations/mercado-pago",
+        proves: "A Pro account with sync on opens Mercado Pago from the hub and its sheet explains what it imports before connecting.",
+        says: ["mercado pago", "connect mercado pago", "import mercado pago payments"],
+        steps: [{ see: "Payments and transfers" }, { see: "Connect Mercado Pago" }, { see: "Requires Pro" }],
+    },
     "linked-banks": {
         link: "/settings/integrations/banks",
         proves: "A signed-in Pro account with sync on lists its linked banks, flags one that needs a sign-in, and opens the bank search.",

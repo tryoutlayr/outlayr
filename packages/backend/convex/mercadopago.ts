@@ -1,0 +1,20 @@
+import registeredFunctions from "../confect/_generated/registeredFunctions/mercadopago";
+
+export const claimSync = registeredFunctions.claimSync;
+export const disconnect = registeredFunctions.disconnect;
+export const dispatch = registeredFunctions.dispatch;
+export const dropLapsed = registeredFunctions.dropLapsed;
+export const fileMovements = registeredFunctions.fileMovements;
+export const finishLink = registeredFunctions.finishLink;
+export const finishSync = registeredFunctions.finishSync;
+export const lapsed = registeredFunctions.lapsed;
+export const needReconnect = registeredFunctions.needReconnect;
+export const saveGrant = registeredFunctions.saveGrant;
+export const saveLink = registeredFunctions.saveLink;
+export const saveSignIn = registeredFunctions.saveSignIn;
+export const startLink = registeredFunctions.startLink;
+export const startedOn = registeredFunctions.startedOn;
+export const state = registeredFunctions.state;
+export const sweep = registeredFunctions.sweep;
+export const sync = registeredFunctions.sync;
+export const takeSignIn = registeredFunctions.takeSignIn;

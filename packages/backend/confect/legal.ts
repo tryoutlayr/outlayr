@@ -30,6 +30,8 @@ const PRODUCT_NEWS_NOTICE_AT_MS = Date.UTC(2026, 11, 24, 23, 59, 59, 999);
 const SHARED_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 27, 23, 59, 59, 999);
 // The day this deploys. Set it again if that is later than the day here.
 const ORI_CHATS_NOTICE_AT_MS = Date.UTC(2026, 11, 28, 23, 59, 59, 999);
+// The day this deploys. Set it again if that is later than the day here.
+const MERCADO_PAGO_NOTICE_AT_MS = Date.UTC(2026, 11, 31, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2565,5 +2567,42 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: ORI_CHATS_NOTICE_AT_MS,
         postedAtMs: ORI_CHATS_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Mit Pro und der neuen App-Version kannst du Mercado Pago verbinden. Unser Server liest deine Zahlungen, Überweisungen und Erstattungen und speichert sie als Einträge. Den Zugriffsschlüssel bewahren wir verschlüsselt auf, dazu Namen und E-Mail-Adresse deines Mercado-Pago-Kontos, bis du die Verbindung trennst, Pro endet oder du dein Konto löschst. Beim Trennen bleiben importierte Einträge erhalten.",
+                    label: "Mercado Pago verbinden",
+                },
+            ],
+            en: [
+                {
+                    detail: "With Pro and the new app version, you can connect Mercado Pago. Our server reads your payments, transfers and refunds and saves them as entries. We keep the access key encrypted, with the name and email of your Mercado Pago account, until you disconnect it, Pro ends or you delete your account. Disconnecting keeps the entries you imported.",
+                    label: "Connecting Mercado Pago",
+                },
+            ],
+            es: [
+                {
+                    detail: "Con Pro y la nueva versión de la app, puedes conectar Mercado Pago. Nuestro servidor lee tus pagos, transferencias y reembolsos y los guarda como movimientos. Guardamos cifrada la clave de acceso, junto con el nombre y el correo de tu cuenta de Mercado Pago, hasta que lo desconectes, termine Pro o elimines tu cuenta. Al desconectarlo, los movimientos importados se quedan.",
+                    label: "Conectar Mercado Pago",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Avec Pro et la nouvelle version de l’app, vous pouvez connecter Mercado Pago. Notre serveur lit vos paiements, transferts et remboursements et les enregistre comme opérations. Nous gardons la clé d’accès chiffrée, avec le nom et l’e-mail de votre compte Mercado Pago, jusqu’à ce que vous le déconnectiez, que Pro prenne fin ou que vous supprimiez votre compte. La déconnexion conserve les opérations importées.",
+                    label: "Connexion à Mercado Pago",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Com o Pro e a nova versão do app, você pode conectar o Mercado Pago. Nosso servidor lê seus pagamentos, transferências e reembolsos e os salva como lançamentos. Guardamos a chave de acesso cifrada, com o nome e o e-mail da sua conta do Mercado Pago, até você desconectar, o Pro terminar ou você apagar sua conta. Ao desconectar, os lançamentos importados ficam.",
+                    label: "Conectar o Mercado Pago",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: MERCADO_PAGO_NOTICE_AT_MS,
+        postedAtMs: MERCADO_PAGO_NOTICE_AT_MS,
     },
 ];

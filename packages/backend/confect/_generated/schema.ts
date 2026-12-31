@@ -43,6 +43,8 @@ import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
 import mcpPhotoLinksTable from "./tables/mcpPhotoLinks";
+import mercadopagoLinksTable from "./tables/mercadopagoLinks";
+import mercadopagoSignInsTable from "./tables/mercadopagoSignIns";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
@@ -142,6 +144,8 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly mainBudget: typeof mainBudgetTable;
   readonly mcpCreateRequests: typeof mcpCreateRequestsTable;
   readonly mcpPhotoLinks: typeof mcpPhotoLinksTable;
+  readonly mercadopagoLinks: typeof mercadopagoLinksTable;
+  readonly mercadopagoSignIns: typeof mercadopagoSignInsTable;
   readonly merchantKnowledge: typeof merchantKnowledgeTable;
   readonly merchantRules: typeof merchantRulesTable;
   readonly openStats: typeof openStatsTable;
@@ -229,6 +233,8 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   mainBudget: mainBudgetTable,
   mcpCreateRequests: mcpCreateRequestsTable,
   mcpPhotoLinks: mcpPhotoLinksTable,
+  mercadopagoLinks: mercadopagoLinksTable,
+  mercadopagoSignIns: mercadopagoSignInsTable,
   merchantKnowledge: merchantKnowledgeTable,
   merchantRules: merchantRulesTable,
   openStats: openStatsTable,

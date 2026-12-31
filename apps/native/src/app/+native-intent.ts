@@ -4,6 +4,8 @@ import { IMPORT_PATHS } from "@/domain/import-paths";
 import { appImportSession } from "@/lib/app-import-session";
 import { backupHandover } from "@/lib/backup-handover";
 import { deepLinkTarget, inviteLink, redirectLaunchPath } from "@/lib/deep-links";
+import { handOverMercadoPagoReturn } from "@/lib/mercado-pago-link";
+import { parseMercadoPagoReturn } from "@/lib/mercado-pago-return";
 import { holdInviteLink } from "@/lib/pending-invite-link";
 import { isPlaidOAuthReturn } from "@/lib/plaid-link";
 import { captureAppLink } from "@/lib/posthog";
@@ -13,6 +15,12 @@ import { handOverStripeReturn, stripeReturnUrl } from "@/lib/stripe-link";
 // Every link from outside the bundle (widgets, App Intents, Siri, quick actions, opened files) passes through here.
 export function redirectSystemPath(event: { path: string | null; initial: boolean }) {
     if (event.path !== null && isPlaidOAuthReturn(event.path)) {
+        return null;
+    }
+    // Its query carries an OAuth code and state, so it must never reach captureAppLink or the router.
+    const mercadoPagoReturn = event.path === null ? null : parseMercadoPagoReturn(event.path);
+    if (mercadoPagoReturn !== null) {
+        handOverMercadoPagoReturn(mercadoPagoReturn);
         return null;
     }
     const stripeReturn = event.path === null ? null : stripeReturnUrl(event.path);

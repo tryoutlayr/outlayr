@@ -27,7 +27,7 @@ import bankAccountsTable from "./_generated/tables/bankAccounts";
 import dataErasuresTable from "./_generated/tables/dataErasures";
 import profileInvitesTable from "./_generated/tables/profileInvites";
 import syncStateTable from "./_generated/tables/syncState";
-import { configuredClients, isAlreadyDisconnected } from "./banking";
+import { configuredClients, isAlreadyDisconnected, isBankRow } from "./banking";
 import spec from "./dataErasure.spec";
 import { dropMapped, PURGE_BATCH } from "./lib/account";
 import { refuseOther, requireUserId } from "./lib/auth";
@@ -184,6 +184,22 @@ const closeWebhooks = Effect.fn("DataErasure.closeWebhooks")(function* closeWebh
     }
 });
 
+/** Only our copy of the access goes; nothing is ended at Mercado Pago. `takeBanks` takes the row it files through. */
+const dropMercadoPago = Effect.fn("DataErasure.dropMercadoPago")(function* dropMercadoPago(userId: string, at: number) {
+    const { db } = yield* MutationCtx;
+    for (const table of ["mercadopagoLinks", "mercadopagoSignIns"] as const) {
+        const rows = yield* Effect.promise(() =>
+            db
+                .query(table)
+                .withIndex("by_userId", (q) => q.eq("userId", userId).lt("_creationTime", at))
+                .collect()
+        );
+        for (const row of rows) {
+            yield* Effect.promise(() => db.delete(row._id));
+        }
+    }
+});
+
 /** The rows go now, so no pull files anything more. What the provider needs to end each link comes back. */
 const takeBanks = Effect.fn("DataErasure.takeBanks")(function* takeBanks(userId: string, at: number) {
     const reader = yield* DatabaseReader;
@@ -196,6 +212,7 @@ const takeBanks = Effect.fn("DataErasure.takeBanks")(function* takeBanks(userId:
         yield* writer.table(bankAccountsTable).delete(row._id);
     }
     const banks = rows
+        .filter(isBankRow)
         .filter((row) => row.status !== "disconnected")
         .map((row) => ({
             accountId: row.accountId,
@@ -268,6 +285,7 @@ const erase = FunctionImpl.make(
             const job = yield* jobOf(userId);
             const { bankRows, banks } = yield* takeBanks(userId, at);
             const notionTokens = yield* takeNotion(userId, at);
+            yield* dropMercadoPago(userId, at);
             yield* closeWebhooks(userId, at);
             yield* eraseBankEmails(userId, at);
             const identity = yield* Effect.promise(() => ctx.auth.getUserIdentity());

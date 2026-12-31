@@ -1,5 +1,5 @@
 import { Table } from "@confect/core";
-import { BankAccountKind, BankAccountStatus, BankBalance, BankingProviderName } from "@outlayr/banking/provider";
+import { BankAccountKind, BankAccountStatus, BankBalance, BankFeedName } from "@outlayr/banking/provider";
 import * as Schema from "effect/Schema";
 
 // The account localId in Personal that new bank entries attach to; null until a link matches or creates one.
@@ -27,7 +27,7 @@ export default Table.make(() =>
         last4: Schema.NullOr(Schema.String),
         linkedAt: Schema.Number,
         name: Schema.String,
-        provider: BankingProviderName,
+        provider: BankFeedName,
         // The lease serializes pulls per account; `pullAgain` asks for one more run instead of interleaving two.
         pullAgain: Schema.optional(Schema.Boolean),
         pullLease: Schema.optional(Schema.Struct({ token: Schema.String, until: Schema.Number })),

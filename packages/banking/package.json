@@ -5,6 +5,9 @@
     "license": "AGPL-3.0-only",
     "type": "module",
     "exports": {
+        "./mercadopago/api": "./src/providers/mercadopago/api.ts",
+        "./mercadopago/cursor": "./src/providers/mercadopago/cursor.ts",
+        "./mercadopago/transform": "./src/providers/mercadopago/transform.ts",
         "./provider": "./src/provider.ts",
         "./registry": "./src/registry.ts"
     },

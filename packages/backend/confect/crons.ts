@@ -38,6 +38,12 @@ export default CronJobs.make()
             {}
         )
     )
+    .add(CronJob.make("sync mercado pago", Duration.minutes(5), refs.internal.mercadopago.dispatch, {}))
+    .add(
+        CronJob.make("disconnect lapsed mercado pago links", Duration.hours(24), refs.internal.mercadopago.sweep, {
+            cursor: null,
+        })
+    )
     .add(CronJob.make("refresh open stats", Cron.parseUnsafe("10 0 * * *"), refs.internal.openStats.refresh))
     .add(CronJob.make("drop expired shared reports", Duration.hours(1), refs.internal.sharedReports.dropExpired, {}))
     .add(CronJob.make("finish erasing people's data", Duration.minutes(5), refs.internal.dataErasure.resume, {}))

@@ -8,6 +8,7 @@ import { Pressable, View } from "react-native";
 import { MaterialListItem } from "@/components/list/material-list-item";
 import { MaterialHost } from "@/components/material-host";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 import type { ChoiceRow as IosChoiceRow, LinkRow as IosLinkRow, ToggleRow as IosToggleRow } from "./list-row";
@@ -64,7 +65,17 @@ export function SettingsSection({
     );
 }
 
-function Trailing({ external, interactive, value }: { external?: boolean; interactive: boolean; value?: string }) {
+function Trailing({
+    external,
+    interactive,
+    tone,
+    value,
+}: {
+    external?: boolean;
+    interactive: boolean;
+    tone?: ComponentProps<typeof IosLinkRow>["valueTone"];
+    value?: string;
+}) {
     const m3 = useMaterialColors();
     if (!interactive && !value) {
         return null;
@@ -72,7 +83,10 @@ function Trailing({ external, interactive, value }: { external?: boolean; intera
     return (
         <View className="flex-row items-center gap-1">
             {value ? (
-                <Text className="text-body text-m3-on-surface-variant" numberOfLines={1}>
+                <Text
+                    className={cn("text-body", tone === "danger" ? "text-m3-error" : "text-m3-on-surface-variant")}
+                    numberOfLines={1}
+                >
                     {value}
                 </Text>
             ) : null}
@@ -92,6 +106,7 @@ export function LinkRow({
     icon,
     title,
     value,
+    valueTone,
     detail,
     destructive,
     external,
@@ -108,7 +123,14 @@ export function LinkRow({
             onPress={onPress}
             supporting={[detail]}
             title={title}
-            trailing={<Trailing external={external} interactive={onPress != null && !noChevron} value={value} />}
+            trailing={
+                <Trailing
+                    external={external}
+                    interactive={onPress != null && !noChevron}
+                    tone={valueTone}
+                    value={value}
+                />
+            }
         />
     );
 }

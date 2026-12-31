@@ -20,11 +20,12 @@ import { subscribe, unsubscribe } from "../confect/hookSubscriptions";
 import { authUserById } from "../confect/lib/authUser";
 import { BANK_EMAIL_PATH } from "../confect/lib/bankEmailWire";
 import { authComponent, createAuth } from "../confect/lib/betterAuth";
-import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
+import { MERCADO_PAGO_CALLBACK_PATH, revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
 import { runEdge, runEdgeSync } from "../confect/lib/runEdge";
 import { sha256Hex } from "../confect/lib/sha256Hex";
 import { mcp } from "../confect/mcp";
 import { PHOTO_LINK_PREFIX, receivePhoto } from "../confect/mcpPhotos";
+import { receiveReturn } from "../confect/mercadopago";
 import { getOriChat, postOriChat, stopOriChat } from "../confect/oriChat";
 import { SUBSCRIPTION_WEBHOOK_TYPES, SubscriptionWebhook } from "../confect/proAnalytics";
 import { revenuecat } from "../confect/revenuecat";
@@ -97,6 +98,12 @@ function customerIds(payload: typeof WebhookCustomer.Type) {
     ].flat();
     return [...new Set(ids.filter(isCustomerId))];
 }
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(receiveReturn(ctx, request))),
+    method: "GET",
+    path: MERCADO_PAGO_CALLBACK_PATH,
+});
 
 http.route({
     path: "/webhooks/revenuecat",

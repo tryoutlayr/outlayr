@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
+import { LARGEST_STANDARD_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -23,6 +24,7 @@ export function SheetHeader({ title, onClose, children }: SheetHeaderProps) {
     const router = useRouter();
     const t = useTranslation();
     const m3 = useMaterialColors();
+    const lineHeight = useTitleLineHeight(28);
 
     return (
         <View className="bg-m3-surface-container-low">
@@ -46,8 +48,10 @@ export function SheetHeader({ title, onClose, children }: SheetHeaderProps) {
                 ) : (
                     <Text
                         accessibilityRole="header"
-                        className="text-m3-on-surface flex-1 pl-1 text-[22px] leading-7"
+                        className="text-m3-on-surface flex-1 pl-1 text-[22px]"
+                        maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
                         numberOfLines={1}
+                        style={{ lineHeight }}
                     >
                         {title}
                     </Text>
