@@ -2,7 +2,6 @@ import type { PushRow } from "@outlayr/backend/confect/sync";
 import { createTransaction } from "@tanstack/react-db";
 import type { DbClient } from "@tanstack/react-db";
 
-import { watchErasure } from "./erasure-mark";
 import { ledgerCollections, ledgerSync, openTable, showMeta } from "./ledger-db";
 import { profileOf, pushRows } from "./ledger-write";
 import { limitTriggerOf, openPaywall } from "./paywall-trigger";
@@ -67,15 +66,8 @@ export interface LedgerCommitter {
     commit: (rows: readonly PushRow[], policy?: { holdMs: number }) => LedgerCommit;
     flushAll: () => Promise<boolean>;
     getSnapshot: () => PendingCommits;
-    /** Refused changes that resume() leaves alone, since an erase heard of later may cover them. */
-    heldBack: () => number;
-    /** The erase left this ledger as it was, so what was held back for it can go again. */
-    release: () => void;
     replayable: () => number;
-    /**
-     * Sends what a closed tab or a lost connection left behind, with what the server refused of it before, and answers
-     * how each of those ended.
-     */
+    /** Sends what a closed tab or a lost connection left behind, and answers how each of those ended. */
     resume: () => Promise<CommitOutcome[]>;
     subscribe: (listener: () => void) => () => void;
 }
@@ -138,8 +130,6 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
     const inFlight = new Set<Promise<CommitOutcome>>();
     const sendingKeys = new Set<string>();
     const replaying = new Set<Promise<CommitOutcome>>();
-    // A refused replay is out of storage already, so its rows live on only in its retry.
-    const refused = new Map<Extract<CommitOutcome, { status: "failed" }>, ReturnType<typeof watchErasure>>();
     let stopHeld: (() => void) | undefined;
     let watchingPageHide = false;
 
@@ -224,15 +214,10 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         const send = async () => {
             let pushedSeq = 0;
             try {
-                await pushRows(
-                    db,
-                    rows,
-                    (_count, seq, lost) => {
-                        pushedSeq = seq;
-                        superseded = lost;
-                    },
-                    userId === undefined ? {} : { accountId: userId }
-                );
+                await pushRows(db, rows, (_count, seq, lost) => {
+                    pushedSeq = seq;
+                    superseded = lost;
+                });
             } catch (error) {
                 // Batches the server accepted before the failure must be in the ledger before the optimistic rows
                 // roll back, or a caller reading the ledger (Undo) misses rows that did land.
@@ -403,44 +388,23 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
             return outcomes.every((outcome) => outcome.status !== "failed");
         },
         getSnapshot: () => pending,
-        heldBack: () => [...refused.values()].filter((erasedSince) => erasedSince()).length,
-        release: () => {
-            for (const outcome of refused.keys()) {
-                refused.set(outcome, watchErasure());
-            }
-        },
         replayable,
         resume: () => {
             const profileId = profileOf(db);
-            const replay = (settled: Promise<CommitOutcome>) => {
-                replaying.add(settled);
-                void settled.then((outcome) => {
-                    replaying.delete(settled);
-                    if (outcome.status === "failed") {
-                        refused.set(outcome, watchErasure());
-                    }
-                });
-            };
-            // An erase heard of since may cover them, so those stay until it turns out to have left this ledger alone.
-            // One refused after it can go: following the erase waits for that one.
-            for (const [outcome, erasedSince] of refused) {
-                if (!erasedSince()) {
-                    refused.delete(outcome);
-                    replay(outcome.retry());
-                }
-            }
             for (const key of userId === undefined ? [] : unsentKeys(profileId)) {
                 if (!sendingKeys.has(key)) {
                     const unsent = readUnsent(key);
                     if (matchesReplay(unsent, profileId)) {
-                        replay(start(unsent.rows, undefined, key, ledgerSync(db).synced()).settled);
+                        const { settled } = start(unsent.rows, undefined, key, ledgerSync(db).synced());
+                        replaying.add(settled);
+                        void settled.then(() => replaying.delete(settled));
                     } else {
                         dropUnsent(key);
                     }
                 }
             }
             // Those of an earlier call too: whoever asks again waits for them, not only for what is new.
-            return Promise.all([...refused.keys(), ...replaying]);
+            return Promise.all(replaying);
         },
         subscribe: (listener) => {
             listeners.add(listener);

@@ -533,9 +533,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                     return;
                 }
                 setProgress({ done: 0, total: pushes.length });
-                await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }), {
-                    broughtAt: now,
-                });
+                await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }), now);
                 await queryClient.invalidateQueries({ queryKey: DELETED_KEY });
                 setPicked(null);
                 setCompleted(true);
