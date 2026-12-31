@@ -752,7 +752,7 @@ function FirstLoadFailed({ error }: { error: Error }) {
     return (
         <>
             <PageBar title={title} />
-            <Table variant="flush">
+            <Table data-route-error variant="flush">
                 <TableBody>
                     <LoadError
                         error={error}
