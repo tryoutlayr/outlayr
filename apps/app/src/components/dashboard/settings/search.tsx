@@ -44,7 +44,7 @@ const isEditable = (target: EventTarget | null) => {
 
 const otherLayerOpen = () =>
     document.querySelector(
-        "[role='dialog'], [role='alertdialog'], [data-slot='dialog-content'], [data-slot='sheet-content'], [data-slot='menu-content'], [data-slot='select-content'], [data-slot='popover-content'], [role='menu']"
+        "[role='dialog'], [role='alertdialog'], [data-slot='dialog-content'], [data-slot='drawer-content'], [data-slot='menu-content'], [data-slot='select-content'], [data-slot='popover-content'], [role='menu']"
     ) !== null;
 
 const visibleTarget = (selector: string) =>

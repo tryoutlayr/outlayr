@@ -1,10 +1,9 @@
-import { Dialog } from "panelui-web/dialog";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { categoryOf, runOf } from "@/lib/rules";
@@ -17,7 +16,7 @@ import { useCategoryLook } from "./parts";
 function Shell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
     return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open>
-            <DialogContent className="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere" size="md">
+            <DialogContent variant="inset" className="max-w-[min(28rem,calc(100vw-2rem))] wrap-anywhere" size="md">
                 {children}
             </DialogContent>
         </Dialog>
@@ -64,7 +63,7 @@ function RunBody({
     const count = changes.length;
     return (
         <FlowDialog label={rule ? run.title({ name: rule.name }) : run.titleAll({ count: String(rules.length) })}>
-            <Dialog.Body className="gap-3">
+            <DialogBody className="gap-3">
                 <div>
                     <Fact label={run.match}>{matched.length}</Fact>
                     <Fact label={category === null ? run.alreadyRight : run.already({ category })}>{right}</Fact>
@@ -77,8 +76,8 @@ function RunBody({
                     </label>
                     <Switch checked={keepFilled} id={switchId} onCheckedChange={setKeepFilled} />
                 </div>
-            </Dialog.Body>
-            <Dialog.Footer>
+            </DialogBody>
+            <DialogFooter>
                 <Button look="panel" onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
@@ -94,7 +93,7 @@ function RunBody({
                     {count === 1 ? run.confirmOne : null}
                     {count > 1 ? run.confirm({ count: String(count) }) : null}
                 </Button>
-            </Dialog.Footer>
+            </DialogFooter>
         </FlowDialog>
     );
 }
@@ -128,7 +127,7 @@ function DuplicateBody({
     const switchId = useId();
     return (
         <FlowDialog label={duplicateRule}>
-            <Dialog.Body className="gap-3">
+            <DialogBody className="gap-3">
                 <form
                     className="flex flex-col gap-3"
                     id={formId}
@@ -178,15 +177,15 @@ function DuplicateBody({
                         <Switch checked={on} id={switchId} onCheckedChange={setOn} />
                     </div>
                 </form>
-            </Dialog.Body>
-            <Dialog.Footer>
+            </DialogBody>
+            <DialogFooter>
                 <Button look="panel" onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
                 <Button form={formId} look="panel" type="submit">
                     {menu.duplicate}
                 </Button>
-            </Dialog.Footer>
+            </DialogFooter>
         </FlowDialog>
     );
 }
@@ -213,14 +212,14 @@ function DeleteBody({
     const { cancel, deleteRule } = useIntlayer("dashboard-rules");
     return (
         <FlowDialog label={deleteRule.title({ name: rule.name })}>
-            <Dialog.Body>
-                <Dialog.Description className="text-wrap">
+            <DialogBody>
+                <DialogDescription className="text-wrap">
                     {count === 0 ? deleteRule.bodyNone : null}
                     {count === 1 ? deleteRule.bodyOne : null}
                     {count > 1 ? deleteRule.body({ count: String(count) }) : null}
-                </Dialog.Description>
-            </Dialog.Body>
-            <Dialog.Footer>
+                </DialogDescription>
+            </DialogBody>
+            <DialogFooter>
                 <Button look="panel" onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
@@ -234,7 +233,7 @@ function DeleteBody({
                 >
                     {deleteRule.confirm}
                 </Button>
-            </Dialog.Footer>
+            </DialogFooter>
         </FlowDialog>
     );
 }

@@ -309,14 +309,9 @@ export function CandidatePanel({
     };
     if (phone) {
         return (
-            <Drawer
-                onOpenChange={(open) => (open ? undefined : onClose())}
-                open={candidate !== null}
-                showSwipeHandle
-                swipeDirection="down"
-            >
+            <Drawer onOpenChange={(open) => (open ? undefined : onClose())} open={candidate !== null} showSwipeHandle>
                 <DrawerContent
-                    className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[swipe-direction=down]:rounded-t-app-2xl max-h-[92dvh] data-[swipe-direction=down]:border-t-0"
+                    className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh] data-[side=bottom]:border-t-0"
                     finalFocus={() => returnFocus(shown.key)}
                 >
                     <CandidateReview {...content} active={candidate !== null} mode="drawer" />

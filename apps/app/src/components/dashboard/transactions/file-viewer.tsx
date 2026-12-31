@@ -2,12 +2,11 @@ import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Dialog } from "panelui-web/dialog";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import type { EntryFile } from "@/lib/entry-record";
 import { removedFile } from "@/lib/record-writes";
 
@@ -39,9 +38,9 @@ export function FileViewer({ currency, editable, file, merchant, onClose }: File
     };
     return (
         <Dialog onOpenChange={(open) => !open && onClose()} open>
-            <DialogContent size="md">
-                <Dialog.Header title={title} />
-                <Dialog.Body className="flex flex-col gap-4">
+            <DialogContent variant="inset" size="md">
+                <DialogHeader title={title} />
+                <DialogBody className="flex flex-col gap-4">
                     {file.kind === "image" && src ? (
                         <img
                             alt={title}
@@ -66,14 +65,14 @@ export function FileViewer({ currency, editable, file, merchant, onClose }: File
                         </a>
                     ) : null}
                     {file.receipt ? <ReceiptLines currency={currency} receipt={file.receipt} /> : null}
-                </Dialog.Body>
+                </DialogBody>
                 {editable ? (
-                    <Dialog.Footer>
+                    <DialogFooter>
                         <Button look="panel" onClick={remove} type="button" variant="outline">
                             <HugeiconsIcon icon={Delete02Icon} size={14} />
                             {record.removeFile}
                         </Button>
-                    </Dialog.Footer>
+                    </DialogFooter>
                 ) : null}
             </DialogContent>
         </Dialog>

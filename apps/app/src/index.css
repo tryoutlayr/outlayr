@@ -231,7 +231,7 @@ html:has(.app-shell) {
 }
 
 /* iOS Safari tints the area under its floating toolbar from an opaque fixed strip on the bottom edge; a translucent scrim does not count. */
-html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
+html:has(.app-sheet-phone) body::after {
     content: "";
     position: fixed;
     inset: auto 0 0;
@@ -450,7 +450,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 }
 
 @media (width < 40rem) {
-    [data-slot="dialog-content"] {
+    /* An edge panel has a side and fills its edge, keyboard or not. */
+    [data-slot="dialog-content"]:not([data-side]) {
         margin-bottom: var(--keyboard-inset, 0px);
         max-height: calc(100dvh - 1rem - var(--keyboard-inset, 0px));
     }
@@ -986,44 +987,13 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* PanelUI owns the viewport and backdrop. Only the popup accepts a class. */
-div:has(> .app-sheet[data-swipe-direction="right"]) {
-    --sheet-gap: 16px;
-}
-
-[role="presentation"]:has(+ * > .app-sheet) {
-    --sheet-dim: var(--opacity-app-sheet-dim);
-    background-color: var(--color-app-scrim);
-}
-
-.app-sheet {
-    overflow: hidden;
-    border-radius: var(--radius-app-2xl);
-    background-color: var(--color-app-bg);
-    box-shadow: var(--shadow-app-sheet);
-}
-
-.app-sheet[data-swipe-direction="right"] {
-    /* The rules tester can request a wider surface. */
-    min-width: min(29rem, 100%);
-    max-width: 100%;
-    margin: 0;
-}
-
-div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
-    padding: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-        max(8px, env(safe-area-inset-bottom), var(--keyboard-inset, 0px)) max(8px, env(safe-area-inset-left));
-}
-
-.app-sheet-phone[data-swipe-direction="down"] {
-    margin: 0;
-    max-width: min(100%, 32rem);
-    padding-bottom: 0;
-}
-
+/* While the keyboard is up, a phone sheet fills the room above it. */
 :root[data-keyboard] .app-sheet-phone {
-    height: 100%;
-    transition: none;
+    height: var(--available-height);
+}
+
+:root[data-keyboard] .app-sheet-phone > .app-sheet {
+    flex: 1 1 0%;
 }
 
 /* Invalid fields warn in amber, never red: red belongs to money. Unlayered so it beats @layer utilities. */
@@ -1254,7 +1224,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     transition-timing-function: var(--ease-app-dissolve);
 }
 
-/* Settings dialogs and the license sheet use the flat Settings surface and its own timings. */
+/* Settings dialogs use the flat Settings surface and their own timings. */
 .app-settings-dialog {
     border-radius: var(--radius-app-2xl);
     border-color: var(--color-app-rule);
@@ -1273,16 +1243,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 }
 
 .app-settings-dialog[data-ending-style] {
-    transition-duration: var(--duration-app-press);
-    transition-timing-function: var(--ease-app-exit);
-}
-
-.app-settings-sheet {
-    transition-duration: var(--duration-app-dissolve);
-    transition-timing-function: var(--ease-app-slide-soft);
-}
-
-.app-settings-sheet[data-ending-style] {
     transition-duration: var(--duration-app-press);
     transition-timing-function: var(--ease-app-exit);
 }
@@ -1355,7 +1315,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     .app-settings-status,
     .app-settings-pane [data-setting-marked],
     .app-settings-dialog,
-    .app-settings-sheet,
     .app-reorder-row,
     .app-settings-pane [data-rows-enter] tbody tr,
     [data-restoring] [data-slot="switch-thumb"],
@@ -1414,11 +1373,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     transition-timing-function: var(--ease-app-exit);
 }
 
-.app-ins-drawer {
-    transition-duration: var(--duration-app-slide) !important;
-    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1) !important;
-}
-
 @media (prefers-reduced-motion: no-preference) {
     .app-ins-fill {
         animation: app-grow-in var(--duration-app-reveal) cubic-bezier(0.2, 0, 0, 1) both;
@@ -1432,8 +1386,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 @media (prefers-reduced-motion: reduce) {
     .app-ins-fill,
     .app-ins-step,
-    .app-ins-sheet,
-    .app-ins-drawer {
+    .app-ins-sheet {
         animation: none !important;
         transition: none !important;
         translate: none !important;

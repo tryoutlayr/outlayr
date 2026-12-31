@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Dialog } from "panelui-web/dialog";
 import { useIntlayer } from "react-intlayer";
 
 import { Meter } from "@/components/dashboard/accounts/parts";
 import { capOf, countOf, usageRowOf } from "@/components/dashboard/settings/plan-reason";
 import { planCounts } from "@/components/dashboard/settings/plan-usage";
 import { Button } from "@/components/ui/button";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { limitsQuery } from "@/lib/account-state";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import type { PaywallTrigger } from "@/lib/paywall-trigger";
@@ -40,27 +39,27 @@ export function RefusedPaywall({ onClose, trigger }: { onClose: () => void; trig
             }}
             open
         >
-            <DialogContent size="md">
-                <Dialog.Header>
-                    <Dialog.Title className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <DialogContent variant="inset" size="md">
+                <DialogHeader>
+                    <DialogTitle className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <CapTitle trigger={trigger} />
                         {cap === null || count === null ? null : (
                             <span className="text-app-muted text-app-label shrink-0 font-mono font-normal whitespace-nowrap tabular-nums">
                                 {count} / {cap}
                             </span>
                         )}
-                    </Dialog.Title>
-                </Dialog.Header>
-                <Dialog.Body>
+                    </DialogTitle>
+                </DialogHeader>
+                <DialogBody>
                     {cap === null || count === null ? null : <Meter max={cap} value={Math.min(count, cap)} />}
                     <RefusedStatus trigger={trigger} />
                     <BuyPanel onRestored={onClose} />
-                </Dialog.Body>
-                <Dialog.Footer>
+                </DialogBody>
+                <DialogFooter>
                     <Button onClick={onClose} variant="secondary">
                         {copy.notNow}
                     </Button>
-                </Dialog.Footer>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );

@@ -190,11 +190,12 @@ export function PlanPanel({
             <Drawer
                 onOpenChange={(next) => (next ? undefined : onClose())}
                 open={view !== null}
+                // This drawer travels on the slower sheet curve, as its phone sheet always has.
+                physics={{ response: 0.28 }}
                 showSwipeHandle
-                swipeDirection="down"
             >
                 <DrawerContent
-                    className="app-ins-drawer app-shell ph-no-capture bg-app-group text-app-ink rounded-t-app-2xl data-[swipe-direction=down]:rounded-t-app-2xl max-h-[94dvh] gap-0 data-[swipe-direction=down]:border-t-0"
+                    className="app-shell ph-no-capture bg-app-group text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[94dvh] gap-0 data-[side=bottom]:border-t-0"
                     finalFocus={() => openerOf(shown.id)}
                 >
                     <DrawerTitle className="sr-only">{shown.name}</DrawerTitle>
@@ -210,7 +211,7 @@ export function PlanPanel({
             <SheetContent
                 className="app-ins-sheet app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-xl inset-y-3! right-3! h-auto! w-[min(384px,calc(100vw-1.5rem))] max-w-none gap-0 p-0 shadow-(--shadow-app-sheet)"
                 finalFocus={() => openerOf(shown.id)}
-                initialFocus={!docked}
+                initialFocus={docked ? "none" : "auto"}
                 side="right"
             >
                 <SheetTitle className="sr-only">{shown.name}</SheetTitle>

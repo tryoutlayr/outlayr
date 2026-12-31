@@ -177,7 +177,7 @@ export function DeleteCategoryDialog({
         <SettingsDialogFrame
             description={step.description}
             footer={step.footer}
-            initialFocus={step.cancelRef}
+            initialFocus={() => step.cancelRef.current}
             onOpenChange={(next) => (next ? undefined : onClose())}
             open
             role="alertdialog"

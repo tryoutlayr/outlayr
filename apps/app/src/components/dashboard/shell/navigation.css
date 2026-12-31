@@ -7,8 +7,7 @@
 /* Overlays cover the bar, so what they pin to the bottom sits on the edge. */
 :root[data-keyboard],
 [data-slot="dialog-content"],
-[data-slot="drawer-popup"],
-[data-slot="sheet-content"],
+[data-slot="drawer-content"],
 [data-mobile],
 .app-sheet {
     --app-bottom-bar: 0px;

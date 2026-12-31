@@ -8,7 +8,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { chooseTheme, subscribeTheme } from "@outlayr/shared/theme";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { Sheet } from "panelui-web/sheet";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -29,7 +28,15 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { SheetContent } from "@/components/ui/sheet-content";
+import {
+    Sheet,
+    SheetBody,
+    SheetContent,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from "@/components/ui/sheet";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { limitsQuery, useProfile } from "@/lib/account-state";
@@ -392,19 +399,19 @@ export function AccountSheet() {
     const close = () => setOpen(false);
     return (
         <Sheet onOpenChange={setOpen} open={open} side={wide ? "right" : "bottom"}>
-            <Sheet.Trigger
+            <SheetTrigger
                 aria-label={account.label.value}
                 className="mx-[5px] flex size-11 items-center justify-center rounded-full"
             >
                 <CardAvatar name={name} />
-            </Sheet.Trigger>
+            </SheetTrigger>
             <SheetContent>
-                <Sheet.Header className="border-app-rule border-b px-4 pt-4 pb-3">
-                    <Sheet.Title className="text-app-heading flex items-center gap-1.5 font-semibold">
+                <SheetHeader className="border-app-rule border-b px-4 pt-4 pb-3">
+                    <SheetTitle className="text-app-heading flex items-center gap-1.5 font-semibold">
                         <VerifiedName name={name} verified={verified} />
-                    </Sheet.Title>
-                </Sheet.Header>
-                <Sheet.Body className="divide-app-rule flex flex-1 flex-col divide-y px-0 py-0">
+                    </SheetTitle>
+                </SheetHeader>
+                <SheetBody className="divide-app-rule flex flex-1 flex-col divide-y px-0 py-0">
                     {plan ? <div className="text-app-muted text-app-label px-4 py-3 font-medium">{plan}</div> : null}
                     <nav className="divide-app-rule flex flex-col divide-y">
                         {LINKS.map((link) => (
@@ -435,12 +442,12 @@ export function AccountSheet() {
                             strokeWidth={1.8}
                         />
                     </button>
-                </Sheet.Body>
-                <Sheet.Footer className="border-app-rule text-app-muted text-app-label mt-auto flex justify-end border-t px-4 py-3">
+                </SheetBody>
+                <SheetFooter className="border-app-rule text-app-muted text-app-label mt-auto flex justify-end border-t px-4 py-3">
                     <SiteLink onClick={close} to="/terms">
                         {account.terms}
                     </SiteLink>
-                </Sheet.Footer>
+                </SheetFooter>
             </SheetContent>
         </Sheet>
     );

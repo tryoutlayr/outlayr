@@ -1,6 +1,7 @@
-import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+
+import type { DialogContentProps } from "@/components/ui/dialog";
 
 import { ResponsiveDialog } from "../responsive-dialog";
 
@@ -9,7 +10,7 @@ interface ShellProps {
     description?: ReactNode;
     footer: ReactNode;
     footerLead?: ReactNode;
-    initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
+    initialFocus?: DialogContentProps["initialFocus"];
     onClose: () => void;
     onExited?: () => void;
     open: boolean;
@@ -19,13 +20,7 @@ interface ShellProps {
 function Shell({ alert, description, children, ...props }: ShellProps & { alert: boolean }) {
     const copy = useIntlayer("dashboard-debts-dialogs");
     return (
-        <ResponsiveDialog
-            {...props}
-            alert={alert}
-            closeLabel={copy.actions.close.value}
-            footerAlign="end"
-            opener="alert-dialog-content"
-        >
+        <ResponsiveDialog {...props} alert={alert} closeLabel={copy.actions.close.value} footerAlign="end">
             {alert ? (description ?? children) : children}
         </ResponsiveDialog>
     );

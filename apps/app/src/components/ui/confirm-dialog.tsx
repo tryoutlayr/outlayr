@@ -1,4 +1,3 @@
-import type { AlertDialogTone } from "panelui-web/alert-dialog";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -19,7 +18,7 @@ interface ConfirmDialogProps {
     open: boolean;
     title: ReactNode;
     titleClassName?: string;
-    tone?: AlertDialogTone;
+    tone?: "destructive";
 }
 
 export function useConfirmAction(
@@ -87,7 +86,7 @@ export function ConfirmDialog({
                     </Button>
                 </>
             }
-            initialFocus={cancelButton}
+            initialFocus={() => cancelButton.current}
             onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}
             open={open}
             role="alertdialog"

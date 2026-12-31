@@ -3,7 +3,6 @@ import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Dialog } from "panelui-web/dialog";
 import { useId, useRef, useState } from "react";
 import type { ComponentProps, FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -12,6 +11,7 @@ import { Skeleton } from "skullet/react";
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { FormError } from "@/components/ui/form-error";
@@ -182,11 +182,11 @@ function FormBody({
     }
     return (
         <>
-            <Dialog.Header>
-                <Dialog.Title>{title}</Dialog.Title>
-                {description ? <Dialog.Description>{description}</Dialog.Description> : null}
-            </Dialog.Header>
-            <Dialog.Body>
+            <DialogHeader>
+                <DialogTitle>{title}</DialogTitle>
+                {description ? <DialogDescription>{description}</DialogDescription> : null}
+            </DialogHeader>
+            <DialogBody>
                 <form
                     className="flex flex-col gap-3"
                     id={formId}
@@ -197,12 +197,12 @@ function FormBody({
                 >
                     {children(message, errorField)}
                 </form>
-            </Dialog.Body>
+            </DialogBody>
             <SettingsDialogFooter className="max-sm:flex-wrap">
                 {saveFailed ? <FormError className="mr-auto">{formCopy.saveFailed}</FormError> : null}
-                <Dialog.Close render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
+                <DialogClose render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
                     {account.cancel}
-                </Dialog.Close>
+                </DialogClose>
                 <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
                     {submitLabel}
                 </Button>

@@ -1,13 +1,13 @@
 import type { KnownFeature } from "@outlayr/backend/confect/featureFinder";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useNavigate } from "@tanstack/react-router";
-import { Dialog } from "panelui-web/dialog";
 import { useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDirtyGuard } from "@/components/dashboard/settings/draft-guard";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
@@ -152,17 +152,17 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
         };
         return (
             <>
-                <Dialog.Header>
-                    <Dialog.Title>{copy.knownTitle}</Dialog.Title>
-                </Dialog.Header>
-                <Dialog.Body>
+                <DialogHeader>
+                    <DialogTitle>{copy.knownTitle}</DialogTitle>
+                </DialogHeader>
+                <DialogBody>
                     <div className="flex flex-col gap-1">
                         <p className="text-app-body font-medium">{featureCopy[feature].title}</p>
                         <p className="text-app-muted text-app-body">{featureCopy[feature].detail}</p>
                     </div>
                     <NotifyControl disabled notify={notify} onChange={setNotify} />
                     <p className="text-app-muted text-app-label">{copy.knownFootnote}</p>
-                </Dialog.Body>
+                </DialogBody>
                 <SettingsDialogFooter className="max-sm:flex-wrap">
                     <Button onClick={dismissMatch} variant="ghost">
                         {copy.knownNo}
@@ -177,10 +177,10 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
     if (sent !== null) {
         return (
             <>
-                <Dialog.Header>
-                    <Dialog.Title>{copy.sent}</Dialog.Title>
-                </Dialog.Header>
-                <Dialog.Body>
+                <DialogHeader>
+                    <DialogTitle>{copy.sent}</DialogTitle>
+                </DialogHeader>
+                <DialogBody>
                     <p className="text-app-muted text-app-body">
                         {
                             copy.echo({
@@ -190,7 +190,7 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                         }
                     </p>
                     <NotifyControl disabled notify={notify} onChange={setNotify} />
-                </Dialog.Body>
+                </DialogBody>
                 <SettingsDialogFooter>
                     <Button variant="default" onClick={onClose}>
                         {copy.done}
@@ -201,10 +201,10 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
     }
     return (
         <>
-            <Dialog.Header>
-                <Dialog.Title>{copy.suggest}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
+            <DialogHeader>
+                <DialogTitle>{copy.suggest}</DialogTitle>
+            </DialogHeader>
+            <DialogBody>
                 <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={submit}>
                     <Field className="min-w-0 gap-1.5" data-invalid={Boolean(wishError) || undefined}>
                         <FieldLabel htmlFor={`${formId}-wish`}>{copy.wish}</FieldLabel>
@@ -240,11 +240,11 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                     <p className="text-app-muted text-app-label">{copy.privacy}</p>
                     {failure ? <FormError>{failure}</FormError> : null}
                 </form>
-            </Dialog.Body>
+            </DialogBody>
             <SettingsDialogFooter className="max-sm:flex-wrap">
-                <Dialog.Close render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
+                <DialogClose render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
                     {copy.cancel}
-                </Dialog.Close>
+                </DialogClose>
                 <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
                     <SwapText swapKey={busy}>{busy ? copy.sending : copy.send}</SwapText>
                 </Button>

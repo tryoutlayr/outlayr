@@ -5,7 +5,6 @@ import { decimalsFor } from "@outlayr/money/currency";
 import { isBalanced, unallocated } from "@outlayr/money/split";
 import type { Allocation } from "@outlayr/money/split";
 import { addPart, openDraft, removePart, setPartAmount } from "@outlayr/money/split-draft";
-import { Dialog } from "panelui-web/dialog";
 import { useId, useState } from "react";
 import type { ClipboardEvent } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -14,7 +13,7 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { flowInside } from "@/components/ui/flow-motion";
 import { Input } from "@/components/ui/input";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
@@ -157,7 +156,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
     };
     return (
         <Dialog onOpenChange={(open) => !open && onClose()} open>
-            <DialogContent size="sm">
+            <DialogContent variant="inset" size="sm">
                 <form
                     id={formId}
                     onSubmit={(event) => {
@@ -176,8 +175,8 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                         }
                     }}
                 >
-                    <Dialog.Header title={record.split.value} />
-                    <Dialog.Body className="flex flex-col gap-2" ref={flowInside}>
+                    <DialogHeader title={record.split.value} />
+                    <DialogBody className="flex flex-col gap-2" ref={flowInside}>
                         {rows.map((row, index) => {
                             const warned = problems.has(index);
                             return (
@@ -260,8 +259,8 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                 </Button>
                             )}
                         </div>
-                    </Dialog.Body>
-                    <Dialog.Footer>
+                    </DialogBody>
+                    <DialogFooter>
                         {saved.length > 1 ? (
                             <Button
                                 className="sm:mr-auto"
@@ -279,7 +278,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                         <Button disabled={!complete || pending || !balanced} form={formId} look="panel" type="submit">
                             {record.save}
                         </Button>
-                    </Dialog.Footer>
+                    </DialogFooter>
                 </form>
             </DialogContent>
         </Dialog>

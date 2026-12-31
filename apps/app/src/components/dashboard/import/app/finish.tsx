@@ -176,10 +176,10 @@ function UndoDialog({
     );
     if (phone) {
         return (
-            <Drawer onOpenChange={onOpenChange} open={open} showSwipeHandle swipeDirection="down">
+            <Drawer onOpenChange={onOpenChange} open={open} showSwipeHandle>
                 <DrawerContent
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[90dvh]"
-                    initialFocus={cancelRef}
+                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh]"
+                    initialFocus={() => cancelRef.current}
                 >
                     <div className="flex shrink-0 flex-col gap-2 px-5 pt-2 pb-1">
                         <DrawerTitle className="text-app-title text-app-ink text-start leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
@@ -200,7 +200,7 @@ function UndoDialog({
         <AlertDialog onOpenChange={onOpenChange} open={open}>
             <AlertDialogContent
                 className="bg-app-group border-app-rule rounded-app-2xl w-[448px] max-w-[calc(100%-2rem)] gap-0 border p-0"
-                initialFocus={cancelRef}
+                initialFocus={() => cancelRef.current}
             >
                 <div className="flex flex-col gap-2 px-5 pt-5 pb-2">
                     <AlertDialogTitle>{title}</AlertDialogTitle>

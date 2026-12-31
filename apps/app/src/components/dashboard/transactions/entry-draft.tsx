@@ -6,7 +6,6 @@ import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange, useOnMount, useTimers, useWhen } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { Sheet } from "panelui-web/sheet";
 import { useId, useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -19,7 +18,7 @@ import { DateTimeField } from "@/components/ui/date-time-field";
 import { FeeInput } from "@/components/ui/fee-input";
 import { MoneyField } from "@/components/ui/money-field";
 import { Pick } from "@/components/ui/pick";
-import { SheetContent } from "@/components/ui/sheet-content";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { parseAmount } from "@/lib/account-writes";
 import { categoryPush, newCategory } from "@/lib/category-writes";
@@ -523,7 +522,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
             open={shown}
             side={wide ? "right" : "bottom"}
         >
-            <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
+            <SheetContent className="flex min-h-0 flex-col" showCloseButton={false} size={wide ? "auto" : "full"}>
                 <div className="border-border flex min-h-[54px] shrink-0 items-center gap-2 border-b px-2">
                     <Button
                         aria-label={detail.hints.close.value}
@@ -534,9 +533,9 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                     >
                         <HugeiconsIcon icon={ArrowLeft01Icon} size={18} strokeWidth={2} />
                     </Button>
-                    <Sheet.Title className="text-app-body text-app-ink min-w-0 flex-1 truncate font-medium">
+                    <SheetTitle className="text-app-body text-app-ink min-w-0 flex-1 truncate font-medium">
                         {add.entry}
-                    </Sheet.Title>
+                    </SheetTitle>
                 </div>
                 {dialog}
             </SheetContent>

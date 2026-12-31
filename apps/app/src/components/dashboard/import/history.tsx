@@ -314,7 +314,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                         "input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]"
                     )) ||
                 document.querySelector(
-                    "[data-slot=menu-content], [data-slot=select-content], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-popup]"
+                    "[data-slot=menu-content], [data-slot=select-content], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-content]"
                 )
             ) {
                 return;
@@ -428,10 +428,9 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                     }}
                     open
                     showSwipeHandle
-                    swipeDirection="down"
                 >
                     <DrawerContent
-                        className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[92dvh]"
+                        className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh]"
                         finalFocus={() => rowOf(active.id)}
                     >
                         <DrawerTitle className="sr-only">{active.name}</DrawerTitle>

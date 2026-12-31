@@ -40,12 +40,12 @@ export function PeriodPopup({ align = "end", anchor, children, ranges = false, r
     );
     if (!wide) {
         return (
-            <Drawer onOpenChange={(next) => setOpen(next)} open={open} showSwipeHandle swipeDirection="down">
+            <Drawer onOpenChange={(next) => setOpen(next)} open={open} showSwipeHandle>
                 <DrawerTrigger onFocus={warmPeriodPicker} onPointerEnter={warmPeriodPicker} render={render}>
                     {children}
                 </DrawerTrigger>
                 <Suspense fallback={null}>
-                    <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl">
+                    <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl">
                         <DrawerTitle className="sr-only">{copy.period.value}</DrawerTitle>
                         <OverlayHotkeys>{picker}</OverlayHotkeys>
                     </DrawerContent>
