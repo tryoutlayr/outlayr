@@ -22,12 +22,16 @@ let start: { active: Element | null; held: boolean; x: number; y: number } | nul
 
 /** With the keyboard up iOS lets any swipe move the page, and then a popup is placed as if the keyboard were gone. */
 const holdPage = (event: TouchEvent) => {
+    const from = event.target;
     // A field that leaves the page while it has focus does not say so.
     if (!isField(document.activeElement)) {
         document.removeEventListener("touchmove", holdPage);
         return;
     }
-    const from = event.target;
+    // There a finger moves the caret and the selection.
+    if (from === document.activeElement) {
+        return;
+    }
     const popup = from instanceof Element ? from.closest(POPUP) : null;
     if (popup && from instanceof Element && event.touches.length === 1 && event.cancelable && !scrolls(from, popup)) {
         event.preventDefault();
