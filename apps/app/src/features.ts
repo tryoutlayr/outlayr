@@ -85,6 +85,21 @@ export const features = {
             { see: "Amount · USD" },
         ],
     },
+    // Replay with --phone: a wide screen has no More.
+    palettePhone: {
+        link: "/",
+        proves: "The phone's way in: More, then Search opens the palette, which previews a parsed expense and waits for confirmation.",
+        says: ["search on my phone", "quick add from search on a phone"],
+        steps: [
+            { press: 'text="More"' },
+            { press: 'text="Search"' },
+            { see: "Transfer money" },
+            // On touch the field waits for a tap, so the keyboard stays down until then.
+            { press: 'label="Search Outlayr"' },
+            { type: "Coffee 4.50" },
+            { see: "Amount · USD" },
+        ],
+    },
     paletteEntry: {
         link: "/transactions",
         proves: "An entry found in search takes a new category from its own page, without leaving the screen, and search then shows it.",
