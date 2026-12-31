@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { GlassSurface } from "@/components/ui/glass";
 import { Kbd } from "@/components/ui/kbd";
 import { NavigationMenu, NavigationMenuList, NavigationMenuViewport } from "@/components/ui/navigation-menu";
+import { useBarCounts } from "@/lib/bar-counts";
 
 import { AccountButton, NotificationsBell } from "./account-menu";
 import { BarLink, BarMarker, BarPanel } from "./bar-item";
@@ -42,6 +43,9 @@ const SECTIONS: readonly BarSection[] = ["home", "transactions", "accounts", "pl
 /** The page passes under the bar, and a route transition would lift the page's picture over it. See `phone-tabs`. */
 const ABOVE_PAGE =
     "[data-app-bar]{view-transition-name:app-bar}::view-transition-old(app-bar){display:none}::view-transition-new(app-bar){animation:none}";
+
+/** Every menu opens this far from its button, which leaves the same gap under the bar. */
+const BELOW = { button: 19, tall: 17 };
 
 const COUNT = "font-app-mono text-app-label tabular-nums";
 
@@ -78,13 +82,14 @@ function Controls() {
             <SyncMark />
             <ProfileSwitcher
                 align="end"
+                sideOffset={BELOW.button}
                 render={
                     // The narrow bar spends the house's room on the name, which is what gives way first.
                     <Button className="text-app-ink min-w-0 shrink justify-start gap-2 px-2 text-start max-xl:gap-1 max-xl:[&>svg:first-child]:hidden" />
                 }
             />
-            <NotificationsBell />
-            <AccountButton />
+            <NotificationsBell sideOffset={BELOW.button} />
+            <AccountButton sideOffset={BELOW.tall} />
         </div>
     );
 }
@@ -94,8 +99,7 @@ function Menu() {
     const section = useLocation({ select: ({ pathname }) => sectionOf(pathname) });
     const here = section === null ? "home" : PLACE[section];
     const { nav } = useIntlayer("dashboard");
-    const toReview = useReviewCount();
-    const due = useDueCount();
+    const { due, review } = useBarCounts(useReviewCount(), useDueCount());
     const props = (name: BarSection) => ({ current: here === name, section: name });
     const panel = (name: BarSection) => ({ ...props(name), open: open === name });
     const marked = SECTIONS.find((name) => name === open) ?? here;
@@ -113,7 +117,7 @@ function Menu() {
                         <li aria-hidden="true" className="bg-app-edge mx-1.5 h-5 w-px xl:mx-2" />
                         <BarLink
                             {...props("transactions")}
-                            aside={toReview ? <ReviewCount count={toReview} /> : null}
+                            aside={review > 0 ? <ReviewCount count={review} /> : null}
                             label={nav.transactions.value}
                             to="/transactions"
                         />
@@ -145,7 +149,7 @@ function Menu() {
                 </nav>
                 <Controls />
             </GlassSurface>
-            <NavigationMenuViewport className="pointer-events-auto" sideOffset={17} />
+            <NavigationMenuViewport className="pointer-events-auto" sideOffset={BELOW.tall} />
         </NavigationMenu>
     );
 }
@@ -157,7 +161,7 @@ export function NavigationBar() {
             <style>{ABOVE_PAGE}</style>
             {/* As wide as the page beside its scrollbar gutter, so the two line up. */}
             <header
-                className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden [scrollbar-gutter:stable] overflow-hidden px-6 pt-3.5 pb-8 lg:block"
+                className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden [scrollbar-gutter:stable] overflow-hidden px-[calc(1.5rem+var(--app-side))] pt-3.5 pb-8 lg:block"
                 data-app-bar
             >
                 <Menu />

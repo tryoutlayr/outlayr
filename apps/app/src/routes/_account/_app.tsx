@@ -52,6 +52,7 @@ import {
 } from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures, overviewOf } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
+import { savedBarCounts } from "@/lib/bar-counts";
 import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions, usePurchaseBusy } from "@/lib/billing";
 import { warmOnIntent } from "@/lib/chunk-reload";
 import { convexClient } from "@/lib/convex";
@@ -208,6 +209,7 @@ export const Route = createFileRoute("/_account/_app")({
         }
         return {
             asOf,
+            barCounts: savedBarCounts(activeProfileId ?? userId),
             lostProfileId,
             opening,
             productNewsChecked,

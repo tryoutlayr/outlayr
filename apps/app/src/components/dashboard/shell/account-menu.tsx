@@ -172,9 +172,11 @@ function NoticesPanel({
     children,
     panel,
     side,
+    sideOffset = 8,
 }: {
     children?: ReactNode;
     panel: ReturnType<typeof useNoticesOpen>;
+    sideOffset?: number;
     side: ComponentProps<typeof PopoverContent>["side"];
 }) {
     const { notifications } = useIntlayer("dashboard-shell");
@@ -185,7 +187,7 @@ function NoticesPanel({
                 align="end"
                 className="w-98 max-w-[calc(100dvw-1rem)] gap-0 overflow-hidden p-0"
                 side={side}
-                sideOffset={8}
+                sideOffset={sideOffset}
             >
                 <header className="border-app-rule flex h-12 shrink-0 items-center gap-2 border-b px-4">
                     <PopoverTitle className="text-app-title font-semibold">{notifications.title}</PopoverTitle>
@@ -200,7 +202,7 @@ function NoticesPanel({
     );
 }
 
-export function NotificationsBell() {
+export function NotificationsBell({ sideOffset }: { sideOffset?: number }) {
     const { notifications } = useIntlayer("dashboard-shell");
     const panel = useNoticesOpen();
     const label =
@@ -208,7 +210,7 @@ export function NotificationsBell() {
             ? `${notifications.title.value}, ${notifications.unread({ count: panel.unread }).value}`
             : notifications.title.value;
     return (
-        <NoticesPanel panel={panel} side="bottom">
+        <NoticesPanel panel={panel} side="bottom" sideOffset={sideOffset}>
             <PopoverTrigger
                 aria-label={label}
                 render={
@@ -321,7 +323,7 @@ function AccountMenuContent({
 }
 
 /** The bar's way into the account. The bell beside it already says what is unread, so the avatar does not. */
-export function AccountButton() {
+export function AccountButton({ sideOffset }: { sideOffset: number }) {
     const { name } = useIdentity();
     const { account } = useIntlayer("dashboard");
     return (
@@ -337,7 +339,7 @@ export function AccountButton() {
                     strokeWidth={1.6}
                 />
             </DropdownMenuTrigger>
-            <AccountMenuContent side="bottom" sideOffset={8} />
+            <AccountMenuContent side="bottom" sideOffset={sideOffset} />
         </DropdownMenu>
     );
 }
