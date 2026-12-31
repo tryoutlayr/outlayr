@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import type { Styled } from "@/lib/utils";
 
 import "./pinch-zoom";
+import "./sheet-rise";
 import { useSurfaceFocus } from "./surface-focus";
 import type { SurfaceProps } from "./surface-focus";
 

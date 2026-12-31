@@ -38,6 +38,7 @@ import { useSurfaceFocus } from "./surface-focus";
 import type { SurfaceProps } from "./surface-focus";
 import "./close-press";
 import "./pinch-zoom";
+import "./sheet-rise";
 
 type DragSide = "bottom" | "right";
 
