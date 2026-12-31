@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { useNavigation, useRouter } from "expo-router";
+import { useIsFocused, useNavigation, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -173,10 +173,10 @@ interface FailedLink {
 export const failedLink: FailedLink = { retry: null };
 
 interface LinkAttempt {
-    added: ReadonlySet<string>;
+    added: readonly LinkedBankAccount["id"][];
 }
 
-const NOTHING_ADDED: LinkAttempt = { added: new Set() };
+const NOTHING_ADDED: LinkAttempt = { added: [] };
 
 interface BankLinkOptions {
     accounts: readonly LinkedBankAccount[];
@@ -191,7 +191,7 @@ interface BankLinkOptions {
 
 /**
  * Runs the bank's sign-in sheet, then opens the accounts the link added so each can be given a wallet account.
- * A sign-in again adds none, so it ends without a sheet.
+ * A sign-in again adds none, so it ends without a sheet. `failed` is a link that broke off with no outcome.
  */
 export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replaces = false }: BankLinkOptions) {
     const t = useTranslation();
@@ -201,20 +201,27 @@ export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replac
     const haptics = useHaptics();
     const openPaywall = useOpenPaywall();
     const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(NOTHING_ADDED);
+    const focused = useIsFocused();
+    // State lands a render late, and a second tap can beat it.
+    const running = useRef(false);
     // The command's handlers close over the render that started it.
     const linking = useRef<BankInstitution | null>(null);
     const repairing = useRef<LinkedBankAccount["id"] | null>(null);
-    const fresh = accounts.filter((account) => attempt.added.has(account.id));
+    const fresh = accounts.filter((account) => attempt.added.includes(account.id));
 
-    // The new accounts reach the overview query on its own clock, before or after the action returns.
-    useWhen(fresh.length > 0, () => {
+    // The new accounts reach the overview query on its own clock, before or after the action returns. Under another
+    // screen the result waits, or it would replace that one.
+    useWhen(focused && (onAdded ? attempt.added.length : fresh.length) > 0, () => {
         const result = {
-            params: { ids: [...attempt.added].join(",") },
+            params: { ids: attempt.added.join(",") },
             pathname: "/settings/integrations/banks/linked",
         } as const;
         setAttempt(NOTHING_ADDED);
-        if (replaces) {
+        if (onAdded && linking.current) {
+            onAdded(attempt.added, linking.current);
+        } else if (replaces) {
             router.replace(result);
         } else {
             router.push(result);
@@ -228,9 +235,17 @@ export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replac
             onFailure: (cause) => {
                 console.warn("[outlayr] bank link failed", Cause.pretty(cause));
                 haptics("error");
-                notifyFailure({ title: t("settings.banks.linkFailed") });
+                // A toast would come up behind the sheet.
+                if (navigation.isFocused()) {
+                    setFailed(true);
+                } else {
+                    notifyFailure({ title: t("settings.banks.linkFailed") });
+                }
             },
-            onSettled: () => setBusy(false),
+            onSettled: () => {
+                running.current = false;
+                setBusy(false);
+            },
             onSuccess: (outcome) => {
                 if (outcome.kind === "linked") {
                     const repairIssue = repairFailure(outcome, repairing.current);
@@ -247,11 +262,7 @@ export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replac
                         }
                         return;
                     }
-                    if (onAdded && linking.current) {
-                        onAdded(outcome.added, linking.current);
-                        return;
-                    }
-                    setAttempt({ added: new Set(outcome.added) });
+                    setAttempt({ added: outcome.added });
                 } else if (outcome.kind === "plan") {
                     openPaywall("banks");
                 } else if (outcome.kind !== "unavailable") {
@@ -263,8 +274,13 @@ export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replac
     );
 
     const start = (institution: BankInstitution, repair: LinkedBankAccount["id"] | null) => {
+        if (running.current) {
+            return;
+        }
+        running.current = true;
         linking.current = institution;
         repairing.current = repair;
+        setFailed(false);
         setBusy(true);
         run({ institution: institution.id, language, repair });
     };
@@ -283,11 +299,11 @@ export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replac
     };
 
     const link = (institution: BankInstitution, repair: LinkedBankAccount["id"] | null) => {
-        if (busy || attempt.added.size > 0) {
+        if (busy || attempt.added.length > 0) {
             return;
         }
         start(institution, repair);
     };
 
-    return { busy, link };
+    return { busy, failed, link };
 }

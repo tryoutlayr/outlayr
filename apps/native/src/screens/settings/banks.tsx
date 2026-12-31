@@ -29,7 +29,7 @@ import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
 import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
 import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
-import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useNow } from "@/data/use-now";
 import { useSyncStatus } from "@/data/use-sync-status";
@@ -502,6 +502,7 @@ export function BankEntry({
             title={t("settings.banks.linkTitle")}
         >
             {unavailable ? null : <BankSearch onChangeText={changeQuery} place={place} value={query} />}
+            <InlineFailure message={bankLink.failed ? t("settings.banks.linkFailed") : null} />
             <SettingsCard {...consent}>
                 {unavailable ? <CardNote>{t("settings.banks.repair.unavailable")}</CardNote> : null}
                 {stuck ? (
@@ -664,20 +665,26 @@ export function BanksList({ accounts }: { accounts: readonly LinkedBankAccount[]
     const router = useRouter();
     const groups = byInstitution(accounts);
     const working = accounts.every((account) => account.status === "active");
+    const hidden = useSetting("hideAmounts");
 
     return (
-        <BankFrame header={<BanksHeader groups={groups} />} title={t("settings.banks.title")}>
-            {groups.map((group) => (
-                <BankCard group={group} key={group.institution} only={groups.length === 1} />
-            ))}
-            {working ? (
-                <LinkAnother accounts={accounts} />
-            ) : (
-                <SettingsCard>
-                    <CardAction label={t("settings.banks.linkAnother")} onPress={() => router.push(BANK_LINK_ROUTE)} />
-                </SettingsCard>
-            )}
-        </BankFrame>
+        <AmountsHiddenContext value={hidden}>
+            <BankFrame header={<BanksHeader groups={groups} />} title={t("settings.banks.title")}>
+                {groups.map((group) => (
+                    <BankCard group={group} key={group.institution} only={groups.length === 1} />
+                ))}
+                {working ? (
+                    <LinkAnother accounts={accounts} />
+                ) : (
+                    <SettingsCard>
+                        <CardAction
+                            label={t("settings.banks.linkAnother")}
+                            onPress={() => router.push(BANK_LINK_ROUTE)}
+                        />
+                    </SettingsCard>
+                )}
+            </BankFrame>
+        </AmountsHiddenContext>
     );
 }
 
@@ -695,10 +702,9 @@ function BankCard({ group, only }: { group: InstitutionGroup<LinkedBankAccount>;
     if (total) {
         title = t("settings.banks.detail.linked");
     }
-    const footer = [
-        ended ? t("settings.banks.endedHelp", { bank: institution }) : null,
-        feeding ? t("settings.banks.footer") : null,
-    ].filter((line) => line !== null);
+    const footer = [ended ? t("settings.banks.endedHelp") : null, feeding ? t("settings.banks.footer") : null].filter(
+        (line) => line !== null
+    );
 
     return (
         <SettingsCard
@@ -722,17 +728,13 @@ function BankCard({ group, only }: { group: InstitutionGroup<LinkedBankAccount>;
                     ) : null}
                 </Fragment>
             ))}
-            {ended ? (
-                <CardAction
-                    label={t("settings.banks.linkAgain", { bank: institution })}
-                    onPress={() => router.push({ params: { q: institution }, pathname: BANK_LINK_ROUTE })}
-                />
-            ) : null}
         </SettingsCard>
     );
 }
 
-export function useBankRowDetail(account: LinkedBankAccount): string {
+/** `figureAt` dates the balance beside it, which can be older than the last pull. */
+export function useBankRowDetail(account: LinkedBankAccount, figureAt?: number): string {
+    const at = figureAt ?? account.pulledAt;
     const t = useTranslation();
     const now = useNow();
     const { language } = useLanguage();
@@ -741,9 +743,9 @@ export function useBankRowDetail(account: LinkedBankAccount): string {
         return status;
     }
     const pulled =
-        account.pulledAt === null
+        at === null
             ? t("settings.banks.notPulled")
-            : t("settings.banks.pulledAt", { when: dayInWords(account.pulledAt, now, t, language) });
+            : t("settings.banks.pulledAt", { when: dayInWords(at, now, t, language) });
     return `${kindLabel(t, account.kind)} · ${pulled}`;
 }
 
@@ -754,12 +756,12 @@ function BankAccountRow({ account, total }: { account: LinkedBankAccount; total:
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const hidden = useContext(AmountsHiddenContext);
-    const status = useBankRowDetail(account);
     const { balance, id, institution, kind } = account;
-    const title = accountTitle(account);
-    const detail = total ? kindLabel(t, kind) : status;
     // A figure from before the bank stopped answering would read as today's.
     const shown = account.status === "active" ? balance : null;
+    const status = useBankRowDetail(account, shown?.asOf);
+    const title = accountTitle(account);
+    const detail = total ? kindLabel(t, kind) : status;
     let value: string | undefined;
     if (shown !== null) {
         value = hidden

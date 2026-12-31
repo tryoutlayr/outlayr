@@ -31,7 +31,7 @@ function Entry({ linking }: { linking: boolean }) {
     const link = (_institution: BankInstitution) => setBusy(linking);
     return (
         <ConvexProvider client={client}>
-            <BankEntry bankLink={{ busy, link }} repair={null} repairProvider={null} />
+            <BankEntry bankLink={{ busy, failed: false, link }} repair={null} repairProvider={null} />
         </ConvexProvider>
     );
 }

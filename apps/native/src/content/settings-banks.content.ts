@@ -110,20 +110,20 @@ const settingsBanks = {
             pt: "O banco encerrou este vínculo",
         }),
         "settings.banks.endedHelp": t({
-            en: "New charges stopped arriving. To reconnect, link {bank} again and sign in. Entries already filed stay where they are.",
-            de: "Es kommen keine neuen Abbuchungen mehr an. Verknüpfe {bank} erneut und melde dich an, um die Verbindung wiederherzustellen. Bereits erfasste Einträge bleiben, wo sie sind.",
-            es: "Dejaron de llegar cargos nuevos. Para reconectar, vincula {bank} de nuevo e inicia sesión. Los movimientos ya registrados se quedan donde están.",
-            fr: "Les nouveaux débits n'arrivent plus. Pour rétablir la connexion, liez à nouveau {bank} et connectez-vous. Les écritures déjà classées restent où elles sont.",
-            pt: "As cobranças novas pararam de chegar. Para reconectar, vincule {bank} de novo e entre na sua conta. Os lançamentos já registrados ficam onde estão.",
-            "pt-PT":
-                "Os novos débitos deixaram de chegar. Para voltar a ligar, vincule {bank} de novo e inicie sessão. Os registos já feitos ficam onde estão.",
+            en: "New charges stopped arriving. Entries already filed stay where they are.",
+            de: "Es kommen keine neuen Abbuchungen mehr an. Bereits erfasste Einträge bleiben, wo sie sind.",
+            es: "Dejaron de llegar cargos nuevos. Los movimientos ya registrados se quedan donde están.",
+            fr: "Les nouveaux débits n'arrivent plus. Les écritures déjà classées restent où elles sont.",
+            pt: "As cobranças novas pararam de chegar. Os lançamentos já registrados ficam onde estão.",
+            "pt-PT": "Os novos débitos deixaram de chegar. Os registos já feitos ficam onde estão.",
         }),
-        "settings.banks.linkAgain": t({
-            en: "Link {bank} again",
-            de: "{bank} erneut verknüpfen",
-            es: "Vincular {bank} de nuevo",
-            fr: "Lier à nouveau {bank}",
-            pt: "Vincular {bank} de novo",
+        "settings.banks.detail.gone": t({
+            en: "This bank account is no longer linked.",
+            de: "Dieses Bankkonto ist nicht mehr verknüpft.",
+            es: "Esta cuenta bancaria ya no está vinculada.",
+            fr: "Ce compte bancaire n'est plus lié.",
+            pt: "Esta conta bancária não está mais vinculada.",
+            "pt-PT": "Esta conta bancária já não está vinculada.",
         }),
         "settings.banks.seeMore": t({
             en: "See more",

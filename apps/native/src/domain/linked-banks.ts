@@ -100,10 +100,14 @@ export interface BankTotal {
     currency: string;
 }
 
-/** What one bank says its accounts hold. Null unless every account reports a figure in one currency. */
+// Money moved between two accounts counts twice, or not at all, when their figures come from different days.
+const TOTAL_SPAN_MS = 86_400_000;
+
+/** What one bank says its accounts hold. Null unless each reports a figure, in one currency, from about one day. */
 export function bankTotal(accounts: readonly LinkedBankAccount[]): BankTotal | null {
     let minor = 0;
     let asOf = Number.POSITIVE_INFINITY;
+    let newest = Number.NEGATIVE_INFINITY;
     let currency: string | null = null;
     for (const { balance, status } of accounts) {
         if (status !== "active" || balance === null || (currency !== null && balance.currency !== currency)) {
@@ -112,8 +116,11 @@ export function bankTotal(accounts: readonly LinkedBankAccount[]): BankTotal | n
         ({ currency } = balance);
         minor += balance.currentMinor;
         asOf = Math.min(asOf, balance.asOf);
+        newest = Math.max(newest, balance.asOf);
     }
-    return currency === null ? null : { amount: bankAmount({ asOf, currency, currentMinor: minor }), asOf, currency };
+    return currency === null || newest - asOf > TOTAL_SPAN_MS
+        ? null
+        : { amount: bankAmount({ asOf, currency, currentMinor: minor }), asOf, currency };
 }
 
 export { byInstitution } from "@outlayr/shared/linked-banks";

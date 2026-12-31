@@ -123,4 +123,8 @@ describe("bankTotal", () => {
         expect(bankTotal([holding(100), { ...holding(100), status: "relink" }])).toBeNull();
         expect(bankTotal([])).toBeNull();
     });
+
+    it("shows no total across figures days apart, where a move between accounts would count twice", () => {
+        expect(bankTotal([holding(100, 0), holding(100, 2 * 86_400_000)])).toBeNull();
+    });
 });

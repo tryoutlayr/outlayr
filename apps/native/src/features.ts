@@ -1556,13 +1556,9 @@ export const features = {
     },
     "bank-ended": {
         link: "/dev/banks?show=ended",
-        proves: "A bank that ended its link says so on its page, says how to reconnect, and offers to link that bank again.",
-        says: ["the bank ended this link", "reconnect my bank", "my bank says off"],
-        steps: [
-            { see: "The bank ended this link" },
-            { see: "To reconnect, link Chase again" },
-            { see: "Link Chase again" },
-        ],
+        proves: "A bank that ended its link says so on its page, and that what it already filed stays.",
+        says: ["the bank ended this link", "my bank says off"],
+        steps: [{ see: "The bank ended this link" }, { see: "Entries already filed stay" }],
     },
     "bank-balance": {
         link: "/dev/banks",
