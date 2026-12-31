@@ -1,3 +1,4 @@
+import { forgetBarCounts } from "./bar-counts";
 import { forgetProfileCookie, switchProfileCookie } from "./profile-cookie";
 import { forgetProfileUnsent, stopUnsentWrites } from "./unsent";
 
@@ -19,6 +20,6 @@ export async function removeProfileAndSwitch(profileId: string) {
     removing = true;
     stopUnsentWrites();
     forgetProfileUnsent(profileId);
-    await forgetProfileCookie({ data: { profileId } }).catch(() => undefined);
+    await Promise.all([forgetBarCounts(), forgetProfileCookie({ data: { profileId } }).catch(() => undefined)]);
     window.location.reload();
 }

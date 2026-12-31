@@ -33,7 +33,10 @@ export const savedBarCounts = createIsomorphicFn()
 
 let forgotten = false;
 
-/** After a sign-out or an erase. This page saves no more, or a count that lands late would bring them back. */
+/**
+ * For a sign-out, an erase or leaving a profile. This page saves no more, or a count that lands late would bring
+ * them back.
+ */
 export async function forgetBarCounts() {
     forgotten = true;
     try {
