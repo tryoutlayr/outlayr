@@ -36,8 +36,8 @@ export const HAPTICS_OPTIONS: readonly NotedChoiceOption[] = [
 ];
 
 export const WEEKDAY_OPTIONS: readonly ChoiceOption[] = [
-    { label: "settings.time.sunday", value: 1 },
     { label: "settings.time.monday", value: 2 },
+    { label: "settings.time.sunday", value: 1 },
 ];
 
 const LAST_MONTH_START_DAY = 28;

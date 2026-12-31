@@ -391,7 +391,7 @@ const common = {
         "nav.settings.time": t({
             en: "Time frames",
             de: "Zeiträume",
-            es: "Períodos de tiempo",
+            es: "Períodos",
             fr: "Périodes",
             pt: "Períodos",
         }),
