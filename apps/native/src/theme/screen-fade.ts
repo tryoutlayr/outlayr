@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
-import { useReducer, useRef } from "react";
+import { useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 import { useLayoutMirror } from "@/lib/lifecycle";
 
@@ -12,8 +12,27 @@ interface ScreenFadeModule {
 // Absent in a build older than this module: the change then lands at once.
 const native = requireOptionalNativeModule<ScreenFadeModule>("ScreenFade");
 
+/** Where the curve passes the middle of the 300 ms, and the new screen outweighs the old one. */
+const HALFWAY_MS = 80;
+
 let waiting: (() => void)[] = [];
 let latest = 0;
+let oldScreenShows = false;
+const listeners = new Set<() => void>();
+
+function setOldScreenShows(next: boolean): void {
+    oldScreenShows = next;
+    for (const listener of listeners) {
+        listener();
+    }
+}
+
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
 
 const nextFrame = () =>
     new Promise<void>((resolve) => {
@@ -28,6 +47,7 @@ async function fadeScreen(screen: ScreenFadeModule, write: () => void, committed
     const turn = latest;
     waiting.push(write);
     const held = await screen.hold().catch(() => false);
+    setOldScreenShows(held);
 
     // Every waiting write, in order: theme and accent can change together, and neither may be dropped.
     const writes = waiting;
@@ -42,9 +62,25 @@ async function fadeScreen(screen: ScreenFadeModule, write: () => void, committed
     await nextFrame();
     await committed();
     await nextFrame();
-    if (turn === latest) {
-        await screen.release();
+    if (turn !== latest) {
+        return;
     }
+    await screen.release();
+    setTimeout(() => {
+        if (turn === latest) {
+            setOldScreenShows(false);
+        }
+    }, HALFWAY_MS);
+}
+
+/** `value`, held back until the fade is halfway: for the system bars, which draw over the picture. */
+export function useAfterFadeTurns<Value>(value: Value): Value {
+    const held = useSyncExternalStore(subscribe, () => oldScreenShows);
+    const [shown, setShown] = useState(value);
+    if (!held && !Object.is(shown, value)) {
+        setShown(value);
+    }
+    return held ? shown : value;
 }
 
 /** Resolves once React has committed everything the theme change asked it to redraw. */

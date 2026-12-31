@@ -78,6 +78,7 @@ import { ProTutorialOpener } from "@/screens/pro-tutorial/pro-tutorial-opener";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { onboardingReopeningAtom } from "@/state/onboarding-reopen";
 import { BODY_FONTS } from "@/theme/body-fonts";
+import { useAfterFadeTurns } from "@/theme/screen-fade";
 import { useAccent } from "@/theme/use-accent";
 import { useApplyThemePreference } from "@/theme/use-theme-preference";
 
@@ -200,6 +201,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
     useApplyThemePreference();
     const { theme } = useTheme();
     const isDark = theme === "dark";
+    const barsDark = useAfterFadeTurns(isDark);
     const recovering = useAtomValue(deletionRecoveryAtom) !== null;
     const [splashHidden, setSplashHidden] = useState(recovering);
     const [background, card, text, border, primary] = useCSSVariable([
@@ -231,9 +233,9 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         return (
             <LedgerAdoptionProvider>
                 <RouteGate hideSplash={hideSplash} splashHidden={splashHidden}>
-                    <StatusBar style={isDark ? "light" : "dark"} />
+                    <StatusBar style={barsDark ? "light" : "dark"} />
                     {/* React Native picks Android's bar once, at launch, from the phone's theme. */}
-                    <NavigationBar style={isDark ? "light" : "dark"} />
+                    <NavigationBar style={barsDark ? "light" : "dark"} />
 
                     <ThemeProvider
                         value={{

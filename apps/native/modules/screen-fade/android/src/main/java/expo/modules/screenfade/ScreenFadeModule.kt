@@ -69,6 +69,8 @@ class ScreenFadeModule : Module() {
       promise.resolve(false)
       return
     }
+    // Held still until the copy is back, or the new picture would show an earlier moment of this fade.
+    cover?.fade?.pause()
     val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
     var answered = false
     val answer = { copied: Boolean ->
