@@ -113,8 +113,7 @@ export function forgetProfileUnsent(profileId: string | null) {
 
 /**
  * Drops what was written before the erase `at` for the ledgers it took: `erased` lost their rows, and `gone` are the
- * ones of those that do not stay. What was never refused in a ledger that stays is left for the server to judge. In a
- * ledger the erase spared, everything counts as written since.
+ * ones of those that do not stay. What was never refused in a ledger that stays is left for the server to judge.
  */
 export function settleUnsent(at: number, { erased, gone }: { erased: readonly string[]; gone: readonly string[] }) {
     for (const key of allUnsentKeys()) {
@@ -122,11 +121,9 @@ export function settleUnsent(at: number, { erased, gone }: { erased: readonly st
         const profileId = id === undefined || owner === PERSONAL_PROFILE_KEY ? null : owner;
         const unsent = readUnsent(key);
         if ((unsent?.madeAfter ?? 0) < at) {
-            const isErased = profileId === null || erased.includes(profileId);
-            if ((profileId !== null && gone.includes(profileId)) || (isErased && unsent?.refused)) {
+            const isGone = profileId !== null && gone.includes(profileId);
+            if (isGone || (unsent?.refused && (profileId === null || erased.includes(profileId)))) {
                 dropUnsent(key);
-            } else if (unsent && !isErased) {
-                keepUnsent(key, JSON.stringify({ ...unsent, madeAfter: at } satisfies Unsent));
             }
         }
     }

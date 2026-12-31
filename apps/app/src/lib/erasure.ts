@@ -239,11 +239,12 @@ async function finish(
     await Promise.all([forgetBarCounts(), clearLedgerCopy()]);
     // Asked again: something can be written while the copies go.
     const gone = goneNow();
-    if (isErasedHere && !gone.includes(profileId)) {
-        await reviveProfile(profileId, profileName, categoryLabel);
+    const kept = isErasedHere && !gone.includes(profileId) ? profileId : null;
+    if (kept !== null) {
+        await reviveProfile(kept, profileName, categoryLabel);
     }
     settleUnsent(at, { erased, gone });
-    markErasure(userId, at);
+    markErasure(userId, at, kept);
     if (profileId === null) {
         if (isNews || hadTraces) {
             if (hasAsked && window.location.pathname === "/settings/data") {

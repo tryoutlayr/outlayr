@@ -464,6 +464,38 @@ describe("ledger committer", () => {
         expect(storedRows().map((key) => key.split(":").at(-1))).toStrictEqual(["sending", "later"]);
     });
 
+    it("leaves a change alone that another tab has asked for again, while that one waits to be in sync", async () => {
+        storeRefused("a");
+        const convex = fakeConvex();
+        convex.quiet();
+        const waiting = new DbClient(ledgerDependencies(convex));
+        const loaded = preloadLedger(waiting);
+        const push = vi.spyOn(convex, "mutation");
+        const outcomes = ledgerCommitter(waiting, "owner").retry();
+        await turn();
+        const other = ledgerCommitter(await openTab(unanswered), "owner");
+
+        await other.discard(other.refused());
+
+        expect(storedRows()).toHaveLength(1);
+        convex.speak();
+        await loaded;
+        expect(await outcomes).toStrictEqual([{ status: "saved" }]);
+        expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts a refused change until the server has taken it, also while it is on its way", async () => {
+        storeRefused("a");
+        const reply = Promise.withResolvers<typeof answered>();
+        const committer = ledgerCommitter(await openTab(() => reply.promise), "owner");
+        const outcomes = committer.retry();
+        await turn();
+        expect(committer.refused()).toHaveLength(1);
+        reply.resolve(answered);
+        await outcomes;
+        expect(committer.refused()).toHaveLength(0);
+    });
+
     it("never sends in one tab what another one dropped, nor sends it twice when both ask", async () => {
         storeRefused("a");
         const reply = Promise.withResolvers<typeof answered>();

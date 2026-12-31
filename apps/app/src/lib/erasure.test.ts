@@ -367,6 +367,45 @@ test("an edit of what the erase took is not kept when it fails", async () => {
     expect(kept()).toStrictEqual([]);
 });
 
+test("an edit that fails is kept for an entry that was itself made after the erase", async () => {
+    server({ isEmptied: () => false });
+    const { committer, follow, push } = await openTab(null);
+    follow();
+    await committer.commit([entry("since")]).settled;
+    push.mockRejectedValue(new Error("refused"));
+    committer.commit([{ ...entry("since"), updatedAt: 10 }]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(kept()).toStrictEqual(["since"]);
+});
+
+test("a second tab's clean-up does not free what an erased profile that stayed had from before the erase", async () => {
+    server({ gone: [HOME] });
+    leaveUnsent(HOME);
+    (await openTab(HOME, [pulled("transactions", "since", 1)])).follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(reviveProfile).toHaveBeenCalledTimes(1);
+    leaveUnsent(HOME, { refused: true });
+
+    server();
+    (await openTab(null)).follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    const { committer, push } = await openTab(HOME);
+    expect(await committer.retry()).toStrictEqual([]);
+    expect(push).not.toHaveBeenCalled();
+});
+
+test("a change stored late in a profile the erase spared can still go after it is refused", async () => {
+    server({ gone: [HOME] });
+    (await openTab(null)).follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    leaveUnsent(SHARED, { madeAfter: 0, refused: true });
+    const { committer } = await openTab(SHARED);
+    expect(committer.refused()).toHaveLength(1);
+    const outcomes = committer.retry();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await outcomes).toStrictEqual([{ status: "saved" }]);
+});
+
 test("what one tab stored before the erase is not sent by another, nor after a reload in the middle", async () => {
     let isEmptied = false;
     server({ isEmptied: () => isEmptied });

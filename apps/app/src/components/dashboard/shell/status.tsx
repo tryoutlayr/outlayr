@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useOnline } from "@/hooks/use-online";
 import { isLeavingSession } from "@/lib/leave-session";
+import type { LedgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { createSpring } from "@/lib/spring";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
@@ -131,13 +132,13 @@ function Bar({
 }
 
 /** The server cannot say whether it will ever take a change, so only the person gives one up. */
-function DiscardRefused({ committer }: Pick<ReturnType<typeof useStoredChanges>, "committer">) {
+function DiscardRefused({ busy, committer }: { busy: boolean; committer: LedgerCommitter }) {
     const { confirm, sync } = useIntlayer("dashboard-shell");
     // The changes the person was asked about. One refused while they decide is not among them.
     const [asked, setAsked] = useState<string[] | null>(null);
     return (
         <>
-            <Button onClick={() => setAsked(committer.refused())} size="sm" variant="ghost">
+            <Button disabled={busy} onClick={() => setAsked(committer.refused())} size="sm" variant="ghost">
                 {sync.discard}
             </Button>
             <ConfirmDialog
@@ -162,9 +163,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
     const href = useLocation({ select: (location) => location.href });
     const navigate = useNavigate();
     const { committer, refused } = useStoredChanges();
-    // How many are on their way again: the bar stays up for them, or a second refusal would make the page jump.
-    const [retrying, setRetrying] = useState(0);
-    const unsaved = Math.max(refused, retrying);
+    const [retrying, setRetrying] = useState(false);
     const replayable = useSyncExternalStore(committer.subscribe, committer.replayable, committer.replayable);
     const hydrated = useHydrated();
     const { loadError, offline, session, sync } = useIntlayer("dashboard-shell");
@@ -204,14 +203,14 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                 {waiting > 0 ? <span className="shrink-0 font-mono">{offline.waiting({ count: waiting })}</span> : null}
             </Bar>
         );
-    } else if (status === "failed" || unsaved > 0) {
+    } else if (status === "failed" || refused > 0) {
         bar = (
             <Bar onRise={onRise} risen={risen}>
                 <HugeiconsIcon className="text-app-warn shrink-0" icon={DatabaseSync01Icon} size={16} />
                 <output className="block min-w-0 flex-1 basis-40 wrap-anywhere">
                     {sync.failedLine}
-                    {unsaved > 0 ? (
-                        <span className="text-muted-foreground"> {offline.waiting({ count: unsaved })}</span>
+                    {refused > 0 ? (
+                        <span className="text-muted-foreground"> {offline.waiting({ count: refused })}</span>
                     ) : null}
                     {status !== "failed" || lastSyncedAt === null ? null : (
                         <span className="text-muted-foreground">
@@ -227,16 +226,16 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                     )}
                 </output>
                 <span className="ms-auto flex shrink-0 items-center gap-x-2">
-                    {refused > 0 ? <DiscardRefused committer={committer} /> : null}
-                    {replayable > 0 || retrying > 0 ? (
+                    {refused > 0 ? <DiscardRefused busy={retrying} committer={committer} /> : null}
+                    {replayable > 0 || refused > 0 ? (
                         <Button
-                            disabled={retrying > 0}
+                            disabled={retrying}
                             onClick={() => {
-                                setRetrying(refused);
-                                void committer.retry().finally(() => setRetrying(0));
+                                setRetrying(true);
+                                void committer.retry().finally(() => setRetrying(false));
                             }}
                             size="sm"
-                            variant={unsaved > 0 ? "outline" : "ghost"}
+                            variant={refused > 0 ? "outline" : "ghost"}
                         >
                             {loadError.retry}
                         </Button>
