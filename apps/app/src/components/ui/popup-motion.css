@@ -73,6 +73,10 @@
         isolation: auto;
         overscroll-behavior: contain;
     }
+
+    .app-shell[popover][data-travel] {
+        overscroll-behavior: contain;
+    }
 }
 
 [data-travel][data-mark]::before {
