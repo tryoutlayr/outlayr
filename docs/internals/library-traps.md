@@ -29,14 +29,13 @@ Library behavior that breaks code far from where we first hit it.
 
 ## Web app
 
+UI SDK's own traps, and what a new popup must do, are in [UI SDK on the web](./web-ui-sdk.md).
+
 - **TanStack `Link` marks a parent route as current while a child is open.** Pass `activeOptions={{ exact: true }}` where only one may be.
 - **A page and its skeleton that load the same text suspend together.** Keep the `Suspense` around the page in `shell.tsx`, or the navigation vanishes on a first visit.
-- **Base UI runs a popup's `finalFocus` after the next popup has focus.** Return the anchor only while focus is still inside the popup or on the body.
 - **`focusout` fires before `focusin`.** Ignore it while `relatedTarget` is still inside.
-- **cmdk leaves its list scrolled past the active first row** when a search is cleared.
 - **Recharts replaces a line's path element on every data change.** Motion state lives above the curve, and the dots are in a separate layer.
 - **`.app-shell` sets `color` outside any layer**, which beats every text utility on the same element. The rules in `popup-motion.css` beat `transition-none` the same way, so use Popover's `instant`.
-- **A hover colour on a tab needs `not-data-active:`**, or it also lands on the active one.
 - **Playwright's clipped screenshots can show a scrap of glass that is not there.** Capture the full frame and crop it afterwards.
 
 ## EmDash on the marketing site
