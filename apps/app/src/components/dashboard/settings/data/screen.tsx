@@ -391,7 +391,6 @@ function ExportTab() {
         if (!isRangeKey(next)) {
             return;
         }
-        archiveExport.clear();
         setFromInvalid(false);
         setToInvalid(false);
         if (next === "custom") {
@@ -407,7 +406,6 @@ function ExportTab() {
     const save = async () => {
         if (!isArchive) {
             if (!disabled) {
-                archiveExport.clear();
                 download(csvFileName(now), csv.body, "text/csv;charset=utf-8");
             }
             return;
@@ -423,15 +421,7 @@ function ExportTab() {
     return (
         <Tray>
             <SettingsSection field="data.format" title={copy.format}>
-                <RadioGroup
-                    aria-label={copy.format.value}
-                    className="gap-0"
-                    onValueChange={(next) => {
-                        archiveExport.clear();
-                        setFormat(next);
-                    }}
-                    value={format}
-                >
+                <RadioGroup aria-label={copy.format.value} className="gap-0" onValueChange={setFormat} value={format}>
                     <RadioRow hint={copy.csvHint} label={copy.csv} value="csv" />
                     <RadioRow hint={copy.archiveHint} label={copy.archive} value="archive" />
                 </RadioGroup>
@@ -444,12 +434,10 @@ function ExportTab() {
                 fromInvalid={fromInvalid}
                 isArchive={isArchive}
                 onFrom={(next) => {
-                    archiveExport.clear();
                     setRange((current) => ({ ...current, from: next }));
                 }}
                 onKey={setKey}
                 onTo={(next) => {
-                    archiveExport.clear();
                     setRange((current) => ({ ...current, to: next }));
                 }}
                 presets={presets}
@@ -545,7 +533,9 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                     return;
                 }
                 setProgress({ done: 0, total: pushes.length });
-                await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }), now);
+                await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }), {
+                    broughtAt: now,
+                });
                 await queryClient.invalidateQueries({ queryKey: DELETED_KEY });
                 setPicked(null);
                 setCompleted(true);

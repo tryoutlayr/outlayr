@@ -2,6 +2,7 @@ import type { PushRow } from "@outlayr/backend/confect/sync";
 import { createTransaction } from "@tanstack/react-db";
 import type { DbClient } from "@tanstack/react-db";
 
+import { watchErasure } from "./erasure-mark";
 import { ledgerCollections, ledgerSync, openTable, showMeta } from "./ledger-db";
 import { profileOf, pushRows } from "./ledger-write";
 import { limitTriggerOf, openPaywall } from "./paywall-trigger";
@@ -134,7 +135,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
     const sendingKeys = new Set<string>();
     const replaying = new Set<Promise<CommitOutcome>>();
     // A refused replay is out of storage already, so its rows live on only in its retry.
-    const refused = new Set<Extract<CommitOutcome, { status: "failed" }>>();
+    const refused = new Map<Extract<CommitOutcome, { status: "failed" }>, ReturnType<typeof watchErasure>>();
     let stopHeld: (() => void) | undefined;
     let watchingPageHide = false;
 
@@ -219,10 +220,15 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         const send = async () => {
             let pushedSeq = 0;
             try {
-                await pushRows(db, rows, (_count, seq, lost) => {
-                    pushedSeq = seq;
-                    superseded = lost;
-                });
+                await pushRows(
+                    db,
+                    rows,
+                    (_count, seq, lost) => {
+                        pushedSeq = seq;
+                        superseded = lost;
+                    },
+                    userId === undefined ? {} : { accountId: userId }
+                );
             } catch (error) {
                 // Batches the server accepted before the failure must be in the ledger before the optimistic rows
                 // roll back, or a caller reading the ledger (Undo) misses rows that did land.
@@ -401,13 +407,17 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                 void settled.then((outcome) => {
                     replaying.delete(settled);
                     if (outcome.status === "failed") {
-                        refused.add(outcome);
+                        refused.set(outcome, watchErasure());
                     }
                 });
             };
-            for (const outcome of refused) {
-                refused.delete(outcome);
-                replay(outcome.retry());
+            // An erase heard of since may cover them, so this page never sends those again. One refused after it
+            // can go: following the erase waits for that one.
+            for (const [outcome, erasedSince] of refused) {
+                if (!erasedSince()) {
+                    refused.delete(outcome);
+                    replay(outcome.retry());
+                }
             }
             for (const key of userId === undefined ? [] : unsentKeys(profileId)) {
                 if (!sendingKeys.has(key)) {
@@ -420,7 +430,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                 }
             }
             // Those of an earlier call too: whoever asks again waits for them, not only for what is new.
-            return Promise.all(replaying);
+            return Promise.all([...refused.keys(), ...replaying]);
         },
         subscribe: (listener) => {
             listeners.add(listener);

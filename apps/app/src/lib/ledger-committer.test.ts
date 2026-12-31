@@ -4,13 +4,14 @@ import { ConvexError } from "convex/values";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ledgerDependencies } from "./db";
+import { hearErasure, markErasure } from "./erasure-mark";
 import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, preloadLedger } from "./ledger-db";
 import { settingsRows } from "./ledger-write";
 import type { LedgerPusher } from "./ledger-write";
 import { readSync } from "./sync-status";
 import { fakeConvex } from "./test-convex";
-import { forgetLedger, stopUnsentWrites } from "./unsent";
+import { forgetLedger, stopUnsentWrites, unsentPrefix } from "./unsent";
 
 const HOLD_MS = 60_000;
 const answered = { accepted: 1, nextSeq: 1, skipped: 0, superseded: 0 };
@@ -414,8 +415,56 @@ describe("ledger committer", () => {
 
         expect(await committer.resume()).toMatchObject([{ status: "failed" }]);
         expect(await committer.resume()).toStrictEqual([{ status: "saved" }]);
-        expect(sentIds(push)).toStrictEqual([["a"], ["a"]]);
+        // With the time it was written: by that, the server keeps out what an erase in between covered.
+        expect(vi.mocked(push).mock.calls.map(([, { rows }]) => rows)).toStrictEqual([[entry("a")], [entry("a")]]);
         expect(await committer.resume()).toStrictEqual([]);
+    });
+
+    it("never sends again what was refused before an erase, also once the page has dealt with it", async () => {
+        const closed = await openTab(unanswered);
+        ledgerCommitter(closed, "owner").commit([entry("a")]);
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        push.mockRejectedValueOnce(new Error("Refused"));
+        const committer = ledgerCommitter(await openTab(push), "owner");
+        await committer.resume();
+
+        hearErasure(1);
+        expect(await committer.resume()).toMatchObject([{ status: "failed" }]);
+        markErasure("owner", 1);
+        expect(await committer.resume()).toMatchObject([{ status: "failed" }]);
+        expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends again what was refused after the page heard of an erase, which waits for it", async () => {
+        const closed = await openTab(unanswered);
+        ledgerCommitter(closed, "owner").commit([entry("a")]);
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        push.mockRejectedValueOnce(new Error("Refused"));
+        const committer = ledgerCommitter(await openTab(push), "owner");
+        hearErasure(2);
+        await committer.resume();
+
+        expect(await committer.resume()).toStrictEqual([{ status: "saved" }]);
+        expect(committer.getSnapshot().failed).toBe(0);
+    });
+
+    it("tells the server whose change it is, so a new sign-in on the same page cannot take it", async () => {
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        await ledgerCommitter(await openTab(push), "owner").commit([entry("a")]).settled;
+
+        expect(vi.mocked(push).mock.calls.map(([, { accountId }]) => accountId)).toStrictEqual(["owner"]);
+    });
+
+    it("never sends one account's refused change for the next one to sign in on the same page", async () => {
+        const closed = await openTab(unanswered);
+        ledgerCommitter(closed, "owner").commit([entry("a")]);
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        push.mockRejectedValueOnce(new Error("Refused"));
+        const page = await openTab(push);
+        await ledgerCommitter(page, "owner").resume();
+
+        expect(await ledgerCommitter(page, "someone-else").resume()).toStrictEqual([]);
+        expect(push).toHaveBeenCalledTimes(1);
     });
 
     it("makes a second resume wait for the replay the first one has on its way", async () => {
@@ -462,13 +511,19 @@ describe("ledger committer", () => {
     });
 
     it("stops sending for a profile whose removal has started", async () => {
+        // Written by hand: the test before this one signed out, and a page that did stores nothing more.
+        const left = { profileId: null, rows: [entry("refused")], userId: "owner" };
+        localStorage.setItem(`${unsentPrefix(null)}left`, JSON.stringify(left));
         const push = vi.fn<Push>(() => Promise.resolve(answered));
+        push.mockRejectedValueOnce(new Error("Refused"));
         const committer = ledgerCommitter(await openTab(push), "owner");
+        await committer.resume();
         stopUnsentWrites();
 
         expect(await committer.commit([entry("a")]).settled).toStrictEqual({ status: "undone" });
+        expect(await committer.resume()).toStrictEqual([{ status: "undone" }]);
 
-        expect(push).not.toHaveBeenCalled();
+        expect(sentIds(push)).toStrictEqual([["refused"]]);
         expect(storedRows()).toHaveLength(0);
     });
 });
