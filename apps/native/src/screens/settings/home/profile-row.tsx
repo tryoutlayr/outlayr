@@ -4,9 +4,10 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import oriWave from "@/assets/images/ori/wave.webp";
+import { fittingSize, longestWord } from "@/components/settings/fitting-size";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -22,6 +23,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient, useAuthClientSession } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
 import { proTermAtom, UNKNOWN_PRO_TERM } from "@/lib/pro-status";
+import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
@@ -30,6 +32,11 @@ const BADGE_TEXT = {
     pro: "pro.col.pro",
     signIn: "settings.home.signIn",
 } as const;
+
+/** `text-body` and `text-footnote`, and how much wider bold letters are than `longestWord` counts. */
+const TITLE_SIZE = 16;
+const DETAIL_SIZE = 13;
+const BOLD = 1.03;
 
 const LINK_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-tint";
 
@@ -51,6 +58,8 @@ export function ProfileCard({ onPress, view }: { onPress: () => void; view: Prof
     const colors = useColors();
     const { ground } = useAreaColors("account");
     const largeText = useAccessibilityTextSize();
+    const { fontScale } = useWindowDimensions();
+    const room = useScreenSize().width - useReadableGutter(16) * 2;
     const { badge, detail, failed, title } = view;
     const badgeText = badge === null ? null : t(BADGE_TEXT[badge]);
     return (
@@ -73,11 +82,24 @@ export function ProfileCard({ onPress, view }: { onPress: () => void; view: Prof
                 />
             </View>
             <View className={largeText ? "items-start gap-1" : "flex-1"}>
-                <Text className="text-body font-sans-bold text-foreground" numberOfLines={largeText ? undefined : 2}>
+                <Text
+                    className="text-body font-sans-bold text-foreground"
+                    numberOfLines={largeText ? undefined : 2}
+                    style={
+                        largeText && { fontSize: fittingSize(TITLE_SIZE, longestWord(title) * BOLD, room, fontScale) }
+                    }
+                >
                     {title}
                 </Text>
                 {detail === null ? null : (
-                    <Text className={cn("text-footnote", failed ? "text-danger" : "text-muted")}>{detail}</Text>
+                    <Text
+                        className={cn("text-footnote", failed ? "text-danger" : "text-muted")}
+                        style={
+                            largeText && { fontSize: fittingSize(DETAIL_SIZE, longestWord(detail), room, fontScale) }
+                        }
+                    >
+                        {detail}
+                    </Text>
                 )}
                 {largeText && badge !== null ? <Badge kind={badge} /> : null}
             </View>
