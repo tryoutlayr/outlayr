@@ -31,7 +31,9 @@ RUN ./node_modules/.bin/varlock codegen && ./node_modules/.bin/vp build
 
 FROM node:24-bookworm-slim
 
-ENV NODE_ENV=production PORT=3000
+# The commit /health reports. The hosted deploy waits to see its own there.
+ARG APP_REVISION=
+ENV NODE_ENV=production PORT=3000 APP_REVISION=$APP_REVISION
 WORKDIR /app
 COPY --from=build /outlayr/apps/app/.output ./.output
 USER node

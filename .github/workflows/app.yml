@@ -5,6 +5,7 @@ on:
         branches:
             - main
         paths:
+            - .github/scripts/deploy-web.sh
             - .github/workflows/app.yml
             - deploy/self-hosting/app.Dockerfile
             - deploy/self-hosting/app.Dockerfile.dockerignore
@@ -59,24 +60,22 @@ jobs:
                   file: deploy/self-hosting/app.Dockerfile
                   platforms: linux/amd64
                   push: true
-                  tags: |
-                      ${{ env.IMAGE }}:latest
-                      ${{ env.IMAGE }}:sha-${{ github.sha }}
+                  # deploy-web.sh moves `latest` here once it knows nothing newer is live.
+                  tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
                   labels: |
                       org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
                       org.opencontainers.image.revision=${{ github.sha }}
                   build-args: |
+                      APP_REVISION=${{ github.sha }}
                       VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN }}
                       VITE_PUBLIC_POSTHOG_REGION=${{ vars.EXPO_PUBLIC_POSTHOG_REGION || 'us' }}
                       VITE_STRIPE_PUBLISHABLE_KEY=${{ vars.STRIPE_PUBLISHABLE_KEY }}
                   secrets: |
                       hugeicons_token=${{ secrets.HUGEICONS_PRO_TOKEN }}
 
-            - name: Deploy on Coolify
+            - name: Deploy on Coolify and wait for this commit
               env:
-                  COOLIFY_TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
                   APP: ${{ vars.COOLIFY_APP_UUID }}
-              run: |
-                  curl --fail-with-body --silent --show-error --request POST \
-                    --header "Authorization: Bearer $COOLIFY_TOKEN" \
-                    "https://hephaestus.sh/api/v1/deploy?uuid=$APP&force=false"
+                  COOLIFY_TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+                  GH_TOKEN: ${{ github.token }}
+              run: .github/scripts/deploy-web.sh
