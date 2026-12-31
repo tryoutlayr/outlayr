@@ -1,3 +1,4 @@
+import { useAtomSet } from "@effect/atom-react/Hooks";
 import { useRouter } from "expo-router";
 
 import { LinkRow } from "@/components/list/list-row";
@@ -10,13 +11,13 @@ import { openInAppBrowser } from "@/lib/app-handoff";
 import { APP_BUILD, APP_VERSION } from "@/lib/app-version";
 import { legalUrl } from "@/lib/legal-url";
 import { emailSupport } from "@/lib/support-link";
-import { useTour } from "@/tour/tour-context";
+import { replayPendingAtom } from "@/tour/tour-state";
 
 export function HelpSettings() {
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
-    const { replay } = useTour();
+    const setReplayPending = useAtomSet(replayPendingAtom);
     return (
         <RowFocus>
             {(scroll) => (
@@ -38,7 +39,7 @@ export function HelpSettings() {
                             <LinkRow
                                 icon="Tap01"
                                 onPress={() => {
-                                    replay();
+                                    setReplayPending(true);
                                     router.navigate("/");
                                 }}
                                 title={t("settings.row.tour")}

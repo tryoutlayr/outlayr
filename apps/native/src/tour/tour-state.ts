@@ -70,6 +70,9 @@ export const sessionToursAtom = Atom.make<ReadonlySet<TourId> | null>(null).pipe
 /** Read outside `TourProvider` by launch sheets that must stand aside for a running tour. */
 export const activeTourAtom = Atom.make(false).pipe(Atom.keepAlive, Atom.withLabel("tour:active"));
 
+/** Set by the Help page, which sits above the tabs and so outside `TourProvider`. */
+export const replayPendingAtom = Atom.make(false).pipe(Atom.keepAlive, Atom.withLabel("tour:replay"));
+
 /** `null` until storage has been read. */
 export const seenToursAtom = Atom.make((get): ReadonlySet<TourId> | null => {
     const session = get(sessionToursAtom);

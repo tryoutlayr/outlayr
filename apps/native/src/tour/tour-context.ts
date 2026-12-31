@@ -35,7 +35,6 @@ export interface TourContextValue {
     covered: boolean;
     next: () => void;
     register: (id: string, entry: TourTargetEntry) => void;
-    replay: () => void;
     seen: ReadonlySet<TourId> | null;
     setSlotLead: (slot: TourSlotId, itemsAbove: number) => void;
     skip: () => void;

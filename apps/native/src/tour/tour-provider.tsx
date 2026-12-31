@@ -1,4 +1,4 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useWindowDimensions } from "react-native";
@@ -19,7 +19,13 @@ import type { ActiveTour, TourContextValue, TourStage, TourTargetEntry } from ".
 import { slotRect } from "./tour-geometry";
 import type { TourSlotId } from "./tour-geometry";
 import { TourOverlay } from "./tour-overlay";
-import { activeTourAtom, seenToursAtom, sessionToursAtom, writeSeenToursCommand } from "./tour-state";
+import {
+    activeTourAtom,
+    replayPendingAtom,
+    seenToursAtom,
+    sessionToursAtom,
+    writeSeenToursCommand,
+} from "./tour-state";
 import type { TourId } from "./tour-state";
 import { useTabsCovered, useTourBlocked } from "./use-tour-blocked";
 
@@ -47,7 +53,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     const writeSeen = useAtomCommand(writeSeenToursCommand);
     const [active, setActive] = useState<ActiveTour | null>(null);
     const [stage, setStage] = useState<TourStage | null>(null);
-    const [replayPending, setReplayPending] = useState(false);
+    const [replayPending, setReplayPending] = useAtom(replayPendingAtom);
     const blocked = useTourBlocked();
     const covered = useTabsCovered();
     useScreenTurn("tour", active !== null);
@@ -231,12 +237,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const replay = () => {
-        setReplayPending(true);
-        setActive(null);
-        setStage(null);
-    };
-
     const register = (id: string, entry: TourTargetEntry) => {
         targets.current.set(id, entry);
     };
@@ -259,7 +259,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
         covered,
         next,
         register,
-        replay,
         seen: visibleSeen,
         setSlotLead,
         skip,
