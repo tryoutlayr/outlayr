@@ -41,6 +41,7 @@ export function ContentSheet({ children, closePlacement, footer, title }: Conten
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 showsVerticalScrollIndicator={false}
+                style={{ flexGrow: 0 }}
             >
                 {children}
             </ScrollView>

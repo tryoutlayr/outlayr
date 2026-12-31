@@ -71,8 +71,7 @@ export function AppImportIntro() {
                 notifyFailure({ body: t("alerts.transfer.unreadableFile"), title: t("appImport.wrongFile.eyebrow") }),
             onSettled: () => setBusy(false),
             onSuccess: (outcome) => {
-                // Closed while the file was read: a replace would take the page under the sheet.
-                if (outcome.kind === "cancelled" || !navigation.isFocused()) {
+                if (outcome.kind === "cancelled") {
                     return;
                 }
                 // Pushed over a sheet, iOS would show the whole import as a stack of cards.
@@ -84,7 +83,7 @@ export function AppImportIntro() {
 
     const choose = () => {
         setBusy(true);
-        load({ db, source: null });
+        load({ db, source: null, wanted: () => navigation.isFocused() });
     };
 
     return (

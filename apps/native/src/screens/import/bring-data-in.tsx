@@ -52,7 +52,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="moneyManager" />}
                     onPress={() => {
                         appImportSession.selectApp("moneyManager");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-money-manager"
                     title={t("appImport.nav.moneyManager")}
@@ -62,7 +62,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="rial" />}
                     onPress={() => {
                         appImportSession.selectApp("rial");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-rial"
                     title={IMPORT_APP_NAMES.rial}
@@ -72,7 +72,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="tuCaja" />}
                     onPress={() => {
                         appImportSession.selectApp("tuCaja");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-tu-caja"
                     title={IMPORT_APP_NAMES.tuCaja}
@@ -82,7 +82,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="churupitos" />}
                     onPress={() => {
                         appImportSession.selectApp("churupitos");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-churupitos"
                     title={IMPORT_APP_NAMES.churupitos}
@@ -92,7 +92,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="bluecoins" />}
                     onPress={() => {
                         appImportSession.selectApp("bluecoins");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-bluecoins"
                     title={IMPORT_APP_NAMES.bluecoins}
@@ -102,7 +102,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="moneyPro" />}
                     onPress={() => {
                         appImportSession.selectApp("moneyPro");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-money-pro"
                     title={IMPORT_APP_NAMES.moneyPro}
@@ -112,7 +112,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="notion" />}
                     onPress={() => {
                         notion.refresh();
-                        router.push(paths.notion);
+                        router.navigate(paths.notion);
                     }}
                     testID="import-source-notion"
                     title={t("appImport.sources.notion")}

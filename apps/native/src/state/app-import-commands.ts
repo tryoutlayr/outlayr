@@ -35,6 +35,8 @@ export const loadAppImportBackupCommand = createCommand({
     execute: Effect.fn("AppImport.loadBackup")(function* loadBackup(input: {
         db: Database;
         source: BackupSource | null;
+        /** False once the person left the screen that asked: its file must not replace one read since. */
+        wanted?: () => boolean;
     }) {
         const source = input.source ?? (yield* pickBackupFile(appImportSession.getSnapshot().app));
         if (source === null) {
@@ -48,8 +50,14 @@ export const loadAppImportBackupCommand = createCommand({
                 ...importFailedProperties(source, reading.error),
                 source: IMPORT_SOURCE[source.app],
             });
+            if (input.wanted?.() === false) {
+                return { kind: "cancelled" } satisfies BackupLoad;
+            }
             appImportSession.fail({ error: reading.error, fileName: source.name });
             return { error: reading.error, fileName: source.name, kind: "failed" } satisfies BackupLoad;
+        }
+        if (input.wanted?.() === false) {
+            return { kind: "cancelled" } satisfies BackupLoad;
         }
         const analysis = analyzeSnapshot(reading.snapshot, ledger);
         appImportSession.begin({

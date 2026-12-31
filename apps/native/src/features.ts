@@ -1014,7 +1014,7 @@ export const features = {
             { press: 'label="Import a file"' },
             { see: "Bank statement PDF" },
             { press: 'label="CSV file, Any bank or spreadsheet"' },
-            { see: "Choose file" },
+            { see: "Choose CSV" },
         ],
     },
     "import-notion": {

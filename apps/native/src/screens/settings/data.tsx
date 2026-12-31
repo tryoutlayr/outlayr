@@ -40,13 +40,13 @@ export function DataSettings() {
 
     const openGuide = (app: ImportApp) => {
         appImportSession.selectApp(app);
-        router.push(IMPORT_PATHS.ledger.intro);
+        router.navigate(IMPORT_PATHS.ledger.intro);
     };
     const sources = SOURCES.map((source) => ({
         id: source,
         label: source === "notion" ? t("appImport.sources.notion") : IMPORT_APP_NAMES[source],
         logo: <SourceLogo size={LOGO} source={source} />,
-        onPress: () => (source === "notion" ? router.push(IMPORT_PATHS.ledger.notion) : openGuide(source)),
+        onPress: () => (source === "notion" ? router.navigate(IMPORT_PATHS.ledger.notion) : openGuide(source)),
     }));
 
     return (
@@ -74,7 +74,7 @@ export function DataSettings() {
                         <RowAnchor id="import">
                             <LinkRow
                                 icon="Download01"
-                                onPress={() => router.push("/import/file")}
+                                onPress={() => router.navigate("/import/file")}
                                 title={t("settings.data.importFile")}
                             />
                         </RowAnchor>

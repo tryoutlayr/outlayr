@@ -3,7 +3,7 @@ import CircleIcon from "@hugeicons-pro/core-stroke-rounded/CircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Pressable, View } from "react-native";
@@ -96,7 +96,10 @@ export function NotionImport() {
     const { paths } = useImportPaths();
     const { gate } = useAuthSession();
     const { connection, refresh } = useNotionConnection();
+    const navigation = useNavigation();
     const fileSheet = useRef<ImportSheetHandle>(null);
+    // Whether a database being read may still open its import: not once the sheet closed or a file was picked instead.
+    const reading = useRef(false);
     const [connecting, setConnecting] = useState(false);
     const [disconnecting, setDisconnecting] = useState(false);
     const openPaywall = useOpenPaywall();
@@ -133,11 +136,19 @@ export function NotionImport() {
     };
 
     const upload = () => {
+        reading.current = false;
         startFileImport("notion");
         fileSheet.current?.present();
     };
 
-    const importFound = (event: ImportFlowEvent) => {
+    const importFound = (event: ImportFlowEvent, truncated: boolean) => {
+        if (!reading.current || !navigation.isFocused()) {
+            return;
+        }
+        reading.current = false;
+        if (truncated) {
+            notifyWarning({ title: t("appImport.notion.truncated") });
+        }
         startNotionImport(event);
         fileSheet.current?.present();
     };
@@ -196,6 +207,9 @@ export function NotionImport() {
                     more={more}
                     onConnect={connect}
                     onImport={importFound}
+                    onRead={() => {
+                        reading.current = true;
+                    }}
                     onRefresh={refresh}
                     screen={screenOf(connection)}
                 />
@@ -210,12 +224,22 @@ interface ConnectionBodyProps {
     exported: ReactNode;
     more: ReactNode;
     onConnect: () => void;
-    onImport: (event: ImportFlowEvent) => void;
+    onImport: (event: ImportFlowEvent, truncated: boolean) => void;
+    onRead: () => void;
     onRefresh: () => void;
     screen: Screen;
 }
 
-function ConnectionBody({ connecting, exported, more, onConnect, onImport, onRefresh, screen }: ConnectionBodyProps) {
+function ConnectionBody({
+    connecting,
+    exported,
+    more,
+    onConnect,
+    onImport,
+    onRead,
+    onRefresh,
+    screen,
+}: ConnectionBodyProps) {
     const t = useTranslation();
     const colors = useColors();
     const router = useRouter();
@@ -287,6 +311,7 @@ function ConnectionBody({ connecting, exported, more, onConnect, onImport, onRef
                     more={more}
                     onChangePages={onConnect}
                     onImport={onImport}
+                    onRead={onRead}
                 />
             );
         }
@@ -323,10 +348,11 @@ interface DatabasesProps {
     found: Found;
     more: ReactNode;
     onChangePages: () => void;
-    onImport: (event: ImportFlowEvent) => void;
+    onImport: (event: ImportFlowEvent, truncated: boolean) => void;
+    onRead: () => void;
 }
 
-function Databases({ connecting, found, more, onChangePages, onImport }: DatabasesProps) {
+function Databases({ connecting, found, more, onChangePages, onImport, onRead }: DatabasesProps) {
     const t = useTranslation();
     const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
     const [importing, setImporting] = useState(false);
@@ -345,10 +371,7 @@ function Databases({ connecting, found, more, onChangePages, onImport }: Databas
                     setProblem("appImport.notion.noLedger");
                     return;
                 }
-                if (truncated) {
-                    notifyWarning({ title: t("appImport.notion.truncated") });
-                }
-                onImport(file.event);
+                onImport(file.event, truncated);
             },
         },
         SILENT
@@ -365,6 +388,7 @@ function Databases({ connecting, found, more, onChangePages, onImport }: Databas
     const startImport = () => {
         setProblem(null);
         setImporting(true);
+        onRead();
         runImport({ ids, name: found.workspaceName ?? t("appImport.sources.notion") });
     };
 
