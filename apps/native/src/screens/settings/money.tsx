@@ -65,7 +65,7 @@ export function MoneySettings() {
                         header={
                             <AreaAmount
                                 amount={SAMPLE_AMOUNT}
-                                art={<CurrencyCoins code={currency} />}
+                                art={<CurrencyCoins code={currency} size="large" />}
                                 caption={t("settings.money.preview")}
                                 code={currency}
                             />

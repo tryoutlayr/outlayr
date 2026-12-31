@@ -13,6 +13,8 @@ const COLORS = new Map([
 ]);
 const OTHERS = ["#5f3591", "#9c2f3f", "#1a5486", "#6b5a1e"] as const;
 
+const RIM = 2.5;
+
 /** Its symbol is its code, too long for a coin and already the name under it. */
 const GLYPHS = new Map([["USDT", "₮"]]);
 
@@ -22,14 +24,21 @@ export function coinColor(code: string): string {
     return COLORS.get(code) ?? OTHERS[sum % OTHERS.length] ?? OTHERS[0];
 }
 
-export function CurrencyCoin({ code, size }: { code: string; size: number }) {
+interface CurrencyCoinProps {
+    code: string;
+    /** A lighter edge, which tells two overlapping coins apart. */
+    rimmed?: boolean;
+    size: number;
+}
+
+export function CurrencyCoin({ code, rimmed = false, size }: CurrencyCoinProps) {
     return (
         <Animated.View
             className="items-center justify-center rounded-full px-1"
             style={{
                 backgroundColor: coinColor(code),
                 borderColor: "rgba(255, 255, 255, 0.25)",
-                borderWidth: size / 25,
+                borderWidth: rimmed ? RIM : 0,
                 height: size,
                 transitionDuration: DISSOLVE_MS,
                 transitionProperty: "backgroundColor",
@@ -49,15 +58,21 @@ export function CurrencyCoin({ code, size }: { code: string; size: number }) {
     );
 }
 
-/** The ledger's own currency in front, and a second one behind it. */
-export function CurrencyCoins({ code }: { code: string }) {
+const PAIRS = {
+    large: { back: 34, drop: 14, front: 62, width: 86 },
+    small: { back: 26, drop: 10, front: 38, width: 53 },
+} as const;
+
+/** The ledger's own currency in front, and a second one behind it: `small` on a tile, `large` on its page. */
+export function CurrencyCoins({ code, size }: { code: string; size: keyof typeof PAIRS }) {
+    const { back, drop, front, width } = PAIRS[size];
     return (
-        <View className="h-[62px] w-[86px]">
-            <View className="absolute top-3.5 left-0">
-                <CurrencyCoin code={code === "EUR" ? "USD" : "EUR"} size={34} />
+        <View style={{ height: front, width }}>
+            <View className="absolute left-0" style={{ top: drop }}>
+                <CurrencyCoin code={code === "EUR" ? "USD" : "EUR"} rimmed size={back} />
             </View>
             <View className="absolute right-0">
-                <CurrencyCoin code={code} size={62} />
+                <CurrencyCoin code={code} rimmed size={front} />
             </View>
         </View>
     );
