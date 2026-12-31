@@ -251,12 +251,14 @@ function useThisWindow() {
 
 function EditNotes({
     categoryId,
+    comparable,
     draft,
     preview,
     stored,
     storedDay,
 }: {
     categoryId: string | null;
+    comparable: boolean;
     draft: BudgetDraft;
     preview: LimitPreview;
     stored: StoredLimit;
@@ -268,7 +270,7 @@ function EditNotes({
     const thisWindow = useThisWindow();
     const { amount, rollover } = draft;
     const { current } = preview;
-    const over = amount > 0 && current.spent > amount;
+    const over = comparable && amount > 0 && current.spent > amount;
     const windowChanged = draft.startDay !== storedDay || draft.type !== stored.row.type;
     const rolloverChanged = rollover !== stored.row.rollover;
     const anchor = draft.startDay ?? windowAnchorDay(ledger.today, draft.type, ledger);
@@ -295,7 +297,7 @@ function EditNotes({
         const window = thisWindow(cadenceOf(draft.type), current.from, current.to);
         return <PairRow label={window.label} value={<span className="font-mono">{window.range}</span>} />;
     }
-    if (rolloverChanged || effectiveChanged) {
+    if (comparable && (rolloverChanged || effectiveChanged)) {
         return <PairRow label={copy.newEffectiveLimit} value={money(newEffective)} />;
     }
     return null;
@@ -406,17 +408,24 @@ type LimitMode =
     | { kind: "edit"; stored: StoredLimit };
 
 // A limit set in another currency reads in the ledger's, valued as the overview values it.
-const shownAmount = (ledger: Ledger, row: Budget | MainBudget) =>
-    row.currency === ledger.currency ? row.amount : standingAt(ledger, row, null, ledger.now).limit;
+const shownAmount = (ledger: Ledger, row: Budget | MainBudget, currency: string) =>
+    Number(
+        (row.currency === currency ? row.amount : standingAt(ledger, row, null, ledger.now).limit).toFixed(
+            decimalsFor(currency)
+        )
+    );
 
-function initialAmount(ledger: Ledger, mode: LimitMode) {
-    const decimals = decimalsFor(ledger.currency);
+// A limit no rate converts is edited in the currency it was set in.
+const ownCurrency = (ledger: Ledger, { row }: StoredLimit) =>
+    standingAt(ledger, row, null, ledger.now).ownLimit?.currency ?? null;
+
+function initialAmount(ledger: Ledger, mode: LimitMode, currency: string) {
     if (mode.kind === "edit") {
-        return Number(shownAmount(ledger, mode.stored.row).toFixed(decimals));
+        return shownAmount(ledger, mode.stored.row, currency);
     }
     if (mode.kind === "overall") {
         const { limits } = budgetsOverview(ledger, monthNow(ledger)).totals;
-        return limits > 0 ? Number(limits.toFixed(decimals)) : null;
+        return limits > 0 ? Number(limits.toFixed(decimalsFor(currency))) : null;
     }
     return null;
 }
@@ -428,8 +437,8 @@ function monthNow(ledger: Ledger) {
 const storedDayOf = (ledger: Ledger, row: Budget | MainBudget) =>
     row.startDate === null ? null : new Date(row.startDate + ledger.offsetAt(row.startDate)).toISOString().slice(0, 10);
 
-const isDirty = (ledger: Ledger, stored: StoredLimit, draft: BudgetDraft, storedDay: string | null) =>
-    Math.abs(draft.amount) !== shownAmount(ledger, stored.row) ||
+const isDirty = (ledger: Ledger, stored: StoredLimit, draft: BudgetDraft, currency: string, storedDay: string | null) =>
+    Math.abs(draft.amount) !== shownAmount(ledger, stored.row, currency) ||
     draft.type !== stored.row.type ||
     draft.startDay !== storedDay ||
     draft.name.trim() !== (stored.row.name ?? "").trim() ||
@@ -552,6 +561,7 @@ function StoredFields({
 function AmountFields({
     amount,
     cadence,
+    currency,
     error,
     inputRef,
     invalid,
@@ -562,6 +572,7 @@ function AmountFields({
 }: {
     amount: number | null;
     cadence: Cadence;
+    currency: string;
     error?: ReactNode;
     inputRef?: RefObject<HTMLInputElement | null>;
     invalid: boolean;
@@ -570,13 +581,12 @@ function AmountFields({
     onDraft?: (pending: boolean) => void;
     onRefused?: () => void;
 }) {
-    const { ledger } = useDashboard();
     const budgets = useIntlayer("dashboard-budgets").form;
     return (
         <div className="flex flex-col gap-3.5">
             <MoneyInput
                 amount={amount}
-                currency={ledger.currency}
+                currency={currency}
                 error={error}
                 inputRef={inputRef}
                 invalid={invalid}
@@ -598,7 +608,10 @@ function useLimitForm(mode: LimitMode) {
     const stored = mode.kind === "edit" ? mode.stored : null;
     const storedDay = stored ? storedDayOf(ledger, stored.row) : null;
     const [categoryId, setCategoryId] = useState(() => initialCategory(mode));
-    const [typed, setAmount] = useState(() => initialAmount(ledger, mode));
+    // Held from the start: a rate can arrive while the dialog is open.
+    const [own] = useState(() => (stored ? ownCurrency(ledger, stored) : null));
+    const currency = own ?? ledger.currency;
+    const [typed, setAmount] = useState(() => initialAmount(ledger, mode, currency));
     const [cadence, setCadence] = useState<Cadence>(() => cadenceOf(stored?.row.type ?? BUDGET_TYPE.month));
     const [startDay, setStartDay] = useState<string | null>(storedDay);
     const [name, setName] = useState(stored?.row.name ?? "");
@@ -619,13 +632,14 @@ function useLimitForm(mode: LimitMode) {
     const target = categoryId === null ? undefined : limitTargets(ledger).get(categoryId);
     const color = target?.color ?? "var(--color-app-muted)";
     const draft: BudgetDraft = { amount, name, rollover, startDay: stored ? startDay : null, type };
-    const dirty = stored !== null && isDirty(ledger, stored, draft, storedDay);
+    const dirty = stored !== null && isDirty(ledger, stored, draft, currency, storedDay);
     return {
         amount,
         cadence,
         categoryId,
         chosen,
         color,
+        currency,
         dirty,
         draft,
         name,
@@ -667,6 +681,7 @@ function limitRow(
     stored: StoredLimit | null,
     categoryId: string | null,
     draft: BudgetDraft,
+    currency: string,
     at: number
 ) {
     if (!stored) {
@@ -676,8 +691,8 @@ function limitRow(
         (stored.table === "budgets" ? ledger.books.budgets : ledger.books.mainBudget).find(
             (each) => each.localId === stored.row.localId
         ) ?? stored.row;
-    const kept = Math.abs(draft.amount) === shownAmount(ledger, fresh);
-    return editedBudget(ledger, stored.table, fresh, { ...draft, amount: kept ? null : draft.amount }, at);
+    const kept = Math.abs(draft.amount) === shownAmount(ledger, fresh, currency);
+    return editedBudget(ledger, stored.table, fresh, { ...draft, amount: kept ? null : draft.amount, currency }, at);
 }
 
 function useDialogCopy() {
@@ -752,6 +767,7 @@ function LimitNotes({
     blocked,
     budgetedCount,
     categoryId,
+    comparable,
     draft,
     dirty,
     preview,
@@ -761,6 +777,7 @@ function LimitNotes({
     blocked: boolean;
     budgetedCount: number;
     categoryId: string | null;
+    comparable: boolean;
     draft: BudgetDraft;
     dirty: boolean;
     preview: LimitPreview | null;
@@ -773,6 +790,7 @@ function LimitNotes({
             {stored && preview && dirty ? (
                 <EditNotes
                     categoryId={categoryId}
+                    comparable={comparable}
                     draft={draft}
                     preview={preview}
                     stored={stored}
@@ -791,6 +809,7 @@ function LimitNotes({
 function submitLimit({
     committer,
     copy,
+    currency,
     db,
     draft,
     failed,
@@ -807,6 +826,7 @@ function submitLimit({
 }: {
     committer: ReturnType<typeof useLedgerCommitter>;
     copy: DialogCopy;
+    currency: string;
     db: ReturnType<typeof useLedgerDb>;
     draft: BudgetDraft;
     failed: string;
@@ -834,7 +854,7 @@ function submitLimit({
         openPaywall("budgets");
         return;
     }
-    const row = limitRow({ ...ledger, books: ledgerBooks(db) }, stored, subject, draft, Date.now());
+    const row = limitRow({ ...ledger, books: ledgerBooks(db) }, stored, subject, draft, currency, Date.now());
     onClose();
     void committer.commit([row], {
         failed,
@@ -906,6 +926,7 @@ function LimitDialog({
         categoryId,
         chosen,
         color,
+        currency,
         dirty,
         draft,
         name,
@@ -935,7 +956,7 @@ function LimitDialog({
     const amountPending = tried && amountDraft.pending;
     const missingAmount = tried && (typed === null || amount <= 0);
     const amountInvalid = amountPending || missingAmount;
-    const amountError = amountErrorOf(amountPending, missingAmount, money, copy);
+    const amountError = amountErrorOf(amountPending, missingAmount, (value) => money(value, currency), copy);
     const ready = chosen && amount > 0 && !amountDraft.pending;
     const blocked = !stored && newLimitBlocked(subject);
     const title = limitTitleOf(stored !== null, overall, copy);
@@ -944,7 +965,9 @@ function LimitDialog({
     const blankCreate = mode.kind === "new" && mode.categoryId === null;
     const initialFocus = () => (blankCreate ? categoryRef.current : amountRef.current);
     const unchanged = stored !== null && !dirty;
-    const showPreview = preview !== null && (!stored || !dirty) && amount > 0 && (chosen || overall);
+    // Spending is in the ledger's currency, so it says nothing about a limit in another one.
+    const comparable = currency === ledger.currency;
+    const showPreview = preview !== null && (!stored || !dirty) && amount > 0 && (chosen || overall) && comparable;
     return (
         <BudgetShell
             footer={
@@ -995,6 +1018,7 @@ function LimitDialog({
                     submitLimit({
                         committer,
                         copy,
+                        currency,
                         db,
                         draft,
                         dirty,
@@ -1022,6 +1046,7 @@ function LimitDialog({
                 <AmountFields
                     amount={typed ?? (missingAmount ? 0 : null)}
                     cadence={cadence}
+                    currency={currency}
                     error={amountError}
                     inputRef={amountRef}
                     invalid={amountInvalid}
@@ -1061,6 +1086,7 @@ function LimitDialog({
                 blocked={blocked}
                 budgetedCount={budgetedCategoryIds.length}
                 categoryId={subject}
+                comparable={comparable}
                 draft={draft}
                 dirty={dirty}
                 preview={preview}
