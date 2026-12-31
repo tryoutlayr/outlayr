@@ -131,9 +131,12 @@ function watchTyping() {
 function watchPage(db: DbClient, userId: string) {
     const typing = watchTyping();
     const committer = ledgerCommitter(db, userId);
-    const failedBefore = committer.getSnapshot().failed;
+    // What a later erase holds back does not count either: it cannot be sent, so waiting for it would never end.
+    const failed = () => committer.getSnapshot().failed - committer.heldBack();
+    const failedBefore = failed();
     const isBusy = () => typing.isTyping() || hasJobs();
     return {
+        release: committer.release,
         stop: typing.stop,
         untilQuiet: async () => {
             while (!isDialogUp()) {
@@ -141,7 +144,7 @@ function watchPage(db: DbClient, userId: string) {
                     !isBusy() &&
                     // oxlint-disable-next-line no-await-in-loop -- each look waits on the one before it.
                     (await committer.flushAll()) &&
-                    committer.getSnapshot().failed <= failedBefore &&
+                    failed() <= failedBefore &&
                     !isBusy()
                 ) {
                     return;
@@ -274,6 +277,7 @@ async function follow(follower: Follower) {
                 done = at;
             }
         }
+        page.release();
     } finally {
         page.stop();
     }

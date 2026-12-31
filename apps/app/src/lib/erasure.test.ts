@@ -9,6 +9,7 @@ import type { PulledRow } from "./ledger-sync";
 import { switchToProfile, removeProfileAndSwitch } from "./profile-switch";
 import { reviveProfile } from "./profile-writes";
 import { fakeConvex, pulled } from "./test-convex";
+import { unsentPrefix } from "./unsent";
 
 const ME = "k57me";
 const OTHER = "k57other";
@@ -48,12 +49,14 @@ const entry = (localId: string): PushRow => ({
 /** Each its own page: what a page knows of an erase lives as long as it does. */
 const openTab = async (profileId: string | null, rows: readonly PulledRow[] = []) => {
     vi.resetModules();
-    const [{ ledgerDependencies }, { ledgerCommitter }, { preloadLedger }, { followErasure }] = await Promise.all([
-        import("./db"),
-        import("./ledger-committer"),
-        import("./ledger-db"),
-        import("./erasure"),
-    ]);
+    const [{ ledgerDependencies }, { ledgerCommitter }, { preloadLedger }, { followErasure }, { hearErasure }] =
+        await Promise.all([
+            import("./db"),
+            import("./ledger-committer"),
+            import("./ledger-db"),
+            import("./erasure"),
+            import("./erasure-mark"),
+        ]);
     const convex = fakeConvex({ rows });
     const push = vi.fn(convex.mutation);
     const db = new DbClient(ledgerDependencies({ ...convex, mutation: push }, profileId));
@@ -61,11 +64,19 @@ const openTab = async (profileId: string | null, rows: readonly PulledRow[] = []
     return {
         committer: ledgerCommitter(db, ME),
         follow: (at = 1) => {
+            hearErasure(at);
             void followErasure(at, true, { categoryLabel: String, db, profileName: "Profile", userId: ME });
         },
         push,
     };
 };
+
+/** What a closed tab left, for resume() to send. */
+const leaveUnsent = (profileId: string | null) =>
+    localStorage.setItem(
+        `${unsentPrefix(profileId)}left`,
+        JSON.stringify({ profileId, rows: [entry("left")], userId: ME })
+    );
 
 const server = ({ gone = [], isEmptied = () => true }: { gone?: string[]; isEmptied?: () => boolean } = {}) => {
     answers.query = (name) => {
@@ -173,6 +184,44 @@ test("a save that had failed before the erase does not hold the page back", asyn
     follow();
     await vi.advanceTimersByTimeAsync(5000);
     expect(switchToProfile).toHaveBeenCalledWith(null);
+});
+
+test("a change that failed between two erases does not hold the page back", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    leaveUnsent(null);
+    const { committer, follow, push } = await openTab(null);
+    push.mockRejectedValueOnce(new Error("refused"));
+    follow(1);
+    void committer.resume();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(committer.getSnapshot().failed).toBe(1);
+    follow(2);
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).toHaveBeenCalledWith(null);
+    expect(push).toHaveBeenCalledTimes(1);
+});
+
+test("a refused change of a profile the erase left alone can go once the erase is dealt with", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    leaveUnsent(SHARED);
+    const { committer, follow, push } = await openTab(SHARED);
+    push.mockRejectedValueOnce(new Error("refused"));
+    const outcomeOf = async () => {
+        const outcomes = committer.resume();
+        await vi.advanceTimersByTimeAsync(5000);
+        return await outcomes;
+    };
+    await outcomeOf();
+    follow();
+    expect(await outcomeOf()).toMatchObject([{ status: "failed" }]);
+    expect(push).toHaveBeenCalledTimes(1);
+
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await outcomeOf()).toStrictEqual([{ status: "saved" }]);
 });
 
 test("an erase that comes while the last one is cleaned up after is cleaned up after too", async () => {

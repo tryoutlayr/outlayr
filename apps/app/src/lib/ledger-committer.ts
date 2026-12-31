@@ -67,6 +67,10 @@ export interface LedgerCommitter {
     commit: (rows: readonly PushRow[], policy?: { holdMs: number }) => LedgerCommit;
     flushAll: () => Promise<boolean>;
     getSnapshot: () => PendingCommits;
+    /** Refused changes that resume() leaves alone, since an erase heard of later may cover them. */
+    heldBack: () => number;
+    /** The erase left this ledger as it was, so what was held back for it can go again. */
+    release: () => void;
     replayable: () => number;
     /**
      * Sends what a closed tab or a lost connection left behind, with what the server refused of it before, and answers
@@ -399,6 +403,12 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
             return outcomes.every((outcome) => outcome.status !== "failed");
         },
         getSnapshot: () => pending,
+        heldBack: () => [...refused.values()].filter((erasedSince) => erasedSince()).length,
+        release: () => {
+            for (const outcome of refused.keys()) {
+                refused.set(outcome, watchErasure());
+            }
+        },
         replayable,
         resume: () => {
             const profileId = profileOf(db);
@@ -411,8 +421,8 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                     }
                 });
             };
-            // An erase heard of since may cover them, so this page never sends those again. One refused after it
-            // can go: following the erase waits for that one.
+            // An erase heard of since may cover them, so those stay until it turns out to have left this ledger alone.
+            // One refused after it can go: following the erase waits for that one.
             for (const [outcome, erasedSince] of refused) {
                 if (!erasedSince()) {
                     refused.delete(outcome);
