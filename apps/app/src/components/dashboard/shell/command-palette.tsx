@@ -7,7 +7,6 @@ import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
 import { useDeferredValue, useRef, useState } from "react";
@@ -195,13 +194,7 @@ function CloseKey({ onClose }: { onClose: () => void }) {
 }
 
 export function CommandPalette() {
-    const wanted = usePaletteOpen();
-    // It first mounts already wanted, and Base UI skips the entrance of a dialog that mounts open.
-    const [mounted, setMounted] = useState(false);
-    useOnMount(() => {
-        setMounted(true);
-    });
-    const open = wanted && mounted;
+    const open = usePaletteOpen();
     const claim = usePaletteClaim();
     const [search, setSearch] = useState("");
     const [selection, setSelection] = useState<string | null>(null);

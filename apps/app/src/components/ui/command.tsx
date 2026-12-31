@@ -13,13 +13,13 @@ import { matchRanges, matchSegments } from "@ui-sdk/react/text-match";
 import type * as React from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { restHighlight } from "@/components/ui/list-highlight";
 import { highlightList } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
-
-type Styled<Part extends React.ElementType> = Omit<React.ComponentProps<Part>, "className"> & { className?: string };
+import type { Styled } from "@/lib/utils";
 
 // Our lists stop at their ends. The kit's wrap unless told.
-function Command({ className, loop = false, ...props }: Styled<typeof CommandPrimitive>) {
+function Command({ className, loop = false, ...props }: Styled<React.ComponentProps<typeof CommandPrimitive>>) {
     return (
         <CommandPrimitive
             className={cn("text-app-ink rounded-app-2xl flex size-full flex-col overflow-hidden p-0", className)}
@@ -71,7 +71,7 @@ function CommandInput({
     onEscape,
     onKeyDown,
     ...props
-}: Omit<Styled<typeof CommandInputPrimitive>, "children"> & {
+}: Omit<Styled<React.ComponentProps<typeof CommandInputPrimitive>>, "children"> & {
     children?: React.ReactNode;
     /** Takes Escape from the kit, which empties the field before it lets the popup around the list close. */
     onEscape?: () => void;
@@ -97,9 +97,7 @@ function CommandInput({
                     }
                     onKeyDown?.(event);
                     if (event.key === "Escape" && onEscape && !event.defaultPrevented) {
-                        // Prevented for the kit and its layers, stopped for a Base UI popup: that one closes anyway.
                         event.preventDefault();
-                        event.stopPropagation();
                         onEscape();
                     }
                 }}
@@ -160,6 +158,11 @@ function trackList(list: HTMLDivElement | null) {
     // The row under the pointer and where the list was then. A key or typed text hands the list back to the keyboard.
     let aimed: { row: Element | null; top: number } | null = null;
     const aim = (event: PointerEvent) => {
+        // One of ours, from restHighlight: the list goes to that row, as it does for the keyboard.
+        if (!event.isTrusted) {
+            aimed = null;
+            return;
+        }
         aimed = { row: event.target instanceof Element ? event.target.closest(ROW) : null, top: list.scrollTop };
     };
     const typed = () => {
@@ -207,9 +210,10 @@ function trackList(list: HTMLDivElement | null) {
     };
 }
 
-function CommandList({ className, ...props }: Styled<typeof CommandListPrimitive>) {
+function CommandList({ className, ...props }: Styled<React.ComponentProps<typeof CommandListPrimitive>>) {
     return (
         <CommandListPrimitive
+            onPointerLeave={(event) => restHighlight(event)}
             ref={trackList}
             className={cn(
                 "max-h-[min(26rem,60dvh)] scroll-py-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto p-2 outline-none",
@@ -220,11 +224,11 @@ function CommandList({ className, ...props }: Styled<typeof CommandListPrimitive
     );
 }
 
-function CommandGroup({ className, ...props }: Styled<typeof CommandGroupPrimitive>) {
+function CommandGroup({ className, ...props }: Styled<React.ComponentProps<typeof CommandGroupPrimitive>>) {
     return <CommandGroupPrimitive className={cn("text-foreground overflow-hidden [&+&]:mt-2", className)} {...props} />;
 }
 
-function CommandGroupLabel({ className, ...props }: Styled<typeof CommandGroupLabelPrimitive>) {
+function CommandGroupLabel({ className, ...props }: Styled<React.ComponentProps<typeof CommandGroupLabelPrimitive>>) {
     return (
         <CommandGroupLabelPrimitive
             className={cn("text-app-ink text-app-caption px-2 pt-2 pb-1 font-medium", className)}
@@ -233,7 +237,7 @@ function CommandGroupLabel({ className, ...props }: Styled<typeof CommandGroupLa
     );
 }
 
-function CommandItem({ className, ...props }: Styled<typeof CommandItemPrimitive>) {
+function CommandItem({ className, ...props }: Styled<React.ComponentProps<typeof CommandItemPrimitive>>) {
     return (
         <CommandItemPrimitive
             className={cn(
