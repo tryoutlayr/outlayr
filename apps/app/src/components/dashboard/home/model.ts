@@ -62,9 +62,16 @@ export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string,
     if (months.length <= 1) {
         return categoryBudgets(ledger, months[0] ?? range);
     }
-    const sums = new Map<string, CategoryBudget>();
+    // One window can hold the end of two months: the later reading has all of its spending.
+    const windows = new Map<string, Map<string, CategoryBudget>>();
     for (const month of months) {
         for (const [id, standing] of categoryBudgets(ledger, month)) {
+            windows.set(id, (windows.get(id) ?? new Map<string, CategoryBudget>()).set(standing.from, standing));
+        }
+    }
+    const sums = new Map<string, CategoryBudget>();
+    for (const [id, standings] of windows) {
+        for (const standing of standings.values()) {
             const sum = sums.get(id);
             const limit = round(ledger, (sum?.effectiveLimit ?? 0) + standing.effectiveLimit);
             const spent = round(ledger, (sum?.spent ?? 0) + standing.spent);
