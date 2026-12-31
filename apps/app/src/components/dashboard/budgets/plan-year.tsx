@@ -791,7 +791,7 @@ function PlanYearBody() {
     const primaryMonth = projectionMonthOf(plan)?.key ?? null;
     const currentIndex = plan.projection.months.findIndex((month) => month.status === "current");
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6 lg:min-h-(--app-page)">
             <YearBar empty={empty} primaryMonth={primaryMonth} year={year} />
             <LeftOutNote count={plan.leftOutIn(periodOf(String(year.year), ledger.firstDayOfMonth))} />
             <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve">

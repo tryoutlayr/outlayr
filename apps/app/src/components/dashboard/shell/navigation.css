@@ -4,6 +4,8 @@
     --app-top-bar: 0px;
     --app-balances: 0px;
     --app-page: calc(100dvh - var(--app-top-bar) - var(--app-balances));
+    /* What is left at each side of a page at its widest: as wide as a 1920px window left it beside a sidebar. */
+    --app-side: max(0px, (100% - 101.25rem) / 2);
 }
 
 @media (width >= 64rem) {
@@ -52,8 +54,10 @@
     --app-bottom-bar: 0px;
 }
 
+/* A sticky element counts from inside this padding, so it sticks at 0. */
 #main {
     padding-block: var(--app-top-bar) var(--phone-tabs, 0px);
+    padding-inline: var(--app-side);
     scroll-padding-block: var(--app-top-bar) var(--phone-tabs, 0px);
 }
 

@@ -20,7 +20,7 @@ export function InsightsShell({ children }: { children: ReactNode }) {
             ? [periodOf(yearOfSpan(filters.span.key, ledger.today), ledger.firstDayOfMonth)]
             : [filters.period, priorSlice(filters.period, ledger.today, ledger.firstDayOfMonth)];
     return (
-        <div className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6">
+        <div className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6 lg:min-h-(--app-page)">
             <InsightsHeader />
             {/* A report has its own range, so it says it itself. */}
             {section === "reports" ? null : <LeftOutNote count={leftOutBetween(ledger, filters, ...periods).length} />}

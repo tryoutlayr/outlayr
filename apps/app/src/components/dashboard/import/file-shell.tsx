@@ -115,7 +115,7 @@ export function FileShell({
         );
     }
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6 lg:min-h-(--app-page)">
             <div>
                 {fromData && !busy ? <BackToData /> : null}
                 <div className="border-app-rule flex min-h-16 items-center gap-2 border-b py-2" ref={barMotion}>
