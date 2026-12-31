@@ -68,5 +68,3 @@ export const usePaletteOpening = () =>
         () => state,
         () => CLOSED
     );
-
-export const paletteIsOpen = () => state.open;

@@ -7,7 +7,7 @@ import { useIntlayer } from "react-intlayer";
 import { SECTION_GROUPS, SECTION_META } from "@/components/dashboard/settings/directory";
 import { matchesSearch, useSettingsRegistry } from "@/components/dashboard/settings/registry";
 import type { SearchEntry } from "@/components/dashboard/settings/registry";
-import { requestSettingTarget } from "@/components/dashboard/settings/search-target";
+import { announceSettingTarget, requestSettingTarget } from "@/components/dashboard/settings/search-target";
 import { viewTransition } from "@/lib/motion";
 
 import { useJobRows } from "./jobs";
@@ -21,7 +21,7 @@ export function SettingsPage() {
     const copy = useIntlayer("dashboard-settings");
     const { palette: shell } = useIntlayer("dashboard-shell");
     const { destinations, fields } = useSettingsRegistry();
-    const { exportRow, status, syncRow } = useJobRows();
+    const { exportRow, syncRow } = useJobRows();
     const navigate = useNavigate();
     const rowOf = (entry: SearchEntry): PaletteRow => {
         if (entry.id === "sync.now") {
@@ -48,7 +48,7 @@ export function SettingsPage() {
                     search: entry.search,
                     to: entry.route,
                     viewTransition: viewTransition("instant"),
-                });
+                }).then(announceSettingTarget);
             },
             value: entry.id,
             verb: "go",
@@ -102,5 +102,5 @@ export function SettingsPage() {
             { heading: copy.frame.sectionsGroup, key: "sections", rows: destinations.filter(matches).map(rowOf) },
         ].filter((group) => group.rows.length > 0);
     };
-    return <PaletteList groups={query.trim() === "" ? first : found()} status={status} />;
+    return <PaletteList groups={query.trim() === "" ? first : found()} />;
 }

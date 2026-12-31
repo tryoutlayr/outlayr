@@ -75,7 +75,7 @@ export function RootPage() {
     const { locale } = useLocale();
     const date = useDateFormat();
     const { money } = useDisplayFormat();
-    const { exportRow, status, syncRow } = useJobRows();
+    const { exportRow, syncRow } = useJobRows();
     const entryRows = useEntryRows();
     const words = useIntlayer("dashboard-ledger");
     const { add, account, nav } = useIntlayer("dashboard");
@@ -367,7 +367,6 @@ export function RootPage() {
                 ) : null
             }
             groups={groups}
-            status={status}
         />
     );
 }

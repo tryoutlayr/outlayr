@@ -1,26 +1,22 @@
 import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
 import { Fragment, lazy, Suspense, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { useAccountFlows, useLedgerDb } from "@/components/dashboard/accounts/flows";
+import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
-import { editableDoc, entryEdit, toCategory } from "@/lib/bulk-writes";
-import { categoryPush, newCategory } from "@/lib/category-writes";
+import { editableDoc } from "@/lib/bulk-writes";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { liveSplits } from "@/lib/entry-record";
-import type { Doc, EntryValues } from "@/lib/entry-writes";
-import { recordBooks, useRecordBooks, useTagBooks } from "@/lib/ledger-db";
-import type { RecordBooks } from "@/lib/ledger-db";
+import type { Doc } from "@/lib/entry-writes";
+import { useRecordBooks, useTagBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { entryTags } from "@/lib/rule-writes";
@@ -31,7 +27,6 @@ import { timeOfDay, unbroken, useCategoryName, useDateFormat } from "../home/for
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { EntryEmail, TransferEmails } from "./email-parts";
-import { merchantOf } from "./entry-form-parts";
 import { InstallmentLine, RecurringLine } from "./entry-links";
 import { useEntryCommit } from "./entry-pane-commit";
 import { AmountEditor, DateEditor, NoteFact } from "./entry-pane-editors";
@@ -46,7 +41,6 @@ import { sentenceParts } from "./sentence";
 import { SplitDialog } from "./split-dialog-lazy";
 import { TagPicker } from "./tag-picker";
 import { TransferImpact } from "./transfer-impact";
-import { entryNotices } from "./use-delete";
 import { useEmailNames } from "./use-email-questions";
 import { useHandler } from "./use-handler";
 
@@ -156,77 +150,21 @@ export function EntryPane(props: EntryPaneProps) {
     return <EntryReadPane {...props} doc={doc} row={row} />;
 }
 
-function categoryRows(
-    current: Ledger,
-    records: RecordBooks,
-    row: EntryRow,
-    name: string,
-    feeNoteOf: (current: Ledger, values: EntryValues) => string
-) {
-    const used = new Set(
-        current.books.categories.flatMap((category) =>
-            category.deletedAt === null && category.color !== null ? [category.color] : []
-        )
-    );
-    const made = newCategory(
-        current.books.categories,
-        {
-            color: firstAvailableColor(used),
-            emoji: null,
-            icon: row.income ? "MoneyBag01" : "Tag01",
-            income: row.income,
-            name,
-            parentId: null,
-            preset: null,
-        },
-        crypto.randomUUID(),
-        Date.now()
-    );
-    const edit = entryEdit(current, records, row.id, toCategory(made.localId, row.income), (values) =>
-        feeNoteOf(current, values)
-    );
-    return "refusal" in edit ? null : [categoryPush(made), ...edit.rows];
-}
-
 function useReadActions({
-    committer,
-    db,
-    form,
-    inline,
     onStep,
     row,
     writes,
 }: {
-    committer: ReturnType<typeof useLedgerCommitter>;
-    db: ReturnType<typeof useLedgerDb>;
-    form: ReturnType<typeof useIntlayer<"dashboard-transactions">>["form"];
-    inline: ReturnType<typeof useIntlayer<"dashboard-ledger">>["inline"];
     onStep: (by: 1 | -1) => void;
     row: EntryRow;
     writes: ReturnType<typeof useRowWrites>;
 }) {
-    const createCategory = (name: string) => {
-        const current = committer.current();
-        const rows = categoryRows(
-            current,
-            recordBooks(db),
-            row,
-            name,
-            (state, values) => form.feeNote({ merchant: merchantOf(state, values) }).value
-        );
-        if (rows === null) {
-            committer.notify({ failed: true, text: form.saveFailed.value });
-            return false;
-        }
-        committer.commitWithUndo(rows, { failed: form.saveFailed.value, text: inline.categorySaved.value });
-        return true;
-    };
     const confirm = useHandler(() => {
         if (writes.reviewed([row.id])) {
             onStep(1);
         }
     });
-    return { confirm, createCategory };
+    return { confirm };
 }
 
 function useConfirmEnter(enabled: boolean, onConfirm: () => void) {
@@ -594,8 +532,6 @@ function EntryReadPane({
     row,
 }: Omit<EntryPaneProps, "row"> & { doc: Doc; row: EntryRow }) {
     const { ledger } = useDashboard();
-    const db = useLedgerDb();
-    const committer = useLedgerCommitter(entryNotices);
     const { open } = useAccountFlows();
     const writes = useRowWrites();
     const records = useRecordBooks();
@@ -645,20 +581,12 @@ function EntryReadPane({
         raw?.installmentId != null ||
         ledger.books.installmentPlans.some((plan) => plan.deletedAt === null && plan.transactionId === row.id);
     const tagLabel = tags.length > 0 ? tags.map((tag) => tag.name).join(", ") : bulkWords.addTag.value;
-    const { confirm, createCategory: createCategoryEntry } = useReadActions({
-        committer,
-        db,
-        form,
-        inline,
-        onStep,
-        row,
-        writes,
-    });
+    const { confirm } = useReadActions({ onStep, row, writes });
     const { category, confirmAction, confirmEnabled, createCategory, pickCategory, stagedCategory } = useQueuePane({
         categoryName,
         chooseCategory: record.chooseCategory.value,
         confirm,
-        createCategoryEntry,
+        createCategoryEntry: (name) => writes.categorizeAsNew(row, name),
         fallbackCategory,
         ledger,
         needsReview,

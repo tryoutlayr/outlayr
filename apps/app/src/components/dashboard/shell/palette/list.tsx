@@ -36,6 +36,8 @@ export interface PaletteRow {
     /** Its work is running, maybe since before the palette was opened. */
     pending?: string;
     run?: () => Promise<void> | void;
+    /** Where its work is, read out while the row is drawn. */
+    said?: string;
     style?: CSSProperties;
     value: string;
     verb?: "choose" | "go" | "retry" | "run";
@@ -50,6 +52,11 @@ export interface PaletteGroup {
     note?: ReactNode;
     rows: readonly PaletteRow[];
 }
+
+let drawn: ReadonlySet<string> = new Set();
+
+/** Whether the palette is showing a row, for work that has to say elsewhere how it went when it is not. */
+export const isRowDrawn = (value: string) => drawn.has(value);
 
 export const rowIcon = (icon: IconSvgElement) => (
     <HugeiconsIcon className="text-muted-foreground shrink-0" icon={icon} size={18} strokeWidth={1.6} />
@@ -143,7 +150,7 @@ function Footer({ active, end }: { active: PaletteRow | undefined; end?: ReactNo
                             }
                             text={shell.move}
                         />
-                        <Hint keys={<Kbd className="px-1">↵</Kbd>} text={copy.verbs[verb]} />
+                        {active.held ? null : <Hint keys={<Kbd className="px-1">↵</Kbd>} text={copy.verbs[verb]} />}
                     </>
                 ) : null}
                 {(!active || active.pending) && leaves ? <Hint keys={<Kbd>Esc</Kbd>} text={escape} /> : null}
@@ -181,8 +188,12 @@ export function PaletteList({
             page,
             rows.map(({ held = false, value }) => ({ held, value }))
         );
-        return undefined;
+        drawn = new Set(rows.map((row) => row.value));
+        return () => {
+            drawn = new Set();
+        };
     });
+    const said = [status, ...rows.map((row) => row.said)].filter(Boolean).join(". ");
     return (
         <>
             <CommandList
@@ -195,7 +206,7 @@ export function PaletteList({
                 }}
             >
                 {groups.map((group) => {
-                    const drawn = group.rows.map((row) => <Row key={row.value} row={row} />);
+                    const items = group.rows.map((row) => <Row key={row.value} row={row} />);
                     return (
                         <CommandGroup key={group.key}>
                             <CommandGroupLabel className="flex items-baseline justify-between gap-3">
@@ -205,9 +216,9 @@ export function PaletteList({
                                 ) : null}
                             </CommandGroupLabel>
                             {group.columns ? (
-                                <div className="grid grid-flow-col grid-cols-2 grid-rows-6">{drawn}</div>
+                                <div className="grid grid-flow-col grid-cols-2 grid-rows-6">{items}</div>
                             ) : (
-                                drawn
+                                items
                             )}
                             {group.note ? (
                                 <div aria-hidden className="text-muted-foreground text-app-label px-2 py-1.5">
@@ -231,7 +242,7 @@ export function PaletteList({
                 }
             </CommandEmpty>
             {below}
-            <CommandStatus className="sr-only">{() => status}</CommandStatus>
+            <CommandStatus className="sr-only">{() => said}</CommandStatus>
             <Footer active={rows.find((row) => row.value === active)} end={end} />
         </>
     );

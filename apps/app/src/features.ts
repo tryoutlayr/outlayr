@@ -110,6 +110,7 @@ export const features = {
             { press: 'text="Search"' },
             { see: "Transfer money" },
             { type: "Corner coffee" },
+            { see: "2 results" },
             { press: 'text="1 entry"' },
             { see: "See entries" },
             { press: 'text="Create rule"' },

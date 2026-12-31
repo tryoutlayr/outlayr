@@ -25,7 +25,7 @@ import type { SectionId } from "./directory";
 import { matchesSearch, useSettingsRegistry } from "./registry";
 import type { SearchEntry } from "./registry";
 import { SettingsSearchContext } from "./search-context";
-import { requestSettingTarget, takeSettingTarget } from "./search-target";
+import { onSettingTarget, requestSettingTarget, takeSettingTarget } from "./search-target";
 
 const isComposing = (event: { isComposing?: boolean; keyCode?: number }) =>
     event.isComposing === true || event.keyCode === 229;
@@ -181,6 +181,7 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
         processTarget();
         return undefined;
     });
+    useEventListener(onSettingTarget, processTarget);
     useEventListener(
         (listener: (event: KeyboardEvent) => void) => {
             window.addEventListener("keydown", listener);

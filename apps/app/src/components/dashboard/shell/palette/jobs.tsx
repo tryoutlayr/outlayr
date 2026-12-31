@@ -14,8 +14,7 @@ import type { JobState } from "@/lib/job";
 import { syncNow } from "@/lib/sync-now";
 import { ConnectionLost } from "@/lib/sync-status";
 
-import { paletteIsOpen } from "../palette-open";
-import { rowIcon } from "./list";
+import { isRowDrawn, rowIcon } from "./list";
 import type { PaletteRow } from "./list";
 
 const Done = ({ children }: { children: ReactNode }) => (
@@ -26,6 +25,9 @@ const Done = ({ children }: { children: ReactNode }) => (
 );
 
 const Aside = ({ children }: { children: ReactNode }) => <span className="text-app-label shrink-0">{children}</span>;
+
+const EXPORT = "job-export";
+const SYNC = "job-sync";
 
 /** Drawn as a button, but the row itself is what retries. */
 export const RetryMark = ({ children }: { children: ReactNode }) => (
@@ -47,24 +49,29 @@ export function useJobRows() {
 
     const textOf = (error: Error, failed: string) =>
         error instanceof ConnectionLost ? exporting.connectionLost.value : failed;
-    const report = async (run: Promise<JobState>, failed: string) => {
+    const report = async (value: string, run: Promise<JobState>, words: { done: string; failed: string }) => {
         const { error } = await run;
-        // The row says it while the palette is open. Closed, nothing else would.
-        if (error && !paletteIsOpen()) {
-            toast.error(textOf(error, failed));
+        // The row says it while it is on screen. Closed, on another page or searched away, nothing else would.
+        if (isRowDrawn(value)) {
+            return;
+        }
+        if (error) {
+            toast.error(textOf(error, words.failed));
+        } else {
+            toast(words.done);
         }
     };
     const rowOf = (
         state: JobState,
         recovery: ReturnType<typeof useQueryRecovery>,
-        words: { done: ReactNode; failed: string; running: ReactNode; runningNow: string }
-    ): Pick<PaletteRow, "aside" | "detail" | "pending" | "verb"> => {
+        words: { done: string; failed: string; running: string; runningNow: string }
+    ): Pick<PaletteRow, "aside" | "detail" | "pending" | "said" | "verb"> => {
         switch (state.status) {
             case "running": {
-                return { aside: <Aside>{words.running}</Aside>, pending: words.runningNow };
+                return { aside: <Aside>{words.running}</Aside>, pending: words.runningNow, said: words.running };
             }
             case "done": {
-                return { aside: <Done>{words.done}</Done> };
+                return { aside: <Done>{words.done}</Done>, said: words.done };
             }
             case "failed": {
                 return {
@@ -74,6 +81,7 @@ export function useJobRows() {
                     ) : (
                         textOf(state.error, words.failed)
                     ),
+                    said: textOf(state.error, words.failed),
                     verb: "retry",
                 };
             }
@@ -82,48 +90,31 @@ export function useJobRows() {
             }
         }
     };
+    const exportWords = {
+        done: copy.exported.value,
+        failed: exporting.failed.value,
+        running: copy.exporting.value,
+        runningNow: copy.exportRunning.value,
+    };
+    const syncWords = {
+        done: copy.synced.value,
+        failed: sync.failed.value,
+        running: copy.syncing.value,
+        runningNow: copy.syncRunning.value,
+    };
     const exportRow: PaletteRow = {
         icon: rowIcon(Download01Icon),
         label: exporting.exportArchive.value,
-        run: () => (archiveRecovery.limited ? undefined : report(archiveExport.start(), exporting.failed.value)),
-        value: "job-export",
-        ...rowOf(archive, archiveRecovery, {
-            done: copy.exported,
-            failed: exporting.failed.value,
-            running: copy.exporting,
-            runningNow: copy.exportRunning.value,
-        }),
+        run: () => (archiveRecovery.limited ? undefined : report(EXPORT, archiveExport.start(), exportWords)),
+        value: EXPORT,
+        ...rowOf(archive, archiveRecovery, exportWords),
     };
     const syncRow: PaletteRow = {
         icon: rowIcon(RefreshIcon),
         label: sync.syncNow.value,
-        run: () => (syncRecovery.limited ? undefined : report(syncNow.start(committer), sync.failed.value)),
-        value: "job-sync",
-        ...rowOf(sending, syncRecovery, {
-            done: copy.synced,
-            failed: sync.failed.value,
-            running: copy.syncing,
-            runningNow: copy.syncRunning.value,
-        }),
+        run: () => (syncRecovery.limited ? undefined : report(SYNC, syncNow.start(committer), syncWords)),
+        value: SYNC,
+        ...rowOf(sending, syncRecovery, syncWords),
     };
-    const statuses = [
-        { done: copy.exported.value, failed: exporting.failed.value, running: copy.exporting.value, state: archive },
-        { done: copy.synced.value, failed: sync.failed.value, running: copy.syncing.value, state: sending },
-    ].flatMap(({ done, failed, running, state }) => {
-        switch (state.status) {
-            case "done": {
-                return [done];
-            }
-            case "failed": {
-                return [textOf(state.error, failed)];
-            }
-            case "running": {
-                return [running];
-            }
-            default: {
-                return [];
-            }
-        }
-    });
-    return { exportRow, status: statuses.join(". "), syncRow };
+    return { exportRow, syncRow };
 }

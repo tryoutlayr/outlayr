@@ -22,10 +22,11 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { useEntryOwnership } from "@/lib/entry-ownership";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { normalizeTagName } from "@/lib/rule-writes";
 
 import { usePaletteClaim } from "../palette-claim";
 import { matching, PaletteList, rowIcon } from "./list";
-import type { PaletteRow } from "./list";
+import type { PaletteGroup, PaletteRow } from "./list";
 import { usePalette } from "./pages";
 
 type EntryRow = Extract<FoldedRow, { income: boolean }>;
@@ -191,39 +192,57 @@ export function EntryPage({ id }: { id: string }) {
     );
 }
 
-export function EntryCategoryPage({ id }: { id: string }) {
+function EntryCategories({ row }: { row: EntryRow }) {
     const { close, query } = usePalette();
     const { ledger } = useDashboard();
     const { palette: shell } = useIntlayer("dashboard-shell");
-    const writes = useRowWrites();
-    const row = entryOf(ledger, id);
-    const options = useCategoryOptions(ledger, row?.income ?? false);
-    const current = row === null ? null : (row.categoryId ?? row.topId);
-    return (
-        <PaletteList
-            groups={matching(
-                [
-                    {
-                        heading: shell.categories,
-                        key: "categories",
-                        rows:
-                            row === null
-                                ? []
-                                : options.map((option) => ({
-                                      checked: option.value === current,
-                                      icon: option.icon,
-                                      label: option.label,
-                                      run: () => {
-                                          close();
-                                          writes.categorize(row, option.value);
-                                      },
-                                      value: option.value,
-                                      verb: "choose",
-                                  })),
+    const { bulk } = useIntlayer("dashboard-ledger");
+    const { record } = useIntlayer("dashboard-transactions");
+    const { categorize, categorizeAsNew } = useRowWrites();
+    const options = useCategoryOptions(ledger, row.income);
+    const current = row.categoryId ?? row.topId;
+    const name = normalizeTagName(query);
+    const groups = matching(
+        [
+            {
+                heading: shell.categories,
+                key: "categories",
+                rows: options.map((option) => ({
+                    checked: option.value === current,
+                    icon: option.icon,
+                    label: option.label,
+                    run: () => {
+                        close();
+                        categorize(row, option.value);
                     },
-                ],
-                query
-            )}
-        />
+                    value: option.value,
+                    verb: "choose",
+                })),
+            },
+        ],
+        query
     );
+    const added: PaletteGroup = {
+        heading: bulk.setCategory,
+        key: "new",
+        rows: [
+            {
+                detail: name,
+                icon: rowIcon(Tag01Icon),
+                label: record.addCategory.value,
+                run: () => {
+                    close();
+                    categorizeAsNew(row, name);
+                },
+                value: "add-category",
+            },
+        ],
+    };
+    return <PaletteList groups={name === "" ? groups : [...groups, added]} />;
+}
+
+export function EntryCategoryPage({ id }: { id: string }) {
+    const { ledger } = useDashboard();
+    const row = entryOf(ledger, id);
+    return row === null ? <PaletteList groups={[]} /> : <EntryCategories row={row} />;
 }

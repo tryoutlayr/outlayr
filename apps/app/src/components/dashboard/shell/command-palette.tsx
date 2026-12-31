@@ -216,6 +216,7 @@ function PaletteBody({
 }) {
     const [trail, setTrail] = useState<readonly Step[]>(() => (at === null ? [step(null)] : [step(null), step(at)]));
     const [shown, setShown] = useState<{ page: string | null; rows: readonly LiveRow[] }>({ page: null, rows: [] });
+    const turned = useRef<Event | null>(null);
     const review = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const { palette: copy } = useIntlayer("dashboard-shell");
@@ -264,14 +265,21 @@ function PaletteBody({
                 className="h-auto"
                 filter={false}
                 loop
-                onPagesChange={(pages) => {
+                onPagesChange={(pages, { event }) => {
+                    turned.current = event ?? null;
                     setTrail((steps) =>
                         pages.length < steps.length
                             ? steps.slice(0, pages.length + 1)
                             : [...steps, step(pages.at(-1) ?? null)]
                     );
                 }}
-                onQueryChange={search}
+                onQueryChange={(text, { event }) => {
+                    // Turning a page, the kit also sets the text it recalls for it. The trail has that, and the kit's
+                    // memory is off by a page when the palette opened on one.
+                    if (event === undefined || event !== turned.current) {
+                        search(text);
+                    }
+                }}
                 onValueChange={(value, { reason }) => {
                     if (reason === "list-navigation" || reason === "item-hover") {
                         moveTo(value);
