@@ -167,7 +167,7 @@ export function ConfirmCancel({
                     </Button>
                 </>
             }
-            initialFocus={cancel}
+            initialFocus={() => cancel.current}
             onOpenChange={(next) => next || close()}
             open={shown}
             role="alertdialog"

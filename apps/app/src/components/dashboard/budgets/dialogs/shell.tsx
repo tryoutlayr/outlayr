@@ -1,8 +1,6 @@
-import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRef } from "react";
-import type { FocusEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -18,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { DialogContentProps } from "@/components/ui/dialog";
 import {
     Drawer,
     DrawerClose,
@@ -42,37 +41,13 @@ export function usePhoneDialog() {
     return useViewport({ below: 40 });
 }
 
-export function useOpener(extra?: "alert-dialog-content" | "combobox-content") {
-    const surfaces = "[data-slot=dialog-content], [data-slot=drawer-popup]";
-    const opener = useRef<HTMLElement | null>(null);
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        // `false` keeps Base UI's guard: focus that moved to another surface stays there.
-        return active === document.body || active?.closest(extra ? `${surfaces}, [data-slot=${extra}]` : surfaces)
-            ? from
-            : false;
-    };
-    const capture = (event: FocusEvent<HTMLElement>) => {
-        const from = event.relatedTarget;
-        if (opener.current === null && from instanceof HTMLElement && !event.currentTarget.contains(from)) {
-            opener.current = from;
-        }
-    };
-    return { capture, restore };
-}
-
 interface ShellProps {
     children?: ReactNode;
     description?: ReactNode;
     footer: ReactNode;
     footerLead?: ReactNode;
     headerExtra?: ReactNode;
-    initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
+    initialFocus?: DialogContentProps["initialFocus"];
     onClose: () => void;
     onExited?: () => void;
     open: boolean;
@@ -121,7 +96,6 @@ export function DialogShell({
     size = "md",
     title,
 }: ShellProps) {
-    const { capture, restore } = useOpener();
     return (
         <Dialog
             onOpenChange={(next) => {
@@ -141,9 +115,7 @@ export function DialogShell({
                     "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog)",
                     WIDTHS[size]
                 )}
-                finalFocus={restore}
                 initialFocus={initialFocus}
-                onFocusCapture={capture}
                 showCloseButton={false}
             >
                 <DialogHeader className="flex shrink-0 flex-row items-start gap-2 px-5 pt-5 pb-2 text-left">
@@ -185,7 +157,6 @@ export function DrawerShell({
     showCloseButton = true,
     title,
 }: ShellProps) {
-    const { capture, restore } = useOpener();
     const close = useIntlayer("dashboard-budgets").form.close.value;
     return (
         <Drawer
@@ -201,16 +172,13 @@ export function DrawerShell({
             }}
             open={open}
             showSwipeHandle
-            swipeDirection="down"
         >
             <DrawerContent
-                className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[90dvh]"
-                finalFocus={restore}
+                className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh]"
                 initialFocus={initialFocus}
-                onFocusCapture={capture}
             >
                 <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
-                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-left">
+                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-center">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <DrawerTitle className="text-app-title text-app-ink text-left leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] whitespace-normal">
                                 {title}
@@ -265,7 +233,6 @@ export function DeleteShell({
     onConfirm: () => void;
 }) {
     const phone = usePhoneDialog();
-    const { capture, restore } = useOpener();
     if (phone) {
         return (
             <DrawerShell
@@ -298,11 +265,7 @@ export function DeleteShell({
             }}
             open={rest.open}
         >
-            <AlertDialogContent
-                className="bg-app-group border-app-rule rounded-app-2xl w-[448px] max-w-[calc(100%-2rem)]"
-                finalFocus={restore}
-                onFocusCapture={capture}
-            >
+            <AlertDialogContent className="bg-app-group border-app-rule rounded-app-2xl w-[448px] max-w-[calc(100%-2rem)]">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="text-app-title leading-6 font-semibold tracking-[-0.01em]">
                         {rest.title}

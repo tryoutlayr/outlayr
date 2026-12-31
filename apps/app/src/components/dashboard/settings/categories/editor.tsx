@@ -1,4 +1,3 @@
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
@@ -13,13 +12,20 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
 import { LookTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogOverlay,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import type { DialogOpenChange } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
-import "@/components/ui/close-press";
 import { GlassBackdrop } from "@/components/ui/glass";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupMotion } from "@/components/ui/popup-motion";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
@@ -177,23 +183,13 @@ function EditorSurface({
     closeLabel: string;
     description?: ReactNode;
     footer: ReactNode;
-    onOpenChange: (open: boolean) => void;
+    onOpenChange: DialogOpenChange;
     open: boolean;
     role?: "dialog" | "alertdialog";
     showCloseButton?: boolean;
     title: ReactNode;
 }) {
     const wide = useViewport({ atLeast: 40 });
-    const opener = useRef<HTMLElement | null>(null);
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        return active === document.body || active?.closest("[data-slot=dialog-content]") ? from : false;
-    };
     if (wide) {
         return (
             <SettingsDialogFrame
@@ -211,65 +207,46 @@ function EditorSurface({
         );
     }
     return (
-        <DialogPrimitive.Root onOpenChange={onOpenChange} open={open}>
-            <DialogPrimitive.Portal>
-                <DialogPrimitive.Backdrop
-                    className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
-                    data-slot="sheet-overlay"
-                />
-                <DialogPrimitive.Popup
-                    ref={popupMotion}
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
-                    data-slot="dialog-content"
-                    finalFocus={restore}
-                    onFocusCapture={(event) => {
-                        const from = event.relatedTarget;
-                        if (
-                            opener.current === null &&
-                            from instanceof HTMLElement &&
-                            !event.currentTarget.contains(from)
-                        ) {
-                            opener.current = from;
-                        }
-                    }}
-                    role={role}
-                >
-                    <GlassBackdrop />
-                    <OverlayHotkeys>
-                        <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
-                            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                                <DialogPrimitive.Title className="text-app-title min-w-0 font-semibold wrap-anywhere">
-                                    {title}
-                                </DialogPrimitive.Title>
-                                {description ? (
-                                    <DialogPrimitive.Description className="text-muted-foreground text-app-body text-wrap">
-                                        {description}
-                                    </DialogPrimitive.Description>
-                                ) : null}
-                            </div>
-                            {showCloseButton ? (
-                                <DialogPrimitive.Close
-                                    aria-label={closeLabel}
-                                    className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
-                                    type="button"
-                                >
-                                    <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
-                                </DialogPrimitive.Close>
-                            ) : null}
-                        </div>
-                        <div
-                            className={cn(
-                                "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
-                                bodyClassName
-                            )}
+        <Dialog onOpenChange={onOpenChange} open={open}>
+            <DialogOverlay className="data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit)" />
+            <DialogContent
+                ref={popupMotion}
+                className="bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
+                role={role}
+                variant="bare"
+            >
+                <GlassBackdrop />
+                <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <DialogTitle className="text-app-title min-w-0 font-semibold wrap-anywhere">
+                            {title}
+                        </DialogTitle>
+                        {description ? (
+                            <DialogDescription className="text-muted-foreground text-app-body text-wrap">
+                                {description}
+                            </DialogDescription>
+                        ) : null}
+                    </div>
+                    {showCloseButton ? (
+                        <DialogClose
+                            aria-label={closeLabel}
+                            className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
                         >
-                            {children}
-                        </div>
-                        <SettingsDialogFooter>{footer}</SettingsDialogFooter>
-                    </OverlayHotkeys>
-                </DialogPrimitive.Popup>
-            </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
+                            <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                        </DialogClose>
+                    ) : null}
+                </div>
+                <div
+                    className={cn(
+                        "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
+                        bodyClassName
+                    )}
+                >
+                    {children}
+                </div>
+                <SettingsDialogFooter>{footer}</SettingsDialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -865,9 +842,7 @@ function CategoryEditorBody({
     } else if (values.children.length > 1) {
         childLabel = settings.frame.subcategoryMany({ count: String(values.children.length) });
     }
-    const requestClose = () => {
-        draftGuard.guard(onClose);
-    };
+    const requestClose = () => draftGuard.guard(onClose);
     const showType = !values.forcedIncome && values.startParent === null && !values.doc;
     const formFooter = (
         <>
@@ -893,15 +868,16 @@ function CategoryEditorBody({
                     ) : undefined
                 }
                 footer={deleteStep ? deleteStep.footer : formFooter}
-                onOpenChange={(next) => {
+                onOpenChange={(next, details) => {
                     if (next) {
                         return;
                     }
                     if (deleteStep) {
+                        details.cancel();
                         backFromDelete();
-                        return;
+                    } else if (!requestClose()) {
+                        details.cancel();
                     }
-                    requestClose();
                 }}
                 open={open}
                 role={deleteStep ? "alertdialog" : "dialog"}

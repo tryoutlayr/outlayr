@@ -10,11 +10,17 @@ export interface DraftRegistration {
 }
 
 export interface DraftGuard {
-    guard: (proceed: () => void) => void;
+    /** Whether it went ahead at once, or asks first. */
+    guard: (proceed: () => void) => boolean;
 }
 
 export const RegisterContext = createContext<(registration: DraftRegistration | null) => void>(() => undefined);
-export const GuardContext = createContext<DraftGuard>({ guard: (proceed) => proceed() });
+export const GuardContext = createContext<DraftGuard>({
+    guard: (proceed) => {
+        proceed();
+        return true;
+    },
+});
 
 export const useDraftGuard = () => useContext(GuardContext);
 

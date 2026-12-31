@@ -1,6 +1,5 @@
 import { useTimers } from "@outlayr/shared/lifecycle";
 import { useDbClient } from "@tanstack/react-db";
-import { Dialog } from "panelui-web/dialog";
 import { useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -11,7 +10,7 @@ import { Choice, Swatches } from "@/components/dashboard/settings/parts";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogContent } from "@/components/ui/dialog-content";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
@@ -189,19 +188,24 @@ export function ProfileEditor({
     return (
         <>
             <Dialog
-                onOpenChange={(next) => {
-                    if (next || busy) {
+                onOpenChange={(next, details) => {
+                    if (next) {
                         return;
                     }
-                    requestClose();
+                    if (busy || dirty) {
+                        details.cancel();
+                    }
+                    if (!busy) {
+                        requestClose();
+                    }
                 }}
                 open={open}
             >
-                <DialogContent size="md">
-                    <Dialog.Header>
-                        <Dialog.Title>{editing ? copy.edit : copy.newProfile}</Dialog.Title>
-                    </Dialog.Header>
-                    <Dialog.Body>
+                <DialogContent variant="inset" size="md">
+                    <DialogHeader>
+                        <DialogTitle>{editing ? copy.edit : copy.newProfile}</DialogTitle>
+                    </DialogHeader>
+                    <DialogBody>
                         <form className="flex flex-col gap-4" id={formId} onSubmit={submit}>
                             <div className="flex items-start gap-3">
                                 <ProfileTile look={look} size="xl" />
@@ -253,8 +257,8 @@ export function ProfileEditor({
                                 />
                             </div>
                         </form>
-                    </Dialog.Body>
-                    <Dialog.Footer className="max-sm:flex-wrap max-sm:*:basis-auto">
+                    </DialogBody>
+                    <DialogFooter className="max-sm:flex-wrap max-sm:*:basis-auto">
                         {failed ? (
                             <FormError>{formCopy.saveFailed}</FormError>
                         ) : (
@@ -270,7 +274,7 @@ export function ProfileEditor({
                         >
                             {submitLabel}
                         </Button>
-                    </Dialog.Footer>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
             <ConfirmDialog

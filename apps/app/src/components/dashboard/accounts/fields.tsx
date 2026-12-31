@@ -1,5 +1,6 @@
-import { Dialog } from "panelui-web/dialog";
 import type { ReactNode } from "react";
+
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** One line of a drawer: the label on the left and a control with no box on the right. */
 export const QUIET_ROW = "grid! min-h-11 grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 border-b py-1";
@@ -22,12 +23,12 @@ export const focusNode = (node: HTMLInputElement | null) => {
 export function FlowDialog({ children, head, label }: { children: ReactNode; head?: ReactNode; label: ReactNode }) {
     return (
         <>
-            <Dialog.Header>
+            <DialogHeader>
                 <div className="flex items-center gap-2">
                     {head}
-                    <Dialog.Title className="min-w-0 wrap-anywhere">{label}</Dialog.Title>
+                    <DialogTitle className="min-w-0 wrap-anywhere">{label}</DialogTitle>
                 </div>
-            </Dialog.Header>
+            </DialogHeader>
             {children}
         </>
     );

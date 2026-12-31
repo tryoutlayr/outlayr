@@ -215,7 +215,7 @@ export function Rail(props: RailProps) {
             <aside className="border-app-rule hidden w-[296px] flex-none border-e pe-6 @min-[56rem]:block">
                 <RailBody {...props} ref={railMotion} />
             </aside>
-            <Drawer onOpenChange={setOpen} open={open} showSwipeHandle swipeDirection="down">
+            <Drawer onOpenChange={setOpen} open={open} showSwipeHandle>
                 <DrawerContent className="app-shell bg-app-group text-app-ink border-app-rule rounded-t-app-2xl max-h-[90dvh]">
                     <div className="flex shrink-0 items-center gap-2 px-5 pt-2">
                         <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 leading-5 font-semibold">

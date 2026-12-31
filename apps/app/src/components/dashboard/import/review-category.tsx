@@ -158,7 +158,6 @@ export function ReviewCategoryPick({
                     }}
                     open={open}
                     showSwipeHandle
-                    swipeDirection="down"
                 >
                     <DrawerContent className="app-shell bg-app-float text-app-ink border-app-rule rounded-t-app-2xl max-h-[90dvh]">
                         <div className="flex shrink-0 items-center gap-2 px-4 pt-1 pb-3">

@@ -11,7 +11,6 @@ import { zoneChoices, zoneCity } from "@outlayr/money/zone-choices";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useDbClient } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
-import { Dialog } from "panelui-web/dialog";
 import { useContext, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -19,6 +18,7 @@ import { Skeleton } from "skullet/react";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogClose, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
@@ -301,10 +301,10 @@ function HomeZone({
                 open={open}
             >
                 <SettingsDialogContent className="sm:max-w-md">
-                    <Dialog.Header>
-                        <Dialog.Title>{time.homeTimeZone}</Dialog.Title>
-                    </Dialog.Header>
-                    <Dialog.Body>
+                    <DialogHeader>
+                        <DialogTitle>{time.homeTimeZone}</DialogTitle>
+                    </DialogHeader>
+                    <DialogBody>
                         <InputGroup variant="spaced" className="h-10">
                             <InputGroupAddon>
                                 <HugeiconsIcon icon={Search01Icon} size={16} />
@@ -371,11 +371,11 @@ function HomeZone({
                                 })}
                             </div>
                         )}
-                    </Dialog.Body>
+                    </DialogBody>
                     <SettingsDialogFooter>
-                        <Dialog.Close render={<Button className="h-app-control!" variant="ghost" />}>
+                        <DialogClose render={<Button className="h-app-control!" variant="ghost" />}>
                             {account.cancel}
-                        </Dialog.Close>
+                        </DialogClose>
                     </SettingsDialogFooter>
                 </SettingsDialogContent>
             </Dialog>

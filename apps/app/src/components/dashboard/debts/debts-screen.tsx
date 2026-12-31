@@ -176,7 +176,7 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
                 (target instanceof Element &&
                     (target.closest("input, textarea, select, [contenteditable=true]") !== null ||
                         document.querySelector(
-                            "[role=menu], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-popup]"
+                            "[role=menu], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-content]"
                         ) !== null))
             ) {
                 return;

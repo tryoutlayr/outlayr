@@ -4,7 +4,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { decimalsFor } from "@outlayr/money/currency";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useEventListener, useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
-import { Sheet } from "panelui-web/sheet";
 import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -15,7 +14,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
-import { SheetContent } from "@/components/ui/sheet-content";
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { SheetRow } from "@/components/ui/sheet-row";
 import { parseAmount } from "@/lib/account-writes";
 import { allowAi, useAiConsent } from "@/lib/ai-consent";
@@ -44,12 +43,12 @@ function Consent({ onAllow, onClose }: { onAllow: () => void; onClose: () => voi
     const voice = useIntlayer("dashboard-voice");
     return (
         <>
-            <Sheet.Body className="pt-2">
+            <SheetBody className="pt-2">
                 <AiConsentPrompt feature={voice.title} fine={voice.fine} sends={voice.voiceSends} showTitle={false} />
-            </Sheet.Body>
-            <Sheet.Footer className="flex-row *:flex-1">
+            </SheetBody>
+            <SheetFooter className="flex-row *:flex-1">
                 <AiConsentActions onAllow={onAllow} onDecline={onClose} />
-            </Sheet.Footer>
+            </SheetFooter>
         </>
     );
 }
@@ -354,13 +353,13 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
     }
     return (
         <>
-            <Sheet.Body className="flex flex-col gap-3 pt-2">
+            <SheetBody className="flex flex-col gap-3 pt-2">
                 <p aria-live="polite" className="text-app-body min-h-6 font-medium empty:hidden">
                     {status}
                 </p>
                 {body}
-            </Sheet.Body>
-            {foot ? <Sheet.Footer className="flex-row *:flex-1">{foot}</Sheet.Footer> : null}
+            </SheetBody>
+            {foot ? <SheetFooter className="flex-row *:flex-1">{foot}</SheetFooter> : null}
         </>
     );
 }
@@ -371,7 +370,7 @@ export function VoiceSheet({ onClose, open }: { onClose: () => void; open: boole
     const voice = useIntlayer("dashboard-voice");
     return (
         <Sheet onOpenChange={(next) => (next ? undefined : onClose())} open={open} side={wide ? "right" : "bottom"}>
-            <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
+            <SheetContent className="flex min-h-0 flex-col" showCloseButton={false} size={wide ? "auto" : "full"}>
                 <div className="border-border flex min-h-[54px] shrink-0 items-center gap-2.5 border-b px-5">
                     <HugeiconsIcon
                         aria-hidden
@@ -380,15 +379,13 @@ export function VoiceSheet({ onClose, open }: { onClose: () => void; open: boole
                         size={18}
                         strokeWidth={1.8}
                     />
-                    <Sheet.Title className="text-app-body min-w-0 flex-1 truncate font-medium">
-                        {voice.title}
-                    </Sheet.Title>
-                    <Sheet.Close
+                    <SheetTitle className="text-app-body min-w-0 flex-1 truncate font-medium">{voice.title}</SheetTitle>
+                    <SheetClose
                         aria-label={voice.close.value}
                         className="text-muted-foreground hover:text-app-ink -me-2 grid size-8 shrink-0 place-items-center rounded-full transition-colors"
                     >
                         <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
-                    </Sheet.Close>
+                    </SheetClose>
                 </div>
                 {open ? <VoiceBody onClose={onClose} /> : null}
             </SheetContent>

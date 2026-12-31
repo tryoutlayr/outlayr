@@ -731,11 +731,11 @@ export function IdentityPicker({
     );
     if (phone) {
         return (
-            <Drawer onOpenChange={setOpen} open={open} showSwipeHandle swipeDirection="down">
+            <Drawer onOpenChange={setOpen} open={open} showSwipeHandle>
                 <DrawerTrigger aria-label={label} ref={trigger} render={triggerButton}>
                     {triggerContent}
                 </DrawerTrigger>
-                <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl">
+                <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl">
                     <DrawerHeader className="flex flex-row items-center justify-between gap-2 px-4 pt-4 pb-1 text-left">
                         <DrawerTitle className="text-app-title font-semibold">{flows.identityTitle}</DrawerTitle>
                         <DrawerClose

@@ -1,4 +1,3 @@
-import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
@@ -11,11 +10,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import type { DialogContentProps } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { flowInside } from "@/components/ui/flow-motion";
 import { cn } from "@/lib/utils";
 
-import { useOpener, usePhoneDialog } from "./budgets/dialogs/shell";
+import { usePhoneDialog } from "./budgets/dialogs/shell";
 
 const DESKTOP =
     "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog) [--spacing-app-control:36px]";
@@ -30,20 +30,19 @@ interface ResponsiveDialogProps {
     children?: ReactNode;
     closeLabel: string;
     description?: ReactNode;
-    finalFocus?: () => HTMLElement | null | boolean;
+    finalFocus?: DialogContentProps["finalFocus"];
     footer: ReactNode;
     footerAlign?: "stretch" | "end";
     footerLead?: ReactNode;
     headerAction?: ReactNode;
     inert?: boolean;
-    initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
+    initialFocus?: DialogContentProps["initialFocus"];
     layout?: "panel" | "actions" | "tabbed";
     bodyClassName?: string;
     note?: ReactNode;
     onClose: () => void;
     onExited?: () => void;
     open: boolean;
-    opener?: "alert-dialog-content" | "combobox-content";
     confirming?: boolean;
     title: ReactNode;
 }
@@ -66,11 +65,9 @@ export function ResponsiveDialog({
     onClose,
     onExited,
     open,
-    opener,
     confirming,
     title,
 }: ResponsiveDialogProps) {
-    const { capture, restore } = useOpener(opener);
     const phone = usePhoneDialog();
     const asking = alert || confirming;
     const resolvedRole = asking ? "alertdialog" : "dialog";
@@ -89,12 +86,7 @@ export function ResponsiveDialog({
         },
         open,
     };
-    const focus = {
-        finalFocus: finalFocus ?? restore,
-        initialFocus,
-        inert,
-        onFocusCapture: capture,
-    };
+    const focus = { finalFocus, initialFocus, inert };
     const DesktopTitle = alert ? AlertDialogTitle : DialogTitle;
     const Title = phone ? DrawerTitle : DesktopTitle;
     let Description = DialogDescription;
@@ -207,14 +199,14 @@ export function ResponsiveDialog({
     );
     if (phone) {
         return (
-            <Drawer {...controls} showSwipeHandle swipeDirection="down">
+            <Drawer {...controls} showSwipeHandle>
                 <DrawerContent
                     {...focus}
                     role={resolvedRole}
                     className={
                         tabbed
                             ? "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container rounded-t-[18px] border-0 [--spacing-app-control:44px]"
-                            : "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
+                            : "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
                     }
                     style={
                         tabbed ? { height: "calc(100dvh - 5.25rem)", maxHeight: "calc(100dvh - 5.25rem)" } : undefined

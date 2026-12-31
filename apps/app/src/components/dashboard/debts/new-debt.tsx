@@ -1,4 +1,3 @@
-import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
@@ -29,6 +28,7 @@ import {
     ComboboxList,
     ComboboxTrigger,
 } from "@/components/ui/combobox";
+import type { DialogContentProps } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -104,14 +104,14 @@ function payDays(today: string) {
 function NewDebtShell(props: {
     children: ReactNode;
     footer: ReactNode;
-    initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
+    initialFocus?: DialogContentProps["initialFocus"];
     onClose: () => void;
     onExited?: () => void;
     open: boolean;
     title: ReactNode;
 }) {
     const closeLabel = useIntlayer("dashboard-debts-dialogs").actions.close.value;
-    return <ResponsiveDialog {...props} closeLabel={closeLabel} layout="tabbed" opener="combobox-content" />;
+    return <ResponsiveDialog {...props} closeLabel={closeLabel} layout="tabbed" />;
 }
 
 function HeroAmount({

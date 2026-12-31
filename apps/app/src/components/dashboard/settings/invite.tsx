@@ -10,7 +10,6 @@ import {
 import { earnedThisYear, rewardsToAnnounce } from "@outlayr/money/referrals";
 import { useWhen } from "@outlayr/shared/lifecycle";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Dialog } from "panelui-web/dialog";
 import { useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -18,6 +17,7 @@ import { Skeleton } from "skullet/react";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
@@ -148,22 +148,22 @@ function ClaimBody({
     };
     return (
         <>
-            <Dialog.Header>
-                <Dialog.Title>{name ? copy.claim.title({ name }) : copy.claim.titleFriend}</Dialog.Title>
-                <Dialog.Description>{copy.claim.startsNow}</Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Body>
+            <DialogHeader>
+                <DialogTitle>{name ? copy.claim.title({ name }) : copy.claim.titleFriend}</DialogTitle>
+                <DialogDescription>{copy.claim.startsNow}</DialogDescription>
+            </DialogHeader>
+            <DialogBody>
                 <p className="text-app-muted text-app-body">{shared}</p>
-            </Dialog.Body>
+            </DialogBody>
             <SettingsDialogFooter>
                 {recovery.failure ? (
                     <span className="mr-auto">
                         <RecoveryStatus failure={recovery.failure} onRetry={claim} provider="billing" />
                     </span>
                 ) : null}
-                <Dialog.Close render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
+                <DialogClose render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
                     {copy.claim.notNow}
-                </Dialog.Close>
+                </DialogClose>
                 <Button variant="default" aria-busy={busy} disabled={busy || recovery.blocked} onClick={claim}>
                     <SwapText swapKey={busy}>{busy ? copy.claim.claiming : copy.claim.confirm}</SwapText>
                 </Button>
@@ -413,13 +413,13 @@ function RewardLanded({ onShare, overview }: { onShare: () => void; overview: Re
     return (
         <Dialog onOpenChange={(next) => next || setDeferred(true)} open={shown.at > seenAt && !deferred}>
             <SettingsDialogContent>
-                <Dialog.Header>
-                    <Dialog.Title>{who}</Dialog.Title>
-                    <Dialog.Description>
+                <DialogHeader>
+                    <DialogTitle>{who}</DialogTitle>
+                    <DialogDescription>
                         {count === 1 ? copy.landed.earnedOne : copy.landed.earnedMany({ count })}
-                    </Dialog.Description>
-                </Dialog.Header>
-                <Dialog.Body>
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogBody>
                     <LandedLine
                         label={banked ? copy.landed.starts : copy.landed.until}
                         value={
@@ -437,7 +437,7 @@ function RewardLanded({ onShare, overview }: { onShare: () => void; overview: Re
                             </>
                         }
                     />
-                </Dialog.Body>
+                </DialogBody>
                 <SettingsDialogFooter>
                     <Button onClick={dismiss} variant="ghost">
                         {copy.landed.done}

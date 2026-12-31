@@ -1383,25 +1383,22 @@ export function GoalFlowFrame({
     }
     const view =
         flow.kind === "create" || flow.kind === "unvalued" ? null : views.find((each) => each.id === flow.goalId);
+    // The last goal takes the list with it, and one on its way out cannot hold focus.
+    const list = "[data-goals-list]:not([data-flow-leaving], [data-flow-leaving] *)";
     const focusBack = () => {
         const held = opener();
         if (held?.isConnected) {
             return held;
         }
         if (flow.kind === "delete") {
-            return (
-                document.querySelector<HTMLElement>("[data-goals-list]") ??
-                document.querySelector<HTMLElement>("[data-goal-new]")
-            );
+            return document.querySelector<HTMLElement>(list) ?? document.querySelector<HTMLElement>("[data-goal-new]");
         }
         const row =
             flow.kind === "create" || flow.kind === "unvalued"
                 ? null
                 : document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(flow.goalId)}"]`);
         return (
-            row ??
-            document.querySelector<HTMLElement>("[data-goal-new]") ??
-            document.querySelector<HTMLElement>("[data-goals-list]")
+            row ?? document.querySelector<HTMLElement>("[data-goal-new]") ?? document.querySelector<HTMLElement>(list)
         );
     };
     if (flow.kind === "delete") {

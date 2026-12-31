@@ -1,62 +1,64 @@
-import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
+import {
+    AlertDialogBackdrop,
+    AlertDialogClose,
+    AlertDialogContent as AlertDialogContentPart,
+    AlertDialogDescription as AlertDialogDescriptionPart,
+    AlertDialog as AlertDialogRoot,
+    AlertDialogTitle as AlertDialogTitlePart,
+} from "@ui-sdk/react/alert-dialog";
+import type { AlertDialogProps } from "@ui-sdk/react/alert-dialog";
 import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { popupContainer } from "@/components/ui/popup-container";
 import { popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
-function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
-    return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
-}
+import { Dim } from "./dim";
+import { useSurfaceFocus } from "./surface-focus";
+import type { SurfaceProps } from "./surface-focus";
 
-function AlertDialogTrigger({ ...props }: AlertDialogPrimitive.Trigger.Props) {
-    return <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />;
-}
-
-function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
-    return <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />;
-}
-
-function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdrop.Props) {
-    return (
-        <AlertDialogPrimitive.Backdrop
-            data-slot="alert-dialog-overlay"
-            className={cn(
-                "fixed inset-0 isolate z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
-                className
-            )}
-            {...props}
-        />
-    );
+/** In the body, like every dialog: outside the page's forms and the row that opened it. */
+function AlertDialog(props: AlertDialogProps) {
+    return <AlertDialogRoot container={popupContainer} {...props} />;
 }
 
 function AlertDialogContent({
     className,
     size = "default",
     children,
+    finalFocus,
+    initialFocus,
     ...props
-}: AlertDialogPrimitive.Popup.Props & {
+}: SurfaceProps<ComponentProps<typeof AlertDialogContentPart>> & {
     size?: "default" | "sm";
 }) {
+    const focus = useSurfaceFocus({ finalFocus, initialFocus });
     return (
-        <AlertDialogPortal>
-            <AlertDialogOverlay />
-            <AlertDialogPrimitive.Popup
+        <>
+            {/* An alert opened from inside a dialog adds no second dim over the one below it. */}
+            <AlertDialogBackdrop
+                className="bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none"
+                render={<Dim />}
+            />
+            <AlertDialogContentPart
                 ref={popupMotion}
-                data-slot="alert-dialog-content"
                 data-size={size}
                 className={cn(
-                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-xl text-app-body fixed top-1/2 left-1/2 z-50 grid w-112 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 border p-4 shadow-(--shadow-app-popover) outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-xl text-app-body fixed top-1/2 left-1/2 grid w-112 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 border p-4 shadow-(--shadow-app-popover) outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
                     className
                 )}
+                {...focus.part}
+                render={<div {...focus.surface} />}
                 {...props}
             >
                 <GlassBackdrop />
                 <OverlayHotkeys>{children}</OverlayHotkeys>
-            </AlertDialogPrimitive.Popup>
-        </AlertDialogPortal>
+            </AlertDialogContentPart>
+        </>
     );
 }
 
@@ -74,20 +76,18 @@ function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
     );
 }
 
-function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.Title.Props) {
+function AlertDialogTitle({ className, ...props }: Styled<ComponentProps<typeof AlertDialogTitlePart>>) {
     return (
-        <AlertDialogPrimitive.Title
-            data-slot="alert-dialog-title"
+        <AlertDialogTitlePart
             className={cn("text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em]", className)}
             {...props}
         />
     );
 }
 
-function AlertDialogDescription({ className, ...props }: AlertDialogPrimitive.Description.Props) {
+function AlertDialogDescription({ className, ...props }: Styled<ComponentProps<typeof AlertDialogDescriptionPart>>) {
     return (
-        <AlertDialogPrimitive.Description
-            data-slot="alert-dialog-description"
+        <AlertDialogDescriptionPart
             className={cn(
                 "text-app-body text-app-muted *:[a]:hover:text-app-ink text-balance *:[a]:underline *:[a]:underline-offset-3",
                 className
@@ -102,22 +102,15 @@ function AlertDialogAction({ className, variant = "default", ...props }: Compone
 }
 
 function AlertDialogCancel({
-    className,
     variant = "outline",
     size = "default",
     ...props
-}: AlertDialogPrimitive.Close.Props &
+}: Styled<ComponentProps<typeof AlertDialogClose>> &
     Pick<Extract<ComponentProps<typeof Button>, { look?: "app" }>, "variant" | "size">) {
-    return (
-        <AlertDialogPrimitive.Close
-            data-slot="alert-dialog-cancel"
-            className={className}
-            render={<Button variant={variant} size={size} />}
-            {...props}
-        />
-    );
+    return <AlertDialogClose render={<Button variant={variant} size={size} />} {...props} />;
 }
 
+export { AlertDialogTrigger } from "@ui-sdk/react/alert-dialog";
 export {
     AlertDialog,
     AlertDialogAction,
@@ -127,5 +120,4 @@ export {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-    AlertDialogTrigger,
 };

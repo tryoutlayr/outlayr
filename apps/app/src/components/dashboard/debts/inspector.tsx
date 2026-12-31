@@ -444,14 +444,9 @@ export function DebtInspector({
     );
     if (phone) {
         return (
-            <Drawer
-                onOpenChange={(open) => (open ? undefined : onClose())}
-                open={row !== null}
-                showSwipeHandle
-                swipeDirection="down"
-            >
+            <Drawer onOpenChange={(open) => (open ? undefined : onClose())} open={row !== null} showSwipeHandle>
                 <DrawerContent
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[92dvh]"
+                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh]"
                     finalFocus={() => openerOf(id)}
                 >
                     <DrawerTitle className="sr-only">{shown.account.account.name}</DrawerTitle>

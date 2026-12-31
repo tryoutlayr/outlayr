@@ -14,7 +14,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
-import { Sheet } from "panelui-web/sheet";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -28,7 +27,7 @@ import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { Kbd as KeyCap } from "@/components/ui/kbd";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu-content";
-import { SheetContent } from "@/components/ui/sheet-content";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SheetRow } from "@/components/ui/sheet-row";
 import { editableDoc } from "@/lib/bulk-writes";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
@@ -116,9 +115,9 @@ function PanelBar({
                     onClick={onClose}
                     size="sm"
                 />
-                <Sheet.Title className="text-app-label flex min-w-0 flex-1 items-center font-normal">
+                <SheetTitle className="text-app-label flex min-w-0 flex-1 items-center font-normal">
                     <QueueBarTitle label={queue.label} position={queue.position} total={queue.total} />
-                </Sheet.Title>
+                </SheetTitle>
                 {more}
                 <IconButton
                     className="ms-1 max-sm:hidden"
@@ -132,9 +131,9 @@ function PanelBar({
     }
     return (
         <div className="flex min-h-[62px] shrink-0 items-center gap-0 border-b px-2 sm:gap-2 sm:px-5">
-            <Sheet.Title className="text-app-body max-sm:text-app-label min-w-0 flex-1 py-2 font-medium tracking-tight wrap-anywhere">
+            <SheetTitle className="text-app-body max-sm:text-app-label min-w-0 flex-1 py-2 font-medium tracking-tight wrap-anywhere">
                 {title}
-            </Sheet.Title>
+            </SheetTitle>
             {position ? (
                 <span className="text-muted-foreground text-app-caption shrink-0 font-mono tabular-nums max-sm:sr-only">
                     {position}
@@ -715,7 +714,7 @@ export function EntrySheet({
                 className="flex min-h-0 flex-col"
                 data-entry-sheet
                 finalFocus={openerFocus}
-                showClose={false}
+                showCloseButton={false}
                 size={wide ? "auto" : "full"}
             >
                 <PanelBar

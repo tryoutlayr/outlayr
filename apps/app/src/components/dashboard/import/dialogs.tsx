@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 
-import { useOpener, usePhoneDialog } from "../budgets/dialogs/shell";
+import { usePhoneDialog } from "../budgets/dialogs/shell";
 
 export { usePhoneDialog } from "../budgets/dialogs/shell";
 
@@ -55,7 +55,6 @@ const DESKTOP_DIALOG =
 export function ImportDialog({ children, footer, footerLead, onClose, onExited, open, title }: DialogShellProps) {
     const phone = usePhoneDialog();
     const copy = useIntlayer("dashboard-import");
-    const { capture, restore } = useOpener("alert-dialog-content");
     if (phone) {
         return (
             <Drawer
@@ -71,13 +70,8 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                 }}
                 open={open}
                 showSwipeHandle
-                swipeDirection="down"
             >
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
-                    finalFocus={restore}
-                    onFocusCapture={capture}
-                >
+                <DrawerContent className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]">
                     <div className="flex shrink-0 items-center gap-2 px-4 pt-1 pb-1">
                         <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                             {title}
@@ -121,12 +115,7 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
             }}
             open={open}
         >
-            <DialogContent
-                className={DESKTOP_DIALOG}
-                finalFocus={restore}
-                onFocusCapture={capture}
-                showCloseButton={false}
-            >
+            <DialogContent className={DESKTOP_DIALOG} showCloseButton={false}>
                 <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
                     <DialogTitle className="text-app-title text-app-ink min-w-0 flex-1 leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                         {title}
@@ -177,7 +166,6 @@ export function ImportConfirm({
     trigger,
 }: ConfirmProps & { trigger?: ReactElement }) {
     const phone = usePhoneDialog();
-    const { capture, restore } = useOpener("alert-dialog-content");
     if (phone) {
         return (
             <Drawer
@@ -189,13 +177,10 @@ export function ImportConfirm({
                 }}
                 open={open}
                 showSwipeHandle
-                swipeDirection="down"
             >
                 {trigger ? <DrawerTrigger render={trigger} /> : null}
                 <DrawerContent
-                    className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
-                    finalFocus={restore}
-                    onFocusCapture={capture}
+                    className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
                     role="alertdialog"
                 >
                     <div className="flex shrink-0 items-start gap-2 px-4 pt-1 pb-1">
@@ -230,7 +215,7 @@ export function ImportConfirm({
             open={open}
         >
             {trigger ? <AlertDialogTrigger render={trigger} /> : null}
-            <AlertDialogContent className={DESKTOP_CONFIRM} finalFocus={restore} onFocusCapture={capture}>
+            <AlertDialogContent className={DESKTOP_CONFIRM}>
                 <AlertDialogHeader className="gap-2 px-6 pt-5 pb-2">
                     <AlertDialogTitle className="text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                         {title}

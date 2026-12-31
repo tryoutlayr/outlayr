@@ -1090,9 +1090,11 @@ function EraseBody({
                     </Button>
                 </>
             }
-            initialFocus={cancel}
-            onOpenChange={(next) => {
-                if (!next && !busy) {
+            initialFocus={() => cancel.current}
+            onOpenChange={(next, details) => {
+                if (busy) {
+                    details.cancel();
+                } else if (!next) {
                     onClose();
                 }
             }}

@@ -131,14 +131,9 @@ function DrawerInspector({
     title,
 }: InspectorContentProps & { finalFocus: () => HTMLElement | undefined; open: boolean }) {
     return (
-        <Drawer
-            onOpenChange={(next) => (next ? undefined : onClose())}
-            open={open}
-            showSwipeHandle
-            swipeDirection="down"
-        >
+        <Drawer onOpenChange={(next) => (next ? undefined : onClose())} open={open} showSwipeHandle>
             <DrawerContent
-                className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[swipe-direction=down]:rounded-t-app-2xl max-h-[85dvh] data-[swipe-direction=down]:border-t-0"
+                className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[85dvh] data-[side=bottom]:border-t-0"
                 finalFocus={finalFocus}
             >
                 <InspectorHeader actions={actions} onClose={onClose}>

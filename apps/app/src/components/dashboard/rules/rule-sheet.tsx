@@ -1,13 +1,12 @@
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import { wallNoon } from "@outlayr/money/ledger-zone";
-import { Sheet } from "panelui-web/sheet";
 import { useState } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
-import { SheetContent } from "@/components/ui/sheet-content";
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -118,7 +117,7 @@ function Body({
     const fixes = problems.count === 1 ? sheet.errors.fixOne : sheet.errors.fix({ count: String(problems.count) });
     return (
         <>
-            <Sheet.Header
+            <SheetHeader
                 className="border-border min-w-0 border-b pb-5 wrap-anywhere"
                 title={existing ? existing.name : create}
             />
@@ -140,11 +139,11 @@ function Body({
                 </Tabs>
             ) : null}
             {testing ? (
-                <Sheet.Body className="pt-3" data-motion="dissolve">
+                <SheetBody className="pt-3" data-motion="dissolve">
                     <RuleTest data={data} onBack={() => view(false)} rule={rule} run={run} />
-                </Sheet.Body>
+                </SheetBody>
             ) : (
-                <Sheet.Body className="min-w-0 pt-1" data-motion="dissolve">
+                <SheetBody className="min-w-0 pt-1" data-motion="dissolve">
                     <RuleForm
                         draft={draft}
                         onChange={setDraft}
@@ -204,9 +203,9 @@ function Body({
                             )}
                         </div>
                     </RuleForm>
-                </Sheet.Body>
+                </SheetBody>
             )}
-            <Sheet.Footer className="border-border flex-row flex-wrap items-center justify-end gap-2 border-t pt-4">
+            <SheetFooter className="border-border flex-row flex-wrap items-center justify-end gap-2 border-t pt-4">
                 {existing && !testing ? (
                     <Button
                         className="text-destructive hover:text-destructive mr-auto"
@@ -235,7 +234,7 @@ function Body({
                         {existing ? sheet.save : create}
                     </Button>
                 )}
-            </Sheet.Footer>
+            </SheetFooter>
         </>
     );
 }

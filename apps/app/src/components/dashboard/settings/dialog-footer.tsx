@@ -1,4 +1,3 @@
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useRef } from "react";
@@ -7,7 +6,15 @@ import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { useConfirmAction } from "@/components/ui/confirm-dialog";
-import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogOverlay,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import type { DialogContentProps, DialogOpenChange } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 export const CLOSE_BUTTON =
@@ -34,10 +41,10 @@ interface SettingsDialogFrameProps {
     className?: string;
     description?: ReactNode;
     descriptionClassName?: string;
-    finalFocus?: DialogPrimitive.Popup.Props["finalFocus"];
+    finalFocus?: DialogContentProps["finalFocus"];
     footer?: ReactNode;
-    initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
-    onOpenChange: (open: boolean) => void;
+    initialFocus?: DialogContentProps["initialFocus"];
+    onOpenChange: DialogOpenChange;
     /** Runs once the open or close motion has finished. */
     onOpenChangeComplete?: (open: boolean) => void;
     open: boolean;
@@ -67,84 +74,50 @@ export function SettingsDialogFrame({
     title,
     titleClassName,
 }: SettingsDialogFrameProps) {
-    const opener = useRef<HTMLElement | null>(null);
     const { close } = useIntlayer("dashboard-shell");
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        // `false` keeps Base UI's guard: focus that moved to another surface stays there.
-        return active === document.body || active?.closest("[data-slot=dialog-content]") ? from : false;
-    };
     return (
-        <DialogPrimitive.Root onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} open={open}>
-            <DialogPrimitive.Portal>
-                <DialogPrimitive.Backdrop
-                    className="fixed inset-0 isolate z-50 bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:opacity-0 motion-reduce:transition-none"
-                    data-slot="dialog-overlay"
-                />
-                <DialogPrimitive.Popup
-                    className={cn(
-                        "app-shell ph-no-capture text-app-ink bg-app-group border-app-rule rounded-app-2xl fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-(--shadow-app-dialog) outline-hidden transition-[opacity,translate,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:translate-y-2 data-ending-style:scale-[.97] data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-2 data-starting-style:scale-[.97] data-starting-style:opacity-0 motion-reduce:transition-none",
-                        className
-                    )}
-                    data-slot="dialog-content"
-                    finalFocus={finalFocus ?? restore}
-                    initialFocus={initialFocus}
-                    onFocusCapture={(event) => {
-                        // A child autoFocus can fire before Base UI remembers the launcher, so note it here.
-                        const from = event.relatedTarget;
-                        if (
-                            opener.current === null &&
-                            from instanceof HTMLElement &&
-                            !event.currentTarget.contains(from)
-                        ) {
-                            opener.current = from;
-                        }
-                    }}
-                    role={role}
-                >
-                    <OverlayHotkeys>
-                        <div className={cn("flex min-h-0 flex-1 flex-col", panelClassName)}>
-                            <div className="flex shrink-0 flex-col gap-1 px-5 pe-14 pt-5 pb-3">
-                                <DialogPrimitive.Title
-                                    className={cn(
-                                        "text-app-title leading-6 font-semibold tracking-[-0.01em]",
-                                        titleClassName
-                                    )}
-                                >
-                                    {title}
-                                </DialogPrimitive.Title>
-                                {description ? (
-                                    <DialogPrimitive.Description
-                                        className={cn("text-app-muted text-app-body", descriptionClassName)}
-                                    >
-                                        {description}
-                                    </DialogPrimitive.Description>
-                                ) : null}
-                            </div>
-                            <div
-                                className={cn(
-                                    "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
-                                    bodyClassName
-                                )}
-                            >
-                                {children}
-                            </div>
-                        </div>
-                        {footer ? <SettingsDialogFooter>{footer}</SettingsDialogFooter> : null}
-                        {showCloseButton ? (
-                            <DialogPrimitive.Close aria-label={close.value} className={CLOSE_BUTTON} type="button">
-                                <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
-                            </DialogPrimitive.Close>
+        <Dialog onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} open={open}>
+            <DialogOverlay className="data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit)" />
+            <DialogContent
+                className={cn(
+                    "text-app-ink bg-app-group border-app-rule rounded-app-2xl fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-(--shadow-app-dialog) outline-hidden transition-[opacity,translate,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:translate-y-2 data-ending-style:scale-[.97] data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-2 data-starting-style:scale-[.97] data-starting-style:opacity-0 motion-reduce:transition-none",
+                    className
+                )}
+                finalFocus={finalFocus}
+                initialFocus={initialFocus}
+                role={role}
+                variant="bare"
+            >
+                <div className={cn("flex min-h-0 flex-1 flex-col", panelClassName)}>
+                    <div className="flex shrink-0 flex-col gap-1 px-5 pe-14 pt-5 pb-3">
+                        <DialogTitle
+                            className={cn("text-app-title leading-6 font-semibold tracking-[-0.01em]", titleClassName)}
+                        >
+                            {title}
+                        </DialogTitle>
+                        {description ? (
+                            <DialogDescription className={cn("text-app-muted text-app-body", descriptionClassName)}>
+                                {description}
+                            </DialogDescription>
                         ) : null}
-                    </OverlayHotkeys>
-                </DialogPrimitive.Popup>
-            </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
+                    </div>
+                    <div
+                        className={cn(
+                            "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
+                            bodyClassName
+                        )}
+                    >
+                        {children}
+                    </div>
+                </div>
+                {footer ? <SettingsDialogFooter>{footer}</SettingsDialogFooter> : null}
+                {showCloseButton ? (
+                    <DialogClose aria-label={close.value} className={CLOSE_BUTTON}>
+                        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                    </DialogClose>
+                ) : null}
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -205,8 +178,8 @@ export function SettingsConfirmDialog({
                     </Button>
                 </>
             }
-            initialFocus={cancelButton}
-            onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}
+            initialFocus={() => cancelButton.current}
+            onOpenChange={(next, details) => (busy ? details.cancel() : onOpenChange(next))}
             open={open}
             role="alertdialog"
             showCloseButton={false}

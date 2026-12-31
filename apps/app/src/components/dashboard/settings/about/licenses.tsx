@@ -1,4 +1,3 @@
-import { Sheet } from "panelui-web/sheet";
 import { useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -6,7 +5,7 @@ import { Empty } from "@/components/dashboard/home/empty";
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
-import { SheetContent } from "@/components/ui/sheet-content";
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import nativeLicenses from "../../../../../../native/src/screens/settings/licenses.json";
@@ -149,12 +148,18 @@ export function LicensesTab() {
                     ) : null}
                 </div>
             </SettingsSection>
-            <Sheet onOpenChange={(next) => next || setOpen(null)} open={open !== null} side={wide ? "right" : "bottom"}>
-                <SheetContent className="app-settings-sheet" finalFocus={restore}>
-                    <Sheet.Header>
-                        <Sheet.Title className="wrap-anywhere">{open?.name}</Sheet.Title>
-                    </Sheet.Header>
-                    <Sheet.Body>
+            <Sheet
+                onOpenChange={(next) => next || setOpen(null)}
+                open={open !== null}
+                // Settings surfaces come and go faster than the app's sheets: about 200ms.
+                physics={{ response: 0.14 }}
+                side={wide ? "right" : "bottom"}
+            >
+                <SheetContent finalFocus={restore}>
+                    <SheetHeader>
+                        <SheetTitle className="wrap-anywhere">{open?.name}</SheetTitle>
+                    </SheetHeader>
+                    <SheetBody>
                         <dl className="border-app-rule text-app-label mb-3 border-b">
                             <div className="border-app-rule flex justify-between border-t py-2.5">
                                 <dt className="text-app-muted">{copy.versionColumn}</dt>
@@ -168,12 +173,12 @@ export function LicensesTab() {
                         <p className="text-app-muted text-app-label wrap-anywhere whitespace-pre-wrap">
                             {open?.text || copy.noText}
                         </p>
-                    </Sheet.Body>
-                    <Sheet.Footer className="border-app-rule flex justify-end border-t px-4 py-3">
+                    </SheetBody>
+                    <SheetFooter className="border-app-rule flex justify-end border-t px-4 py-3">
                         <Button variant="default" onClick={() => setOpen(null)} size="sm">
                             {copy.done}
                         </Button>
-                    </Sheet.Footer>
+                    </SheetFooter>
                 </SheetContent>
             </Sheet>
         </>

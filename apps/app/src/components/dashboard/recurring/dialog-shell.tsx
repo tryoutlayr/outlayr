@@ -10,7 +10,7 @@ interface ShellProps {
     /** The form's own dialog is asking a question, so it reads as an alert and hides its close button. */
     confirming?: boolean;
     description?: ReactNode;
-    finalFocus?: () => HTMLElement | null | boolean;
+    finalFocus?: () => HTMLElement | null;
     footer: ReactNode;
     footerLead?: ReactNode;
     onClose: () => void;
@@ -28,7 +28,6 @@ function RecurringDialog(props: ShellProps & { alert: boolean }) {
             bodyClassName="[&_[data-slot=input-group]]:h-app-control"
             closeLabel={copy.actions.close.value}
             inert={!props.open}
-            opener="alert-dialog-content"
         />
     );
 }
