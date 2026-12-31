@@ -7,7 +7,14 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { useTileStill } from "./tile-still";
 
 /** Settings pages with no parameters of their own, so the path is also the route's name. */
-type TileHref = Extract<Href, `/settings/${string}`>;
+type TileHref = SettingsPath<Extract<Href, string>>;
+
+/** Without the route types Expo generates, as in CI, every `Href` is a plain string. */
+type SettingsPath<T extends string> = T extends `/settings/${string}`
+    ? T
+    : string extends T
+      ? `/settings/${string}`
+      : never;
 
 export interface TileLinkProps {
     /** One pressable. It takes the tap; its own `onPress` still runs. */
