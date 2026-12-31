@@ -16,7 +16,6 @@ import { titled, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SingleCalendar } from "@/components/ui/calendar";
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { clockOf, daysBetween } from "@/lib/ledger";
@@ -27,7 +26,7 @@ import type { DayLexicon, DayPreset, DayTimeParse, Lean } from "@/lib/typed-day"
 import { OverlayHotkeys } from "./overlay-hotkeys";
 
 const POPUP =
-    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
+    "app-shell app-glass relative ph-no-capture transition-none flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
     "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-open:border-app-tint data-open:ring-3 data-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
 const QUIET =
@@ -579,7 +578,6 @@ export function DateField(props: DateFieldProps) {
                 ref={trackPopup}
                 sideOffset={4}
             >
-                <GlassBackdrop />
                 <OverlayHotkeys>
                     {rail ? (
                         <fieldset

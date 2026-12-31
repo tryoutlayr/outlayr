@@ -19,7 +19,6 @@ vi.mock("react-intlayer", () => ({
         },
     }),
 }));
-vi.mock("@/components/ui/glass", () => ({ GlassBackdrop: () => null }));
 // Motion measures boxes, which this document does not have.
 vi.mock("@/components/ui/popup-motion", () => ({ highlightList: null, popupMotion: null }));
 

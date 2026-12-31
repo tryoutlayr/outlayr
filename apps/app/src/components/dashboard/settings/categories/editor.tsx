@@ -23,7 +23,6 @@ import {
 import type { DialogOpenChange } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { popupMotion } from "@/components/ui/popup-motion";
@@ -211,11 +210,10 @@ function EditorSurface({
             <DialogOverlay className="data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit)" />
             <DialogContent
                 ref={popupMotion}
-                className="bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
+                className="app-glass app-glass-sheet text-app-ink fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] flex max-h-[92dvh] flex-col overflow-hidden rounded-b-none border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
                 role={role}
                 variant="bare"
             >
-                <GlassBackdrop />
                 <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                         <DialogTitle className="text-app-title min-w-0 font-semibold wrap-anywhere">

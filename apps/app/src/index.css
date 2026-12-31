@@ -6,6 +6,7 @@
 @import "@fontsource-variable/fraunces";
 @import "@outlayr/shared/tokens.css";
 @import "./web-tokens.css";
+@import "./components/ui/glass.css";
 @source "../../../packages/shared/src";
 @source "../node_modules/panelui-web/dist/components/alert/index.js";
 @source "../node_modules/panelui-web/dist/components/alert-dialog/index.js";
@@ -349,10 +350,6 @@ html:has(.app-sheet-phone) body::after {
 
 /* Outside the layer, so a list keeps this frame whatever classes a screen passes it. */
 .app-list {
-    border-radius: var(--radius-app-lg);
-    background-color: var(--color-app-float);
-    border-color: var(--color-app-strong);
-    box-shadow: var(--shadow-app-popover);
     transition: none;
 }
 

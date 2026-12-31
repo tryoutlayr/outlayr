@@ -29,7 +29,6 @@ import * as React from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
@@ -75,11 +74,11 @@ function Sheet(props: SheetProps) {
 }
 
 const PANEL =
-    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 flex h-full w-3/4 flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-(--duration-app-press) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none";
+    "app-shell app-glass app-glass-sheet ph-no-capture text-app-ink text-app-body fixed inset-y-0 flex h-full w-3/4 flex-col gap-4 transition duration-(--duration-app-press) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none";
 
 const PANEL_SIDES = {
-    left: "left-0 border-r data-ending-style:translate-x-[-2.5rem] data-starting-style:translate-x-[-2.5rem]",
-    right: "right-0 border-l data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
+    left: "left-0 rounded-l-none border-y-0 border-l-0 data-ending-style:translate-x-[-2.5rem] data-starting-style:translate-x-[-2.5rem]",
+    right: "right-0 rounded-r-none border-y-0 border-r-0 data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
 };
 
 // The kit measures how far a sheet travels from this element, so the gaps around the sheet are its padding.
@@ -129,7 +128,7 @@ function SheetContent({
         return (
             <>
                 {/* A sheet opened from inside a dialog adds no second dim over the one below it. */}
-                <DialogBackdrop className="bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-press) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0" />
+                <DialogBackdrop className="app-glass-dim transition-opacity duration-(--duration-app-press) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0" />
                 <DialogContentPart
                     className={cn(PANEL, PANEL_SIDES[side], className)}
                     data-side={side}
@@ -137,7 +136,6 @@ function SheetContent({
                     render={<div {...focus.surface} />}
                     {...props}
                 >
-                    <GlassBackdrop />
                     <OverlayHotkeys>{children}</OverlayHotkeys>
                 </DialogContentPart>
             </>
@@ -146,7 +144,7 @@ function SheetContent({
     return (
         <>
             {/* The kit fades it with the sheet, so the dim is in its color. */}
-            <DrawerBackdrop className="bg-[color-mix(in_srgb,var(--color-app-scrim)_calc(var(--opacity-app-sheet-dim)*100%),transparent)] data-nested:hidden" />
+            <DrawerBackdrop className="app-glass-dim data-nested:hidden" />
             <DrawerContentPart
                 className={cn(
                     "app-shell ph-no-capture pointer-events-none! flex outline-none",
@@ -159,19 +157,17 @@ function SheetContent({
             >
                 <div
                     className={cn(
-                        // The glass sits behind its host's text only on an `app-shell`.
-                        "app-shell app-sheet bg-app-bg text-popover-foreground rounded-app-2xl pointer-events-auto relative flex min-h-0 flex-col overflow-hidden shadow-(--shadow-app-sheet)",
+                        "app-shell app-sheet app-glass app-glass-sheet text-popover-foreground pointer-events-auto relative flex min-h-0 flex-col overflow-hidden",
                         SURFACES[dragSide],
                         size === "full" && "flex-1",
                         className
                     )}
                     data-slot="sheet-surface"
                 >
-                    <GlassBackdrop />
                     {dragSide === "bottom" && showGrabber ? (
                         <div
                             aria-hidden
-                            className="before:bg-muted-foreground/35 pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto flex h-6 w-24 items-start justify-center pt-1.5 before:h-[5px] before:w-9 before:rounded-full"
+                            className="before:bg-app-soft pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto flex h-6 w-24 items-start justify-center pt-1.5 before:h-[5px] before:w-9 before:rounded-full"
                         />
                     ) : null}
                     {showCloseButton ? (

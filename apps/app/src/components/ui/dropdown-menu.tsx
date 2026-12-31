@@ -11,14 +11,13 @@ import {
 } from "@ui-sdk/react/menu";
 import type * as React from "react";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { POPUP_MOTION, menuMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 const ITEM =
-    "data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-sm text-app-label relative flex min-h-8.5 cursor-default items-center gap-3 px-2 py-1.5 outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+    "data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-md text-app-label relative flex min-h-8.5 cursor-default items-center gap-3 px-2 py-1.5 outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 function DropdownMenuContent({
     className,
@@ -31,13 +30,12 @@ function DropdownMenuContent({
             collisionPadding={popupEdge}
             container={popupContainer}
             className={cn(
-                "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body max-h-(--room-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto border p-1 shadow-(--shadow-app-popover) outline-hidden",
+                "app-shell app-glass ph-no-capture text-app-ink text-app-body max-h-(--room-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto p-1 outline-hidden",
                 POPUP_MOTION,
                 className
             )}
             {...props}
         >
-            <GlassBackdrop />
             <OverlayHotkeys>{children}</OverlayHotkeys>
         </MenuContent>
     );
@@ -70,11 +68,7 @@ function DropdownMenuItem({
         <MenuItem
             data-inset={inset}
             data-variant={variant}
-            className={cn(
-                ITEM,
-                "data-[variant=destructive]:text-app-spend data-[variant=destructive]:data-highlighted:bg-app-highlight-spend data-inset:pl-7",
-                className
-            )}
+            className={cn(ITEM, "data-[variant=destructive]:text-app-delete data-inset:pl-7", className)}
             {...props}
         />
     );

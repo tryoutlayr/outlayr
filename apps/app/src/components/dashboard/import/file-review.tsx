@@ -266,7 +266,7 @@ function BulkBar({
         />
     );
     return (
-        <SelectionDock open={bulk} spacerClassName="@min-[56rem]:h-20" surfaceClassName="rounded-app-2xl">
+        <SelectionDock open={bulk} spacerClassName="@min-[56rem]:h-20">
             <div className="text-app-label flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <b className="text-app-body text-app-ink font-medium">{reviewCopy.review.bulkEdit}</b>

@@ -22,7 +22,6 @@ import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { flowInside } from "@/components/ui/flow-motion";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { popupMotion } from "@/components/ui/popup-motion";
@@ -61,7 +60,7 @@ function DialogOverlay({ className, ...props }: Styled<React.ComponentProps<type
         <DialogBackdrop
             className={cn(
                 // A dialog opened from inside another adds no second dim over the one below it.
-                "bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none",
+                "app-glass-dim transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none",
                 className
             )}
             render={<Dim />}
@@ -78,12 +77,12 @@ const SHELL =
     "text-popover-foreground fixed inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] min-h-0 w-auto origin-top translate-y-[calc(-0.75rem*var(--dialog-stack,0))] scale-[calc(1-0.05*var(--dialog-stack,0))] flex-col outline-none transition-[opacity,scale,translate] duration-200 ease-[cubic-bezier(0.2,0,0,1)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-black/0 after:transition-colors after:duration-200 after:content-[''] data-ending-style:scale-95 data-ending-style:opacity-0 data-nested-open:after:bg-black/10 data-starting-style:translate-y-2 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none max-sm:inset-2 max-sm:mb-0 max-sm:max-h-[calc(100dvh-1rem)] dark:data-nested-open:after:bg-black/30";
 
 const SHELLS = {
-    inset: "rounded-[38px] bg-[color-mix(in_oklab,var(--popover),black_5%)] p-2 shadow-xl ring-1 ring-foreground/[0.06] dark:bg-[color-mix(in_oklab,var(--popover),black_14%)]",
-    plain: "bg-popover overflow-hidden rounded-[28px] border shadow-xl",
+    inset: "p-2",
+    plain: "overflow-hidden",
 };
 
 const PANELS = {
-    inset: "bg-popover relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[30px] shadow-xs",
+    inset: "relative flex min-h-0 flex-1 flex-col overflow-hidden",
     plain: "relative flex min-h-0 flex-1 flex-col",
 };
 
@@ -124,8 +123,8 @@ const BODIES: Record<DialogVariant, { content?: string; root?: string }> = {
 const FOOTERS: Record<DialogVariant, string | undefined> = {
     bare: undefined,
     float: undefined,
-    inset: "gap-3 px-[10px] pt-2.5 pb-0.5 *:h-11 *:min-w-0 *:flex-1 *:rounded-full",
-    plain: "bg-muted/50 justify-end gap-2 border-t px-6 py-3.5",
+    inset: "border-app-rule -mx-2 gap-3 border-t px-4.5 pt-2.5 pb-0.5 *:h-11 *:min-w-0 *:flex-1 *:rounded-full",
+    plain: "justify-end gap-2 border-t px-6 py-3.5",
 };
 
 type DialogContentProps = ContentProps &
@@ -173,14 +172,13 @@ function DialogContent({
                 <DialogContentPart
                     ref={popupMotion}
                     className={cn(
-                        "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-xl text-app-body fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 border p-4 shadow-(--shadow-app-popover) outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-sm",
+                        "app-shell app-glass app-glass-panel ph-no-capture text-app-ink text-app-body fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 p-4 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-sm",
                         className
                     )}
                     {...focus.part}
                     render={surface}
                     {...props}
                 >
-                    <GlassBackdrop />
                     <OverlayHotkeys>{children}</OverlayHotkeys>
                     {showCloseButton ? (
                         <DialogClosePart
@@ -197,12 +195,18 @@ function DialogContent({
     return (
         <>
             <DialogBackdrop
-                className="bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none"
+                className="app-glass-dim transition-opacity duration-200 data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none"
                 render={<Dim />}
             />
             <DialogContentPart
                 ref={popupMotion}
-                className={cn("app-shell ph-no-capture", SHELL, SHELLS[variant], SIZES[size], className)}
+                className={cn(
+                    "app-shell app-glass app-glass-panel ph-no-capture",
+                    SHELL,
+                    SHELLS[variant],
+                    SIZES[size],
+                    className
+                )}
                 data-variant={variant}
                 {...focus.part}
                 render={surface}
@@ -367,21 +371,15 @@ function DialogFrame({
             <DialogContentPart
                 ref={popupMotion}
                 className={cn(
-                    "app-shell ph-no-capture text-app-ink bg-app-band ring-app-ink/6 fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[38px] p-2 shadow-(--shadow-app-dialog) ring-1 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+                    "app-shell app-glass app-glass-panel ph-no-capture text-app-ink fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col p-2 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
                     className
                 )}
                 {...focus.part}
                 // The kit keeps its own role over a passed one and yields only to the element it renders.
                 render={<div role={role} {...focus.surface} />}
             >
-                <GlassBackdrop />
                 <OverlayHotkeys>
-                    <div
-                        className={cn(
-                            "bg-app-group relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[30px] shadow-(--shadow-app-panel)",
-                            panelClassName
-                        )}
-                    >
+                    <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden", panelClassName)}>
                         <div className="flex shrink-0 flex-col gap-1 px-5 pe-14 pt-5 pb-3">
                             <DialogTitlePart
                                 className={cn(
@@ -418,7 +416,7 @@ function DialogFrame({
                         ) : null}
                     </div>
                     {footer ? (
-                        <div className="[&>*]:text-app-title flex shrink-0 items-center gap-3 px-2.5 pt-2.5 pb-0.5 [&>*]:h-11 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:rounded-full">
+                        <div className="[&>*]:text-app-title border-app-rule -mx-2 flex shrink-0 items-center gap-3 border-t px-4.5 pt-2.5 pb-0.5 [&>*]:h-11 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:rounded-full">
                             {footer}
                         </div>
                     ) : null}

@@ -18,29 +18,6 @@
     }
 }
 
-.app-shell:has(> [data-glass="surface"]) {
-    isolation: isolate;
-    border-color: var(--color-app-edge);
-}
-
-.app-shell > [data-glass="surface"] {
-    z-index: -2;
-    box-shadow: none;
-}
-
-.app-shell.bg-app-group > [data-glass="surface"] {
-    color: var(--color-app-group);
-}
-
-.app-shell.bg-app-band > [data-glass="surface"] {
-    color: var(--color-app-band);
-}
-
-/* The popup's own border is already the rim, so the glass draws none. */
-.app-shell > [data-glass="surface"]::before {
-    box-shadow: none;
-}
-
 .app-shell.app-popup-motion {
     transition:
         opacity 100ms var(--ease-app-dissolve),
@@ -97,14 +74,14 @@
     width: var(--mark-width);
     height: var(--mark-height);
     translate: var(--mark-x) var(--mark-y);
-    border-radius: var(--radius-app-sm);
-    background: color-mix(in oklab, var(--mark-color) 10%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mark-color) 75%, transparent);
-    --mark-color: var(--color-app-tint);
+    border-radius: var(--radius-app-md);
+    background: color-mix(in srgb, var(--mark-color, var(--color-app-tint)) 8%, transparent);
+    box-shadow: inset 0 0 0 1px var(--mark-ring, var(--color-app-focus));
 }
 
 [data-travel][data-mark="spend"]::before {
     --mark-color: var(--color-app-spend);
+    --mark-ring: var(--color-app-delete);
 }
 
 /* A day under the pointer stays quieter than the chosen one. */

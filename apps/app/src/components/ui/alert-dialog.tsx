@@ -10,7 +10,6 @@ import type { AlertDialogProps } from "@ui-sdk/react/alert-dialog";
 import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { popupMotion } from "@/components/ui/popup-motion";
@@ -41,21 +40,20 @@ function AlertDialogContent({
         <>
             {/* An alert opened from inside a dialog adds no second dim over the one below it. */}
             <AlertDialogBackdrop
-                className="bg-[color-mix(in_srgb,var(--color-app-scrim)_20%,transparent)] transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none"
+                className="app-glass-dim transition-opacity duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none"
                 render={<Dim />}
             />
             <AlertDialogContentPart
                 ref={popupMotion}
                 data-size={size}
                 className={cn(
-                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-xl text-app-body fixed top-1/2 left-1/2 grid w-112 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 border p-4 shadow-(--shadow-app-popover) outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+                    "app-shell app-glass app-glass-panel ph-no-capture text-app-ink text-app-body fixed top-1/2 left-1/2 grid w-112 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 p-4 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
                     className
                 )}
                 {...focus.part}
                 render={<div {...focus.surface} />}
                 {...props}
             >
-                <GlassBackdrop />
                 <OverlayHotkeys>{children}</OverlayHotkeys>
             </AlertDialogContentPart>
         </>

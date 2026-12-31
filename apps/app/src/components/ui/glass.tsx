@@ -6,8 +6,6 @@ import type { ComponentProps, CSSProperties, RefObject } from "react";
 import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
-import "./glass.css";
-
 interface Box {
     x: number;
     y: number;
@@ -168,15 +166,7 @@ export function GlassTabRest({ className }: { className?: string }) {
     );
 }
 
-export function GlassBackdrop() {
-    return <span aria-hidden="true" data-glass="surface" />;
-}
-
-export function GlassSurface({ className, children, ...props }: ComponentProps<"div">) {
-    return (
-        <div className={cn("rounded-app-xl relative isolate", className)} {...props}>
-            <GlassBackdrop />
-            {children}
-        </div>
-    );
+/** A floating bar. The surface is the element itself, so a `ref` or a transition on it takes the filter along. */
+export function GlassSurface({ className, ...props }: ComponentProps<"div">) {
+    return <div className={cn("app-glass app-glass-bar relative", className)} {...props} />;
 }

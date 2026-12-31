@@ -40,13 +40,20 @@
     --font-figures: "Fraunces Variable", Georgia, serif;
     --spacing-app-control: 34px;
     --color-app-selected: color-mix(in srgb, var(--color-app-tint) 8%, var(--color-app-rail));
+    /* What a floating surface is made of, and the muted text that still reads on it over any page. */
+    --color-app-paper: #fffefb;
+    --color-app-soft: #3d3b30;
+    /* A delete on a floating surface. Spend is money's red, and too light there. */
+    --color-app-delete: #781708;
+    /* The one focus ring, 3:1 or better on every ground, for any accent. */
+    --color-app-focus: color-mix(in oklab, var(--color-app-tint) 68%, #000);
 }
 
 :root {
     --spacing-app-sidebar: 236px;
     --color-app-on-tint: #fff;
-    --color-app-scrim: rgb(35 30 24);
-    --opacity-app-sheet-dim: 0.2;
+    --color-app-scrim: rgb(30 26 19);
+    --opacity-app-sheet-dim: 0.14;
     /* Rows that recede beside an open entry: text stays above 4.5:1 on the page, below its usual contrast. */
     --color-app-recede: #696762;
     --color-app-recede-muted: #6e6c68;
@@ -60,7 +67,7 @@
     --color-app-tint: #ed7855;
     --color-tint: var(--color-app-tint);
     --color-app-scrim: rgb(6 5 4);
-    --opacity-app-sheet-dim: 0.53;
+    --opacity-app-sheet-dim: 0.38;
     --color-app-recede: #949392;
     --color-app-recede-muted: #898886;
     --opacity-app-quiet: 0.5;
@@ -87,6 +94,10 @@
     --color-app-trace: #fa805b;
     --color-app-spend: #fa816c;
     --color-app-kept: #b6a4ff;
+    --color-app-paper: #1c1b13;
+    --color-app-soft: #d2d1cb;
+    --color-app-delete: #ffcbc0;
+    --color-app-focus: color-mix(in oklab, var(--color-app-tint) 33%, #fff);
 }
 
 :root :is(.app-shell, [data-slot="toast-region"]),

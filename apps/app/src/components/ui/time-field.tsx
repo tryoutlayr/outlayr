@@ -19,7 +19,6 @@ import { flushSync } from "react-dom";
 import { useLocale } from "react-intlayer";
 
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
-import { GlassBackdrop } from "@/components/ui/glass";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { clockOf } from "@/lib/ledger";
@@ -470,12 +469,11 @@ export function TimeField({
                 )}
                 <ComboboxContent
                     align="start"
-                    className="app-shell ph-no-capture bg-app-bg border-app-rule rounded-app-lg flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col border p-1 shadow-(--shadow-app-popover)"
+                    className="app-shell app-glass ph-no-capture flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col p-1"
                     collisionPadding={popupEdge}
                     container={popupContainer}
                     sideOffset={4}
                 >
-                    <GlassBackdrop />
                     <ComboboxList
                         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
                         onPointerLeave={(event) => {
