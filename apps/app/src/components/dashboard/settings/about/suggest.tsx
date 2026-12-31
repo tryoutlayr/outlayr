@@ -242,7 +242,9 @@ function SuggestForm({ answerKnown, onClose }: { answerKnown: boolean; onClose: 
                 </form>
             </Dialog.Body>
             <SettingsDialogFooter className="max-sm:flex-wrap">
-                <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.cancel}</Dialog.Close>
+                <Dialog.Close render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
+                    {copy.cancel}
+                </Dialog.Close>
                 <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
                     <SwapText swapKey={busy}>{busy ? copy.sending : copy.send}</SwapText>
                 </Button>

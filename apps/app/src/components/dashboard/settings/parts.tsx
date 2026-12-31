@@ -2,7 +2,6 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { ChoiceCards } from "panelui-web/choice-cards";
 import { Frame } from "panelui-web/frame";
-import { Label } from "panelui-web/label";
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -11,6 +10,7 @@ import { toast } from "sonner";
 
 import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
+import { Label } from "@/components/ui/label";
 import { SwapText } from "@/components/ui/swap-text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { writeSettings } from "@/lib/ledger-settings";
@@ -356,13 +356,16 @@ export function Row({
                         settings ? "-my-3.5 basis-28 py-3.5" : "-my-2 py-2"
                     )}
                     htmlFor={labelFor}
+                    look="panel"
                 >
                     <span className="block">{label}</span>
                     {hint ? <span className={cn("text-app-muted block font-normal", hintClass)}>{hint}</span> : null}
                 </Label>
             ) : (
                 <div className={cn("min-w-0 flex-1", settings && "basis-28")}>
-                    <Label className="block">{label}</Label>
+                    <Label className="block" look="panel">
+                        {label}
+                    </Label>
                     {hint ? <p className={cn("text-app-muted", hintClass)}>{hint}</p> : null}
                 </div>
             )}

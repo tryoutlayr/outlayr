@@ -15,7 +15,6 @@ import {
 } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
-import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
 import { Suspense, lazy, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
@@ -39,6 +38,7 @@ import { DashboardShell } from "@/components/dashboard/shell/shell";
 import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
 import { Brand } from "@/components/logo-mark";
 import { useCanGoBack } from "@/components/slot-error";
+import { Button } from "@/components/ui/button";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
@@ -345,7 +345,7 @@ function CheckoutRetry({ error, onRetry, restored }: { error: Error | null; onRe
                 {restored ? paywall.restoreNotConfirmed : paywall.notConfirmed}{" "}
                 {recovery.failure ? <RecoveryMessage failure={recovery.failure} provider="billing" /> : null}
             </output>
-            <Button disabled={busy || recovery.limited} onClick={onRetry} size="sm" variant="ghost">
+            <Button disabled={busy || recovery.limited} look="panel" onClick={onRetry} size="sm" variant="ghost">
                 {copy.retry}
             </Button>
         </div>
@@ -796,18 +796,19 @@ function LedgerFailure({ error }: { error: Error }) {
                         <h1 className="text-app-heading sm:text-app-figure font-semibold">{copy.title}</h1>
                         <p className="text-app-body text-muted-foreground">{copy.body}</p>
                     </div>
-                    <Button onClick={startOver} size="lg">
+                    <Button look="panel" onClick={startOver} size="lg">
                         {copy.retry}
                     </Button>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         {canGoBack ? (
-                            <Button onClick={() => router.history.back()} variant="outline">
+                            <Button look="panel" onClick={() => router.history.back()} variant="outline">
                                 {lost.back}
                             </Button>
                         ) : null}
                         <Button
                             aria-controls={detailsId}
                             aria-expanded={expanded}
+                            look="panel"
                             onClick={() => setExpanded((open) => !open)}
                             variant="ghost"
                         >

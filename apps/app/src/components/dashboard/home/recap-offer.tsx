@@ -3,12 +3,12 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@outlayr/money/monthly-recap-offer";
 import { useWhen } from "@outlayr/shared/lifecycle";
 import { Link, useLoaderData } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useSyncExternalStore } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { useProLocked } from "@/lib/account-state";
 import type { Scope } from "@/lib/dashboard-series-ledger";
 import { lastClosedPeriodKey, periodOf } from "@/lib/dashboard-series-period";
@@ -98,7 +98,7 @@ export function RecapOfferRow() {
                 >
                     {copy.see} ›
                 </Link>
-                <Button aria-label={copy.dismiss.value} onClick={dismiss} size="icon-sm" variant="ghost">
+                <Button aria-label={copy.dismiss.value} look="panel" onClick={dismiss} size="icon-sm" variant="ghost">
                     <Glyph icon={Cancel01Icon} size={16} />
                 </Button>
             </span>

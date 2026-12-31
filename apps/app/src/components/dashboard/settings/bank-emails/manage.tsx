@@ -112,7 +112,6 @@ function Emails({ title }: { title: ReactNode }) {
                 recent.length > 0 ? (
                     <Button
                         className="max-sm:h-11"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={{ span: "all", type: "review" }}
@@ -200,7 +199,6 @@ export function Manage({ setup }: { setup: Setup }) {
             <Foot key="foot" start={limited ? <GetHelp /> : <RuleGuide />}>
                 {limited ? (
                     <Button
-                        nativeButton={false}
                         render={<Link to="/transactions" viewTransition={viewTransition("dissolve")} />}
                         variant="default"
                     >
@@ -244,7 +242,6 @@ export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) 
             >
                 {reason === "proEnded" ? (
                     <Button
-                        nativeButton={false}
                         render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
                         variant="default"
                     >

@@ -290,7 +290,6 @@ export function EmptyMonth({
         body = overview.periodBody({ period: current }).value;
         action = (
             <Button
-                nativeButton={false}
                 render={<Link to="/insights" search={(prev) => ({ accounts: prev.accounts, period })} />}
                 size="sm"
                 variant="outline"

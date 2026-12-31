@@ -1,14 +1,14 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import { Button } from "panelui-web/button";
-import { Input } from "panelui-web/input";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TAG_NAME_LIMIT } from "@/lib/rule-writes";
 import type { Rule, ruleProblems } from "@/lib/rules";
@@ -41,7 +41,7 @@ function Remove({ className = "", label, onClick }: { className?: string; label:
 
 function Add({ children, onClick }: { children: ReactNode; onClick: () => void }) {
     return (
-        <Button className="text-muted-foreground -ms-2" onClick={onClick} size="sm" variant="ghost">
+        <Button className="text-muted-foreground -ms-2" look="panel" onClick={onClick} size="sm" variant="ghost">
             <Glyph icon={Add01Icon} size={14} />
             {children}
         </Button>
@@ -95,6 +95,7 @@ function ConditionRow({
                     aria-label={fields[row.field].value}
                     className={`${FIGURE} text-app-label! col-span-3 sm:col-span-1`}
                     inputMode={amount ? "decimal" : undefined}
+                    look="panel"
                     onChange={(event) => onChange({ ...row, text: event.target.value })}
                     placeholder={amount ? "0.00" : sheet.valuePlaceholder.value}
                     value={row.text}
@@ -172,6 +173,7 @@ function ActionRow({
                         aria-label={sheet.addTag.value}
                         className="col-span-2 sm:col-span-1"
                         list={tagListId}
+                        look="panel"
                         maxLength={TAG_NAME_LIMIT}
                         onChange={(event) => onChange({ ...row, name: event.target.value })}
                         placeholder={sheet.tagPlaceholder.value}
@@ -243,6 +245,7 @@ export function RuleForm({
                 aria-invalid={problems?.name ? true : undefined}
                 autoComplete="off"
                 id={nameId}
+                look="panel"
                 onChange={(event) => onChange({ ...draft, name: event.target.value })}
                 placeholder={sheet.namePlaceholder.value}
                 value={draft.name}

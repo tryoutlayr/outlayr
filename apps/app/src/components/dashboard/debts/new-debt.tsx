@@ -172,7 +172,7 @@ function HeroAmount({
             <InputGroup
                 className={cn(
                     "h-auto w-auto max-w-full justify-center gap-4 rounded-none border-0 bg-transparent p-0 shadow-none",
-                    "has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+                    "has-[[data-slot=input]:focus-visible]:border-transparent has-[[data-slot=input]:focus-visible]:ring-0",
                     "has-[[data-slot][aria-invalid=true]]:border-transparent has-[[data-slot][aria-invalid=true]]:ring-0"
                 )}
             >

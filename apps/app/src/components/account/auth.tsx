@@ -3,17 +3,16 @@ import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
 import ViewOffIcon from "@hugeicons/core-free-icons/ViewOffIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Avatar } from "panelui-web/avatar";
-import { Button } from "panelui-web/button";
-import { Field } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import type { InputProps } from "panelui-web/input";
 import { useId, useState } from "react";
-import type { CSSProperties, ReactNode, Ref } from "react";
+import type { ComponentProps, CSSProperties, ReactNode, Ref } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
 import { CODE_LENGTH, normalizeCode } from "./code";
@@ -106,6 +105,7 @@ export function BackLink({ disabled, label, onClick }: { disabled?: boolean; lab
         <Button
             className="text-muted-foreground mb-5 -ml-1.5 h-7 gap-1.5 px-1.5"
             disabled={disabled}
+            look="panel"
             onClick={onClick}
             size="sm"
             type="button"
@@ -146,15 +146,15 @@ export function PasswordField({
     error,
     label,
     ...input
-}: Omit<InputProps, "type"> & { error?: ReactNode; label: ReactNode }) {
+}: Omit<ComponentProps<typeof InputGroupInput>, "type"> & { error?: ReactNode; label: ReactNode }) {
     const copy = useIntlayer("sign-in");
     const [shown, setShown] = useState(false);
     return (
-        <Field invalid={Boolean(error)}>
-            <Field.Label>{label}</Field.Label>
-            <Input.Group size="lg">
-                <Input {...input} type={shown ? "text" : "password"} />
-                <Input.Addon align="end">
+        <Field invalid={error ? true : undefined} look="panel">
+            <FieldLabel>{label}</FieldLabel>
+            <InputGroup size="lg" variant="panel">
+                <InputGroupInput {...input} type={shown ? "text" : "password"} />
+                <InputGroupAddon align="inline-end">
                     <IconButton
                         className="text-muted-foreground"
                         icon={shown ? ViewOffIcon : ViewIcon}
@@ -162,9 +162,9 @@ export function PasswordField({
                         onClick={() => setShown(!shown)}
                         size="sm"
                     />
-                </Input.Addon>
-            </Input.Group>
-            {error ? <Field.Error match>{error}</Field.Error> : null}
+                </InputGroupAddon>
+            </InputGroup>
+            <FieldError>{error}</FieldError>
         </Field>
     );
 }

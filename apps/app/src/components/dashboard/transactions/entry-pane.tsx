@@ -3,7 +3,6 @@ import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
 import { Fragment, lazy, Suspense, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -13,6 +12,7 @@ import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { MerchantTile, TransferTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { editableDoc, entryEdit, toCategory } from "@/lib/bulk-writes";
 import { categoryPush, newCategory } from "@/lib/category-writes";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
@@ -278,7 +278,8 @@ function EntryFooter({
             <PaneFiles currency={currency} editable entryId={entryId} merchant={merchant} receiptText={receiptText} />
             {needsReview ? (
                 <Button
-                    className="border-app-tint/50 text-app-tint hover:bg-app-hover ms-auto bg-transparent"
+                    className="text-app-tint hover:bg-app-hover ms-auto bg-transparent"
+                    look="panel"
                     onClick={onConfirm}
                     type="button"
                     variant="outline"
@@ -338,10 +339,23 @@ function QueueFooter({
                 />
             </span>
             <span className="ms-auto flex shrink-0 items-center gap-2">
-                <Button className="text-app-ink" disabled={busy} onClick={onSkip} type="button" variant="ghost">
+                <Button
+                    className="text-app-ink"
+                    disabled={busy}
+                    look="panel"
+                    onClick={onSkip}
+                    type="button"
+                    variant="ghost"
+                >
                     {words.skip}
                 </Button>
-                <Button aria-busy={busy} disabled={busy || primaryDisabled} onClick={primary} type="button">
+                <Button
+                    aria-busy={busy}
+                    disabled={busy || primaryDisabled}
+                    look="panel"
+                    onClick={primary}
+                    type="button"
+                >
                     {label}
                     <span aria-hidden>↵</span>
                 </Button>
@@ -1060,7 +1074,7 @@ function TransferPane({
         <PaneShell
             foot={
                 <span className="ms-auto">
-                    <Button onClick={onEdit} type="button" variant="outline">
+                    <Button look="panel" onClick={onEdit} type="button" variant="outline">
                         {detail.editTransfer}
                     </Button>
                 </span>

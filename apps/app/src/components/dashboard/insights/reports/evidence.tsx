@@ -325,7 +325,6 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                     {transactions === null ? null : (
                         <div className="border-app-rule mt-4 border-t pt-4 pb-2">
                             <Button
-                                nativeButton={false}
                                 render={
                                     <Link
                                         search={transactions}

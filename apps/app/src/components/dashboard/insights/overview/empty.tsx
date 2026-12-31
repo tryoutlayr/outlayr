@@ -32,7 +32,6 @@ export function EmptyOverview({ mode }: { mode: "first" | "period" }) {
 
     const firstRunAction = (
         <Button
-            nativeButton={false}
             render={<Link to="/import" viewTransition={viewTransition("push-left")} />}
             size="sm"
             type="button"

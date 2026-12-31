@@ -2,10 +2,11 @@ import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02I
 import { HugeiconsIcon } from "@hugeicons/react";
 import { currencyDisplayFor } from "@outlayr/money/currency";
 import { readConsent, subscribeConsent } from "@outlayr/shared/analytics";
-import { Button } from "panelui-web/button";
 import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
+
+import { Button } from "@/components/ui/button";
 
 import { Frame, HEADLINE, QUIET, focusOnMount } from "./chrome";
 import { HeardFromRows, sendHeardFrom } from "./heard-from";
@@ -54,7 +55,7 @@ export function Done({
             band={<LedgerBand currency={currency} draft={draft} step="done" />}
             footer={
                 <div className="flex flex-col gap-2">
-                    <Button className="w-full" onClick={open} ref={focusOnMount} size="lg">
+                    <Button className="w-full" look="panel" onClick={open} ref={focusOnMount} size="lg">
                         {done.open}
                     </Button>
                     <p className={QUIET}>{done.footer}</p>

@@ -8,8 +8,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { currencyDisplayFor, decimalsFor } from "@outlayr/money/currency";
 import { Avatar } from "panelui-web/avatar";
-import { Button } from "panelui-web/button";
-import { Input } from "panelui-web/input";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -18,7 +16,8 @@ import { categoryChoices } from "@/components/dashboard/home/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { toggledAccounts } from "@/components/dashboard/shell/filters";
 import { MerchantTile } from "@/components/ledger/tiles";
-import { Button as QuietButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
@@ -105,11 +104,11 @@ function PickRow({ allLabel, icon, label, onChange, options, picked, renderTile,
             <Popover onOpenChange={(open) => (open ? null : setNeedle(""))}>
                 <Trigger>{labelOf()}</Trigger>
                 <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
-                    <Input.Group>
-                        <Input.Addon>
+                    <InputGroup variant="panel">
+                        <InputGroupAddon>
                             <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
-                        </Input.Addon>
-                        <Input
+                        </InputGroupAddon>
+                        <InputGroupInput
                             aria-label={searchLabel}
                             onChange={(event) => setNeedle(event.target.value)}
                             onKeyDown={(event) => {
@@ -120,7 +119,7 @@ function PickRow({ allLabel, icon, label, onChange, options, picked, renderTile,
                             placeholder={searchLabel}
                             value={needle}
                         />
-                    </Input.Group>
+                    </InputGroup>
                     <div ref={highlightList} data-buttons="all" className={LIST}>
                         <button
                             aria-pressed={picked.length === 0}
@@ -318,11 +317,11 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
     const field = (key: "max" | "min") => (
         <label className="flex min-w-0 flex-col gap-1">
             {mode === "between" ? <span className={LABEL}>{words[key]}</span> : null}
-            <Input.Group>
-                <Input.Addon className="text-muted-foreground font-mono">
+            <InputGroup variant="panel">
+                <InputGroupAddon className="text-muted-foreground font-mono">
                     {currencyDisplayFor(ledger.currency).symbol}
-                </Input.Addon>
-                <Input
+                </InputGroupAddon>
+                <InputGroupInput
                     aria-invalid={(key === "max" && crossed) || undefined}
                     aria-label={words[key].value}
                     className="font-mono tabular-nums"
@@ -335,7 +334,7 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                     }}
                     value={key === "min" ? minText : maxText}
                 />
-            </Input.Group>
+            </InputGroup>
         </label>
     );
     return (
@@ -390,7 +389,7 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                         {crossed ? <p className="text-destructive text-app-label">{words.maxBelowMin}</p> : null}
                         <div className="flex justify-end gap-2">
                             {on ? (
-                                <QuietButton
+                                <Button
                                     onClick={() => {
                                         setSearch({ max: null, min: null });
                                         setOpen(false);
@@ -400,9 +399,9 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                                     variant="ghost"
                                 >
                                     {copy.clear}
-                                </QuietButton>
+                                </Button>
                             ) : null}
-                            <Button disabled={!ready} size="sm" type="submit">
+                            <Button disabled={!ready} look="panel" size="sm" type="submit">
                                 {words.apply}
                             </Button>
                         </div>
@@ -514,10 +513,10 @@ export function FilterPanel({
                 </div>
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 border-t pt-3">
-                <QuietButton onClick={clearAll} size="default" type="button" variant="ghost">
+                <Button onClick={clearAll} size="default" type="button" variant="ghost">
                     {words.clearAll}
-                </QuietButton>
-                <Button className="max-sm:h-11" onClick={onDone} size="sm">
+                </Button>
+                <Button className="max-sm:h-11" look="panel" onClick={onDone} size="sm">
                     {words.apply}
                 </Button>
             </div>

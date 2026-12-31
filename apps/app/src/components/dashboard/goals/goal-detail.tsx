@@ -181,7 +181,6 @@ function DetailHeader({ phone, view }: { phone: boolean; view: GoalView }) {
                     <Button
                         aria-label={copy.back.value}
                         className="text-muted-foreground -ms-2"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={{ goal: view.id }}
@@ -461,7 +460,6 @@ function NotFound() {
                         <Button
                             aria-label={back.value}
                             className="text-muted-foreground -ms-2"
-                            nativeButton={false}
                             render={<Link to="/goals" viewTransition={viewTransition("push-left", { back: true })} />}
                             size="icon"
                             variant="ghost"
@@ -476,7 +474,6 @@ function NotFound() {
                 <p className="text-app-compact mt-8 font-semibold">{detail.notFound}</p>
                 <Button
                     className="mt-4"
-                    nativeButton={false}
                     render={<Link to="/goals" viewTransition={viewTransition("push-left", { back: true })} />}
                     variant="outline"
                 >

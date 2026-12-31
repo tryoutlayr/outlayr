@@ -2,11 +2,11 @@ import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog-content";
 import type { EntryFile } from "@/lib/entry-record";
 import { removedFile } from "@/lib/record-writes";
@@ -69,7 +69,7 @@ export function FileViewer({ currency, editable, file, merchant, onClose }: File
                 </Dialog.Body>
                 {editable ? (
                     <Dialog.Footer>
-                        <Button onClick={remove} type="button" variant="outline">
+                        <Button look="panel" onClick={remove} type="button" variant="outline">
                             <HugeiconsIcon icon={Delete02Icon} size={14} />
                             {record.removeFile}
                         </Button>

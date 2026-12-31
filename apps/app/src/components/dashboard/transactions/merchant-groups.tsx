@@ -4,7 +4,6 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import HelpCircleIcon from "@hugeicons/core-free-icons/HelpCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
 import { Table } from "panelui-web/table";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -12,6 +11,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
@@ -401,6 +401,7 @@ export function MerchantGroups({
                                         <>
                                             <Button
                                                 className="text-app-label h-auto min-w-0 gap-1 p-0 font-medium wrap-anywhere whitespace-normal"
+                                                look="panel"
                                                 onClick={() => onShowEntries(group.name)}
                                                 size="sm"
                                                 variant="ghost"
@@ -408,7 +409,12 @@ export function MerchantGroups({
                                                 {copy.viewEntries({ name: group.name })}
                                                 <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} />
                                             </Button>
-                                            <Button onClick={() => setRuleRows(group.rows)} size="sm" variant="outline">
+                                            <Button
+                                                look="panel"
+                                                onClick={() => setRuleRows(group.rows)}
+                                                size="sm"
+                                                variant="outline"
+                                            >
                                                 {copy.createRule}
                                             </Button>
                                         </>

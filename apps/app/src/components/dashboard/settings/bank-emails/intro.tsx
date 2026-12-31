@@ -117,7 +117,6 @@ export function ProIntro() {
             <Say>{pro.privacy}</Say>
             <Foot start={<GetHelp />}>
                 <Button
-                    nativeButton={false}
                     render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
                     variant="default"
                 >

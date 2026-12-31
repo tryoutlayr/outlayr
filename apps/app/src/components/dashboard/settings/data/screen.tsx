@@ -1261,7 +1261,6 @@ export function DataSettings() {
                 action={
                     <Button
                         className="max-sm:h-11"
-                        nativeButton={false}
                         render={<Link search={{ from: "data" }} to="/import/file" />}
                         size="sm"
                         variant="outline"

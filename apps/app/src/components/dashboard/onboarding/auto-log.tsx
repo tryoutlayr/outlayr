@@ -5,11 +5,11 @@ import PlayStoreIcon from "@hugeicons/core-free-icons/PlayStoreIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
-import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { photoSrc } from "@/lib/photo-src";
 
 import { Frame, HEADLINE, QUIET } from "./chrome";
@@ -79,10 +79,10 @@ export function AutoLog({
             current="auto-log"
             footer={
                 <div className="flex items-center gap-2">
-                    <Button onClick={onBack} size="sm" variant="ghost">
+                    <Button look="panel" onClick={onBack} size="sm" variant="ghost">
                         {back}
                     </Button>
-                    <Button className="ml-auto" onClick={onContinue} size="lg">
+                    <Button className="ml-auto" look="panel" onClick={onContinue} size="lg">
                         {autoLog.continue}
                     </Button>
                 </div>
@@ -109,6 +109,7 @@ export function AutoLog({
             </ul>
             <div className="mt-5 flex flex-wrap items-center gap-2">
                 <Button
+                    look="panel"
                     render={<a aria-label="App Store" href={APP_STORE_URL} rel="noopener noreferrer" target="_blank" />}
                     size="sm"
                     variant="outline"
@@ -117,6 +118,7 @@ export function AutoLog({
                     App Store
                 </Button>
                 <Button
+                    look="panel"
                     render={
                         <a aria-label="Google Play" href={PLAY_STORE_URL} rel="noopener noreferrer" target="_blank" />
                     }

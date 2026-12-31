@@ -1,7 +1,7 @@
-import { Button } from "panelui-web/button";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { TimeField } from "@/components/ui/time-field";
 import { clockOf } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -36,15 +36,16 @@ export function Rhythm({
             current="rhythm"
             footer={
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={onBack} size="sm" variant="ghost">
+                    <Button look="panel" onClick={onBack} size="sm" variant="ghost">
                         {back}
                     </Button>
-                    <Button className="ml-auto" onClick={() => onAnswer(null)} size="lg" variant="ghost">
+                    <Button className="ml-auto" look="panel" onClick={() => onAnswer(null)} size="lg" variant="ghost">
                         {rhythm.none}
                     </Button>
                     <Button
                         className="max-sm:w-full"
                         disabled={!reachable || invalid || minute === null}
+                        look="panel"
                         onClick={() => onAnswer(minute)}
                         size="lg"
                     >

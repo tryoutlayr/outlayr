@@ -306,7 +306,6 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
     const historyLink = (
         <Button
             className="max-sm:min-h-11"
-            nativeButton={false}
             render={<Link search={{ tab: "history" }} to="/import" />}
             size="sm"
             type="button"
@@ -342,12 +341,7 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
             {undone ? (
                 <Notice
                     action={
-                        <Button
-                            className="max-sm:min-h-11"
-                            nativeButton={false}
-                            render={<Link to="/transactions" />}
-                            variant="default"
-                        >
+                        <Button className="max-sm:min-h-11" render={<Link to="/transactions" />} variant="default">
                             {done.openTransactions}
                         </Button>
                     }
@@ -488,7 +482,6 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
                         actions={
                             <Button
                                 className="max-sm:min-h-11 max-sm:w-full"
-                                nativeButton={false}
                                 render={<Link to="/transactions" />}
                                 variant="default"
                             >

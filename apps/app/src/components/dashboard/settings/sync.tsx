@@ -160,7 +160,6 @@ export function Sync() {
                 action={
                     <Button
                         className="max-sm:h-11"
-                        nativeButton={false}
                         render={<Link to="/settings/account" />}
                         size="sm"
                         variant="outline"

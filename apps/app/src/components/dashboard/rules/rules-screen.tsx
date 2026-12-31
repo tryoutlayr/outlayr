@@ -6,9 +6,7 @@ import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
 import type { IconSvgElement } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
 import { Frame } from "panelui-web/frame";
-import { Input } from "panelui-web/input";
 import { Kpi } from "panelui-web/kpi";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -16,7 +14,9 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -399,6 +399,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         <Button
                             aria-label={copy.runPast.value}
                             disabled={active === 0}
+                            look="panel"
                             onClick={() => setRunning("all")}
                             variant="outline"
                         >
@@ -406,11 +407,11 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                             <span className="max-sm:hidden">{copy.runPast}</span>
                         </Button>
                         {tab === "conflicts" && conflicts.length > 0 ? (
-                            <Button disabled={undecided} onClick={saveChoices}>
+                            <Button disabled={undecided} look="panel" onClick={saveChoices}>
                                 {copy.conflicts.save}
                             </Button>
                         ) : (
-                            <Button onClick={create}>
+                            <Button look="panel" onClick={create}>
                                 <Glyph icon={Add01Icon} size={16} />
                                 {copy.create}
                             </Button>
@@ -425,18 +426,18 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
                             <RuleTabs counts={counts} setSearch={setSearch} tab={tab} />
                             {tab === "all" ? (
-                                <Input.Group className="ms-auto w-full sm:w-64">
-                                    <Input.Addon>
+                                <InputGroup className="ms-auto w-full sm:w-64" variant="panel">
+                                    <InputGroupAddon>
                                         <Glyph className="text-muted-foreground" icon={Search01Icon} size={16} />
-                                    </Input.Addon>
-                                    <Input
+                                    </InputGroupAddon>
+                                    <InputGroupInput
                                         aria-label={copy.search.rules.value}
                                         onChange={(event) => setQuery(event.target.value)}
                                         placeholder={copy.search.rules.value}
                                         type="search"
                                         value={query}
                                     />
-                                </Input.Group>
+                                </InputGroup>
                             ) : null}
                         </div>
                     )}
@@ -446,13 +447,17 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                                 action={
                                     <>
                                         {suggestions.length > 0 ? (
-                                            <Button onClick={() => setSearch({ tab: "suggested" })} variant="outline">
+                                            <Button
+                                                look="panel"
+                                                onClick={() => setSearch({ tab: "suggested" })}
+                                                variant="outline"
+                                            >
                                                 {suggestions.length === 1
                                                     ? copy.empty.seeOne
                                                     : copy.empty.see({ count: String(suggestions.length) })}
                                             </Button>
                                         ) : null}
-                                        <Button onClick={create}>
+                                        <Button look="panel" onClick={create}>
                                             <Glyph icon={Add01Icon} size={16} />
                                             {copy.create}
                                         </Button>
@@ -465,7 +470,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                         {noMatch ? (
                             <RuleEmpty
                                 action={
-                                    <Button onClick={() => setQuery("")} size="sm" variant="outline">
+                                    <Button look="panel" onClick={() => setQuery("")} size="sm" variant="outline">
                                         {copy.empty.clear}
                                     </Button>
                                 }

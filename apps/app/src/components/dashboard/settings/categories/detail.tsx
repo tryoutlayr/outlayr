@@ -373,7 +373,6 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     action={
                         <Button
                             className="text-app-ink max-sm:h-11"
-                            nativeButton={false}
                             render={<Link search={{ category: category.localId }} to="/transactions" />}
                             size="sm"
                             variant="ghost"

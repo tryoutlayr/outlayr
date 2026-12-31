@@ -164,13 +164,7 @@ export function MissingRateBanner({ model }: { model: DebtsModel }) {
                     }).value
                 }
             </p>
-            <Button
-                className="shrink-0"
-                nativeButton={false}
-                render={<Link to="/settings/currency" />}
-                size="sm"
-                variant="outline"
-            >
+            <Button className="shrink-0" render={<Link to="/settings/currency" />} size="sm" variant="outline">
                 {book.viewRates}
             </Button>
         </div>

@@ -102,7 +102,6 @@ function Page({ children, title }: { children: ReactNode; title: ReactNode }) {
                 action={
                     <Button
                         className="max-lg:hidden"
-                        nativeButton={false}
                         render={
                             <Link
                                 to="/settings/connections"

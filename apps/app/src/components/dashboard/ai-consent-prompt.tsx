@@ -27,7 +27,6 @@ export function AiConsentPrompt({
             <p className="text-app-body text-muted-foreground">{fine}</p>
             <Button
                 className="text-muted-foreground hover:text-app-ink gap-1.5 self-center"
-                nativeButton={false}
                 render={<SiteLink hash={privacyHash.value} target="_blank" to="/privacy" />}
                 size="sm"
                 type="button"

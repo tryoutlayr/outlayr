@@ -161,7 +161,9 @@ function ClaimBody({
                         <RecoveryStatus failure={recovery.failure} onRetry={claim} provider="billing" />
                     </span>
                 ) : null}
-                <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{copy.claim.notNow}</Dialog.Close>
+                <Dialog.Close render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
+                    {copy.claim.notNow}
+                </Dialog.Close>
                 <Button variant="default" aria-busy={busy} disabled={busy || recovery.blocked} onClick={claim}>
                     <SwapText swapKey={busy}>{busy ? copy.claim.claiming : copy.claim.confirm}</SwapText>
                 </Button>

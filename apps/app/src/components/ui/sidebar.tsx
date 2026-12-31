@@ -231,7 +231,10 @@ function SidebarTrigger({
     label,
     children,
     ...props
-}: React.ComponentProps<typeof Button> & { label?: string }) {
+}: Omit<Extract<React.ComponentProps<typeof Button>, { look?: "app" }>, "children"> & {
+    children?: React.ReactNode;
+    label?: string;
+}) {
     // Onboarding's bare shell renders page headers with no sidebar to open.
     const sidebar = useSidebarOptional();
     if (!sidebar) {
@@ -243,14 +246,13 @@ function SidebarTrigger({
     return (
         <Button
             data-sidebar="trigger"
-            data-slot="sidebar-trigger"
             aria-expanded={expanded}
             type="button"
             variant="ghost"
             size="icon-sm"
             className={cn("text-muted-foreground hover:text-app-ink", className)}
-            onClick={(event) => {
-                onClick?.(event);
+            onClick={(event, details) => {
+                onClick?.(event, details);
                 if (isMobile) {
                     toggleSidebar();
                     return;

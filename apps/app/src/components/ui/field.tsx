@@ -1,14 +1,28 @@
+import {
+    Field as FieldPrimitive,
+    FieldDescription as FieldDescriptionPrimitive,
+    FieldError as FieldErrorPrimitive,
+    FieldGroup as FieldGroupPrimitive,
+    FieldLabel as FieldLabelPrimitive,
+} from "@ui-sdk/react/field";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import type { ComponentProps, ReactNode } from "react";
+import { createContext, useContext } from "react";
+import type { ComponentProps } from "react";
 
-import { Label } from "@/components/ui/label";
+import { labelVariants } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-function FieldGroup({ className, ...props }: ComponentProps<"div">) {
+type Look = "app" | "panel";
+
+/** The look a field gives its label, description and error: "panel" is the design canvas's field. */
+const FieldLook = createContext<Look>("app");
+
+type Styled<Props> = Omit<Props, "className"> & { className?: string };
+
+function FieldGroup({ className, ...props }: Styled<ComponentProps<typeof FieldGroupPrimitive>>) {
     return (
-        <div
-            data-slot="field-group"
+        <FieldGroupPrimitive
             className={cn(
                 "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
                 className
@@ -18,7 +32,7 @@ function FieldGroup({ className, ...props }: ComponentProps<"div">) {
     );
 }
 
-const fieldVariants = cva("group/field data-[invalid=true]:text-app-warn flex w-full gap-2", {
+const fieldVariants = cva("group/field data-invalid:text-app-warn flex w-full gap-2", {
     variants: {
         orientation: {
             vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
@@ -35,27 +49,34 @@ const fieldVariants = cva("group/field data-[invalid=true]:text-app-warn flex w-
 
 function Field({
     className,
+    look = "app",
     orientation = "vertical",
     ...props
-}: ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: Styled<ComponentProps<typeof FieldPrimitive>> & VariantProps<typeof fieldVariants> & { look?: Look }) {
     return (
-        <div
-            data-slot="field"
-            data-orientation={orientation}
-            className={cn(fieldVariants({ orientation }), className)}
-            {...props}
-        />
+        <FieldLook value={look}>
+            <FieldPrimitive
+                data-orientation={orientation}
+                className={cn(
+                    look === "panel"
+                        ? "group/field flex w-full min-w-0 flex-col gap-2"
+                        : fieldVariants({ orientation }),
+                    className
+                )}
+                {...props}
+            />
+        </FieldLook>
     );
 }
 
-function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
+function FieldLabel({ className, ...props }: Styled<ComponentProps<typeof FieldLabelPrimitive>>) {
+    const look = useContext(FieldLook);
     return (
-        // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the caller passes htmlFor or wraps the control
-        <Label
-            data-slot="field-label"
+        <FieldLabelPrimitive
             className={cn(
-                "group/field-label peer/field-label text-app-body text-app-ink has-data-checked:border-app-tint/30 has-data-checked:bg-app-selected has-[>[data-slot=field]]:rounded-app-sm has-[>[data-slot=field]]:border-app-rule has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-app-hover has-[>[data-slot=field]]:has-[:focus-visible]:border-app-tint has-[>[data-slot=field]]:has-[:focus-visible]:ring-app-tint/22 flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 *:data-[slot=field]:p-2.5",
-                "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",
+                labelVariants({ look }),
+                look === "app" &&
+                    "group/field-label peer/field-label text-app-body text-app-ink has-data-checked:border-app-tint/30 has-data-checked:bg-app-selected has-[>[data-slot=field]]:rounded-app-sm has-[>[data-slot=field]]:border-app-rule has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-app-hover has-[>[data-slot=field]]:has-[:focus-visible]:border-app-tint has-[>[data-slot=field]]:has-[:focus-visible]:ring-app-tint/22 flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 *:data-[slot=field]:p-2.5",
                 className
             )}
             {...props}
@@ -63,13 +84,14 @@ function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
     );
 }
 
-function FieldDescription({ className, ...props }: ComponentProps<"p">) {
+function FieldDescription({ className, ...props }: Styled<ComponentProps<typeof FieldDescriptionPrimitive>>) {
+    const look = useContext(FieldLook);
     return (
-        <p
-            data-slot="field-description"
+        <FieldDescriptionPrimitive
             className={cn(
-                "text-app-caption text-app-muted text-left leading-normal font-normal group-has-data-[slot=field-error]/field:hidden last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
-                "[&>a]:text-app-tint [&>a]:underline [&>a]:underline-offset-4",
+                look === "panel"
+                    ? "text-muted-foreground text-xs leading-4 group-has-[[data-slot=field-error]]/field:hidden"
+                    : "text-app-caption text-app-muted [&>a]:text-app-tint text-left leading-normal font-normal group-has-data-[slot=field-error]/field:hidden last:mt-0 nth-last-2:-mt-1 [&>a]:underline [&>a]:underline-offset-4 [[data-variant=legend]+&]:-mt-1.5",
                 className
             )}
             {...props}
@@ -77,51 +99,30 @@ function FieldDescription({ className, ...props }: ComponentProps<"p">) {
     );
 }
 
-function errorContent(children: ReactNode, errors: ({ message?: string } | undefined)[] | undefined) {
-    if (children) {
-        return children;
-    }
-    if (!errors?.length) {
-        return null;
-    }
-    const unique = new Map<string | undefined, { message?: string } | undefined>();
-    for (const error of errors) {
-        if (!unique.has(error?.message)) {
-            unique.set(error?.message, error);
-        }
-    }
-    const list = [...unique.values()];
-    if (list.length === 1) {
-        return list[0]?.message;
-    }
-    return (
-        <ul className="ms-4 flex list-disc flex-col gap-1">
-            {list.map((error) => (error?.message ? <li key={error.message}>{error.message}</li> : null))}
-        </ul>
-    );
-}
-
+/** Shows whenever it has something to say, whatever the field's own validity: the screen decides. */
 function FieldError({
-    className,
     children,
-    errors,
+    className,
+    match = true,
     ...props
-}: ComponentProps<"div"> & {
-    errors?: ({ message?: string } | undefined)[];
-}) {
-    const content = errorContent(children, errors);
-    if (!content) {
+}: Styled<ComponentProps<typeof FieldErrorPrimitive>>) {
+    const look = useContext(FieldLook);
+    if (!children) {
         return null;
     }
     return (
-        <div
-            data-slot="field-error"
-            className={cn("text-app-caption text-app-warn font-normal", className)}
-            role="alert"
+        <FieldErrorPrimitive
+            className={cn(
+                look === "panel"
+                    ? "text-destructive text-xs leading-4 transition-[opacity,translate] duration-200 motion-reduce:transition-none starting:-translate-y-1 starting:opacity-0"
+                    : "text-app-caption text-app-warn font-normal",
+                className
+            )}
+            match={match}
             {...props}
         >
-            {content}
-        </div>
+            {children}
+        </FieldErrorPrimitive>
     );
 }
 

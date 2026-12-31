@@ -327,8 +327,9 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
-/* PanelUI's default controls share the 34px rhythm. Large touch and icon sizes keep their hit areas. */
-.app-shell [data-slot="button"].h-9 {
+/* PanelUI's default controls share the 34px rhythm. Large touch and icon sizes keep their hit areas.
+   Only its button carries data-variant: ours keeps the slot under a trigger, and its own h-9 means 36px. */
+.app-shell [data-slot="button"][data-variant].h-9 {
     height: var(--spacing-app-control);
     padding-inline: 12px;
     font-size: var(--text-app-label);

@@ -36,7 +36,6 @@ export function OpenTransactionsButton({ search }: { search: TransactionsLinkSea
     const copy = useIntlayer("dashboard-insights-flow");
     return (
         <Button
-            nativeButton={false}
             render={<Link search={search} to="/transactions" viewTransition={viewTransition("push-left")} />}
             type="button"
             variant="outline"

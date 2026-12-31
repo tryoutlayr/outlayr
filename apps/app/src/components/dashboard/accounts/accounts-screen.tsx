@@ -1181,7 +1181,6 @@ export function AccountsScreen({
         [...book.assets, ...book.cards].filter((row) => needsCheck(row, ledger)).length;
     const importButton = (
         <Button
-            nativeButton={false}
             render={<Link to="/import" viewTransition={viewTransition("push-left")} />}
             variant={empty ? "outline" : "ghost"}
         >
@@ -1212,7 +1211,6 @@ export function AccountsScreen({
                     {actions.transfer}
                 </Button>
                 <Button
-                    nativeButton={false}
                     render={<Link to="/accounts/reorder" viewTransition={viewTransition("push-left")} />}
                     variant="ghost"
                 >

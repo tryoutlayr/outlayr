@@ -260,7 +260,6 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                 <div className="border-app-rule mt-4 flex flex-wrap items-center gap-2 border-t pt-4 pb-2">
                     <Button
                         className="h-8"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={transactions}

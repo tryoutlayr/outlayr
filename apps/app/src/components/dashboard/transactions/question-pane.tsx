@@ -1,6 +1,5 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { Button } from "panelui-web/button";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -8,6 +7,7 @@ import { useIntlayer } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile } from "@/components/ledger/tiles";
 import { useAmountDraft } from "@/components/ui/amount-draft";
+import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -242,12 +242,20 @@ function Foot({ answer, busy, onSkip }: { answer: Answer; busy: boolean; onSkip:
     const { ready, saving } = answer;
     return (
         <span className="ms-auto flex shrink-0 items-center gap-2">
-            <Button className="text-app-ink" disabled={busy || saving} onClick={onSkip} type="button" variant="ghost">
+            <Button
+                className="text-app-ink"
+                disabled={busy || saving}
+                look="panel"
+                onClick={onSkip}
+                type="button"
+                variant="ghost"
+            >
                 {skip}
             </Button>
             <Button
                 aria-busy={saving || undefined}
                 disabled={busy || saving || !ready}
+                look="panel"
                 onClick={answer.answer}
                 type="button"
             >

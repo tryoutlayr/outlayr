@@ -294,7 +294,7 @@ function CustomFields({
                                 onChange({ ...customDraft, every: Math.min(MAX_EVERY, Math.max(1, next)) });
                             }
                         }}
-                        value={customDraft.every}
+                        value={String(customDraft.every)}
                     />
                 </Slot>
                 <Slot label={copy.fields.unit}>

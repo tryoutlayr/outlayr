@@ -1,11 +1,11 @@
-import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
-import { Input } from "panelui-web/input";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog-content";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { categoryOf, runOf } from "@/lib/rules";
 import type { Change, Rule } from "@/lib/rules";
@@ -79,11 +79,12 @@ function RunBody({
                 </div>
             </Dialog.Body>
             <Dialog.Footer>
-                <Button onClick={onClose} variant="secondary">
+                <Button look="panel" onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
                 <Button
                     disabled={count === 0}
+                    look="panel"
                     onClick={() => {
                         onRun(changes);
                         onClose();
@@ -156,6 +157,7 @@ function DuplicateBody({
                             aria-invalid={invalid ? true : undefined}
                             autoComplete="off"
                             id={nameId}
+                            look="panel"
                             onChange={(event) => {
                                 setName(event.target.value);
                                 setInvalid(false);
@@ -178,10 +180,10 @@ function DuplicateBody({
                 </form>
             </Dialog.Body>
             <Dialog.Footer>
-                <Button onClick={onClose} variant="secondary">
+                <Button look="panel" onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
-                <Button form={formId} type="submit">
+                <Button form={formId} look="panel" type="submit">
                     {menu.duplicate}
                 </Button>
             </Dialog.Footer>
@@ -219,10 +221,11 @@ function DeleteBody({
                 </Dialog.Description>
             </Dialog.Body>
             <Dialog.Footer>
-                <Button onClick={onClose} variant="secondary">
+                <Button look="panel" onClick={onClose} variant="secondary">
                     {cancel}
                 </Button>
                 <Button
+                    look="panel"
                     onClick={() => {
                         onDelete();
                         onClose();

@@ -171,7 +171,6 @@ export function GetHelp({ className, variant = "ghost" }: { className?: string; 
     return (
         <Button
             className={className}
-            nativeButton={false}
             render={
                 <a
                     aria-label={common.getHelp.value}
@@ -206,7 +205,6 @@ export function ViewButton({
     return (
         <Button
             className={className}
-            nativeButton={false}
             render={<Link search={{ id, view }} to={PAGE} viewTransition={viewTransition("push-left", { back })} />}
             size={size}
             variant={variant}

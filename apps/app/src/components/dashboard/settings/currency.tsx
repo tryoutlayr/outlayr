@@ -503,10 +503,14 @@ function CurrencyDialog({
                 {mode === "favorite" ? (
                     <SettingsDialogFooter>
                         {noMatches ? (
-                            <Dialog.Close render={<Button variant="ghost" />}>{text.done}</Dialog.Close>
+                            <Dialog.Close render={<Button className="h-app-control!" variant="ghost" />}>
+                                {text.done}
+                            </Dialog.Close>
                         ) : (
                             <>
-                                <Dialog.Close render={<Button variant="ghost" />}>{account.cancel}</Dialog.Close>
+                                <Dialog.Close render={<Button className="h-app-control!" variant="ghost" />}>
+                                    {account.cancel}
+                                </Dialog.Close>
                                 <Button
                                     variant="default"
                                     disabled={picked === null}

@@ -1,8 +1,8 @@
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
-import { Button } from "panelui-web/button";
 import { useId } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Pick } from "@/components/ui/pick";
 import { currencyOptionsFor } from "@/lib/currency-pick";
@@ -40,10 +40,10 @@ export function Currency({
             footer={
                 <div className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button className="mr-auto" onClick={onLeave} size="lg" variant="ghost">
+                        <Button className="mr-auto" look="panel" onClick={onLeave} size="lg" variant="ghost">
                             {currency.account}
                         </Button>
-                        <Button onClick={onContinue} size="lg">
+                        <Button look="panel" onClick={onContinue} size="lg">
                             {currency.continue}
                         </Button>
                     </div>

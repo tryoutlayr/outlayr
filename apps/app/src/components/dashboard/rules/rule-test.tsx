@@ -1,8 +1,8 @@
-import { Button } from "panelui-web/button";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import type { Rule, Run } from "@/lib/rules";
@@ -41,7 +41,7 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
         return (
             <Empty
                 action={
-                    <Button onClick={onBack} size="sm" variant="outline">
+                    <Button look="panel" onClick={onBack} size="sm" variant="outline">
                         {test.back}
                     </Button>
                 }
@@ -124,7 +124,7 @@ export function RuleTest({ data, onBack, rule, run }: { data: RulesData; onBack:
             })}
             {shown < run.matched.length ? (
                 <div className="border-border border-t px-6 py-2">
-                    <Button onClick={more} size="sm" variant="outline">
+                    <Button look="panel" onClick={more} size="sm" variant="outline">
                         {test.showMore}
                     </Button>
                 </div>

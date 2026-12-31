@@ -130,7 +130,6 @@ function PanelFooter({ view }: { view: PlanView }) {
         <div className="border-app-rule flex shrink-0 flex-col gap-3 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="flex flex-wrap items-center gap-2 [&>a]:flex-1 [&>button]:flex-1">
                 <Button
-                    nativeButton={false}
                     render={
                         <Link
                             params={{ planId: view.id }}

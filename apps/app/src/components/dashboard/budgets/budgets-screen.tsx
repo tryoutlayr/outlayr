@@ -88,7 +88,6 @@ function PlanButton() {
     return (
         <Button
             className="text-app-body font-medium"
-            nativeButton={false}
             render={<Link search={(prev) => prev} to="/budgets/plan" viewTransition={viewTransition("push-left")} />}
             variant="ghost"
         >
@@ -187,7 +186,6 @@ function Hero({ model }: { model: BudgetsOverview }) {
     const overallBudget = model.overall;
     const action = overallBudget ? (
         <Button
-            nativeButton={false}
             render={
                 <Link
                     params={detailParams(null)}

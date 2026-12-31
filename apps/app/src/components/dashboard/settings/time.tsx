@@ -375,7 +375,9 @@ function HomeZone({
                         )}
                     </Dialog.Body>
                     <SettingsDialogFooter>
-                        <Dialog.Close render={<Button variant="ghost" />}>{account.cancel}</Dialog.Close>
+                        <Dialog.Close render={<Button className="h-app-control!" variant="ghost" />}>
+                            {account.cancel}
+                        </Dialog.Close>
                     </SettingsDialogFooter>
                 </SettingsDialogContent>
             </Dialog>

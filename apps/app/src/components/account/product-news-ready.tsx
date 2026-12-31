@@ -1,10 +1,10 @@
 import { productNewsOnByDefault } from "@outlayr/shared/consent";
 import { useLoaderData } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { ProductNewsChoice } from "@/lib/product-news";
 
@@ -67,7 +67,7 @@ export function ProductNewsReady({ email, onOpen }: { email: string; onOpen: (ch
                     label={copy.productNewsLabel}
                     onChange={setOn}
                 />
-                <Button size="lg" type="submit">
+                <Button look="panel" size="lg" type="submit">
                     {copy.openLedger}
                 </Button>
             </form>

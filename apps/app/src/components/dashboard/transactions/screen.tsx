@@ -13,7 +13,6 @@ import { isoDay } from "@outlayr/money/ledger-zone";
 import { useLayoutMirror, useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useMatch } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -27,7 +26,7 @@ import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { setPaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
-import { Button as AppButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { flowInside, flowMotion } from "@/components/ui/flow-motion";
 import { Kbd } from "@/components/ui/kbd";
@@ -625,6 +624,7 @@ function AppliedFilters({
             ))}
             <Button
                 className="text-app-tint text-app-label h-7 px-1.5 font-medium hover:bg-transparent"
+                look="panel"
                 onClick={onClearAll}
                 size="sm"
                 variant="ghost"
@@ -655,7 +655,7 @@ function OutsideNotice({
     return (
         <div className="text-app-label flex items-center justify-between gap-2 border-t py-1">
             {label}
-            <Button onClick={() => onShow(row)} size="sm" variant="ghost">
+            <Button look="panel" onClick={() => onShow(row)} size="sm" variant="ghost">
                 {showDay}
             </Button>
         </div>
@@ -1659,7 +1659,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             <LeftOutNote count={filed.flatMap((row) => [row, ...row.fees]).filter((row) => row.unvalued).length} />
             {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
-                    <Button onClick={allReview} size="sm" variant="link">
+                    <Button look="panel" onClick={allReview} size="sm" variant="link">
                         {actions.allReview} <span className="font-mono tabular-nums">{count(list.review.size)}</span>
                     </Button>
                 </div>
@@ -1729,7 +1729,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                             </Steady>
                             {page.pages > 1 ? (
                                 <span className="flex items-center gap-1">
-                                    <AppButton
+                                    <Button
                                         aria-label={words.footer.previous.value}
                                         className="text-muted-foreground size-7"
                                         disabled={page.page === 0}
@@ -1739,8 +1739,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                                         variant="ghost"
                                     >
                                         <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={2} />
-                                    </AppButton>
-                                    <AppButton
+                                    </Button>
+                                    <Button
                                         aria-label={words.footer.next.value}
                                         className="text-muted-foreground size-7"
                                         disabled={page.page === page.pages - 1}
@@ -1750,7 +1750,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                                         variant="ghost"
                                     >
                                         <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
-                                    </AppButton>
+                                    </Button>
                                 </span>
                             ) : null}
                         </div>

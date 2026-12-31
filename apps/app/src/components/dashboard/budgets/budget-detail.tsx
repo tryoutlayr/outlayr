@@ -313,7 +313,6 @@ function DetailHeader({
                 <Button
                     aria-label={copy.back.value}
                     className="text-muted-foreground hover:text-app-ink size-app-control -ms-1.5"
-                    nativeButton={false}
                     render={
                         <Link
                             search={(prev) => prev}
