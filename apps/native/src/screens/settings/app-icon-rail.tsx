@@ -7,6 +7,7 @@ import { AppIconPreview } from "@/components/settings/app-icon-preview";
 import { Text } from "@/components/text";
 import { APP_ICONS, appIconLabel } from "@/domain/app-icons";
 import type { AppIconSlug } from "@/domain/app-icons";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import type { AppIconControl } from "@/lib/app-icon";
 import { useReadableGutter } from "@/navigation/screen-frame";
@@ -42,6 +43,7 @@ export function AppIconRail({ active, choose }: AppIconControl) {
     const router = useRouter();
     const t = useTranslation();
     const colors = useColors();
+    const largeText = useAccessibilityTextSize();
     const gutter = useReadableGutter(16);
     const title = t("settings.row.appIcon");
     const label = t(appIconLabel(active));
@@ -55,7 +57,7 @@ export function AppIconRail({ active, choose }: AppIconControl) {
             >
                 <Text className="text-caption font-sans-bold text-muted">{title}</Text>
                 <View className="shrink flex-row items-center gap-1.5">
-                    <Text className="text-caption text-muted shrink" numberOfLines={1}>
+                    <Text className="text-caption text-muted shrink" numberOfLines={largeText ? undefined : 1}>
                         {label}
                     </Text>
                     <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />

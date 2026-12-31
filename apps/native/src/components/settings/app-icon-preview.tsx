@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import arepaPreview from "@/assets/images/app-icon-previews/arepa.png";
 import balloonPreview from "@/assets/images/app-icon-previews/balloon.png";
@@ -21,6 +21,7 @@ import piggyPreview from "@/assets/images/app-icon-previews/piggy.png";
 import planetPreview from "@/assets/images/app-icon-previews/planet.png";
 import receiptPreview from "@/assets/images/app-icon-previews/receipt.png";
 import sushiPreview from "@/assets/images/app-icon-previews/sushi.png";
+import testingPreview from "@/assets/images/app-icon-previews/testing.png";
 import { Image } from "@/components/styled";
 import { RELEASE_PRIMARY_ICON } from "@/domain/app-icons";
 import type { AppIconSlug } from "@/domain/app-icons";
@@ -54,22 +55,21 @@ const CORNER = 229 / 1024;
 // SAFETY: `extra` is an open record, and absence folds into null on the same line.
 export const PRIMARY_ICON = (Constants.expoConfig?.extra?.primaryAppIcon as string | undefined) ?? null;
 
-/** `default.png` draws the Release primary, which is not every build's. */
-const PREVIEW_MATCHES_PRIMARY = PRIMARY_ICON === RELEASE_PRIMARY_ICON;
+/** Only the iOS primary changes with the build: a test build's is the blueprint. */
+const PRIMARY_PREVIEW =
+    Platform.OS === "android" || PRIMARY_ICON === RELEASE_PRIMARY_ICON ? defaultPreview : testingPreview;
 
 /** Up to 56pt, the size of the files. */
 export function AppIconPreview({ size, slug }: { size: number; slug: AppIconSlug }) {
     const borderRadius = size * CORNER;
     return (
         <View className="bg-surface-secondary overflow-hidden" style={{ borderRadius, height: size, width: size }}>
-            {slug === "default" && !PREVIEW_MATCHES_PRIMARY ? null : (
-                <Image
-                    accessible={false}
-                    contentFit="contain"
-                    source={PREVIEW[slug]}
-                    style={{ height: size, width: size }}
-                />
-            )}
+            <Image
+                accessible={false}
+                contentFit="contain"
+                source={slug === "default" ? PRIMARY_PREVIEW : PREVIEW[slug]}
+                style={{ height: size, width: size }}
+            />
             {/* The pale icons would melt into the page, and the dark ones into the dark theme. */}
             <View className="border-separator absolute inset-0 border" pointerEvents="none" style={{ borderRadius }} />
         </View>

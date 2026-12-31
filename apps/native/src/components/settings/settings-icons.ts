@@ -67,7 +67,6 @@ import SmartphoneIcon from "@hugeicons-pro/core-stroke-rounded/SmartphoneIcon";
 import SourceCodeIcon from "@hugeicons-pro/core-stroke-rounded/SourceCodeIcon";
 import SparklesIcon from "@hugeicons-pro/core-stroke-rounded/SparklesIcon";
 import StarIcon from "@hugeicons-pro/core-stroke-rounded/StarIcon";
-import Sun01Icon from "@hugeicons-pro/core-stroke-rounded/Sun01Icon";
 import SunriseIcon from "@hugeicons-pro/core-stroke-rounded/SunriseIcon";
 import SwatchBookIcon from "@hugeicons-pro/core-stroke-rounded/SwatchBookIcon";
 import Tap01Icon from "@hugeicons-pro/core-stroke-rounded/Tap01Icon";
@@ -129,7 +128,6 @@ const REGISTRY = {
     Wallet01: Wallet01Icon,
     ComputerPhoneSync: ComputerPhoneSyncIcon,
     Moon02: Moon02Icon,
-    Sun01: Sun01Icon,
     Banknote: BanknoteIcon,
     Bell: BellIcon,
     BubbleChat: BubbleChatIcon,

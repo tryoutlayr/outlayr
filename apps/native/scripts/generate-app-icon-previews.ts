@@ -24,8 +24,8 @@ const slugOf = (name: string) =>
         .replaceAll(/(?<=.)(?=[A-Z])/g, "-")
         .toLowerCase();
 
-function cutIllustration(file: string): string {
-    const pixels = readFileSync(join(illustrationDir, file)).toString("base64");
+function cutPicture(path: string): string {
+    const pixels = readFileSync(path).toString("base64");
     return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024"><clipPath id="tile"><rect width="1024" height="1024" rx="${CORNER}"/></clipPath><image width="1024" height="1024" clip-path="url(#tile)" xlink:href="data:image/png;base64,${pixels}"/></svg>`;
 }
 
@@ -35,7 +35,8 @@ const previews = [
         .map((file) => ({ slug: file.replace(/\.svg$/, ""), svg: readFileSync(join(sourceDir, file), "utf-8") })),
     ...readdirSync(illustrationDir)
         .filter((file) => file.endsWith(".png"))
-        .map((file) => ({ slug: slugOf(file.replace(/\.png$/, "")), svg: cutIllustration(file) })),
+        .map((file) => ({ slug: slugOf(file.replace(/\.png$/, "")), svg: cutPicture(join(illustrationDir, file)) })),
+    { slug: "testing", svg: cutPicture(resolve(scriptDir, "../assets/images/icon-testing.png")) },
 ];
 
 for (const { slug, svg } of previews) {

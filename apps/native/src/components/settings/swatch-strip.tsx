@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
-import { useMaterialColors } from "@/theme/use-material-colors";
+import { wallpaperColors } from "@/lib/wallpaper-colors";
+import { useIsDark } from "@/theme/use-is-dark";
 
 export interface SwatchOption {
     label: string;
@@ -21,13 +22,13 @@ function Ring({ children, color, selected }: { children: ReactNode; color: strin
     );
 }
 
-function DynamicSwatch({ selected }: { selected: boolean }) {
-    const m3 = useMaterialColors();
+function WallpaperSwatch({ selected }: { selected: boolean }) {
+    const colors = wallpaperColors(useIsDark() ? "dark" : "light");
     return (
-        <Ring color={m3.primary} selected={selected}>
+        <Ring color={colors[0] ?? "transparent"} selected={selected}>
             <View className="size-7 flex-row flex-wrap overflow-hidden rounded-full">
-                {(["primary", "secondary", "tertiary", "primaryContainer"] as const).map((role) => (
-                    <View className="size-3.5" key={role} style={{ backgroundColor: m3[role] }} />
+                {colors.map((color, index) => (
+                    <View className="size-3.5" key={index} style={{ backgroundColor: color }} />
                 ))}
             </View>
         </Ring>
@@ -48,7 +49,7 @@ export function SwatchStrip({
     value: number;
 }) {
     return (
-        <View accessibilityLabel={label} accessibilityRole="radiogroup" className="flex-row justify-between">
+        <View accessibilityLabel={label} accessibilityRole="radiogroup" className="-mx-2 flex-row">
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
@@ -56,8 +57,8 @@ export function SwatchStrip({
                         accessibilityLabel={option.label}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: selected }}
-                        className="h-[51px] items-center justify-center active:opacity-60"
-                        hitSlop={{ left: 4, right: 4 }}
+                        // Equal shares: a full touch target on a phone, and room for all six in a narrow pane.
+                        className="h-[51px] flex-1 items-center justify-center active:opacity-60"
                         key={option.value}
                         onPress={() => onChange(option.value)}
                     >
@@ -66,7 +67,7 @@ export function SwatchStrip({
                                 <View className="size-7 rounded-full" style={{ backgroundColor: option.swatch }} />
                             </Ring>
                         ) : (
-                            <DynamicSwatch selected={selected} />
+                            <WallpaperSwatch selected={selected} />
                         )}
                     </Pressable>
                 );

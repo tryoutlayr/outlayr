@@ -37,7 +37,7 @@ export function AppearancePreview({ icon }: { icon: AppIconSlug }) {
             importantForAccessibility="no-hide-descendants"
         >
             <View
-                className="bg-background h-[120px] w-[250px] rounded-t-[22px] px-4 pt-3.5"
+                className="bg-background h-[120px] w-full max-w-[250px] rounded-t-[22px] px-4 pt-3.5"
                 style={[{ borderCurve: "continuous" }, SHADOW]}
             >
                 <Text
