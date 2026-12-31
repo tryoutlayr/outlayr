@@ -13,7 +13,7 @@ import type { PaywallTrigger } from "@/lib/paywall-trigger";
 import { BuyPanel } from "./buy-panel";
 import { RefusedStatus } from "./cap-copy";
 
-function CapTitle({ trigger }: { trigger: PaywallTrigger }) {
+function useCapTitle(trigger: PaywallTrigger) {
     const { use, pro } = useIntlayer("plan");
     const profiles = useIntlayer("profiles");
     const row = usageRowOf(trigger);
@@ -30,6 +30,7 @@ export function RefusedPaywall({ onClose, trigger }: { onClose: () => void; trig
     const counts = planCounts(books, useQuery(limitsQuery).data);
     const cap = capOf(trigger);
     const count = countOf(trigger, counts);
+    const title = useCapTitle(trigger);
     return (
         <Dialog
             onOpenChange={(next) => {
@@ -42,7 +43,7 @@ export function RefusedPaywall({ onClose, trigger }: { onClose: () => void; trig
             <DialogContent variant="inset" size="md">
                 <DialogHeader>
                     <DialogTitle className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <CapTitle trigger={trigger} />
+                        {title}
                         {cap === null || count === null ? null : (
                             <span className="text-app-muted text-app-label shrink-0 font-mono font-normal whitespace-nowrap tabular-nums">
                                 {count} / {cap}
@@ -51,7 +52,9 @@ export function RefusedPaywall({ onClose, trigger }: { onClose: () => void; trig
                     </DialogTitle>
                 </DialogHeader>
                 <DialogBody>
-                    {cap === null || count === null ? null : <Meter max={cap} value={Math.min(count, cap)} />}
+                    {cap === null || count === null ? null : (
+                        <Meter label={title.value} max={cap} value={Math.min(count, cap)} />
+                    )}
                     <RefusedStatus trigger={trigger} />
                     <BuyPanel onRestored={onClose} />
                 </DialogBody>

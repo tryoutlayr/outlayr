@@ -1,7 +1,6 @@
 import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { useNavigate } from "@tanstack/react-router";
-import { Kpi } from "panelui-web/kpi";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -13,6 +12,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Meter as MeterRoot, MeterIndicator, MeterTrack } from "@/components/ui/meter";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -59,13 +59,23 @@ export function Section({
 }
 
 /** A bar in the ink colour: how far along, with no good or bad reading of it. */
-export function Meter({ className = "", max, value }: { className?: string; max: number; value: number }) {
+export function Meter({
+    className,
+    label,
+    max,
+    value,
+}: {
+    className?: string;
+    label: string;
+    max: number;
+    value: number;
+}) {
     return (
-        <Kpi.Progress
-            className={`[&_[role=progressbar]]:bg-muted [--pu-color:var(--foreground)] ${className}`}
-            maxValue={max}
-            value={value}
-        />
+        <MeterRoot aria-label={label} className={className} max={max} value={value}>
+            <MeterTrack>
+                <MeterIndicator />
+            </MeterTrack>
+        </MeterRoot>
     );
 }
 
