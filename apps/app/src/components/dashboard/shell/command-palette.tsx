@@ -370,7 +370,7 @@ export function CommandPalette() {
                     aria-label={copy.label.value}
                     onEscape={close}
                     onKeyDown={(event) => {
-                        if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                        if (event.key !== "Enter") {
                             return;
                         }
                         if (draft) {

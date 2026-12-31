@@ -91,8 +91,12 @@ function CommandInput({
                     className
                 )}
                 onKeyDown={(event) => {
+                    // A key that settles a composition is the input method's, not ours.
+                    if (isComposing(event)) {
+                        return;
+                    }
                     onKeyDown?.(event);
-                    if (event.key === "Escape" && onEscape && !event.defaultPrevented && !isComposing(event)) {
+                    if (event.key === "Escape" && onEscape && !event.defaultPrevented) {
                         // Prevented for the kit and its layers, stopped for a Base UI popup: that one closes anyway.
                         event.preventDefault();
                         event.stopPropagation();
@@ -188,6 +192,8 @@ function trackList(list: HTMLDivElement | null) {
             return;
         }
         const row = list.querySelector(`${ROW}[data-highlighted]`);
+        // The kit scrolls the list alone. On a short window the dialog around it scrolls too.
+        row?.scrollIntoView({ block: "nearest" });
         const group = row?.closest('[data-slot="command-group"]');
         if (group?.querySelector(ROW) === row) {
             group.querySelector('[data-slot="command-group-label"]')?.scrollIntoView({ block: "nearest" });

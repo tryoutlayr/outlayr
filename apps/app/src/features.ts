@@ -60,7 +60,12 @@ export const features = {
         link: "/",
         proves: "Search previews a parsed expense and waits for confirmation.",
         says: ["command palette", "quick add from search", "jump to a page"],
-        steps: [{ press: 'text="Search"' }, { type: "Coffee 4.50" }, { see: "Amount · USD" }],
+        steps: [
+            { press: 'text="Search"' },
+            { see: "Transfer money" },
+            { type: "Coffee 4.50" },
+            { see: "Amount · USD" },
+        ],
     },
     transactions: {
         link: "/transactions",
