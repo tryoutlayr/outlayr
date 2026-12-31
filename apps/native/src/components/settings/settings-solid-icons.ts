@@ -29,6 +29,7 @@ import CurrencyIcon from "@hugeicons-pro/core-solid-rounded/CurrencyIcon";
 import DashboardSquare01Icon from "@hugeicons-pro/core-solid-rounded/DashboardSquare01Icon";
 import Delete02Icon from "@hugeicons-pro/core-solid-rounded/Delete02Icon";
 import DollarCircleIcon from "@hugeicons-pro/core-solid-rounded/DollarCircleIcon";
+import FaceIdIcon from "@hugeicons-pro/core-solid-rounded/FaceIdIcon";
 import FavouriteIcon from "@hugeicons-pro/core-solid-rounded/FavouriteIcon";
 import FileExportIcon from "@hugeicons-pro/core-solid-rounded/FileExportIcon";
 import FileImportIcon from "@hugeicons-pro/core-solid-rounded/FileImportIcon";
@@ -60,7 +61,6 @@ import PercentIcon from "@hugeicons-pro/core-solid-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-solid-rounded/PlugIcon";
 import RepeatIcon from "@hugeicons-pro/core-solid-rounded/RepeatIcon";
 import SaleTag01Icon from "@hugeicons-pro/core-solid-rounded/SaleTag01Icon";
-import ScanFaceIcon from "@hugeicons-pro/core-solid-rounded/ScanFaceIcon";
 import Share08Icon from "@hugeicons-pro/core-solid-rounded/Share08Icon";
 import Shield01Icon from "@hugeicons-pro/core-solid-rounded/Shield01Icon";
 import SmartphoneIcon from "@hugeicons-pro/core-solid-rounded/SmartphoneIcon";
@@ -162,7 +162,7 @@ const SOLID = {
     Plug: { glyph: PlugIcon, tint: "purple" },
     Repeat: { glyph: RepeatIcon, tint: "teal" },
     SaleTag01: { glyph: SaleTag01Icon, tint: "orange" },
-    ScanFace: { glyph: ScanFaceIcon, tint: "green" },
+    ScanFace: { glyph: FaceIdIcon, tint: "green" },
     Share08: { glyph: Share08Icon, tint: "blue" },
     Shield01: { glyph: Shield01Icon, tint: "graphite" },
     Smartphone: { glyph: SmartphoneIcon, tint: "pink" },

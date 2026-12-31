@@ -29,7 +29,7 @@ import { saveAiConsentCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
-const FEATURES = [
+export const AI_CONSENT_FEATURES = [
     { sends: "aiConsent.voiceSends", title: "aiConsent.voice" },
     { sends: "aiConsent.scanSends", title: "aiConsent.scan" },
     { sends: "aiConsent.planScanSends", title: "aiConsent.planScan" },
@@ -87,9 +87,12 @@ export function AiConsentDetails() {
     const { language } = useLanguage();
     return (
         <View>
-            {FEATURES.map((feature, index) => (
+            {AI_CONSENT_FEATURES.map((feature, index) => (
                 <View
-                    className={cn("border-border border-t py-2.5", index === FEATURES.length - 1 && "border-b")}
+                    className={cn(
+                        "border-border border-t py-2.5",
+                        index === AI_CONSENT_FEATURES.length - 1 && "border-b"
+                    )}
                     key={feature.title}
                 >
                     <Text className="text-body text-foreground">{t(feature.title)}</Text>
@@ -164,7 +167,7 @@ function AiConsentPromptBody({ ask }: { ask: AiConsentAsk }) {
     );
 }
 
-function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswer: (allowed: boolean) => void }) {
+export function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswer: (allowed: boolean) => void }) {
     const t = useTranslation();
     return (
         <View className="flex-row gap-2.5">

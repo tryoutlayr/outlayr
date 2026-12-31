@@ -124,6 +124,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "accounts/index", titleKey: "accounts.title" },
             { chrome: "titled", name: "settings/about", titleKey: "nav.settings.about" },
             { chrome: "titled", name: "settings/account", titleKey: "nav.settings.account" },
+            { chrome: "contentSheet", name: "settings/ai-consent", titleKey: "settings.privacy.ai" },
             { chrome: "titled", name: "settings/app-icon", titleKey: "nav.settings.appIcon" },
             { chrome: "titled", name: "settings/appearance", titleKey: "settings.section.appearance" },
             { chrome: "titled", name: "settings/categories/index", titleKey: "nav.categories" },
