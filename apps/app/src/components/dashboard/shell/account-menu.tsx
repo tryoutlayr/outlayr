@@ -260,13 +260,94 @@ function useActiveLink() {
     };
 }
 
+function AccountMenuContent({
+    side,
+    sideOffset,
+}: Pick<ComponentProps<typeof DropdownMenuContent>, "side" | "sideOffset">) {
+    const plan = usePlanName();
+    const { name, verified } = useIdentity();
+    const { account } = useIntlayer("dashboard");
+    const isActive = useActiveLink();
+    return (
+        <DropdownMenuContent align="end" className="w-64" side={side} sideOffset={sideOffset}>
+            <DropdownMenuGroup>
+                <DropdownMenuLabel className="text-app-ink flex items-center gap-1.5 px-2 py-2">
+                    <b className="text-app-body flex min-w-0 items-center gap-1.5 font-semibold">
+                        <VerifiedName name={name} verified={verified} />
+                    </b>
+                </DropdownMenuLabel>
+                {plan ? (
+                    <DropdownMenuLabel className="text-app-muted text-app-label px-2 pt-0 pb-1.5 font-normal">
+                        {plan}
+                    </DropdownMenuLabel>
+                ) : null}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+                {LINKS.map((link) => {
+                    const active = isActive(link.key);
+                    const props =
+                        link.key === "exportData"
+                            ? {
+                                  render: <Link search={{ tab: "export" }} to={link.to} />,
+                              }
+                            : { render: <Link to={link.to} /> };
+                    return (
+                        <DropdownMenuItem aria-current={active ? "page" : undefined} key={link.key} {...props}>
+                            <span className="min-w-0 flex-1">{account[link.key]}</span>
+                            {active ? (
+                                <HugeiconsIcon
+                                    className="text-app-muted ms-auto shrink-0"
+                                    icon={Tick02Icon}
+                                    size={15}
+                                    strokeWidth={1.8}
+                                />
+                            ) : null}
+                        </DropdownMenuItem>
+                    );
+                })}
+                <DarkModeItem />
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+                <DropdownMenuItem onClick={signOut}>{account.signOut}</DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+                <DropdownMenuItem render={<SiteLink to="/terms" />}>{account.terms}</DropdownMenuItem>
+            </DropdownMenuGroup>
+        </DropdownMenuContent>
+    );
+}
+
+/** The bar's way into the account. The bell beside it already says what is unread, so the avatar does not. */
+export function AccountButton() {
+    const { name } = useIdentity();
+    const { account } = useIntlayer("dashboard");
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                aria-label={account.label.value}
+                render={<Button className="h-10 shrink-0 gap-1.5 px-1" type="button" variant="ghost" />}
+            >
+                <Avatar aria-hidden="true" name={name} tone="count" />
+                <HugeiconsIcon
+                    className="text-app-muted size-3.5 max-xl:hidden"
+                    icon={UnfoldMoreIcon}
+                    strokeWidth={1.6}
+                />
+            </DropdownMenuTrigger>
+            <AccountMenuContent side="bottom" sideOffset={8} />
+        </DropdownMenu>
+    );
+}
+
 export function UserMenu() {
     const plan = usePlanName();
     const { name, verified } = useIdentity();
     const { account } = useIntlayer("dashboard");
     const { notifications } = useIntlayer("dashboard-shell");
     const { isMobile } = useSidebar();
-    const isActive = useActiveLink();
     const card = useRef<HTMLButtonElement>(null);
     const panel = useNoticesOpen();
     const label =
@@ -302,63 +383,7 @@ export function UserMenu() {
                             strokeWidth={1.6}
                         />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                        align="end"
-                        className="w-64"
-                        side={isMobile ? "top" : "right"}
-                        sideOffset={isMobile ? 6 : 25}
-                    >
-                        <DropdownMenuGroup>
-                            <DropdownMenuLabel className="text-app-ink flex items-center gap-1.5 px-2 py-2">
-                                <b className="text-app-body flex min-w-0 items-center gap-1.5 font-semibold">
-                                    <VerifiedName name={name} verified={verified} />
-                                </b>
-                            </DropdownMenuLabel>
-                            {plan ? (
-                                <DropdownMenuLabel className="text-app-muted text-app-label px-2 pt-0 pb-1.5 font-normal">
-                                    {plan}
-                                </DropdownMenuLabel>
-                            ) : null}
-                        </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuGroup>
-                            {LINKS.map((link) => {
-                                const active = isActive(link.key);
-                                const props =
-                                    link.key === "exportData"
-                                        ? {
-                                              render: <Link search={{ tab: "export" }} to={link.to} />,
-                                          }
-                                        : { render: <Link to={link.to} /> };
-                                return (
-                                    <DropdownMenuItem
-                                        aria-current={active ? "page" : undefined}
-                                        key={link.key}
-                                        {...props}
-                                    >
-                                        <span className="min-w-0 flex-1">{account[link.key]}</span>
-                                        {active ? (
-                                            <HugeiconsIcon
-                                                className="text-app-muted ms-auto shrink-0"
-                                                icon={Tick02Icon}
-                                                size={15}
-                                                strokeWidth={1.8}
-                                            />
-                                        ) : null}
-                                    </DropdownMenuItem>
-                                );
-                            })}
-                            <DarkModeItem />
-                        </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuGroup>
-                            <DropdownMenuItem onClick={signOut}>{account.signOut}</DropdownMenuItem>
-                        </DropdownMenuGroup>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuGroup>
-                            <DropdownMenuItem render={<SiteLink to="/terms" />}>{account.terms}</DropdownMenuItem>
-                        </DropdownMenuGroup>
-                    </DropdownMenuContent>
+                    <AccountMenuContent side={isMobile ? "top" : "right"} sideOffset={isMobile ? 6 : 25} />
                 </DropdownMenu>
             </SidebarMenuItem>
         </SidebarMenu>

@@ -3,6 +3,66 @@ import type { Dictionary } from "intlayer";
 
 export default {
     content: {
+        bar: {
+            failed: t({
+                en: "Not synced",
+                de: "Nicht synchron",
+                es: "Sin sincronizar",
+                fr: "Non synchronisé",
+                pt: "Não sincronizado",
+                it: "Non sincronizzato",
+                nl: "Niet gesynchroniseerd",
+                ja: "未同期",
+                ko: "동기화 안 됨",
+            }),
+            left: insert(
+                t({
+                    en: "{{amount}} left",
+                    de: "{{amount}} übrig",
+                    es: "{{amount}} restantes",
+                    fr: "{{amount}} restants",
+                    pt: "{{amount}} restantes",
+                    it: "{{amount}} rimasti",
+                    nl: "{{amount}} over",
+                    ja: "残り{{amount}}",
+                    ko: "{{amount}} 남음",
+                })
+            ),
+            offline: t({
+                en: "Offline",
+                de: "Offline",
+                es: "Sin conexión",
+                fr: "Hors ligne",
+                pt: "Offline",
+                it: "Offline",
+                nl: "Offline",
+                ja: "オフライン",
+                ko: "오프라인",
+            }),
+            synced: t({
+                en: "Synced",
+                de: "Synchron",
+                es: "Al día",
+                fr: "À jour",
+                pt: "Em dia",
+                it: "Aggiornato",
+                nl: "Bijgewerkt",
+                ja: "同期済み",
+                ko: "동기화됨",
+            }),
+            syncing: t({
+                en: "Syncing",
+                de: "Synchronisiert…",
+                es: "Sincronizando",
+                fr: "Synchronisation",
+                pt: "Sincronizando",
+                "pt-PT": "A sincronizar",
+                it: "Sincronizzo",
+                nl: "Synchroniseren",
+                ja: "同期中",
+                ko: "동기화 중",
+            }),
+        },
         close: t({
             en: "Close",
             de: "Schließen",

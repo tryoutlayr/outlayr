@@ -111,11 +111,9 @@ function SidebarProvider({
     useHotkey(
         "Mod+B",
         () => {
-            if (!isMobile && document.activeElement?.matches('[data-sidebar="trigger"]')) {
-                toggleAndRefocus(toggleSidebar, open);
-                return;
+            if (isMobile) {
+                setOpenMobile((value) => !value);
             }
-            toggleSidebar();
         },
         { ignoreDefaultPrevented: true, ignoreInputs: true }
     );

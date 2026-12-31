@@ -90,7 +90,6 @@ import { activeProfileOf, profilesOf, profilesQuery } from "@/lib/profile-regist
 import { removeProfileAndSwitch } from "@/lib/profile-switch";
 import { remember } from "@/lib/remember";
 import { currentToken, onSessionChange, primeSession, userOf } from "@/lib/session";
-import { currentSidebarCollapsed } from "@/lib/sidebar-state";
 import { watchSync } from "@/lib/sync-status";
 import { forgetProfileUnsent, dropOldCopy, forgetLedger } from "@/lib/unsent";
 import { currentViewportWidth } from "@/lib/viewport";
@@ -134,7 +133,6 @@ export const Route = createFileRoute("/_account/_app")({
         }
         primeSession(context.session, token);
         const userId = userOf(token);
-        const sidebarCollapsed = currentSidebarCollapsed();
         const viewportWidth = currentViewportWidth();
         const requestedProfileId = currentProfileId();
         let activeProfileId = requestedProfileId;
@@ -171,7 +169,6 @@ export const Route = createFileRoute("/_account/_app")({
                         profileId: activeProfileId,
                         profileLocked,
                         ratesPublic,
-                        sidebarCollapsed,
                         synced: false,
                         userId,
                         viewportWidth,
@@ -202,7 +199,6 @@ export const Route = createFileRoute("/_account/_app")({
                     profileId: activeProfileId,
                     profileLocked: false,
                     ratesPublic: false,
-                    sidebarCollapsed,
                     synced: false,
                     userId,
                     viewportWidth,
@@ -218,7 +214,6 @@ export const Route = createFileRoute("/_account/_app")({
             profileId: activeProfileId,
             profileLocked,
             ratesPublic,
-            sidebarCollapsed,
             synced: true,
             userId,
             viewportWidth,

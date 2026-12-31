@@ -28,6 +28,9 @@ const NoticesContext = createContext<Notices>({ feed: null, markSeen: () => unde
 
 export const useNotices = () => useContext(NoticesContext);
 
+/** Recurring charges waiting for an answer, as the navigation counts them. */
+export const useDueCount = () => useNotices().feed?.notices.filter((notice) => notice.kind === "recurring").length ?? 0;
+
 export function NoticesProvider({ children }: { children: ReactNode }) {
     // Every write re-runs the recurring model, 20 to 60ms, so the badge catches up after the click paints.
     const ledger = useDeferredValue(useDashboard().ledger);

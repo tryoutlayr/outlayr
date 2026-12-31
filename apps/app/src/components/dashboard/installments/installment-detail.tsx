@@ -103,7 +103,10 @@ function DetailContent({ view }: { view: PlanView }) {
     const { detail } = useIntlayer("dashboard-installments");
     const kpis = usePlanKpis(view);
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6" ref={reflow}>
+        <main
+            className="app-page-in @container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-5 sm:px-6"
+            ref={reflow}
+        >
             <DetailHeader view={view} />
             <KpiBand cells={kpis} />
             <TrackHero view={view} />
@@ -126,7 +129,7 @@ export function InstallmentDetail({ planId }: { planId: string }) {
     const view = usePlan(planId);
     if (!view) {
         return (
-            <main className="@container min-h-dvh min-w-0 px-4 pb-5 sm:px-6">
+            <main className="@container min-h-(--app-page) min-w-0 px-4 pb-5 sm:px-6">
                 <div className="border-b">
                     <PageBar
                         leading={

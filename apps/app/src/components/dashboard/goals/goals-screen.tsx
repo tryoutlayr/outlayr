@@ -605,8 +605,8 @@ export function GoalsListSkeleton() {
 export function GoalsLoadError() {
     const copy = useIntlayer("dashboard-goals");
     return (
-        <main className="@container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
-            <div className="flex min-h-dvh min-w-0 flex-col">
+        <main className="@container min-h-(--app-page) min-w-0 px-4 pb-6 sm:px-6">
+            <div className="flex min-h-(--app-page) min-w-0 flex-col">
                 <div className="border-b">
                     <PageBar title={copy.title} />
                 </div>
@@ -708,7 +708,10 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
     };
     const position = index === -1 ? null : copy.panel.position({ at: String(index + 1), total: String(rows.length) });
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6" ref={reflow}>
+        <main
+            className="app-page-in @container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-6 sm:px-6"
+            ref={reflow}
+        >
             <div className="border-b">
                 <PageBar title={copy.title}>{empty ? null : <NewGoal />}</PageBar>
             </div>

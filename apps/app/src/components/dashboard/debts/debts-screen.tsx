@@ -213,8 +213,11 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
     }
     return (
         <>
-            <main className="app-page-in @container min-h-dvh min-w-0 px-3.5 pb-5 sm:px-6 sm:pb-6" ref={reflow}>
-                <div className="flex min-h-dvh min-w-0 flex-col">
+            <main
+                className="app-page-in @container min-h-(--app-page) min-w-0 px-3.5 pb-5 sm:px-6 sm:pb-6"
+                ref={reflow}
+            >
+                <div className="flex min-h-(--app-page) min-w-0 flex-col">
                     <div className="border-app-rule border-b">
                         <PageBar title={title}>{empty ? null : <NewDebtButton />}</PageBar>
                     </div>
@@ -264,7 +267,7 @@ export function DebtsLoadError({ onRetry }: { onRetry?: () => void } = {}) {
             window.location.reload();
         });
     return (
-        <main className="@container min-h-dvh min-w-0 px-3.5 pb-6 sm:px-6">
+        <main className="@container min-h-(--app-page) min-w-0 px-3.5 pb-6 sm:px-6">
             <div className="border-app-rule border-b">
                 <div className="flex min-h-16 items-center py-3">
                     <h1 className="text-app-heading truncate font-semibold">{title}</h1>

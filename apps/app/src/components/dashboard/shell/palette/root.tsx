@@ -110,7 +110,7 @@ export function RootPage() {
             },
             value: "action-transfer",
         },
-        ...(sidebar
+        ...(sidebar?.isMobile
             ? [
                   {
                       aside: <CommandShortcut>⌘B</CommandShortcut>,

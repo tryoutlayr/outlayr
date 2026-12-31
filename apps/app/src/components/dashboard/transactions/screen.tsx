@@ -1862,7 +1862,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
 
     return (
         <main
-            className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-full xl:min-h-0 xl:overflow-clip xl:pb-0"
+            className="@container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-(--app-page) xl:min-h-0 xl:overflow-clip xl:pb-0"
             ref={surface}
         >
             {keys()}

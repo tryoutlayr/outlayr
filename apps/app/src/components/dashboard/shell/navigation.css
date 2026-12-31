@@ -1,3 +1,42 @@
+/* The one height every sticky header, scroll offset and docked pane reads: the bar, its margin and the gap below it.
+   --app-page is what a page has left under the bar and the balances. A phone has neither. */
+:root {
+    --app-top-bar: 0px;
+    --app-balances: 0px;
+    --app-page: calc(100dvh - var(--app-top-bar) - var(--app-balances));
+}
+
+@media (width >= 64rem) {
+    :root {
+        --app-top-bar: 4.875rem;
+        --app-balances: 2rem;
+    }
+}
+
+/* Clear of the bar's edge, where its rim is drawn. */
+[data-bar-marker] {
+    position: absolute;
+    bottom: 4px;
+    left: 0;
+    padding-inline: var(--bar-gap);
+    pointer-events: none;
+}
+
+[data-bar-marker]::before,
+[data-bar-list]:not([data-measured]) > [data-here]::after {
+    content: "";
+    display: block;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--color-app-tint);
+}
+
+[data-bar-list]:not([data-measured]) > [data-here]::after {
+    position: absolute;
+    bottom: 4px;
+    inset-inline: var(--bar-gap);
+}
+
 /* --phone-tabs is the bar with its margins and safe area, measured, because its labels grow with the text size.
    The page keeps that room while the keyboard hides the bar, so the field being typed in stays put. */
 :root {
@@ -14,8 +53,8 @@
 }
 
 #main {
-    padding-bottom: var(--phone-tabs, 0px);
-    scroll-padding-bottom: var(--phone-tabs, 0px);
+    padding-block: var(--app-top-bar) var(--phone-tabs, 0px);
+    scroll-padding-block: var(--app-top-bar) var(--phone-tabs, 0px);
 }
 
 [data-phone-tabs] {

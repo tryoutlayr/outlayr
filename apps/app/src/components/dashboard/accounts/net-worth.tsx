@@ -399,7 +399,7 @@ export function NetWorthScreen() {
     const [range, setRange] = useState<WorthRange>("sixMonths");
     const model = useNetWorthModel(range);
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="app-page-in @container flex min-h-(--app-page) min-w-0 flex-col px-4 pb-5 sm:px-6">
             <div className="border-b">
                 <header className="flex min-h-16 flex-wrap items-center gap-x-2 gap-y-2 py-3">
                     <Link

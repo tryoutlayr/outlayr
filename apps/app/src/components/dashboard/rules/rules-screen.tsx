@@ -389,7 +389,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
     };
 
     return (
-        <main className="@container flex min-h-dvh min-w-0 flex-col gap-4 px-4 pb-6 sm:px-6">
+        <main className="@container flex min-h-(--app-page) min-w-0 flex-col gap-4 px-4 pb-6 sm:px-6">
             <PageBar title={copy.title}>
                 {fresh ? null : (
                     <>
