@@ -34,7 +34,6 @@ import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
 
-import { returnRefusedSwipe } from "./refused-swipe";
 import { useSurfaceFocus } from "./surface-focus";
 import "./close-press";
 
@@ -49,8 +48,11 @@ type DragSide = "bottom" | "right";
 /** The edge a dragged sheet comes from, or null inside a panel. */
 const SideContext = React.createContext<DragSide | null>(null);
 
-/** The spring that lands when the 450ms curve a dragged sheet always had did. */
-const PHYSICS = { response: 0.28 };
+/**
+ * The spring lands when the 450ms curve a dragged sheet always had did. Native scroll snapping, the kit's choice on
+ * touch, closes on a short slow pull and leaves a refused one below the screen.
+ */
+const MOTION = { driver: "pointer", physics: { response: 0.28 } } as const;
 
 type SheetProps = (DialogProps & { side?: never }) | (Omit<DrawerProps, "side"> & { side: DragSide });
 
@@ -70,12 +72,7 @@ function Sheet(props: SheetProps) {
     }
     return (
         <SideContext value={props.side}>
-            <DrawerRoot
-                container={popupContainer}
-                physics={PHYSICS}
-                {...props}
-                onOpenChange={returnRefusedSwipe(props.onOpenChange)}
-            />
+            <DrawerRoot container={popupContainer} {...MOTION} {...props} />
         </SideContext>
     );
 }

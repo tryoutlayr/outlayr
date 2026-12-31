@@ -12,7 +12,6 @@ import { GlassBackdrop } from "@/components/ui/glass";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
 
-import { returnRefusedSwipe } from "./refused-swipe";
 import { useSurfaceFocus } from "./surface-focus";
 
 /** A kit part that takes our classes, so its class name and children are plain values. */
@@ -23,19 +22,17 @@ type Part<Component extends React.ElementType> = Omit<React.ComponentProps<Compo
 
 const SwipeHandleContext = React.createContext(false);
 
-/** The spring that lands when the 300ms curve this drawer always had did. */
-const PHYSICS = { response: 0.18 };
+/**
+ * The spring lands when the 300ms curve this drawer always had did. Native scroll snapping, the kit's choice on
+ * touch, closes on a short slow pull and leaves a refused one below the screen.
+ */
+const MOTION = { driver: "pointer", physics: { response: 0.18 } } as const;
 
 /** In the body, like every dialog: outside the page's forms and the row that opened it. */
-function Drawer({ onOpenChange, showSwipeHandle = false, ...props }: DrawerProps & { showSwipeHandle?: boolean }) {
+function Drawer({ showSwipeHandle = false, ...props }: DrawerProps & { showSwipeHandle?: boolean }) {
     return (
         <SwipeHandleContext value={showSwipeHandle}>
-            <DrawerRoot
-                container={popupContainer}
-                onOpenChange={returnRefusedSwipe(onOpenChange)}
-                physics={PHYSICS}
-                {...props}
-            />
+            <DrawerRoot container={popupContainer} {...MOTION} {...props} />
         </SwipeHandleContext>
     );
 }
