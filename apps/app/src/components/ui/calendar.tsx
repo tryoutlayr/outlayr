@@ -6,13 +6,13 @@ import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { Calendar, CalendarDay, CalendarGrid } from "@ui-sdk/react/calendar";
 import type { CalendarController } from "@ui-sdk/react/calendar";
-import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { titled, useDateFormat, useWeekLetters } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { highlightList } from "@/components/ui/popup-motion";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
@@ -109,6 +109,7 @@ export function SingleCalendar({
                     <Button
                         aria-label={view === "month" ? copy.previousYear.value : copy.previousMonth.value}
                         className="size-7"
+                        look="panel"
                         onClick={() => onMonth(shiftPeriodKey(month, view === "month" ? -MONTHS : -1))}
                         size="icon-sm"
                         variant="ghost"
@@ -118,6 +119,7 @@ export function SingleCalendar({
                     <Button
                         aria-label={view === "month" ? copy.nextYear.value : copy.nextMonth.value}
                         className="size-7"
+                        look="panel"
                         onClick={() => onMonth(shiftPeriodKey(month, view === "month" ? MONTHS : 1))}
                         size="icon-sm"
                         variant="ghost"

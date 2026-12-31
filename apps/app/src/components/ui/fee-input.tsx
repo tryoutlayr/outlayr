@@ -1,10 +1,10 @@
 import { useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { Input } from "panelui-web/input";
 import { useId, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useSubmitGuard } from "@/components/ui/amount-draft";
+import { Input } from "@/components/ui/input";
+import type { InputProps } from "@/components/ui/input";
 import { readFee } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
 
@@ -70,12 +70,10 @@ export function FeeInput({
         setWarned(false);
         report(pendingOf(nextValue, nextCurrency));
     });
-    const change = (event: ChangeEvent<HTMLInputElement>) => {
-        const next = event.target.value;
+    const change: InputProps["onValueChange"] = (next, details) => {
         const read = readFee(next, currency, locale);
         if (read === null) {
-            // The state did not change, so React would not repaint the refused key away.
-            event.target.value = value;
+            details.cancel();
             return;
         }
         committed.current = { currency, value: next };
@@ -102,8 +100,9 @@ export function FeeInput({
                 className={className}
                 disabled={disabled}
                 inputMode="decimal"
+                look="panel"
                 onBlur={blur}
-                onChange={change}
+                onValueChange={change}
                 placeholder={placeholder}
                 ref={input}
                 value={value}
