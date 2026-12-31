@@ -290,7 +290,7 @@ async function follow(follower: Follower) {
  * only if the page stays as it is.
  */
 export function followErasure(at: number, cameWhileOpen: boolean, follower: Follower): Promise<void> {
-    // Before the count of failed saves is taken: this can run ahead of the page's own note of the erase.
+    // This can run ahead of the page's own note of the erase, and a save made from here on was made since.
     hearErasure(at);
     target = Math.max(target, at);
     isNews ||= cameWhileOpen;
