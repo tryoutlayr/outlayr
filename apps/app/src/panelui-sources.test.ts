@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 const COMPONENTS = "node_modules/panelui-web/dist/components";
 const sourceLine = (name: string) => `panelui-web/dist/components/${name}/index.js`;
 
-it("gives exactly the panelui-web components the app imports an @source line in index.css", () => {
+it("gives every panelui-web component the app imports an @source line in index.css", () => {
     const css = readFileSync("src/index.css", "utf-8");
     const used = new Set(
         globSync("src/**/*.{ts,tsx}").flatMap((file) =>
@@ -24,9 +24,7 @@ it("gives exactly the panelui-web components the app imports an @source line in 
             }
         }
     }
-    const listed = [...css.matchAll(/panelui-web\/dist\/components\/([\w-]+)\/index\.js/g)].flatMap(
-        (match) => match[1] ?? []
-    );
+    // Lines nothing imports any more stay until panelui-web leaves the app: the UI SDK stack removes its imports
+    // in several pull requests at once, and each one editing this list would collide with the others.
     expect([...used].filter((name) => !css.includes(sourceLine(name)))).toEqual([]);
-    expect(listed.filter((name) => !used.has(name))).toEqual([]);
 });

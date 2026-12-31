@@ -5,12 +5,13 @@ import { gzipSync } from "node:zlib";
 
 // Raise a limit on purpose when a change earns it; keep about 5% headroom over the measured size.
 // A route's closure is what a signed-in visitor downloads before the page works: the entry plus its route chunks.
+// Slack of 150 KB, 16 chunks and 5 KB of CSS while both kits ship: the last UI SDK pull request removes it.
 const BUDGETS = [
-    { chunks: 61, gzipKb: 394, name: "entry" },
-    { chunks: 214, gzipKb: 827, name: "/", routeId: "/_account/_app/" },
-    { chunks: 254, gzipKb: 965, name: "/transactions", routeId: "/_account/_app/transactions" },
+    { chunks: 77, gzipKb: 544, name: "entry" },
+    { chunks: 230, gzipKb: 977, name: "/", routeId: "/_account/_app/" },
+    { chunks: 270, gzipKb: 1115, name: "/transactions", routeId: "/_account/_app/transactions" },
 ];
-const CSS_BUDGET_GZIP_KB = 61;
+const CSS_BUDGET_GZIP_KB = 66;
 
 const OUTPUT = resolve(import.meta.dirname, "../.output");
 const ASSETS = join(OUTPUT, "public/assets");
