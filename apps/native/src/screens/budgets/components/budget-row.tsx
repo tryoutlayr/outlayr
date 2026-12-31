@@ -239,9 +239,9 @@ function CompactBudgetRow({
     const baseMeta = rowMeta(budget, currency, heroTimeLeft, new Date(nowMs), language, t, { omitTimeLeft: true });
     // The compact row drops the amount's "over" suffix, so the meta line carries it.
     const meta = over ? `${baseMeta} · ${t("budgets.suffix.over")}` : baseMeta;
-    const accessibilityLabel = over
-        ? t("budgets.card.a11yOver", { amount: `${differenceLabel}${mark}`, name })
-        : t("budgets.card.a11yLeft", { amount: `${differenceLabel}${mark}`, name });
+    const accessibilityLabel = limit.unconverted
+        ? `${name}, ${differenceLabel}${mark}`
+        : t(over ? "budgets.card.a11yOver" : "budgets.card.a11yLeft", { amount: `${differenceLabel}${mark}`, name });
 
     return (
         <RowFrame

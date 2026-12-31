@@ -5,7 +5,7 @@ import { and, getTableColumns, gt, gte, isNull, lte, or } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
-import { leftPerDay } from "@/domain/budget-math";
+import { leftPerDay, unpricedLimit } from "@/domain/budget-math";
 import type { CategoryMeta } from "@/domain/insights";
 import { buildMeasureAnswer, foldOriText, named, namedCategories, resolveOriWindow } from "@/domain/ori-answer";
 import type { OriMeasureAnswer, OriMeasureSubject } from "@/domain/ori-answer";
@@ -187,6 +187,8 @@ export interface OriBudget {
     /** Null for the budget over everything, when it has no name of its own. */
     name: string | null;
     over: boolean;
+    /** The limit as saved, when no rate converts it. */
+    own: { amount: number; currency: string } | null;
     perDay: number;
     spent: number;
 }
@@ -213,6 +215,7 @@ export function useBudgetAnswer(db: Database, question: VoiceQuestion, nowMs: nu
         main: budget === main,
         name: budget === main ? budget.customName : budget.name,
         over: budget.overBudget,
+        own: unpricedLimit(budget),
         perDay: leftPerDay(budget.leftover, budget.window, now),
         spent: budget.spent,
     });

@@ -11,6 +11,7 @@ import { useSetting } from "@/contexts/display-settings-context";
 import { useBudgetContributions, useExpenseContributions, useMainBudget } from "@/data/budgets";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
+import { editedLimit } from "@/domain/budget-math";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { ScreenChrome } from "@/navigation/list-detail";
 import { BudgetDetailContent, useBudgetDetailEditor } from "@/screens/budgets/components/budget-detail-content";
@@ -59,7 +60,7 @@ export function OverallBudgetDetail({ db, onDone }: { db: Database; onDone: () =
                 periodsBack={budget.periodsBack}
                 target={{
                     categoryId: null,
-                    limit: budget.limit,
+                    ...editedLimit(budget),
                     // Mid-sentence, so the fallback label is lowercased.
                     name: budget.customName ?? t("budgets.scope.everything").toLocaleLowerCase(),
                     type: budget.type,

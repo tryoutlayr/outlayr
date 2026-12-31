@@ -8,7 +8,7 @@ import { CategoryPickerSheet } from "@/components/category-picker-sheet";
 import type { CategoryPickerSheetRef } from "@/components/category-picker-sheet";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import type { CategoryBudgetView } from "@/data/budgets";
+import type { CategoryBudgetView, MainBudgetView } from "@/data/budgets";
 import type { Category } from "@/data/categories-core";
 import { blocksNewBudget, FREE_BUDGETS } from "@/domain/pro-limits";
 import { useOpenPaywall, useProCapped } from "@/hooks/use-pro-gate";
@@ -20,7 +20,12 @@ import type { LimitCommit, LimitTarget } from "@/screens/budgets/components/budg
 import { BudgetLimitSheet } from "@/screens/budgets/components/budget-limit-sheet";
 import { useCommitLatch } from "@/screens/budgets/components/use-commit-latch";
 import { SILENT } from "@/state/atom-command";
-import { createBudgetCommand, createMainBudgetCommand, patchBudgetCommand } from "@/state/planning-commands";
+import {
+    createBudgetCommand,
+    createMainBudgetCommand,
+    patchBudgetCommand,
+    patchMainBudgetCommand,
+} from "@/state/planning-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 interface LimitFlowOptions {
@@ -28,11 +33,13 @@ interface LimitFlowOptions {
     allBudgets: readonly CategoryBudgetView[];
     contributions: readonly ExpenseContribution[];
     currency: string;
+    /** The overall limit, where the caller can change it. */
+    main?: MainBudgetView | null;
     nowMs: number;
 }
 
 /** Setting or changing a limit: `pickCategory` opens the picker, `openLimit` the sheet; mount `sheets` once. */
-export function useLimitFlow({ allBudgets, contributions, currency, nowMs }: LimitFlowOptions) {
+export function useLimitFlow({ allBudgets, contributions, currency, main = null, nowMs }: LimitFlowOptions) {
     const db = useDatabase();
     const t = useTranslation();
     const haptics = useHaptics();
@@ -53,6 +60,7 @@ export function useLimitFlow({ allBudgets, contributions, currency, nowMs }: Lim
         onSuccess: () => haptics("success"),
     };
     const createMain = useAtomAction(createMainBudgetCommand, saved, SILENT);
+    const patchMain = useAtomAction(patchMainBudgetCommand, saved, SILENT);
     const patchLimit = useAtomAction(patchBudgetCommand, saved, SILENT);
     const createLimit = useAtomAction(createBudgetCommand, saved, SILENT);
 
@@ -92,8 +100,13 @@ export function useLimitFlow({ allBudgets, contributions, currency, nowMs }: Lim
             return;
         }
         limitSheetRef.current?.dismiss();
+        const patch = { ...(limitChanged && { amount: limit, amountCurrency: target.currency }), type };
         if (target.categoryId === null) {
-            createMain({ db, input: { amount: limit, type } });
+            if (main) {
+                patchMain({ db, id: main.id, patch });
+            } else {
+                createMain({ db, input: { amount: limit, currency: target.currency, type } });
+            }
             return;
         }
         const existing = allBudgets.find((budget) => budget.categoryId === target.categoryId);
@@ -104,9 +117,12 @@ export function useLimitFlow({ allBudgets, contributions, currency, nowMs }: Lim
             return;
         }
         if (existing) {
-            patchLimit({ db, id: existing.id, patch: { ...(limitChanged && { amount: limit }), type } });
+            patchLimit({ db, id: existing.id, patch });
         } else {
-            createLimit({ db, input: { amount: limit, categoryId: target.categoryId, type } });
+            createLimit({
+                db,
+                input: { amount: limit, categoryId: target.categoryId, currency: target.currency, type },
+            });
         }
     };
 

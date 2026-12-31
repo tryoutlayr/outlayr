@@ -17,6 +17,7 @@ import { useLedgerZone } from "@/data/ledger-zone";
 import { usePaymentDues } from "@/data/payment-dues";
 import { useSubscriptions } from "@/data/use-insights-answers";
 import { useNow } from "@/data/use-now";
+import { unpricedLimit } from "@/domain/budget-math";
 import { formatSentenceDate } from "@/domain/dates";
 import type { ToolId } from "@/domain/explore";
 import { formatAmount, maskedAmount } from "@/domain/money";
@@ -220,8 +221,11 @@ export function Tools() {
         details.accounts = t("accounts.net.yours", { amount: money(debts.inAccounts, currency) });
     }
     if (mainBudget) {
+        const own = unpricedLimit(mainBudget);
         const amount = money(Math.abs(mainBudget.leftover), currency);
-        details.budgets = `${amount} ${t(mainBudget.overBudget ? "budgets.suffix.over" : "budgets.suffix.left")}`;
+        details.budgets = own
+            ? money(own.amount, own.currency)
+            : `${amount} ${t(mainBudget.overBudget ? "budgets.suffix.over" : "budgets.suffix.left")}`;
     }
     const nextDebt = dues.find((due) => due.kind !== "cuota");
     if (nextDebt) {

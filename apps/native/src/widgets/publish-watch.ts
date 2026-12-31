@@ -26,7 +26,7 @@ export function publishWatch(props: WidgetProps, now: Date, zone: LedgerZone, ap
             present: budget.present,
             remaining: budget.remaining,
             remainingCaption: budget.remainingCaption,
-            spentFraction: budget.spentFraction,
+            spentFraction: budget.spentFraction ?? 0,
         },
         categories: props.categories,
         currency: props.currency,

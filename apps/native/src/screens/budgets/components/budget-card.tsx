@@ -80,12 +80,9 @@ export function BudgetCard({
     const card = (
         <Pressable
             accessibilityLabel={
-                over
-                    ? t("budgets.card.a11yOver", {
-                          amount: `${differenceLabel}${mark}`,
-                          name: budget.name,
-                      })
-                    : t("budgets.card.a11yLeft", {
+                unconverted
+                    ? `${budget.name}, ${differenceLabel}${mark}`
+                    : t(over ? "budgets.card.a11yOver" : "budgets.card.a11yLeft", {
                           amount: `${differenceLabel}${mark}`,
                           name: budget.name,
                       })

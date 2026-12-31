@@ -5,6 +5,7 @@ import { monthlySubscriptionCost } from "@outlayr/money/subscription-cost";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { Database } from "@/db/client";
+import { unpricedLimit } from "@/domain/budget-math";
 import { windowEnd, windowStart } from "@/domain/insights";
 import type { InsightsCalendar, InsightsPeriod } from "@/domain/insights";
 import { buildAnswers, periodProgress, PRIOR_PERIODS, stayUnder } from "@/domain/insights-answers";
@@ -121,10 +122,13 @@ export function useInsightsAnswers(
     const window = periodWindow(period, now, offset, calendar);
     const progress = periodProgress(window, now, closed);
 
-    const limit = !closed && main && opensWith(main, period, window) ? main.amount : null;
+    // No rate converts an unpriced limit, so spending can be neither under nor over it.
+    const limit = !closed && main && !unpricedLimit(main) && opensWith(main, period, window) ? main.amount : null;
     const opened = closed
         ? []
-        : budgets.filter((budget) => budget.categoryId !== null && opensWith(budget, period, window));
+        : budgets.filter(
+              (budget) => budget.categoryId !== null && !unpricedLimit(budget) && opensWith(budget, period, window)
+          );
     const categoryLimits = opened.flatMap((budget) =>
         budget.categoryId ? [{ categoryId: budget.categoryId, limit: budget.amount }] : []
     );
