@@ -1,7 +1,5 @@
+import { isComposing } from "@ui-sdk/core";
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
-
-/** Safari ends a composition before its Enter arrives, and only the key code still tells them apart. */
-export const isComposing = (event: KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
 
 const fieldOf = (list: Element) => list.closest("[popover]")?.querySelector("input");
 
@@ -32,7 +30,7 @@ export function restHighlight(
 
 /** For a search field's `onKeyDown`. No search starts with a space, so in an empty field it picks, as Enter does. */
 export function pickOnSpace(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== " " || event.currentTarget.value !== "" || isComposing(event)) {
+    if (event.key !== " " || event.currentTarget.value !== "" || isComposing(event.nativeEvent)) {
         return;
     }
     event.preventDefault();

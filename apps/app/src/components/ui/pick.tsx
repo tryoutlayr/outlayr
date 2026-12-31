@@ -3,6 +3,7 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { isComposing } from "@ui-sdk/core";
 import {
     Select,
     SelectContent as SelectPopup,
@@ -22,7 +23,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { GlassBackdrop } from "@/components/ui/glass";
-import { isComposing, pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
+import { pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { SelectContent } from "@/components/ui/select-content";
@@ -294,7 +295,7 @@ export function Pick({
     };
     const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         pickOnSpace(event);
-        if (event.key === "Enter" && !isComposing(event) && create && empty) {
+        if (event.key === "Enter" && !isComposing(event.nativeEvent) && create && empty) {
             event.preventDefault();
             create();
         }
