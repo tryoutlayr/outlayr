@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { AccessibilityInfo } from "react-native";
-import type { View } from "react-native";
+import type { ViewInstance } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,7 +13,7 @@ import { SettingsCard } from "./settings-card";
 
 /** What went wrong, at the top of the page it went wrong on. Nothing moves focus, hence the announcement. */
 export function FailureCard({ failure }: { failure: PageFailure | null }) {
-    const card = useRef<View>(null);
+    const card = useRef<ViewInstance>(null);
     const { top } = useSafeAreaInsets();
     useMirror([failure], () => {
         if (failure !== null) {
