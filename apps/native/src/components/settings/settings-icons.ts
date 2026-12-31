@@ -78,6 +78,7 @@ import TrashIcon from "@hugeicons-pro/core-stroke-rounded/TrashIcon";
 import UserCircleIcon from "@hugeicons-pro/core-stroke-rounded/UserCircleIcon";
 import UserGroupIcon from "@hugeicons-pro/core-stroke-rounded/UserGroupIcon";
 import VibrateIcon from "@hugeicons-pro/core-stroke-rounded/VibrateIcon";
+import ViewIcon from "@hugeicons-pro/core-stroke-rounded/ViewIcon";
 import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import WandSparklesIcon from "@hugeicons-pro/core-stroke-rounded/WandSparklesIcon";
 import type { IconSvgElement } from "@hugeicons/react-native";
@@ -125,6 +126,7 @@ const REGISTRY = {
     TextFont: TextFontIcon,
     UserCircle: UserCircleIcon,
     UserGroup: UserGroupIcon,
+    View: ViewIcon,
     Wallet01: Wallet01Icon,
     ComputerPhoneSync: ComputerPhoneSyncIcon,
     Moon02: Moon02Icon,

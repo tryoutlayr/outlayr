@@ -1,7 +1,7 @@
-import type { CurrencyBucket } from "@outlayr/money/currency-totals";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { use, useState } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 import Animated, {
@@ -11,28 +11,27 @@ import Animated, {
     LayoutAnimationConfig,
     LinearTransition,
 } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
 
-import { DayTotal, HeroNumber } from "@/components/amount-text";
-import { DuePaymentRow } from "@/components/due-payment-row";
-import { EmptyState, useMark } from "@/components/empty-state";
-import { LinkRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
+import receipt from "@/assets/images/receipt-tile.webp";
+import { AmountsHiddenContext } from "@/components/amount-text";
+import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { dueHref } from "@/components/ori/ori-today";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { AreaAmount } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
-import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
+import { useAppSettings, useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useOpenAccounts } from "@/data/accounts";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
-import type { DuePayment } from "@/data/due-payments";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useUpcomingTransactions } from "@/data/log-filtered";
 import { usePaymentDues } from "@/data/payment-dues";
 import { usePurchaseIdentities } from "@/data/purchase-identities";
 import { useSubscriptionSuggestions } from "@/data/subscription-suggestions";
 import type { UpcomingEntry } from "@/data/upcoming-merge";
-import { laterEntries, upcomingMonth, valueEntries } from "@/data/upcoming-month";
+import { isToPay, laterEntries, leadingTotal, upcomingMonth, valueEntries } from "@/data/upcoming-month";
+import type { UpcomingMonth } from "@/data/upcoming-month";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import { usePaidCharges } from "@/data/use-paid-charges";
@@ -42,19 +41,15 @@ import { formatAmount } from "@/domain/money";
 import { clampTimeOfDay, formatTimeOfDay, paymentAlertsOn, reminderTime } from "@/domain/reminder";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
-import { UpcomingRow } from "@/screens/log/components/log-upcoming";
 import { useEntryAuthors } from "@/screens/log/use-entry-authors";
+import { PaymentRow } from "@/screens/settings/payment-row";
 import { SubscriptionSuggestions } from "@/screens/settings/subscription-suggestions";
 import { UpcomingCalendar } from "@/screens/settings/upcoming-calendar";
 import { setBoolSettingCommand } from "@/state/settings-commands";
 import { setPaymentAlertsCommand } from "@/state/surfaces-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { MARK_CEILING } from "@/theme/empty-state-ink";
 import { DISSOLVE_MS, EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
-import { useColors } from "@/theme/use-colors";
 
-const TIMELINE_W = MARK_CEILING.insetRow;
-const TIMELINE_H = 20;
 /** The current month and the year ahead, so a yearly charge is always on some page. */
 const MONTHS = 13;
 const ROW_STAGGER_MS = 28;
@@ -63,64 +58,45 @@ const LEAVE_MS = 160;
 
 const settle = LinearTransition.duration(280).easing(EASE_OUT);
 
-function TimelineStops() {
-    const ink = useMark();
-    const colors = useColors();
-    const mid = TIMELINE_H / 2;
-    const today = TIMELINE_W * 0.5;
+const ART = 62;
+const art = (
+    <Image
+        accessible={false}
+        contentFit="cover"
+        source={receipt}
+        style={{
+            borderCurve: "continuous",
+            borderRadius: 14,
+            height: ART,
+            transform: [{ rotate: "6deg" }],
+            width: ART,
+        }}
+    />
+);
 
+/** The month's total. What no rate converts stays in its own currency, ahead of the words. */
+function MonthTotal({ currency, empty, month }: { currency: string; empty: boolean; month: UpcomingMonth }) {
+    const db = useDatabase();
+    const zone = useLedgerZone(db);
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const { showCents } = useDisplaySettings().state;
+    const hidden = use(AmountsHiddenContext);
+    const { lead, others } = leadingTotal(month.totals, currency);
+    const rest = hidden
+        ? []
+        : others.map(
+              ({ amount, currencyCode }) => `+ ${formatAmount(Math.abs(amount), currencyCode, showCents, language)}`
+          );
+    const label = t("settings.upcoming.toPay", { month: monthLongTitle(month.month, language, zone) });
     return (
-        <Svg height={TIMELINE_H} viewBox={`0 0 ${TIMELINE_W} ${TIMELINE_H}`} width={TIMELINE_W}>
-            <Path d={`M1 ${mid} H${today}`} stroke={colors.foreground} strokeLinecap="round" strokeWidth={1.5} />
-            <Circle cx={6} cy={mid} fill={ink.fill} r={2} />
-            <Circle cx={12} cy={mid} fill={ink.fill} r={2} />
-            <Path d={`M${today} ${mid} H${TIMELINE_W - 1}`} stroke={ink.edge} strokeDasharray="3 3" strokeWidth={1.5} />
-            <Path
-                d={`M${today} ${mid - 5} V${mid + 5}`}
-                stroke={colors.foreground}
-                strokeLinecap="round"
-                strokeWidth={1.5}
-            />
-        </Svg>
-    );
-}
-
-function MonthTotal({
-    totals,
-    currency,
-    label,
-    showCents,
-}: {
-    currency: string;
-    label: string;
-    showCents: boolean;
-    totals: readonly CurrencyBucket[];
-}) {
-    const [main, ...others] = totals;
-    return (
-        <View className="items-center pt-4 pb-9">
-            <HeroNumber
-                amount={main?.amount ?? 0}
-                code={main?.currencyCode ?? currency}
-                showCents={showCents}
-                sign=""
-                size={48}
-            />
-            {others.length > 0 ? (
-                <View className="pt-1">
-                    <DayTotal showCents={showCents} sizeClass="text-body" totals={others} />
-                </View>
-            ) : null}
-            <LayoutAnimationConfig skipEntering>
-                <Animated.View
-                    className="pt-1"
-                    entering={FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE)}
-                    key={label}
-                >
-                    <MonoLabel>{label}</MonoLabel>
-                </Animated.View>
-            </LayoutAnimationConfig>
-        </View>
+        <AreaAmount
+            amount={Math.abs(lead.amount)}
+            art={empty ? undefined : art}
+            caption={[...rest, label].join(" ")}
+            code={lead.currencyCode}
+            showCents={showCents}
+        />
     );
 }
 
@@ -161,6 +137,15 @@ function EntryRows({
     );
 }
 
+/** What the page says in place of a list with nothing in it. */
+function EmptyLine({ children }: { children: string }) {
+    return (
+        <Animated.View entering={FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE)}>
+            <Text className="text-caption text-foreground px-1 pt-1.5 pb-3">{children}</Text>
+        </Animated.View>
+    );
+}
+
 export function Upcoming() {
     const db = useDatabase();
     const zone = useLedgerZone(db);
@@ -171,6 +156,7 @@ export function Upcoming() {
     const { language } = useLanguage();
     const { state: settings } = useAppSettings();
     const { showCents, use24Hour } = useDisplaySettings().state;
+    const hidden = useSetting("hideAmounts");
     const { displayCurrency: currency, rates } = useValuation(db);
     const showUpcoming = settings.get("showUpcoming");
     const showSoon = settings.get("showUpcomingSoon");
@@ -235,8 +221,8 @@ export function Upcoming() {
     const custom = clampTimeOfDay(settings.get("notificationHour"), settings.get("notificationMinute"));
     const time = reminderTime(settings.get("notificationOption"), custom);
 
-    const openDue = (due: DuePayment) => {
-        router.push(dueHref(due));
+    const open = (entry: UpcomingEntry) => {
+        router.push(entry.kind === "due" ? dueHref(entry.due) : `/transactions/${entry.transaction.id}`);
     };
 
     const announce = (index: number) => {
@@ -245,182 +231,179 @@ export function Upcoming() {
             return;
         }
         const name = monthLongTitle(next.month, language, zone);
-        const counted = next.totals.filter((total) => total.transactionCount > 0);
-        const amount = counted
-            .map((total) => formatAmount(total.amount, total.currencyCode, showCents, language))
+        const { lead, others } = leadingTotal(next.totals, currency);
+        const amount = [lead, ...others]
+            .map((total) =>
+                hidden
+                    ? t("log.amounts.hidden")
+                    : formatAmount(Math.abs(total.amount), total.currencyCode, showCents, language)
+            )
             .join(", ");
         AccessibilityInfo.announceForAccessibility(
-            counted.length > 0
+            lead.transactionCount > 0
                 ? t("settings.upcoming.announce", { amount, month: name })
                 : t("settings.upcoming.announceEmpty", { month: name })
         );
     };
 
-    const row = (entry: UpcomingEntry, settled = false) => {
-        if (entry.kind === "due") {
-            return (
-                <DuePaymentRow
-                    account={accountsById.get(entry.due.accountId) ?? null}
-                    due={entry.due}
-                    identity={
-                        entry.due.kind === "cuota" && entry.due.purchase !== null
-                            ? (purchaseIdentities.get(entry.due.purchase.id) ?? null)
-                            : null
-                    }
-                    nowMs={nowMs}
-                    onPress={openDue}
-                    zone={zone}
-                />
-            );
-        }
-        return (
-            <UpcomingRow
-                authorOf={authorOf}
-                currency={currency}
-                date={entry.date}
-                menuItems={(transaction) => openRowActions(transaction, true)}
-                nowMs={nowMs}
-                onPress={(id) => router.push(`/transactions/${id}`)}
-                paid={settled}
-                rates={rates}
-                transaction={entry.transaction}
-                zone={zone}
-            />
-        );
-    };
+    const row = (entry: UpcomingEntry, { dated = false, settled = false } = {}) => (
+        <PaymentRow
+            author={
+                entry.kind === "transaction" ? authorOf(entry.transaction.createdBy, entry.transaction.unsent) : null
+            }
+            currency={currency}
+            dated={dated}
+            entry={entry}
+            menuItems={(transaction) => openRowActions(transaction, true)}
+            onPress={open}
+            paid={settled}
+            sources={{ accountsById, identities: purchaseIdentities }}
+            zone={zone}
+        />
+    );
 
     const monthName = month === undefined ? "" : monthLongTitle(month.month, language, zone);
-    const onDay = (entry: UpcomingEntry) => day === null || isPicked(entry);
-    const listed =
-        month === undefined
-            ? []
-            : [
-                  ...(day === null ? [] : month.paid.filter(onDay).map((entry) => row(entry, true))),
-                  ...month.entries.filter(onDay).map((entry) => row(entry)),
-              ];
+    const toPay = month?.entries.filter(isToPay) ?? [];
+    const moves = month?.entries.filter((entry) => !isToPay(entry)) ?? [];
+    const ofDay = [
+        ...(month?.paid.filter(isPicked).map((entry) => row(entry, { settled: true })) ?? []),
+        ...(month?.entries.filter(isPicked).map((entry) => row(entry)) ?? []),
+    ];
+    const leaving = figured !== shown;
 
     return (
-        <SettingsScreen>
-            {hasEntries && month !== undefined && figures !== undefined ? (
-                <>
-                    <MonthTotal
-                        currency={currency}
-                        label={t("settings.upcoming.toPay", { month: monthLongTitle(figures.month, language, zone) })}
-                        showCents={showCents}
-                        totals={figures.totals}
-                    />
-                    <UpcomingCalendar
-                        accountsById={accountsById}
-                        currency={currency}
-                        day={day}
-                        firstWeekday={settings.get("firstWeekday")}
-                        identities={purchaseIdentities}
-                        months={pages}
-                        nowMs={nowMs}
-                        onClear={setFigured}
-                        onDay={setDay}
-                        onMonth={(index) => {
-                            setDay(null);
-                            setShown(index);
-                        }}
-                        onTurn={announce}
-                        showCents={showCents}
-                        zone={zone}
-                    />
-                    <SettingsSection
-                        accessory={
-                            day === null ? undefined : (
-                                <Pressable
-                                    accessibilityRole="button"
-                                    className="active:opacity-60"
-                                    hitSlop={12}
-                                    onPress={() => setDay(null)}
-                                >
-                                    <Text className="text-tint text-subtitle font-sans-semibold">
-                                        {t("settings.upcoming.showMonth", { month: monthName })}
-                                    </Text>
-                                </Pressable>
-                            )
-                        }
-                        title={
-                            picked === undefined
-                                ? t("settings.upcoming.list")
-                                : formatSentenceDate(picked.date, language, zone)
-                        }
-                    >
-                        {listed.length > 0 ? (
-                            <EntryRows leaving={figured !== shown} listKey={`${shown}:${day ?? ""}`}>
-                                {listed}
-                            </EntryRows>
-                        ) : (
-                            <Text className="text-muted text-body py-4">
-                                {t("settings.upcoming.emptyMonth", { month: monthName })}
-                            </Text>
-                        )}
-                    </SettingsSection>
-                    {later.length > 0 && day === null ? (
-                        <Animated.View exiting={FadeOut.duration(160)} layout={settle}>
-                            <SettingsSection title={t("settings.upcoming.later")}>
-                                {later.map((entry) => (
-                                    <View key={entry.id}>{row(entry)}</View>
-                                ))}
-                            </SettingsSection>
-                        </Animated.View>
-                    ) : null}
-                </>
-            ) : (
-                <View className="pt-4">
-                    <EmptyState body={t("settings.upcoming.empty")} mark={<TimelineStops />} tier="insetRow" />
-                </View>
-            )}
-
-            <Animated.View layout={settle}>
-                <SubscriptionSuggestions currency={currency} showCents={showCents} suggestions={suggestions} />
-
-                <SettingsSection title={t("settings.upcoming.reminders")}>
-                    <ToggleRow
-                        detail={detail}
-                        icon="Bell"
-                        onValueChange={(next) => {
-                            setPaymentAlerts({ db, next });
-                        }}
-                        title={t("settings.upcoming.alertToggle")}
-                        value={alertsOn}
-                    />
-                    {alertsOn ? (
-                        <LinkRow
-                            icon="CalendarClock"
-                            onPress={() => router.push("/settings/notifications")}
-                            title={t("settings.notifications.whenSection")}
-                            value={t("settings.upcoming.alertWhen", {
-                                time: formatTimeOfDay(time, use24Hour, language),
-                            })}
+        <AmountsHiddenContext value={hidden}>
+            <AreaPage
+                area="ledger"
+                header={
+                    figures === undefined ? undefined : (
+                        <MonthTotal currency={currency} empty={!hasEntries} month={figures} />
+                    )
+                }
+                title={t("nav.settings.upcoming")}
+            >
+                {hasEntries && month !== undefined ? (
+                    <>
+                        <UpcomingCalendar
+                            accountsById={accountsById}
+                            currency={currency}
+                            day={day}
+                            firstWeekday={settings.get("firstWeekday")}
+                            identities={purchaseIdentities}
+                            months={pages}
+                            nowMs={nowMs}
+                            onClear={setFigured}
+                            onDay={setDay}
+                            onMonth={(index) => {
+                                setDay(null);
+                                setShown(index);
+                            }}
+                            onTurn={announce}
+                            showCents={showCents}
+                            zone={zone}
                         />
-                    ) : null}
-                </SettingsSection>
+                        {picked === undefined ? (
+                            <>
+                                {toPay.length > 0 ? (
+                                    <SettingsCard title={t("settings.upcoming.due")}>
+                                        <EntryRows leaving={leaving} listKey={`${shown}:`}>
+                                            {toPay.map((entry) => row(entry))}
+                                        </EntryRows>
+                                    </SettingsCard>
+                                ) : (
+                                    <EmptyLine>{t("settings.upcoming.emptyMonth", { month: monthName })}</EmptyLine>
+                                )}
+                                {moves.length > 0 ? (
+                                    <SettingsCard title={t("settings.upcoming.moves")}>
+                                        <EntryRows leaving={leaving} listKey={`${shown}:moves`}>
+                                            {moves.map((entry) => row(entry))}
+                                        </EntryRows>
+                                    </SettingsCard>
+                                ) : null}
+                            </>
+                        ) : (
+                            <SettingsCard
+                                accessory={
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        className="shrink active:opacity-60"
+                                        hitSlop={12}
+                                        onPress={() => setDay(null)}
+                                    >
+                                        <Text className="text-tint text-caption font-sans-semibold text-right">
+                                            {t("settings.upcoming.showMonth", { month: monthName })}
+                                        </Text>
+                                    </Pressable>
+                                }
+                                title={formatSentenceDate(picked.date, language, zone)}
+                            >
+                                <EntryRows leaving={leaving} listKey={`${shown}:${day}`}>
+                                    {ofDay}
+                                </EntryRows>
+                            </SettingsCard>
+                        )}
+                        {later.length > 0 && day === null ? (
+                            <Animated.View exiting={FadeOut.duration(LEAVE_MS)} layout={settle}>
+                                <SettingsCard title={t("settings.upcoming.later")}>
+                                    {later.map((entry) => (
+                                        <View key={entry.id}>{row(entry, { dated: true })}</View>
+                                    ))}
+                                </SettingsCard>
+                            </Animated.View>
+                        ) : null}
+                    </>
+                ) : (
+                    <EmptyLine>{t("settings.upcoming.empty")}</EmptyLine>
+                )}
 
-                <SettingsSection footer={t("settings.upcoming.footer")} title={t("settings.upcoming.section")}>
-                    <ToggleRow
-                        icon="Sunrise"
-                        onValueChange={(next) => {
-                            setBoolSetting({ db, key: "showUpcoming", value: next });
-                            if (!next) {
-                                setBoolSetting({ db, key: "showUpcomingSoon", value: false });
-                            }
-                        }}
-                        title={t("settings.upcoming.displayOnLog")}
-                        value={showUpcoming}
-                    />
-                    <ToggleRow
-                        icon="CalendarClock"
-                        onValueChange={(next) => {
-                            setBoolSetting({ db, key: "showUpcomingSoon", value: next });
-                        }}
-                        title={t("settings.upcoming.limitToSoon")}
-                        value={showSoon}
-                    />
-                </SettingsSection>
-            </Animated.View>
-        </SettingsScreen>
+                <Animated.View layout={settle}>
+                    <SubscriptionSuggestions currency={currency} showCents={showCents} suggestions={suggestions} />
+
+                    <SettingsCard title={t("settings.upcoming.reminders")}>
+                        <ToggleRow
+                            detail={detail}
+                            icon="Bell"
+                            onValueChange={(next) => {
+                                setPaymentAlerts({ db, next });
+                            }}
+                            title={t("settings.upcoming.alertToggle")}
+                            value={alertsOn}
+                        />
+                        {alertsOn ? (
+                            <LinkRow
+                                icon="Clock01"
+                                onPress={() => router.push("/settings/notifications")}
+                                title={t("settings.notifications.whenSection")}
+                                value={t("settings.upcoming.alertWhen", {
+                                    time: formatTimeOfDay(time, use24Hour, language),
+                                })}
+                            />
+                        ) : null}
+                    </SettingsCard>
+
+                    <SettingsCard footer={t("settings.upcoming.footer")} title={t("settings.upcoming.section")}>
+                        <ToggleRow
+                            icon="View"
+                            onValueChange={(next) => {
+                                setBoolSetting({ db, key: "showUpcoming", value: next });
+                                if (!next) {
+                                    setBoolSetting({ db, key: "showUpcomingSoon", value: false });
+                                }
+                            }}
+                            title={t("settings.upcoming.displayOnLog")}
+                            value={showUpcoming}
+                        />
+                        <ToggleRow
+                            icon="Calendar03"
+                            onValueChange={(next) => {
+                                setBoolSetting({ db, key: "showUpcomingSoon", value: next });
+                            }}
+                            title={t("settings.upcoming.limitToSoon")}
+                            value={showSoon}
+                        />
+                    </SettingsCard>
+                </Animated.View>
+            </AreaPage>
+        </AmountsHiddenContext>
     );
 }

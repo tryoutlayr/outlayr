@@ -3,10 +3,12 @@ import { buildRateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
+import { rowFigure } from "@/components/transaction-row";
+
 import type { DuePayment } from "./due-payments";
 import type { TransactionWithCategory } from "./transactions";
 import type { UpcomingEntry } from "./upcoming-merge";
-import { entriesByDay, laterEntries, upcomingMonth, valueEntries } from "./upcoming-month";
+import { entriesByDay, isToPay, laterEntries, leadingTotal, upcomingMonth, valueEntries } from "./upcoming-month";
 
 const at = (year: number, month: number, day: number, hour = 0): Date => new Date(year, month - 1, day, hour);
 
@@ -266,5 +268,58 @@ describe("valueEntries", () => {
             expect(values).toHaveLength(2 - offset);
             expect(sum).toBeCloseTo(Math.abs(month.totals[0]?.amount ?? 0), 5);
         }
+    });
+});
+
+describe("the total over the list to pay", () => {
+    it("adds up to the rows under it, currency by currency", () => {
+        const rates = buildRateTable([{ date: "2026-01-01", quote: "EUR", rate: 0.504 }]);
+        const day = at(2026, 12, 20, 12);
+        const transactions = [
+            // Sorts first, so rounding shared with it would shift every charge after it.
+            transaction({ amount: 1, amountUsd: 1, date: day, id: "0-moved", transferId: "0-moved" }),
+            transaction({ amount: 1, amountUsd: 1, date: day, id: "1-coffee" }),
+            transaction({ amount: 10, amountUsd: 2, currency: null, date: day, id: "2-legacy" }),
+            transaction({ amount: 10.03, amountUsd: 10.03, date: day, id: "a" }),
+            transaction({ amount: 7.02, amountUsd: 7.02, date: day, id: "b" }),
+            transaction({ amount: 0.51, amountUsd: 0.51, date: day, feeForId: "a", id: "a-fee" }),
+            transaction({ amount: 900, amountUsd: 900, date: day, id: "salary", income: true }),
+            transaction({ amount: 300, amountUsd: 300, date: day, id: "moved", transferId: "moved" }),
+            transaction({ amount: 2, amountUsd: 2, date: day, id: "moved-fee", transferId: "moved" }),
+        ];
+        const month = upcomingMonth({
+            ...empty,
+            currency: "EUR",
+            dues: [debtDue("debt:loan", day), cuotaDue("cuota:shoes", day, "shoes")],
+            now: at(2026, 12, 15),
+            offset: 0,
+            rates,
+            transactions,
+        });
+        const sums = new Map<string, number>();
+        const add = (code: string, amount: number) => sums.set(code, (sums.get(code) ?? 0) + amount);
+        for (const entry of valueEntries(month.entries, "EUR", rates).filter(isToPay)) {
+            if (entry.kind === "due") {
+                add(entry.due.currency, entry.due.amount);
+            } else {
+                const figure = rowFigure(entry.transaction, "EUR", false);
+                add(figure.currency, figure.total);
+            }
+        }
+        for (const total of month.totals) {
+            expect(sums.get(total.currencyCode)).toBeCloseTo(Math.abs(total.amount), 5);
+        }
+        expect(sums.size).toBe(month.totals.length);
+    });
+
+    it("leads with the profile's currency when most payments are in another", () => {
+        const bucket = (currencyCode: string, transactionCount: number) => ({
+            amount: -10,
+            currencyCode,
+            transactionCount,
+        });
+
+        expect(leadingTotal([bucket("VES", 5), bucket("USD", 1)], "USD").lead.currencyCode).toBe("USD");
+        expect(leadingTotal([bucket("VES", 5)], "USD").lead.currencyCode).toBe("VES");
     });
 });

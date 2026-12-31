@@ -134,7 +134,9 @@ export function valueEntries(
     zone: LedgerZone = DEVICE_ZONE
 ): UpcomingEntry[] {
     const { dayKey } = zonedCalendar(zone);
-    const charges = entries.filter((entry) => entry.kind === "transaction");
+    const transactions = entries.filter((entry) => entry.kind === "transaction");
+    // Rounding is shared out in order, so what the total leaves out is valued after what it counts.
+    const charges = [...transactions.filter(isToPay), ...transactions.filter((entry) => !isToPay(entry))];
     const values = valueRows(
         charges.map(({ date, transaction }) => ({ ...transaction, date })),
         currency,
@@ -155,6 +157,24 @@ export function valueEntries(
         const transaction = folded.get(dayKey(entry.date.getTime()))?.get(entry.transaction.id);
         return transaction === undefined ? [] : [{ ...entry, transaction }];
     });
+}
+
+/** What the month's total counts: a charge or a due. Income and transfers are listed apart. */
+export function isToPay(entry: UpcomingEntry): boolean {
+    return entry.kind === "due" || (!entry.transaction.income && entry.transaction.transferId === null);
+}
+
+interface LeadingTotal {
+    lead: CurrencyBucket;
+    others: CurrencyBucket[];
+}
+
+/** The profile's currency leads however few payments it has; a zero in it never hides what is owed in another. */
+export function leadingTotal(totals: readonly CurrencyBucket[], currency: string): LeadingTotal {
+    const counted = totals.filter((total) => total.transactionCount > 0);
+    const own = counted.find((total) => total.currencyCode === currency) ?? counted[0];
+    const lead = own ?? { amount: 0, currencyCode: currency, transactionCount: 0 };
+    return { lead, others: counted.filter((total) => total !== lead) };
 }
 
 export function entriesByDay(

@@ -7,7 +7,8 @@ import { use, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
 
-import { SettingsSection } from "@/components/list/list-row";
+import { AmountsHiddenContext } from "@/components/amount-text";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { SubscriptionSuggestionTile } from "@/components/subscription-suggestion-tile";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
@@ -15,7 +16,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { ordinalDay } from "@/data/settings-core";
 import type { SubscriptionSuggestion } from "@/data/subscription-suggestions";
 import { formatSentenceDate } from "@/domain/dates";
-import { formatAmount } from "@/domain/money";
+import { formatAmount, maskedAmount } from "@/domain/money";
 import { suggestionCadence } from "@/domain/subscription-suggestion";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -76,24 +77,35 @@ function SuggestionRow({ suggestion, currency, disabled, showCents, onTrack, onD
     const colors = useColors();
     const stacked = useAccessibilityTextSize();
     const { detection } = suggestion;
-    const line = suggestionLine(t, detection, currency, showCents, language);
+    const hidden = use(AmountsHiddenContext);
+    const line = suggestionLine(
+        t,
+        hidden ? { ...detection, previousAmount: null } : detection,
+        currency,
+        showCents,
+        language
+    );
+    const code = detection.currency ?? currency;
     const amount = (
-        <Text className="text-body text-foreground tabular-nums">
-            {formatAmount(detection.amount, detection.currency ?? currency, showCents, language)}
+        <Text
+            accessibilityLabel={hidden ? t("log.amounts.hidden") : undefined}
+            className="text-caption text-foreground font-sans-bold tabular-nums"
+        >
+            {hidden ? maskedAmount(code) : formatAmount(detection.amount, code, showCents, language)}
         </Text>
     );
 
     return (
-        <View className="border-border flex-row items-center gap-3 border-b py-3">
-            <SubscriptionSuggestionTile row={suggestion.row} />
-            <View className={cn("flex-1", !stacked && "gap-0.5")}>
-                <Text className="text-body text-foreground" numberOfLines={1}>
+        <View className="border-separator flex-row items-center gap-2.5 border-t py-2">
+            <SubscriptionSuggestionTile radius={9} row={suggestion.row} size={29} />
+            <View className="flex-1">
+                <Text className="text-subtitle font-sans-semibold text-foreground" numberOfLines={stacked ? 2 : 1}>
                     {detection.merchant}
                 </Text>
                 {stacked ? amount : null}
                 <Text
-                    className={cn("text-subtitle", line.warning ? "text-warning-foreground" : "text-muted")}
-                    numberOfLines={2}
+                    className={cn("text-footnote", line.warning ? "text-warning-foreground" : "text-muted")}
+                    numberOfLines={stacked ? undefined : 2}
                 >
                     {line.text}
                 </Text>
@@ -151,7 +163,7 @@ export function SubscriptionSuggestions({
     const begin = (key: string) => setPending((current) => new Set(current).add(key));
 
     return (
-        <SettingsSection title={t("settings.suggestions.title")}>
+        <SettingsCard title={t("settings.suggestions.title")}>
             {suggestions.map((suggestion) => {
                 const { key } = suggestion.detection;
                 return (
@@ -191,6 +203,6 @@ export function SubscriptionSuggestions({
                     </Animated.View>
                 );
             })}
-        </SettingsSection>
+        </SettingsCard>
     );
 }
