@@ -15,7 +15,6 @@ import {
 } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ConvexError } from "convex/values";
-import { Table } from "panelui-web/table";
 import { Suspense, lazy, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -41,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
+import { Table, TableBody } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import {
     emailSourcesQuery,
@@ -750,8 +750,8 @@ function FirstLoadFailed({ error }: { error: Error }) {
     return (
         <>
             <PageBar title={title} />
-            <Table density="compact" framed>
-                <Table.Body>
+            <Table variant="flush">
+                <TableBody>
                     <LoadError
                         error={error}
                         kind="row"
@@ -760,7 +760,7 @@ function FirstLoadFailed({ error }: { error: Error }) {
                         title={loadTitle}
                         works={ledgerFirst}
                     />
-                </Table.Body>
+                </TableBody>
             </Table>
         </>
     );

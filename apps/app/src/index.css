@@ -425,22 +425,6 @@ html:has(.app-sheet-phone) body::after {
     color: var(--color-app-on-tint);
 }
 
-.app-tip {
-    padding: 6px 8px;
-    border: 0;
-    border-radius: var(--radius-app-xs);
-    background-color: var(--color-app-ink);
-    color: var(--color-app-bg);
-    font-size: var(--text-app-caption);
-    line-height: 16px;
-    font-weight: 400;
-    box-shadow: none;
-}
-
-.app-tip :is([data-slot="tooltip-description"], .text-muted-foreground) {
-    color: color-mix(in oklab, var(--color-app-bg) 66%, transparent);
-}
-
 /* iOS Safari zooms the page on focus under 16px, and PanelUI's Input is smaller. Outside a layer so it beats `text-sm`. */
 @media (pointer: coarse) {
     input,
@@ -729,6 +713,19 @@ html:has(.app-sheet-phone) body::after {
 /* A step that mounts what was already on screen shows it at once. */
 [data-entered] :is(.app-row-in, .app-empty-row):not([data-flow-in]) {
     animation: none;
+}
+
+/* The day grid's dots grow in from nothing, one diagonal after another. */
+@keyframes day-grid-in {
+    from {
+        scale: 0;
+    }
+}
+
+@keyframes bar-chart-rise {
+    from {
+        transform: translateY(var(--baseline));
+    }
 }
 
 .app-days-in > button,

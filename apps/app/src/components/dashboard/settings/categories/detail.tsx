@@ -2,9 +2,8 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { BarChart } from "panelui-web/bar-chart";
 import { useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Empty } from "@/components/dashboard/home/empty";
@@ -12,11 +11,10 @@ import { useDateFormat, usePeriodTitle } from "@/components/dashboard/home/forma
 import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
+import { BarChart } from "@/components/ui/bar-chart";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { liveCategories } from "@/lib/category-writes";
-import { useChartMotion } from "@/lib/chart-motion";
-import { spokenRow } from "@/lib/chart-speech";
 import { categoryBudget } from "@/lib/dashboard-series";
 import { shownOf } from "@/lib/dashboard-series-ledger";
 import type { LedgerRow } from "@/lib/dashboard-series-ledger";
@@ -91,7 +89,6 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const installmentLabel = useInstallmentLabel();
-    const chartMotion = useChartMotion();
     const wide = useViewport({ atLeast: 64 });
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
     const [key, setKey] = useState(filters.currentKey);
@@ -147,16 +144,18 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const unfiled = figures.parts
         .filter((row) => row.categoryId === category.localId)
         .reduce((sum, row) => sum + row.amount, 0);
-    const months = figures.months.map((month) => ({
-        key: month.key,
-        now: month.key === key ? month.amount : null,
-        past: month.key === key ? null : month.amount,
-    }));
-    // SAFETY: CSSProperties has no entry for custom properties; these two only recolor the chart roles below.
-    const barColors = {
-        "--chart-1": category.color ?? undefined,
-        "--chart-2": category.color ? `color-mix(in srgb, ${category.color} 45%, transparent)` : undefined,
-    } as CSSProperties;
+    const color = category.color ?? "var(--chart-1)";
+    const past = category.color ? `color-mix(in srgb, ${category.color} 45%, transparent)` : "var(--chart-2)";
+    const months = figures.months.map((month) => {
+        const title = date.month(month.key);
+        return {
+            amount: month.amount,
+            fill: month.key === key ? color : past,
+            key: month.key,
+            label: title.slice(0, 3),
+            title,
+        };
+    });
     const shown = figures.rows.slice(0, ENTRIES_SHOWN);
     const names = ledger.categories;
     const progress = budget ? budgetProgress(budget.effectiveLimit, budget.spent) : null;
@@ -295,34 +294,14 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     }
                 >
                     <SettingsSection title={copy.last5}>
-                        <div className="py-2" style={barColors}>
+                        <div className="py-2">
                             <BarChart
-                                aspectRatio={2.4}
-                                data={months}
+                                aspect={2.4}
+                                bars={months}
+                                formatValue={(value) => money(value, ledger.currency)}
                                 label={copy.last5.value}
-                                labelForDatum={(_datum, index) => {
-                                    const month = figures.months[index];
-                                    return month
-                                        ? spokenRow(date.month(month.key), [
-                                              [copy.spent.value, money(month.amount, ledger.currency)],
-                                          ])
-                                        : "";
-                                }}
-                                stacked
-                                xDataKey="key"
-                                {...chartMotion}
-                            >
-                                <BarChart.Bar color="chart-2" dataKey="past" />
-                                <BarChart.Bar color="chart-1" dataKey="now" />
-                                <BarChart.XAxis format={(datum) => date.month(String(datum.key)).slice(0, 3)} />
-                                <BarChart.YAxis format={(value) => money(value, ledger.currency)} ticks={3} />
-                                <BarChart.Tooltip
-                                    className="app-tip"
-                                    formatValue={(value) => money(value, ledger.currency)}
-                                    formatX={(datum) => date.month(String(datum.key))}
-                                    labels={{ now: copy.spent.value, past: copy.spent.value }}
-                                />
-                            </BarChart>
+                                name={copy.spent.value}
+                            />
                         </div>
                     </SettingsSection>
                     {category.parentId === null ? (

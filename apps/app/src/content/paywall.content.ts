@@ -1302,6 +1302,19 @@ const paywall = {
             ja: "Proにする",
             ko: "Pro 이용하기",
         }),
+        capUsed: insert(
+            t({
+                en: "{{count}} of {{cap}}",
+                de: "{{count}} von {{cap}}",
+                es: "{{count}} de {{cap}}",
+                fr: "{{count}} sur {{cap}}",
+                pt: "{{count}} de {{cap}}",
+                it: "{{count}} di {{cap}}",
+                nl: "{{count}} van {{cap}}",
+                ja: "{{count}}/{{cap}}",
+                ko: "{{count}}/{{cap}}",
+            })
+        ),
         capLine: {
             accounts: insert(
                 t({

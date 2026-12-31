@@ -1,6 +1,5 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { TableDensity } from "panelui-web/table";
 import { useSyncExternalStore } from "react";
 
 export const COLUMNS = [
@@ -65,7 +64,7 @@ export function useLayout() {
     const layout = useSyncExternalStore(subscribe, read, () => DEFAULT_LAYOUT);
     return {
         apply: (next: Layout) => write(next),
-        density: layout.density satisfies TableDensity,
+        density: layout.density,
         layout,
         reset: () => write(DEFAULT_LAYOUT),
         setDensity: (density: Layout["density"]) => write({ ...layout, density }),

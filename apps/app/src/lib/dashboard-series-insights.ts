@@ -1,8 +1,5 @@
-import type { AreaChartDatum } from "panelui-web/area-chart";
-import type { SankeyLink, SankeyNode } from "panelui-web/sankey-chart";
-
 import { categoriesOf } from "./dashboard-series";
-import type { SeriesCategory } from "./dashboard-series";
+import type { SeriesCategory, SeriesPoint } from "./dashboard-series";
 import { endOfDay, inScope, partsBetween, round, rowsBetween, total } from "./dashboard-series-ledger";
 import type { Ledger, Scope } from "./dashboard-series-ledger";
 import { netWorthPoints } from "./dashboard-series-net-worth";
@@ -37,11 +34,24 @@ export function categorySpend(ledger: Ledger, period: Period, scope: Scope): Cat
         }));
 }
 
+interface FlowNode {
+    color?: string;
+    id: string;
+    label?: string;
+}
+
+interface FlowLink {
+    color?: string;
+    source: string;
+    target: string;
+    value: number;
+}
+
 interface CashFlow {
     income: number;
     kept: number;
-    links: SankeyLink[];
-    nodes: SankeyNode[];
+    links: FlowLink[];
+    nodes: FlowNode[];
     spent: number;
 }
 
@@ -55,8 +65,8 @@ export function cashFlow(ledger: Ledger, period: Period, scope: Scope): CashFlow
     const spent = total(ledger, spend);
     const sources = largestFirst(categoriesOf(ledger, earnedParts, null));
     const targets = largestFirst(categoriesOf(ledger, spendParts, null));
-    const nodes: SankeyNode[] = [{ id: "hub" }];
-    const links: SankeyLink[] = [];
+    const nodes: FlowNode[] = [{ id: "hub" }];
+    const links: FlowLink[] = [];
     for (const source of sources) {
         nodes.push({ color: source.color, id: `in:${source.id}`, label: source.name });
         links.push({ source: `in:${source.id}`, target: "hub", value: source.total });
@@ -106,7 +116,7 @@ export function monthlyTotals(ledger: Ledger, period: Period, scope: Scope, mont
         });
 }
 
-export function netWorthHistory(ledger: Ledger, period: Period, scope: Scope, months = 12): AreaChartDatum[] {
+export function netWorthHistory(ledger: Ledger, period: Period, scope: Scope, months = 12): SeriesPoint[] {
     const periods = lastPeriods(ledger, period, months);
     const worth = netWorthPoints(
         ledger,
