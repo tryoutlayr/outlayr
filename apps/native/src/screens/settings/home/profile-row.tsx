@@ -40,7 +40,7 @@ function Badge({ kind }: { kind: NonNullable<ProfileView["badge"]> }) {
         return <Text className={cn("text-label font-sans-bold", LINK_CLASS)}>{label}</Text>;
     }
     return (
-        <View className="bg-pro self-start rounded-[9px] px-2 py-0.5" style={{ borderCurve: "continuous" }}>
+        <View className="bg-pro rounded-[9px] px-2 py-0.5" style={{ borderCurve: "continuous" }}>
             <Text className="text-label font-sans-bold text-pro-foreground">{label}</Text>
         </View>
     );
@@ -57,23 +57,23 @@ export function ProfileCard({ onPress, view }: { onPress: () => void; view: Prof
         <Pressable
             accessibilityLabel={[title, detail, badgeText].filter(Boolean).join(", ")}
             accessibilityRole="button"
-            className="min-h-[52px] flex-row items-center gap-3 py-1 active:opacity-60"
+            className={cn(
+                "min-h-[52px] gap-3 py-1 active:opacity-60",
+                largeText ? "items-start" : "flex-row items-center"
+            )}
             onPress={onPress}
             testID="settings-profile"
         >
-            <View
-                className="size-[42px] items-center self-start overflow-hidden rounded-full"
-                style={{ backgroundColor: ground }}
-            >
+            <View className="size-[42px] items-center overflow-hidden rounded-full" style={{ backgroundColor: ground }}>
                 <Image
                     accessible={false}
                     contentFit="contain"
                     source={oriWave}
-                    style={{ height: 38, marginTop: 6, width: 38 }}
+                    style={{ height: 56, marginTop: -9, width: 56 }}
                 />
             </View>
-            <View className={cn("flex-1", largeText && "gap-1")}>
-                <Text className="text-body font-sans-bold text-foreground" numberOfLines={largeText ? undefined : 1}>
+            <View className={largeText ? "items-start gap-1" : "flex-1"}>
+                <Text className="text-body font-sans-bold text-foreground" numberOfLines={largeText ? undefined : 2}>
                     {title}
                 </Text>
                 {detail === null ? null : (

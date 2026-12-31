@@ -53,14 +53,14 @@ function Face({ icon, label, on, tint }: FaceProps) {
                 <HugeiconsIcon color={on ? "#ffffff" : colors.foreground} icon={solidIcon(icon).glyph} size={20} />
             </Animated.View>
             <Text
-                adjustsFontSizeToFit={!largeText}
+                adjustsFontSizeToFit
                 className={cn(
                     "font-sans-semibold",
-                    largeText ? "text-body" : "text-label text-center",
+                    largeText ? "text-body shrink" : "text-label text-center",
                     on ? "text-foreground" : "text-muted"
                 )}
                 minimumFontScale={0.75}
-                numberOfLines={largeText ? undefined : 1}
+                numberOfLines={1}
             >
                 {label}
             </Text>
