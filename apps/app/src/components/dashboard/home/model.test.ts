@@ -303,13 +303,15 @@ describe("rangeBudgets", () => {
     });
 
     // Stepping on from the 28th that February leaves gave March two windows and the range a fourth limit.
-    it("counts a month once when its budget opens on the 31st", () => {
+    // Its windows do not meet: one ends on March 27 and the next opens on the 31st.
+    it("counts a month once when its budget opens on the 31st, and only spending inside its windows", () => {
         const monthEnd = {
             ...books,
             budgets: books.budgets.map((row) => ({ ...row, startDate: Date.parse("2026-03-31T00:00:00Z") })),
+            transactions: [entry(1, "2026-03-29", "food", 12), entry(2, "2026-04-02", "food", 5)],
         };
         const read = rangeBudgets(prepareLedger(monthEnd, NOW), periodOf("2026-01-01..2026-04-28", 1));
-        expect(read.get("food")).toMatchObject({ limit: 300 });
+        expect(read.get("food")).toMatchObject({ limit: 300, spent: 5 });
     });
 
     // Santiago's clocks skip midnight on September 6, 2026, so that day opens at 01:00.

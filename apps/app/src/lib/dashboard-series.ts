@@ -356,18 +356,22 @@ function windowAt(ledger: Ledger, { startDate, type }: StoredBudget, now: Date) 
 }
 
 /**
- * The windows a range that crosses months holds, by the moment each opens, and the last moment to read. A week belongs
+ * The windows a range that crosses months holds, by the moment each opens, and the stretches to read. A week belongs
  * to the range it starts in and is read whole, so its limit and its spending cover the same days and the next range
  * never counts it again. While no week has started in the range, it reads the one holding its end, as a month does.
  */
 function windowsOver(ledger: Ledger, budget: StoredBudget, range: Period, months: readonly Period[]) {
     const end = wallAt(ledger, periodInstant(ledger, range));
     if (budget.type !== BUDGET_TYPE.day && budget.type !== BUDGET_TYPE.week) {
-        // Months can open on the 28th and then the 31st, so each is looked up instead of stepped to.
-        const opens = months.map((month) =>
-            windowAt(ledger, budget, wallAt(ledger, periodInstant(ledger, month))).start.getTime()
+        // Months can open on the 28th and then the 31st, so each is looked up instead of stepped to, and read alone.
+        const windows = new Map(
+            months.map((month) => {
+                const { end: next, start } = windowAt(ledger, budget, wallAt(ledger, periodInstant(ledger, month)));
+                return [start.getTime(), { last: new Date(Math.min(next.getTime() - 1, end.getTime())), start }];
+            })
         );
-        return { last: end, openings: [...new Set(opens)].map((open) => new Date(open)) };
+        const spans = [...windows.values()];
+        return { openings: spans.map((span) => span.start), spans };
     }
     const first = windowAt(ledger, budget, wallAt(ledger, startOfDay(ledger, range.from)));
     const openings: Date[] = [];
@@ -376,9 +380,13 @@ function windowsOver(ledger: Ledger, budget: StoredBudget, range: Period, months
         openings.push(open);
         open = periodEnd(open, budget.type, true);
     }
-    return openings.length === 0
-        ? { last: end, openings: [windowAt(ledger, budget, end).start] }
-        : { last: new Date(Math.min(open.getTime() - 1, wallAt(ledger, ledger.now).getTime())), openings };
+    const [start] = openings;
+    if (start === undefined) {
+        const running = windowAt(ledger, budget, end).start;
+        return { openings: [running], spans: [{ last: end, start: running }] };
+    }
+    const last = new Date(Math.min(open.getTime() - 1, wallAt(ledger, ledger.now).getTime()));
+    return { openings, spans: [{ last, start }] };
 }
 
 /**
@@ -392,8 +400,9 @@ function standingOver(
     range: Period,
     months: readonly Period[]
 ): CategoryBudget {
-    const { last, openings } = windowsOver(ledger, budget, range, months);
+    const { openings, spans } = windowsOver(ledger, budget, range, months);
     const [opening] = openings;
+    const last = spans.at(-1)?.last ?? wallAt(ledger, periodInstant(ledger, range));
     if (opening === undefined || openings.length === 1) {
         return standingIn(ledger, budget, categoryId, last);
     }
@@ -403,10 +412,12 @@ function standingOver(
     );
     const base = limits.reduce<number>((sum, limit) => sum + (limit ?? 0), 0);
     const amount = effectiveLimit(base, standing.carryOver);
-    const spent = spentForCategory(filed, categoryId, opening, last);
+    const spent = spans.reduce((sum, span) => sum + spentForCategory(filed, categoryId, span.start, span.last), 0);
     const missing = new Set([
         ...leftOut,
-        ...filed.filter((row) => leavesMoneyOut([row], categoryId, opening, last)).map((row) => row.id),
+        ...filed
+            .filter((row) => spans.some((span) => leavesMoneyOut([row], categoryId, span.start, span.last)))
+            .map((row) => row.id),
     ]);
     const priced = !limits.includes(null);
     return {
