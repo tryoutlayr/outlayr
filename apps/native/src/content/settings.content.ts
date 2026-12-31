@@ -406,6 +406,22 @@ const settings = {
             pt: "Vibra ao salvar e em erros",
             "pt-PT": "Vibra ao guardar e em erros",
         }),
+        "settings.help.caption": t({
+            en: "Write to us and we'll look into it",
+            de: "Schreib uns, wir sehen es uns an",
+            es: "Escríbenos y lo vemos",
+            fr: "Écrivez-nous, nous y jetterons un œil",
+            pt: "Escreva para a gente e damos uma olhada",
+            "pt-PT": "Escreva-nos e damos uma vista de olhos",
+        }),
+        "settings.help.headline": t({
+            en: "Something not adding up?",
+            de: "Stimmt etwas nicht?",
+            es: "¿Algo no cuadra?",
+            fr: "Quelque chose cloche ?",
+            pt: "Alguma coisa não bate?",
+            "pt-PT": "Algo não bate certo?",
+        }),
         "settings.link.openFailed": t({
             en: "Couldn't open that link",
             de: "Der Link ließ sich nicht öffnen",

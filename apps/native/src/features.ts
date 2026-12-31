@@ -20,6 +20,18 @@ export interface Feature {
 }
 
 export const features = {
+    "settings-help": {
+        link: "/settings/help",
+        proves: "Help shows the support address, the tour, the feature lab, the legal pages and the app version.",
+        says: ["contact support", "the help page", "terms and privacy links"],
+        steps: [{ see: "support@tryoutlayr.com" }, { press: 'label="About and credits"' }, { see: "GPL-3.0 License" }],
+    },
+    "suggest-a-feature": {
+        link: "/settings/suggest",
+        proves: "The suggestion sheet opens under its own title with both halves of the sentence and Send in reach.",
+        says: ["suggest a feature", "send a feature request", "I wish Outlayr could"],
+        steps: [{ see: "I wish Outlayr could" }, { see: "Never your entries." }],
+    },
     "open-source-licenses": {
         link: "/settings/about",
         proves: "The licenses list opens from About and shows a bundled package.",

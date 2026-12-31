@@ -63,9 +63,9 @@ import { useMirror, useWhen } from "@/lib/lifecycle";
 import { showsWhileOpen } from "@/lib/notification-taps";
 import { useAnalyticsConsent } from "@/lib/posthog-consent";
 import { usePostHogIdentity } from "@/lib/posthog-identity";
-import { GROUP_ENTRY, ROOT_STACK, SUGGEST_SCREEN } from "@/lib/root-stack";
+import { GROUP_ENTRY, ROOT_STACK } from "@/lib/root-stack";
 import type { RootScreen } from "@/lib/root-stack";
-import { heightDetent, identityPickerDetent, LARGE_ONLY } from "@/lib/sheet-detents";
+import { heightDetent, identityPickerDetent } from "@/lib/sheet-detents";
 import { useAccountOffer } from "@/lib/use-account-offer";
 import { useColdReminderDeadline, useSubscriptionReminderTaps } from "@/lib/use-subscription-reminder-taps";
 import { useWalletPushTaps } from "@/lib/use-wallet-push-taps";
@@ -425,16 +425,6 @@ function RootStack() {
                         ))}
                     </Stack.Protected>
                 ))}
-                <Stack.Protected guard={group === "ledger"} redirectTo={GROUP_ENTRY[group]}>
-                    <Stack.Screen
-                        name={SUGGEST_SCREEN}
-                        options={{
-                            ...chrome.pickerSheet({ detent: 1, title: "" }),
-                            headerShown: false,
-                            sheetAllowedDetents: LARGE_ONLY,
-                        }}
-                    />
-                </Stack.Protected>
             </Stack>
         </>
     );

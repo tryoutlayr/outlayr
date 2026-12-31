@@ -57,6 +57,14 @@ const settingsFeatureLab = {
             fr: "Expérimental : ces options peuvent changer ou disparaître.",
             pt: "Experimental: isto pode mudar ou desaparecer.",
         }),
+        "settings.featureLab.headline": t({
+            en: "Features in testing",
+            de: "Funktionen im Test",
+            es: "Funciones de prueba",
+            fr: "Fonctions à l'essai",
+            pt: "Recursos em teste",
+            "pt-PT": "Funcionalidades em teste",
+        }),
         "settings.featureLab.lineGraph": t({
             en: "Show line graph",
             de: "Liniendiagramm anzeigen",

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { ROOT_STACK, SUGGEST_SCREEN } from "./root-stack";
+import { ROOT_STACK } from "./root-stack";
 
 const APP_DIR = join(import.meta.dirname, "..", "app");
 
@@ -56,7 +56,7 @@ const PARTITIONABLE_ROUTES = ROUTE_FILES_ON_DISK.filter((name) => name !== UNGUA
 
 describe("root stack total-partition invariant", () => {
     it("covers every route file under app/ exactly once", () => {
-        const union = [...ROOT_STACK.flatMap((block) => block.screens.map((screen) => screen.name)), SUGGEST_SCREEN];
+        const union = ROOT_STACK.flatMap((block) => block.screens.map((screen) => screen.name));
         const declared = new Set(union);
         const unpartitioned = PARTITIONABLE_ROUTES.filter((name) => !declared.has(name));
         const phantom = union.filter((name) => !PARTITIONABLE_ROUTES.includes(name));

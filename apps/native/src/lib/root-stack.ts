@@ -219,6 +219,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "settings/notifications", titleKey: "nav.settings.notifications" },
             { chrome: "titled", name: "settings/privacy", titleKey: "settings.section.privacy" },
             { chrome: "titled", name: "settings/restore", titleKey: "nav.settings.restore" },
+            { chrome: "fitSheet", name: "settings/suggest", titleKey: "settings.row.suggest" },
             { chrome: "titled", name: "settings/sync", titleKey: "settings.sync.navTitle" },
             { chrome: "titled", name: "settings/time", titleKey: "nav.settings.time" },
             { chrome: "titled", name: "settings/time-zone", titleKey: "settings.time.zoneSection" },
@@ -345,9 +346,6 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
         ],
     },
 ];
-
-/** Declared by hand in `app/_layout.tsx`: a headerless sheet sized to its content, which no chrome kind says. */
-export const SUGGEST_SCREEN = "settings/suggest";
 
 // expo-router's own fallback goes by file order, not declaration order.
 export const GROUP_ENTRY = {
