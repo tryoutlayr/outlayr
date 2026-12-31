@@ -45,7 +45,7 @@ export function GoalSheet() {
     return (
         <CalculatorSheet title={t("settings.money.goal")}>
             {/* The header's soft edge reaches this far down and blurs the first row. */}
-            <View className={Platform.OS === "ios" ? "pt-3" : undefined}>
+            <View className={Platform.OS === "ios" ? "pt-5" : undefined}>
                 <SettingsCard>
                     {GOALS.map((goal) => (
                         <ChoiceRow
