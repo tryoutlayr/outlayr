@@ -1,7 +1,9 @@
 // Replays a feature from src/features.ts in headless Chrome as a new account with a seeded ledger, against the
 // local Convex in packages/backend/.env.local, and saves a screenshot. Refuses any deployment that is not local.
+// `--phone` replays at phone size with touch. `--hold` then keeps the signed-in browser up for agent-browser.
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve as resolvePath } from "node:path";
@@ -36,6 +38,9 @@ const CLOUD_KEYS = [
     "CONVEX_SELF_HOSTED_URL",
     "CONVEX_SELF_HOSTED_ADMIN_KEY",
 ];
+// Every worktree's deployment is created on port 3210, where one run would take another's backend for its own.
+// A pair of ports named by the worktree's path, below the range the system hands out, lets two run at once.
+const CONVEX_PORT = 20_000 + (createHash("sha1").update(BACKEND_DIR).digest().readUInt16BE(0) % 5000) * 2;
 const SESSION_COOKIE = "better-auth.session_token";
 const userIdOf = (token: string) => {
     const payload = token.split(".")[1] ?? "";
@@ -56,17 +61,26 @@ const CONVEX_DATA = new Set(["Action", "ModifyQuerySet", "Mutation"]);
 // Covers a cold Convex start and a first Vite compile; past it something hung.
 const WATCHDOG_MS = 600_000;
 const STOP_MS = 3000;
+// A held run keeps its local Convex on the port every other worktree takes for its own, so it ends by itself.
+const HOLD_MS = 900_000;
+const FLAGS = new Set(["--hold", "--phone"]);
 
 const isFeatureId = (id: string): id is keyof typeof features => Object.hasOwn(features, id);
-const [id = ""] = process.argv.slice(2);
-if (!isFeatureId(id)) {
-    console.error(`Usage: vpx scripts/drive.ts <feature>\nFeatures: ${Object.keys(features).join(", ")}`);
+const argv = process.argv.slice(2);
+const [id = "", ...rest] = argv.filter((arg) => !FLAGS.has(arg));
+if (!isFeatureId(id) || rest.length > 0) {
+    console.error(
+        `Usage: vpx scripts/drive.ts <feature> [--phone] [--hold]\nFeatures: ${Object.keys(features).join(", ")}`
+    );
     process.exit(1);
 }
+const hold = argv.includes("--hold");
+const phone = argv.includes("--phone");
 const feature = features[id];
-const out = join(tmpdir(), "outlayr-verify", `web-${id}`);
+const out = join(tmpdir(), "outlayr-verify", `web-${id}${phone ? "-phone" : ""}`);
 mkdirSync(out, { recursive: true });
 const proof = join(out, `${id}.png`);
+const release = join(out, "release");
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -164,7 +178,19 @@ async function startConvex() {
     const convex = spawnChild(
         "vp",
         // Tailed function logs would copy the sign-in code into convex.log.
-        ["exec", "convex", "dev", "--typecheck", "disable", "--tail-logs", "disable"],
+        [
+            "exec",
+            "convex",
+            "dev",
+            "--typecheck",
+            "disable",
+            "--tail-logs",
+            "disable",
+            "--local-cloud-port",
+            String(CONVEX_PORT),
+            "--local-site-port",
+            String(CONVEX_PORT + 1),
+        ],
         BACKEND_DIR,
         fresh ? { CONVEX_AGENT_MODE: "anonymous" } : {}
     );
@@ -399,6 +425,10 @@ async function settled(watch: PageWatch, problems: string[]) {
     }
 }
 
+// The second load can leave while a write is in flight. Convex then asks to confirm leaving, and Chrome logs
+// that it blocked the question, which says nothing about the page.
+const asksToLeave = (text: string) => text.includes("'beforeunload' confirmation panel");
+
 const failures: string[] = [];
 const stopAll = async () => {
     await Promise.all([stopChrome(), stopGroups()]);
@@ -424,12 +454,15 @@ try {
     const origin = await startWeb(convexUrl, siteUrl);
     const { browserUrl } = await launchChrome(["--lang=en-US", "--accept-lang=en-US"]);
     const tab = await openTab(browserUrl);
-    await tab.page("Emulation.setDeviceMetricsOverride", {
-        deviceScaleFactor: 1,
-        height: 900,
-        mobile: false,
-        width: 1440,
-    });
+    await tab.page(
+        "Emulation.setDeviceMetricsOverride",
+        phone
+            ? { deviceScaleFactor: 2, height: 844, mobile: true, width: 390 }
+            : { deviceScaleFactor: 1, height: 900, mobile: false, width: 1440 }
+    );
+    if (phone) {
+        await tab.page("Emulation.setTouchEmulationEnabled", { enabled: true });
+    }
     // The fixture's days are UTC days; the page and its server render must agree on which one is today.
     await tab.page("Emulation.setTimezoneOverride", { timezoneId: "UTC" });
     await tab.page("Network.setCookie", { httpOnly: true, name: SESSION_COOKIE, url: origin, value: account.session });
@@ -444,7 +477,7 @@ try {
     const url = origin + feature.link;
     // The dev server compiles a route on its first request, so the first load warms it and the second is timed.
     const load = async (problems: string[]) => {
-        const watch = watchPage(tab, { origin, url });
+        const watch = watchPage(tab, { expected: asksToLeave, origin, url });
         await tab.page("Page.navigate", { url });
         const hydratedAt = await waitForHydration(tab, watch, HYDRATE_MS, 50);
         if (hydratedAt === null) {
@@ -520,7 +553,6 @@ try {
     const screenshot = await tab.page<{ data: string }>("Page.captureScreenshot", { format: "png" });
     writeFileSync(proof, Buffer.from(screenshot.data, "base64"));
     const served = await tab.evaluate(`Math.round(performance.getEntriesByType("navigation")[0]?.responseEnd ?? 0)`);
-    tab.close();
 
     console.log(`\n${feature.proves}`);
     console.log(
@@ -531,6 +563,18 @@ try {
     console.log(`clicks:${clicks.length === 0 ? " none" : clicks.map((line) => `\n  ${line}`).join("")}`);
     console.log(`proof: ${proof}`);
     failures.push(...problems, ...warmProblems.map((problem) => `first load: ${problem}`));
+    if (hold) {
+        clearTimeout(watchdog);
+        rmSync(release, { force: true });
+        console.log(`failed so far: ${failures.length}${listed(failures)}`);
+        console.log(`held for ${HOLD_MS / 60_000} minutes on the tab at ${url}`);
+        console.log(`  drive it: agent-browser --cdp ${browserUrl} snapshot`);
+        console.log(`  end it:   touch ${release}`);
+        for (const deadline = Date.now() + HOLD_MS; Date.now() < deadline && !existsSync(release);) {
+            await sleep(500);
+        }
+    }
+    tab.close();
 } catch (error) {
     failures.push(message(error));
 } finally {

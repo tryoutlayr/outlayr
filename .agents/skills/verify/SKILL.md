@@ -47,10 +47,13 @@ Never close the app with `agent-device close`: it ends the lease.
 `apps/app/src/features.ts` is the web map: the same fields, with `link` typed against the generated route tree.
 
 ```sh
-cd apps/app && vpx scripts/drive.ts <feature>
+cd apps/app && vpx scripts/drive.ts <feature> [--phone] [--hold]
 ```
 
 - It uses the `convex dev` running in `packages/backend`, or starts a local one for the run (about a minute) and stops it after. It refuses a `.env.local` that names a cloud deployment.
 - Each run signs up a new account by email and reads the code from the Convex logs, so leave `EMAIL_PROVIDER` unset locally. Guests can't stand in: the backend treats them as signed out.
 - It seeds `scripts/fixture-ledger.ts`, opens the link in headless Chrome under `vp dev`, runs the steps, and prints hydration time, page errors and the data requests each click fires. A page error fails the run. A data request breaks "a click never waits on the network": fix it or say why in the PR.
 - The screenshot lands in `$TMPDIR/outlayr-verify/web-<feature>/`. Look at it, then attach it to the PR.
+- `--phone` replays at 390 by 844 with touch, and saves under `web-<feature>-phone/`. A step written for the desktop layout can miss there.
+- `--hold` keeps the signed-in tab up for 15 minutes after the steps and prints an `agent-browser --cdp` command for it. Use that tab for a state no feature reaches: an open menu, a dialog, the dark theme. Stay on that tab, since a new one loses the clock and the fixtures. End the hold with the `touch` it prints.
+- Each worktree's local Convex gets ports of its own, so runs in two worktrees do not meet. For many replays in one worktree, keep `vp exec convex dev --typecheck disable --tail-logs disable` running in `packages/backend`: a run reuses it, and two can then go at once.
