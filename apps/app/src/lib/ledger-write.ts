@@ -59,12 +59,15 @@ export async function sendRows(pusher: LedgerPusher, args: Omit<FunctionArgs<Pus
     return answerOrThrow(await pusher.mutation(api.sync.pushV2, { ...args, sentAt: Date.now() }));
 }
 
-/** `broughtAt` is when a backup was restored: its rows can be older than an erase and still belong here. */
+/**
+ * `broughtAt` is when a backup was restored: its rows can be older than an erase and still belong here. `accountId` is
+ * who wrote the rows: the server refuses them when someone else has signed in since.
+ */
 export async function pushRows(
     db: DbClient,
     rows: readonly PushRow[],
     onPushed?: (count: number, seq: number, superseded: number) => void,
-    broughtAt?: number
+    origin: Pick<FunctionArgs<PushRef>, "accountId" | "broughtAt"> = {}
 ) {
     const pusher = db.requireDependency<LedgerPusher>(PUSHER);
     const deviceId = webDeviceId();
@@ -78,7 +81,7 @@ export async function pushRows(
             deviceId,
             rows: batch,
             ...profileArgs(profileId),
-            ...(broughtAt !== undefined && { broughtAt }),
+            ...origin,
         });
         superseded += lost ?? 0;
         pushedSeq = nextSeq - 1;
