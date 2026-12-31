@@ -12,7 +12,10 @@ import nativeLicenses from "../../../../../../native/src/screens/settings/licens
 import { SettingsSection } from "../parts";
 import { webLicenses } from "./web-licenses";
 
-const licenses = [...nativeLicenses, ...webLicenses].toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+const onWeb = new Set(webLicenses.map((license) => license.name));
+const licenses = [...nativeLicenses.filter((license) => !onWeb.has(license.name)), ...webLicenses].toSorted((a, b) =>
+    a.name.localeCompare(b.name, "en")
+);
 const NAMED = ["MIT", "Apache-2.0", "ISC"] as const;
 const COLLAPSED = 11;
 const FILTERS = ["all", ...NAMED, "other"] as const;

@@ -41,7 +41,7 @@ export function readPackage(dir: string): License {
 }
 
 /** The list as `licenses.json` holds it. A package in two versions is one entry with both. */
-export function licensesJson(licenses: License[]): string {
+export function mergeLicenses(licenses: License[]): License[] {
     const entries = new Map<string, Entry>();
     for (const { name, version, license, text, pod } of licenses) {
         const entry = entries.get(name) ?? { licenses: new Set(), pod, texts: new Set(), versions: new Set() };
@@ -50,7 +50,7 @@ export function licensesJson(licenses: License[]): string {
         entry.texts.add(reflow(text));
         entries.set(name, entry);
     }
-    const list: License[] = [...entries]
+    return [...entries]
         .map(([name, entry]) => ({
             license: [...entry.licenses].join(", "),
             name,
@@ -59,19 +59,18 @@ export function licensesJson(licenses: License[]): string {
             version: [...entry.versions].join(", "),
         }))
         .toSorted((a, b) => a.name.localeCompare(b.name, "en"));
-    return `${JSON.stringify(list, null, 4)}\n`;
 }
 
-export function writeOrCheck(file: string, json: string, check: boolean | undefined, howTo: string): void {
-    const count = (JSON.parse(json) as License[]).length;
+export function writeOrCheck(file: string, licenses: License[], check: boolean | undefined, howTo: string): void {
+    const json = `${JSON.stringify(licenses, null, 4)}\n`;
     if (!check) {
         writeFileSync(file, json);
-        console.log(`Wrote ${count} licenses to ${basename(file)}.`);
+        console.log(`Wrote ${licenses.length} licenses to ${basename(file)}.`);
         return;
     }
     if (readFileSync(file, "utf-8") !== json) {
         console.error(`${basename(file)} is stale. ${howTo}`);
         process.exit(1);
     }
-    console.log(`${basename(file)} is current, ${count} entries.`);
+    console.log(`${basename(file)} is current, ${licenses.length} entries.`);
 }

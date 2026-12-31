@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { nativeRoot, readIosBundle, readIosExport } from "./export-ios-bundle";
-import { licensesJson, packageRoots, readPackage, writeOrCheck } from "./license-list";
+import { mergeLicenses, packageRoots, readPackage, writeOrCheck } from "./license-list";
 import type { License } from "./license-list";
 
 const outFile = join(nativeRoot, "src", "screens", "settings", "licenses.json");
@@ -92,7 +92,7 @@ addPods();
 
 writeOrCheck(
     outFile,
-    licensesJson(licenses),
+    mergeLicenses(licenses),
     args.check,
     "Run `node --import tsx scripts/licenses.ts` in apps/native."
 );

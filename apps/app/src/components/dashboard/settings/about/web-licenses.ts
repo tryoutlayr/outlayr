@@ -2,8 +2,8 @@ import texts from "./carried-license-texts.json";
 import shipped from "./web-licenses.json";
 
 /**
- * The shared list is read out of the iPhone app's bundle, so what only the web app ships is added here. The three below
- * are not installed: `components/ui` carries code from them, which keeps their notice due.
+ * The shared list is read out of the iPhone app's bundle, so what the web app ships beyond it is added here. The three
+ * below are not installed: `components/ui` carries code from them, which keeps their notice due.
  */
 export const webLicenses = [
     ...shipped,
