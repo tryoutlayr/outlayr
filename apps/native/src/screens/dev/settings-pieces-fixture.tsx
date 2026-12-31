@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import oriHappy from "@/assets/images/ori/happy.webp";
 import oriPoint from "@/assets/images/ori/point.webp";
+import { AmountsHiddenContext } from "@/components/amount-text";
 import { AssistantMark } from "@/components/assistant-mark";
 import { ASSISTANT_MARKS } from "@/components/assistant-marks";
 import type { AssistantMarkId } from "@/components/assistant-marks";
@@ -45,7 +46,6 @@ function Mark({ id, size }: { id: AssistantMarkId; size: number }) {
 const point = <Image accessible={false} contentFit="contain" source={oriPoint} style={{ height: 112, width: 112 }} />;
 
 const HEADERS = {
-    amount: <AreaAmount amount={1234.56} art={point} caption="This is how your amounts look" code="USD" />,
     centered: (
         <AreaCentered caption="Unlock Outlayr with Face ID" title="Face ID">
             <IconTile icon="Shield01" size={64} />
@@ -55,9 +55,14 @@ const HEADERS = {
     small: <AreaPicture art={point} caption="alex@example.com" size="small" title="Alex Medina" />,
 } as const;
 
-const isHeader = Schema.is(Schema.Literals(["amount", "centered", "picture", "small"]));
+const isHeader = Schema.is(Schema.Literals(["centered", "picture", "small"]));
 
-/** Every shared Settings piece on one page: `?area=<name>&header=<amount|picture|small|centered>&long=1`. */
+const AMOUNTS = [1234.56, 1310.2, -98_765_432.1];
+
+/**
+ * Every shared Settings piece on one page: `?area=<name>&header=<amount|picture|small|centered>&long=1`.
+ * The segments roll the amount and the switch hides it.
+ */
 export default function SettingsPiecesFixture() {
     const params = useLocalSearchParams<{ area?: string; header?: string; long?: string }>();
     const area = isArea(params.area) ? params.area : "money";
@@ -70,7 +75,20 @@ export default function SettingsPiecesFixture() {
         <AreaPage
             area={area}
             footer="Page footer: one line under the last card."
-            header={HEADERS[isHeader(params.header) ? params.header : "amount"]}
+            header={
+                isHeader(params.header) ? (
+                    HEADERS[params.header]
+                ) : (
+                    <AmountsHiddenContext value={!on}>
+                        <AreaAmount
+                            amount={AMOUNTS[segment] ?? 0}
+                            art={point}
+                            caption="This is how your amounts look"
+                            code="USD"
+                        />
+                    </AmountsHiddenContext>
+                )
+            }
             title={long ? "Benachrichtigungseinstellungen" : area}
         >
             <SettingsCard footer="A footer under the card." title="Rows">

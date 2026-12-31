@@ -1,19 +1,22 @@
-import { use } from "react";
+import { roundMoney } from "@outlayr/money/round";
+import { use, useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
-import { AmountsHiddenContext } from "@/components/amount-text";
-import { Text } from "@/components/text";
+import { AmountsHiddenContext, FlowFigure } from "@/components/amount-text";
+import { FontScaleCapContext, Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
-import { amountParts, maskedAmount, withCurrencySymbol } from "@/domain/money";
+import { amountHeroLength } from "@/domain/amount-hero-size";
+import { amountDigits, amountParts, maskedAmount, symbolPrefix, withCurrencySymbol } from "@/domain/money";
 import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
-import { useLanguage } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
 
 import { useArea } from "./area-context";
 
 const MINUS = "\u2212";
 const AMOUNT_SIZE = 38;
-const AMOUNT_TRACKING = -1.5;
+/** Mean advance of a bold grouped figure, in em. A rolling figure reports no width before layout. */
+const ADVANCE = 0.62;
 
 function Caption({ centered = false, children }: { centered?: boolean; children: string }) {
     const { ink } = useArea();
@@ -52,31 +55,55 @@ export interface AreaAmountProps {
     showCents?: boolean;
 }
 
-/** One large figure with its cents dimmed. */
+/** One large figure with its cents dimmed. Its digits roll when it changes. */
 export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmountProps) {
+    const t = useTranslation();
     const { cents, ink } = useArea();
     const { language } = useLanguage();
+    const { fontScale } = useWindowDimensions();
     const setting = useDisplaySettings().state.showCents;
     const hidden = use(AmountsHiddenContext);
+    const [width, setWidth] = useState(0);
     const parts = amountParts(amount, code, showCents ?? setting, language);
-    const units = `${amount < 0 ? MINUS : ""}${withCurrencySymbol(parts, parts.integer)}`;
+    const sign = amount < 0 ? MINUS : "";
+    const characters = sign.length + parts.symbol.length + amountHeroLength(amount, parts.minorUnits);
+    const scale = Math.min(fontScale, LARGEST_TITLE_FONT_SCALE);
+    const size = width === 0 ? AMOUNT_SIZE : Math.min(AMOUNT_SIZE, Math.floor(width / (characters * ADVANCE * scale)));
     return (
         <BesideArt art={art}>
-            <Text
-                adjustsFontSizeToFit
-                className="font-sans-bold tabular-nums"
-                maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
-                numberOfLines={1}
-                style={{ color: ink, fontSize: AMOUNT_SIZE, letterSpacing: AMOUNT_TRACKING }}
+            <View
+                accessibilityLabel={
+                    hidden ? t("log.amounts.hidden") : `${sign}${withCurrencySymbol(parts, amountDigits(parts))}`
+                }
+                accessible
+                className="flex-row items-baseline"
+                onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
             >
-                {hidden ? maskedAmount(code) : units}
-                {!hidden && parts.fraction ? (
-                    <Text className="font-sans-bold" style={{ color: cents }}>
-                        {parts.locale.decimal}
-                        {parts.fraction}
-                    </Text>
-                ) : null}
-            </Text>
+                <FontScaleCapContext value={LARGEST_TITLE_FONT_SCALE}>
+                    <FlowFigure
+                        className="font-sans-bold tabular-nums"
+                        color={ink}
+                        format={{ maximumFractionDigits: 0, useGrouping: true }}
+                        locale={parts.locale}
+                        prefix={hidden ? undefined : `${sign}${symbolPrefix(parts.symbol)}`}
+                        size={hidden ? AMOUNT_SIZE : size}
+                        text={hidden ? maskedAmount(code) : undefined}
+                        value={Math.trunc(roundMoney(Math.abs(amount), parts.minorUnits))}
+                    />
+                    {!hidden && parts.fraction ? (
+                        <FlowFigure
+                            className="font-sans-bold tabular-nums"
+                            color={cents}
+                            flush
+                            format={{ minimumIntegerDigits: parts.minorUnits, useGrouping: false }}
+                            locale={parts.locale}
+                            prefix={parts.locale.decimal}
+                            size={size}
+                            value={Number(parts.fraction)}
+                        />
+                    ) : null}
+                </FontScaleCapContext>
+            </View>
             {caption ? <Caption>{caption}</Caption> : null}
         </BesideArt>
     );
