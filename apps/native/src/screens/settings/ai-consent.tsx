@@ -22,7 +22,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { legalUrl } from "@/lib/legal-url";
-import { useEventListener, useOnMount, useTimers, useWhen } from "@/lib/lifecycle";
+import { useOnMount, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
 import { saveAiConsentCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -98,11 +98,7 @@ function QuestionSheet() {
     const header = Platform.OS === "android" ? SHEET_HEADER_HEIGHT : headerHeight;
 
     // However the sheet closes, the question goes with it, unless the lock is what closed it.
-    useEventListener(
-        (listener) => navigation.addListener("beforeRemove", listener),
-        () => setQuestion((question) => (question?.suspended ? question : null)),
-        [navigation]
-    );
+    useOnUnmount(() => setQuestion((question) => (question?.suspended ? question : null)));
     // A native sheet draws above the app lock, so it would stay answerable while locked. Popped by key: a link may
     // have opened another screen over it.
     useWhen(covered, () => {
