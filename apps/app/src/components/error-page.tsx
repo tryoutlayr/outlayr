@@ -67,7 +67,7 @@ export function FullError({ error, kind, path }: { error?: Error; kind: Kind; pa
             <Centered>
                 <div className="app-rise-in w-full text-left">
                     <p className="text-muted-foreground text-app-caption font-mono wrap-anywhere">{caption}</p>
-                    <div role={kind === "crash" ? "alert" : undefined}>
+                    <div data-route-error={kind === "crash" || undefined} role={kind === "crash" ? "alert" : undefined}>
                         <h1
                             className="text-app-figure mt-3 font-semibold tracking-tight outline-none"
                             ref={heading}

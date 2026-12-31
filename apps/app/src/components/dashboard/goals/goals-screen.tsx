@@ -605,7 +605,7 @@ export function GoalsListSkeleton() {
 export function GoalsLoadError() {
     const copy = useIntlayer("dashboard-goals");
     return (
-        <main className="@container min-h-(--app-page) min-w-0 px-4 pb-6 sm:px-6">
+        <main className="@container min-h-(--app-page) min-w-0 px-4 pb-6 sm:px-6" data-route-error>
             <div className="flex min-h-(--app-page) min-w-0 flex-col">
                 <div className="border-b">
                     <PageBar title={copy.title} />

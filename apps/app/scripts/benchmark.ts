@@ -79,7 +79,7 @@ async function page(path: string) {
     if (
         response.status !== 200 ||
         !html.includes("Merchant 1") ||
-        html.includes('role="alert"') ||
+        html.includes("data-route-error") ||
         !timing?.includes("rows")
     ) {
         throw new Error(`${path} ${response.status} ${timing}`);

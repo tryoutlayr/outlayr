@@ -15,10 +15,10 @@ import { ConvexHttpClient } from "convex/browser";
 import { features } from "../src/features";
 import type { Step } from "../src/features";
 import {
-    ALERT,
     freePort,
     launchChrome,
     openTab,
+    ROUTE_ERROR,
     settle,
     stopChrome,
     waitForHydration,
@@ -546,9 +546,9 @@ try {
     closeClick();
     watch.stop();
     problems.unshift(...watch.problems);
-    const alert = await tab.evaluate(ALERT);
-    if (typeof alert === "string") {
-        problems.unshift(`shows an alert: ${alert}`);
+    const crash = await tab.evaluate(ROUTE_ERROR);
+    if (typeof crash === "string") {
+        problems.unshift(`shows the error screen: ${crash}`);
     }
     const screenshot = await tab.page<{ data: string }>("Page.captureScreenshot", { format: "png" });
     writeFileSync(proof, Buffer.from(screenshot.data, "base64"));
