@@ -10,8 +10,15 @@ export interface CatalogMeta {
     symbol: string;
 }
 
+/** Every app language but English, whose names are in the catalog itself. Spain shares `es`. */
+const NAME_LANGUAGES = ["de", "es", "fr", "pt", "pt-PT"] as const;
+
+type NameLanguage = (typeof NAME_LANGUAGES)[number];
+
 interface CatalogOverride extends Partial<CatalogMeta> {
     decimals?: CatalogDecimals;
+    /** For a currency CLDR does not name. */
+    names?: Record<NameLanguage, string>;
 }
 
 export interface BuiltCatalog {
@@ -61,4 +68,22 @@ export function buildCatalog(): BuiltCatalog {
         };
     }
     return { codes, decimals, meta };
+}
+
+/** The catalog's names per language, capitalised to stand alone. A stablecoin's name is the same in all of them. */
+export function buildCurrencyNames(): Record<string, Record<string, string>> {
+    const { codes, meta } = buildCatalog();
+    const overrides: Record<string, CatalogOverride> = readJson("../overrides.json");
+    return Object.fromEntries(
+        NAME_LANGUAGES.map((language) => {
+            const cldr = require(`cldr-numbers-full/main/${language}/currencies.json`).main[language].numbers
+                .currencies;
+            const names = codes.map((code) => {
+                const name: string =
+                    overrides[code]?.names?.[language] ?? cldr[code]?.displayName ?? meta[code]?.name ?? code;
+                return [code, name.charAt(0).toLocaleUpperCase(language) + name.slice(1)];
+            });
+            return [language, Object.fromEntries(names)];
+        })
+    );
 }

@@ -1,7 +1,37 @@
 {
-    "GGP": { "name": "Guernsey Pound", "symbol": "£" },
-    "IMP": { "name": "Isle of Man Pound", "symbol": "£" },
-    "JEP": { "name": "Jersey Pound", "symbol": "£" },
+    "GGP": {
+        "name": "Guernsey Pound",
+        "names": {
+            "de": "Guernsey-Pfund",
+            "es": "Libra de Guernsey",
+            "fr": "Livre de Guernesey",
+            "pt": "Libra de Guernsey",
+            "pt-PT": "Libra de Guernsey"
+        },
+        "symbol": "£"
+    },
+    "IMP": {
+        "name": "Isle of Man Pound",
+        "names": {
+            "de": "Isle-of-Man-Pfund",
+            "es": "Libra de la Isla de Man",
+            "fr": "Livre de l'île de Man",
+            "pt": "Libra da Ilha de Man",
+            "pt-PT": "Libra da Ilha de Man"
+        },
+        "symbol": "£"
+    },
+    "JEP": {
+        "name": "Jersey Pound",
+        "names": {
+            "de": "Jersey-Pfund",
+            "es": "Libra de Jersey",
+            "fr": "Livre de Jersey",
+            "pt": "Libra de Jersey",
+            "pt-PT": "Libra de Jersey"
+        },
+        "symbol": "£"
+    },
     "XDR": { "name": "Special Drawing Rights", "symbol": "SDR" },
     "XAU": { "name": "Gold (troy oz)", "symbol": "XAU", "decimals": 6 },
     "XAG": { "name": "Silver (troy oz)", "symbol": "XAG", "decimals": 6 },

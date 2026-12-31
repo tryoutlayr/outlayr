@@ -30,6 +30,7 @@
         "./count-bucket": "./src/count-bucket.ts",
         "./csv-read": "./src/csv-read.ts",
         "./currency": "./src/currency.ts",
+        "./currency-names": "./src/currency-names.generated.ts",
         "./currency-totals": "./src/currency-totals.ts",
         "./dates": "./src/dates.ts",
         "./debt-interest": "./src/debt-interest.ts",
