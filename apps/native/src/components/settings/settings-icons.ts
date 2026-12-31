@@ -64,6 +64,7 @@ import PartyIcon from "@hugeicons-pro/core-stroke-rounded/PartyIcon";
 import PencilEdit02Icon from "@hugeicons-pro/core-stroke-rounded/PencilEdit02Icon";
 import PercentIcon from "@hugeicons-pro/core-stroke-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-stroke-rounded/PlugIcon";
+import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import Refresh01Icon from "@hugeicons-pro/core-stroke-rounded/Refresh01Icon";
 import RepeatIcon from "@hugeicons-pro/core-stroke-rounded/RepeatIcon";
 import SaleTag01Icon from "@hugeicons-pro/core-stroke-rounded/SaleTag01Icon";
@@ -168,6 +169,7 @@ const REGISTRY = {
     DollarCircle: DollarCircleIcon,
     HelpCircle: HelpCircleIcon,
     PaintBoard: PaintBoardIcon,
+    Plus: PlusSignIcon,
     Repeat: RepeatIcon,
     SaleTag01: SaleTag01Icon,
     Shield01: Shield01Icon,

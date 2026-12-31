@@ -65,6 +65,7 @@ import PartyIcon from "@hugeicons-pro/core-solid-rounded/PartyIcon";
 import PencilEdit02Icon from "@hugeicons-pro/core-solid-rounded/PencilEdit02Icon";
 import PercentIcon from "@hugeicons-pro/core-solid-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-solid-rounded/PlugIcon";
+import PlusSignIcon from "@hugeicons-pro/core-solid-rounded/PlusSignIcon";
 import Refresh01Icon from "@hugeicons-pro/core-solid-rounded/Refresh01Icon";
 import RepeatIcon from "@hugeicons-pro/core-solid-rounded/RepeatIcon";
 import SaleTag01Icon from "@hugeicons-pro/core-solid-rounded/SaleTag01Icon";
@@ -176,6 +177,7 @@ const SOLID = {
     PencilEdit02: { glyph: PencilEdit02Icon, tint: "purple" },
     Percent: { glyph: PercentIcon, tint: "green" },
     Plug: { glyph: PlugIcon, tint: "purple" },
+    Plus: { glyph: PlusSignIcon, tint: "green" },
     Refresh01: { glyph: Refresh01Icon, tint: "teal" },
     Repeat: { glyph: RepeatIcon, tint: "teal" },
     SaleTag01: { glyph: SaleTag01Icon, tint: "orange" },
