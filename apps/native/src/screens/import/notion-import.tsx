@@ -98,8 +98,8 @@ export function NotionImport() {
     const { connection, refresh } = useNotionConnection();
     const navigation = useNavigation();
     const fileSheet = useRef<ImportSheetHandle>(null);
-    // Whether a database being read may still open its import: not once the sheet closed or a file was picked instead.
-    const reading = useRef(false);
+    // The read that may still open its import: none once a file was picked instead or other pages were asked for.
+    const latestRead = useRef(0);
     const [connecting, setConnecting] = useState(false);
     const [disconnecting, setDisconnecting] = useState(false);
     const openPaywall = useOpenPaywall();
@@ -131,21 +131,21 @@ export function NotionImport() {
             openPaywall("import");
             return;
         }
+        latestRead.current += 1;
         setConnecting(true);
         runConnect(paths.notion);
     };
 
     const upload = () => {
-        reading.current = false;
+        latestRead.current += 1;
         startFileImport("notion");
         fileSheet.current?.present();
     };
 
-    const importFound = (event: ImportFlowEvent, truncated: boolean) => {
-        if (!reading.current || !navigation.isFocused()) {
+    const importFound = (event: ImportFlowEvent, truncated: boolean, read: number) => {
+        if (read !== latestRead.current || !navigation.isFocused()) {
             return;
         }
-        reading.current = false;
         if (truncated) {
             notifyWarning({ title: t("appImport.notion.truncated") });
         }
@@ -208,7 +208,8 @@ export function NotionImport() {
                     onConnect={connect}
                     onImport={importFound}
                     onRead={() => {
-                        reading.current = true;
+                        latestRead.current += 1;
+                        return latestRead.current;
                     }}
                     onRefresh={refresh}
                     screen={screenOf(connection)}
@@ -224,8 +225,9 @@ interface ConnectionBodyProps {
     exported: ReactNode;
     more: ReactNode;
     onConnect: () => void;
-    onImport: (event: ImportFlowEvent, truncated: boolean) => void;
-    onRead: () => void;
+    onImport: (event: ImportFlowEvent, truncated: boolean, read: number) => void;
+    /** Names the read that starts now, for `onImport`. */
+    onRead: () => number;
     onRefresh: () => void;
     screen: Screen;
 }
@@ -348,14 +350,16 @@ interface DatabasesProps {
     found: Found;
     more: ReactNode;
     onChangePages: () => void;
-    onImport: (event: ImportFlowEvent, truncated: boolean) => void;
-    onRead: () => void;
+    onImport: (event: ImportFlowEvent, truncated: boolean, read: number) => void;
+    /** Names the read that starts now, for `onImport`. */
+    onRead: () => number;
 }
 
 function Databases({ connecting, found, more, onChangePages, onImport, onRead }: DatabasesProps) {
     const t = useTranslation();
     const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
     const [importing, setImporting] = useState(false);
+    const read = useRef(0);
     const [problem, setProblem] = useState<TranslationKey | null>(null);
     const ledgers = found.sources.filter((source) => source.ledger);
     const chosen = picked ?? new Set(ledgers.map((source) => source.id));
@@ -371,7 +375,7 @@ function Databases({ connecting, found, more, onChangePages, onImport, onRead }:
                     setProblem("appImport.notion.noLedger");
                     return;
                 }
-                onImport(file.event, truncated);
+                onImport(file.event, truncated, read.current);
             },
         },
         SILENT
@@ -388,7 +392,7 @@ function Databases({ connecting, found, more, onChangePages, onImport, onRead }:
     const startImport = () => {
         setProblem(null);
         setImporting(true);
-        onRead();
+        read.current = onRead();
         runImport({ ids, name: found.workspaceName ?? t("appImport.sources.notion") });
     };
 
