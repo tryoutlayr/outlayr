@@ -239,6 +239,12 @@ function feeSides(draft: ReturnType<typeof useTransferDraft>, language: Language
     } as const;
 }
 
+const lacksAccount = (step: Step, accounts: number) => (step === "from" || step === "to") && accounts === 0;
+
+const nextKeyOf = (needsAccount: boolean) => (needsAccount ? "log.add.account" : "common.next");
+
+const footerTone = (ready: boolean, needsAccount: boolean) => (ready || needsAccount ? "primary" : "muted");
+
 export default function TransferEditor({
     deleteBlocked,
     draftRef,
@@ -409,8 +415,10 @@ export default function TransferEditor({
         );
     };
 
+    const needsAccount = lacksAccount(step, draft.accounts.length);
+
     const onFooter = () => {
-        if ((step === "from" || step === "to") && draft.accounts.length === 0) {
+        if (needsAccount) {
             createAccount();
             return;
         }
@@ -481,9 +489,9 @@ export default function TransferEditor({
         : formatRate(draft, draft.quotedRate, language);
     const rateLabel = rateFigure === null ? null : `${rateFigure} ${rateUnit}`;
     const footer = {
-        label: saves ? t("transfers.save") : t("common.next"),
+        label: t(saves ? "transfers.save" : nextKeyOf(needsAccount)),
         onPress: onFooter,
-        tone: saves && !saving ? "primary" : "muted",
+        tone: footerTone(saves && !saving, needsAccount),
     } as const;
     const back = step === "amount" ? {} : { backLabel: t("common.back"), onBack: () => enter("amount", false) };
 

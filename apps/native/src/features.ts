@@ -238,7 +238,8 @@ export const features = {
         proves: "Tap + on the Log, type an amount, pick Groceries and add the expense.",
         says: ["log an expense", "add a transaction", "record what I spent"],
         steps: [
-            { press: 'label="Add a transaction"' },
+            { press: 'label="Add"' },
+            { press: 'label="Expense"' },
             { press: 'label="1" role="button"' },
             { press: 'label="2" role="button"' },
             { press: 'label="5" role="button"' },
@@ -249,6 +250,12 @@ export const features = {
             { press: 'label="Add Transaction"' },
             { see: "Groceries" },
         ],
+    },
+    "add-transfer": {
+        link: "/",
+        proves: "Transfer is one of the first rows of the + menu and opens the transfer form.",
+        says: ["add a transfer", "move money between accounts", "transfer from the log"],
+        steps: [{ press: 'label="Add"' }, { press: 'label="Transfer"' }, { see: "Move" }],
     },
     "find-category": {
         link: "/transactions/create?amount=12&note=Farmatodo",
@@ -481,11 +488,11 @@ export const features = {
     },
     "ori-from-add": {
         link: "/",
-        proves: "Ask Ori on a new entry opens Ori without listening and still offers to log it by hand.",
-        says: ["Ask Ori from a new entry", "add an expense by hand from Ori"],
+        proves: "Ask Ori in the + menu opens Ori without listening and still offers to log it by hand.",
+        says: ["Ask Ori in the + menu", "add an expense by hand from Ori"],
         steps: [
-            { press: 'label="Add a transaction"' },
-            { press: 'label="Ask Ori" role="button"' },
+            { press: 'label="Add"' },
+            { press: 'label="Ask Ori"' },
             { see: "Log it by hand" },
             { see: "Talk to Ori" },
         ],
@@ -1002,7 +1009,7 @@ export const features = {
         link: "/runway",
         proves: "On an iPhone with Liquid Glass, the + beside the tab bar opens the entry menu on Runway.",
         says: ["the floating add button", "add an expense from Runway"],
-        steps: [{ see: "All tools" }, { press: 'label="Add"' }, { see: "Tell Ori" }],
+        steps: [{ see: "All tools" }, { press: 'label="Add"' }, { see: "Expense" }],
     },
     "runway-pins": {
         link: "/runway",
@@ -1205,7 +1212,7 @@ export const features = {
             { scroll: "down" },
             { scroll: "down" },
             { press: 'label="Take the tour"' },
-            { see: "Tap + to enter an amount." },
+            { see: "Tap + to add an expense, income or a transfer." },
             { press: 'label="Next"' },
             { see: "Search past entries by note, category or amount." },
             { press: 'label="Next"' },

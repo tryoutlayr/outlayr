@@ -5,8 +5,8 @@ import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
 import { useRouter } from "expo-router";
 import type { Href } from "expo-router";
 
-import { DICTATE } from "@/components/use-log-add-button";
 import { useLastImport } from "@/data/last-import";
+import { DICTATE } from "@/domain/ori-open";
 import { useTranslation } from "@/i18n/context";
 import { posthog } from "@/lib/posthog";
 

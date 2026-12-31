@@ -17,7 +17,6 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
-import { useVoiceAvailability } from "@/hooks/use-ori-availability";
 import { useTranslation } from "@/i18n/context";
 import { useMirror, useTimers, useWhen } from "@/lib/lifecycle";
 import { EASE_OUT } from "@/theme/motion";
@@ -254,8 +253,6 @@ function TourBubble({ reduced, stage }: TourBubbleProps) {
 
     const steps = stepsFor(stage.tour);
     const isLog = stage.tour === "log";
-    const canDictate = useVoiceAvailability();
-    const copy = stage.step.copy === "tour.log.add" && !canDictate ? "tour.log.keypad" : stage.step.copy;
     const last = stage.index + 1 >= steps.length;
     let primaryLabel = t("tour.gotIt");
     if (isLog) {
@@ -298,7 +295,7 @@ function TourBubble({ reduced, stage }: TourBubbleProps) {
                 ]}
             >
                 <ScrollView bounces={false} style={{ flexShrink: 1 }}>
-                    <Text className="font-sans-semibold text-foreground text-[16px]">{t(copy)}</Text>
+                    <Text className="font-sans-semibold text-foreground text-[16px]">{t(stage.step.copy)}</Text>
                 </ScrollView>
                 <View
                     className={
