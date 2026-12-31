@@ -8,7 +8,7 @@ import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, preloadLedger } from "./ledger-db";
 import { settingsRows } from "./ledger-write";
 import type { LedgerPusher } from "./ledger-write";
-import { readSync } from "./sync-status";
+import { readSync, watchSync } from "./sync-status";
 import { fakeConvex } from "./test-convex";
 import { forgetLedger, stopUnsentWrites, unsentPrefix } from "./unsent";
 import type { Unsent } from "./unsent";
@@ -110,6 +110,16 @@ function fakeLocks() {
     };
     return { locks: { request } };
 }
+
+type Client = Parameters<typeof watchSync>[0];
+
+const setOnline = (isWebSocketConnected: boolean) =>
+    watchSync({
+        // SAFETY: a fixture; the push only waits on whether the socket is up.
+        connectionState: () =>
+            ({ inflightMutations: 0, isWebSocketConnected }) as ReturnType<Client["connectionState"]>,
+        subscribeToConnectionState: () => () => undefined,
+    });
 
 const storedRows = () => [...memory.keys()].filter((key) => key.startsWith("outlayr-unsent:"));
 
@@ -519,6 +529,53 @@ describe("ledger committer", () => {
         expect(await sent).toStrictEqual([]);
         expect(push).toHaveBeenCalledTimes(1);
         expect(storedRows()).toHaveLength(0);
+    });
+
+    it("sends by itself in one tab nothing that was refused in another while it waited, unless asked to", async () => {
+        const closed = await openTab(unanswered);
+        ledgerCommitter(closed, "owner").commit([entry("a")]);
+        const reply = Promise.withResolvers<typeof answered>();
+        const first = ledgerCommitter(await openTab(() => reply.promise), "owner").resume();
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        const [loaded, pressed] = [
+            ledgerCommitter(await openTab(push), "owner"),
+            ledgerCommitter(await openTab(push), "owner"),
+        ];
+        const byItself = loaded.resume();
+        reply.reject(new Error("Refused"));
+
+        expect(await first).toMatchObject([{ status: "failed" }]);
+        expect(await byItself).toStrictEqual([]);
+        expect(push).not.toHaveBeenCalled();
+        expect(loaded.refused()).toHaveLength(1);
+
+        const again = Promise.withResolvers<typeof answered>();
+        memory.clear();
+        ledgerCommitter(closed, "owner").commit([entry("b")]);
+        void ledgerCommitter(await openTab(() => again.promise), "owner").resume();
+        void pressed.resume();
+        const asked = pressed.retry();
+        again.reject(new Error("Refused"));
+
+        expect(await asked).toStrictEqual([{ status: "saved" }]);
+        expect(sentIds(push)).toStrictEqual([["b"]]);
+    });
+
+    it("does not send on reconnecting what an erase took while the socket was down", async () => {
+        for (const id of ["taken", "marked"]) {
+            storeRefused(id);
+        }
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        const committer = ledgerCommitter(await openTab(push), "owner");
+        setOnline(false);
+        const outcomes = committer.retry();
+        await turn();
+        memory.delete(`${unsentPrefix(null)}taken`);
+        memory.set("outlayr-erased:owner", "5");
+        setOnline(true);
+
+        expect(await outcomes).toStrictEqual([]);
+        expect(push).not.toHaveBeenCalled();
     });
 
     it("tells the server whose change it is, so a new sign-in on the same page cannot take it", async () => {

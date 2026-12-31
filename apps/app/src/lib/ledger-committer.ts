@@ -6,6 +6,7 @@ import { isErasedSince, isErasing, lastErasure, subscribeMarks } from "./erasure
 import { ledgerCollections, ledgerSync, openTable, showMeta } from "./ledger-db";
 import { profileOf, pushRows } from "./ledger-write";
 import { limitTriggerOf, openPaywall } from "./paywall-trigger";
+import { reconnected } from "./sync-status";
 import {
     dropUnsent,
     keepUnsent,
@@ -147,6 +148,8 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
     /** Rows this page made after an erase, while it still shows what went. */
     const madeSince = new Set<string>();
     const replaying = new Set<Promise<CommitOutcome | null>>();
+    /** What the person asked for again. It can be waiting for its turn already, from resume(). */
+    const asked = new Set<string>();
     let stopHeld: (() => void) | undefined;
     let watchingPageHide = false;
 
@@ -402,7 +405,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         };
     };
 
-    /** Answers null when the change was gone by its turn: another tab sent it or dropped it. */
+    /** Answers null when the change could not go by its turn: another tab sent, dropped or was refused it. */
     const replay = (key: string, { rows }: Unsent): Promise<CommitOutcome | null> => {
         let isGone = false;
         const turn = Promise.withResolvers<undefined>();
@@ -410,18 +413,23 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         const take = async () => {
             await whileHolding(key, async () => {
                 await ledgerSync(db).synced();
+                // Here and not only as it is sent: an erase can take the change while the socket is down.
+                await reconnected();
                 const unsent = readUnsent(key);
-                if (unsent && canGo(unsent)) {
+                if (unsent && canGo(unsent) && (!unsent.refused || asked.has(key))) {
                     turn.resolve(undefined);
                     await settled;
                     return;
                 }
                 isGone = true;
-                turn.reject(new Error("The change is no longer stored"));
+                turn.reject(new Error("The change is gone, or waits to be asked for"));
             });
         };
         void take().catch(turn.reject);
-        return settled.then((outcome) => (isGone ? null : outcome));
+        return settled.then((outcome) => {
+            asked.delete(key);
+            return isGone ? null : outcome;
+        });
     };
 
     const replayAll = async (withRefused: boolean) => {
@@ -429,6 +437,9 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         const held: CommitOutcome[] = [];
         for (const key of userId === undefined ? [] : unsentKeys(profileId)) {
             const unsent = readUnsent(key);
+            if (withRefused) {
+                asked.add(key);
+            }
             if (sendingKeys.has(key)) {
                 continue;
             }
