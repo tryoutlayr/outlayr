@@ -21,13 +21,15 @@ import { useLiveQuery } from "@/data/live-query";
 import { deletedTransactionsQuery } from "@/data/transactions-core";
 import type { DeletedTransaction } from "@/data/transactions-core";
 import { categories, transactions } from "@/db/schema";
-import { formatDayHeader } from "@/domain/dates";
+import { dueDay, formatSentenceDate, formatTargetDate } from "@/domain/dates";
 import { entryTitle } from "@/domain/entry-title";
 import { formatFixed } from "@/domain/money";
 import { FALLBACK_IDENTITY_COLOR, resolveTransactionIdentity } from "@/domain/transaction-identity";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { usePageFailure } from "@/hooks/use-page-failure";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import type { TranslateFn } from "@/i18n/context";
+import type { Language } from "@/i18n/languages";
 import { SILENT } from "@/state/atom-command";
 import { restoreTransactionCommand } from "@/state/ledger-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -84,6 +86,21 @@ export function RecentlyDeleted() {
     );
 }
 
+function deletedWhen(date: Date, language: Language, t: TranslateFn): string {
+    const now = new Date();
+    const { days } = dueDay(date, now, language);
+    if (days === 0) {
+        return t("settings.deleted.deletedToday");
+    }
+    if (days === -1) {
+        return t("settings.deleted.deletedYesterday");
+    }
+    const thisYear = date.getFullYear() === now.getFullYear();
+    return t("settings.deleted.deletedOn", {
+        date: thisYear ? formatSentenceDate(date, language) : formatTargetDate(date, language),
+    });
+}
+
 interface DeletedRowProps {
     currency: string;
     onFailure: () => void;
@@ -129,28 +146,33 @@ function DeletedRow({ currency, onFailure, onStart, row }: DeletedRowProps) {
         <View style={restoring ? { opacity: 0.5 } : undefined}>
             <RowShell
                 below={largeText ? amount : undefined}
-                detail={t("settings.deleted.deletedOn", { date: formatDayHeader(when, undefined, language) })}
+                detail={deletedWhen(when, language, t)}
                 leading={<EntryIcon row={row} />}
                 title={title}
             >
-                {largeText ? null : amount}
-                <Pressable
-                    // Every button says "Restore", so the entry is named for screen readers.
-                    accessibilityLabel={t("settings.deleted.restoreEntry", {
-                        note: title,
-                    })}
-                    accessibilityRole="button"
-                    accessibilityState={{ busy: restoring }}
-                    className="min-h-11 justify-center active:opacity-60"
-                    disabled={restoring}
-                    onPress={() => {
-                        onStart();
-                        setRestoring(true);
-                        restoreTransaction({ db, id: row.id });
-                    }}
-                >
-                    <Text className="font-sans-bold text-subtitle text-tint">{t("settings.deleted.restore")}</Text>
-                </Pressable>
+                {/* A long "Restore" goes under the amount instead of past the card. */}
+                <View className="shrink flex-row flex-wrap items-center justify-end gap-x-2.5">
+                    {largeText ? null : amount}
+                    <Pressable
+                        // Every button says "Restore", so the entry is named for screen readers.
+                        accessibilityLabel={t("settings.deleted.restoreEntry", {
+                            note: title,
+                        })}
+                        accessibilityRole="button"
+                        accessibilityState={{ busy: restoring }}
+                        className="min-h-11 shrink justify-center active:opacity-60"
+                        disabled={restoring}
+                        onPress={() => {
+                            onStart();
+                            setRestoring(true);
+                            restoreTransaction({ db, id: row.id });
+                        }}
+                    >
+                        <Text adjustsFontSizeToFit className="font-sans-bold text-subtitle text-tint" numberOfLines={1}>
+                            {t("settings.deleted.restore")}
+                        </Text>
+                    </Pressable>
+                </View>
             </RowShell>
         </View>
     );

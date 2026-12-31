@@ -4,11 +4,25 @@ import type { Dictionary } from "intlayer";
 const settingsData = {
     content: {
         "settings.deleted.deletedOn": t({
-            en: "Deleted {date}",
+            en: "Deleted on {date}",
             de: "Gelöscht am {date}",
-            es: "Eliminada {date}",
+            es: "Eliminada el {date}",
             fr: "Supprimée le {date}",
-            pt: "Apagado {date}",
+            pt: "Apagado em {date}",
+        }),
+        "settings.deleted.deletedToday": t({
+            en: "Deleted today",
+            de: "Heute gelöscht",
+            es: "Eliminada hoy",
+            fr: "Supprimée aujourd'hui",
+            pt: "Apagado hoje",
+        }),
+        "settings.deleted.deletedYesterday": t({
+            en: "Deleted yesterday",
+            de: "Gestern gelöscht",
+            es: "Eliminada ayer",
+            fr: "Supprimée hier",
+            pt: "Apagado ontem",
         }),
         "settings.deleted.empty": t({
             en: "Nothing has been deleted. Deleted entries stay here until you restore them.",
@@ -45,7 +59,7 @@ const settingsData = {
         }),
         "settings.deleted.navTitle": t({
             en: "Recently deleted",
-            de: "Zuletzt gelöscht",
+            de: "Kürzlich gelöscht",
             es: "Eliminados recientemente",
             fr: "Supprimés récemment",
             pt: "Apagados recentemente",
