@@ -952,12 +952,12 @@ const settings = {
             "pt-PT": "csv, folha de cálculo, outra app",
         }),
         "settings.search.keywords.integrations": t({
-            en: "apple pay, wallet, bank, sms, webhooks, shortcuts",
-            de: "Apple Pay, Wallet, Bank, SMS, Webhooks, Kurzbefehle",
-            es: "apple pay, wallet, banco, sms, webhooks, atajos",
-            fr: "apple pay, portefeuille, banque, sms, webhooks, raccourcis",
-            pt: "apple pay, carteira, banco, sms, webhooks, atalhos",
-            "pt-PT": "apple pay, carteira, banco, sms, webhooks, atalhos",
+            en: "integrations, apple pay, wallet, bank, sms, webhooks, shortcuts",
+            de: "Integrationen, Apple Pay, Wallet, Bank, SMS, Webhooks, Kurzbefehle",
+            es: "integraciones, apple pay, wallet, banco, sms, webhooks, atajos",
+            fr: "intégrations, apple pay, portefeuille, banque, sms, webhooks, raccourcis",
+            pt: "integrações, apple pay, carteira, banco, sms, webhooks, atalhos",
+            "pt-PT": "integrações, apple pay, carteira, banco, sms, webhooks, atalhos",
         }),
         "settings.search.keywords.language": t({
             en: "translate, english, spanish",

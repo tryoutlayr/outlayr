@@ -17,6 +17,7 @@ import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { useProductNews } from "@/lib/product-news";
 import { ListDetail } from "@/navigation/list-detail";
+import { TileLink } from "@/navigation/tile-link";
 import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
 import { AppearanceSettings } from "@/screens/settings/appearance";
 import { DataSettings } from "@/screens/settings/data";
@@ -32,11 +33,14 @@ import {
     NotificationsTile,
     PrivacyTile,
 } from "@/screens/settings/home/tiles";
+import type { HomeTileProps } from "@/screens/settings/home/tiles";
 import { Integrations } from "@/screens/settings/integrations";
 import { LogSettings } from "@/screens/settings/log";
 import { MoneySettings } from "@/screens/settings/money";
 import { Notifications } from "@/screens/settings/notifications";
 import { PrivacySettings } from "@/screens/settings/privacy";
+import { useAreaColors } from "@/theme/use-area-colors";
+import type { SettingsArea } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 import { useTourAutoStart } from "@/tour/use-tour-auto-start";
 import { useTourScrollReveal } from "@/tour/use-tour-scroll-reveal";
@@ -60,6 +64,8 @@ const AREAS = {
 } as const satisfies Partial<Record<Extract<Href, string>, ComponentType>>;
 
 type AreaHref = keyof typeof AREAS;
+/** Help is a row, and rows push. */
+type TileHref = Exclude<AreaHref, "/settings/help">;
 
 // SAFETY: `Object.keys` widens to string[]; these are that object's own keys.
 const AREA_PAGES = Object.keys(AREAS) as AreaHref[];
@@ -68,6 +74,8 @@ const asAreaPage = (href: Href | string | null) => AREA_PAGES.find((page) => pag
 
 // `display: none` keeps the list mounted (and its scroll offset) without taking layout space.
 const HIDDEN = { display: "none" } as const;
+
+const GROW = { flexGrow: 1 } as const;
 
 function Group({ children, title }: { children: ReactNode; title: string }) {
     return (
@@ -83,18 +91,45 @@ function Group({ children, title }: { children: ReactNode; title: string }) {
     );
 }
 
-/** The ring around the tile whose page is beside the home. A phone opens pages over it, so nothing stays picked. */
-function Pick({ children, selected }: { children: ReactNode; selected: boolean | null }) {
+interface TileProps {
+    Face: ComponentType<HomeTileProps>;
+    area: SettingsArea;
+    onPress: () => void;
+    page: TileHref;
+    /** Whether its page is beside the home. Null on a phone, where the tile grows into the page instead. */
+    selected: boolean | null;
+}
+
+function Tile({ Face, area, onPress, page, selected }: TileProps) {
     const colors = useColors();
-    if (selected === null) {
-        return children;
+    const { ground } = useAreaColors(area);
+    const beside = selected !== null;
+    const link = (
+        <TileLink
+            color={ground}
+            href={page}
+            onPress={
+                beside
+                    ? (event) => {
+                          event.preventDefault();
+                          onPress();
+                      }
+                    : undefined
+            }
+            style={GROW}
+        >
+            <Face testID={`tile-${area}`} {...(beside && { accessibilityState: { selected } })} />
+        </TileLink>
+    );
+    if (!beside) {
+        return link;
     }
     return (
         <View
-            className="flex-1 rounded-[24px] border-2 p-0.5"
+            className="grow rounded-[24px] border-2 p-0.5"
             style={{ borderColor: selected ? colors.foreground : "transparent", borderCurve: "continuous" }}
         >
-            {children}
+            {link}
         </View>
     );
 }
@@ -124,12 +159,11 @@ export function Settings() {
     const Detail = selected === undefined ? undefined : AREAS[selected];
     const select = (page: string, row?: string) => setPane(({ visit }) => ({ page, row, visit: visit + 1 }));
 
-    const tile = (page: AreaHref) => ({
-        accessibilityState: { selected: selected === page },
-        onPress: () => (wide ? select(page) : router.push(page)),
-        testID: `tile-${page.slice("/settings/".length)}`,
+    const tile = (page: TileHref) => ({
+        onPress: () => select(page),
+        page,
+        selected: wide ? selected === page : null,
     });
-    const picked = (page: AreaHref) => (wide ? selected === page : null);
 
     const searchRef = useRef<SearchBarCommands>(null);
     const [query, setQuery] = useState("");
@@ -188,45 +222,31 @@ export function Settings() {
             <ProfileRow />
             <QuickSwitches />
             <Group title={t("settings.home.group.money")}>
-                <Pick selected={picked("/settings/log")}>
-                    <LedgerTile {...tile("/settings/log")} />
-                </Pick>
+                <Tile Face={LedgerTile} area="ledger" {...tile("/settings/log")} />
                 <AreaTilePair>
-                    <Pick selected={picked("/settings/money")}>
-                        <MoneyTile {...tile("/settings/money")} />
-                    </Pick>
-                    <Pick selected={picked("/settings/integrations")}>
-                        <View className="flex-1" collapsable={false} ref={automation}>
-                            <AutomationTile {...tile("/settings/integrations")} />
-                        </View>
-                    </Pick>
+                    <Tile Face={MoneyTile} area="money" {...tile("/settings/money")} />
+                    <View className="grow" collapsable={false} ref={automation}>
+                        <Tile Face={AutomationTile} area="automation" {...tile("/settings/integrations")} />
+                    </View>
                 </AreaTilePair>
             </Group>
             <Group title={t("settings.home.group.yours")}>
                 <AreaTilePair>
-                    <Pick selected={picked("/settings/appearance")}>
-                        <AppearanceTile {...tile("/settings/appearance")} />
-                    </Pick>
-                    <Pick selected={picked("/settings/notifications")}>
-                        <NotificationsTile {...tile("/settings/notifications")} />
-                    </Pick>
+                    <Tile Face={AppearanceTile} area="appearance" {...tile("/settings/appearance")} />
+                    <Tile Face={NotificationsTile} area="notifications" {...tile("/settings/notifications")} />
                 </AreaTilePair>
             </Group>
             <Group title={t("settings.home.group.calm")}>
                 <AreaTilePair>
-                    <Pick selected={picked("/settings/privacy")}>
-                        <PrivacyTile {...tile("/settings/privacy")} />
-                    </Pick>
-                    <Pick selected={picked("/settings/data")}>
-                        <DataTile {...tile("/settings/data")} />
-                    </Pick>
+                    <Tile Face={PrivacyTile} area="privacy" {...tile("/settings/privacy")} />
+                    <Tile Face={DataTile} area="data" {...tile("/settings/data")} />
                 </AreaTilePair>
             </Group>
             <View className="pt-3">
                 <SettingsCard>
                     <LinkRow
                         icon="HelpCircle"
-                        onPress={tile("/settings/help").onPress}
+                        onPress={() => (wide ? select("/settings/help") : router.push("/settings/help"))}
                         selected={selected === "/settings/help"}
                         title={t("settings.section.help")}
                     />

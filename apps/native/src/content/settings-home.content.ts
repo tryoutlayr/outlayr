@@ -157,7 +157,7 @@ const settingsHome = {
         }),
         "settings.home.quick.fingerprint": t({
             en: "Fingerprint",
-            de: "Finger",
+            de: "Fingerabdruck",
             es: "Huella",
             fr: "Empreinte",
             pt: "Digital",

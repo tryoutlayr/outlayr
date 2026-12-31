@@ -33,6 +33,9 @@ const STATES: readonly ProfileProbe[] = [
     { ...PRO, paymentFailed: true },
     { ...PRO, account: { kind: "signed-out" } },
     { ...PRO, sync: { ...PRO.sync, enabled: false } },
+    { ...FREE, account: { kind: "signed-out" }, sync: { ...FREE.sync, signedOut: true } },
+    { ...PRO, account: { kind: "signed-out" }, sync: { ...PRO.sync, signedOut: true } },
+    { ...FREE, sync: { ...FREE.sync, heldByLimit: true } },
 ];
 
 export default function SettingsHomeFixture() {

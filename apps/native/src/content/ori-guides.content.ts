@@ -631,6 +631,14 @@ const oriGuides = {
             pt: "Em {tab}, toque na engrenagem e escolha {item}.",
             "pt-PT": "Em {tab}, toca na roda dentada e escolhe {item}.",
         }),
+        "guide.step.settingsAccount": t({
+            en: "In {tab}, tap the gear, then your account at the top.",
+            de: "Tippe in {tab} auf das Zahnrad, dann oben auf dein Konto.",
+            es: "En {tab}, toca el engranaje y luego tu cuenta, arriba.",
+            fr: "Dans {tab}, touchez la roue dentée, puis votre compte en haut.",
+            pt: "Em {tab}, toque na engrenagem e depois na sua conta, no topo.",
+            "pt-PT": "Em {tab}, toca na roda dentada e depois na tua conta, no topo.",
+        }),
         "guide.step.syncOn": t({
             en: "Turn on {item}.",
             de: "Schalte {item} ein.",

@@ -43,13 +43,11 @@ export function profileView(probe: ProfileProbe, t: TranslateFn, language: Langu
     }
     if (account.kind === "signed-out") {
         const title = t("settings.home.signedOut");
-        if (isPro) {
-            return { badge: "pro", detail: t("settings.panel.notOnAccount"), title };
-        }
+        const otherwise = isPro ? "settings.panel.notOnAccount" : "settings.panel.signedOutDetail";
         const sessionEnded = sync.enabled && sync.signedOut;
         return {
-            badge: "signIn",
-            detail: t(sessionEnded ? "settings.sync.signedOut" : "settings.panel.signedOutDetail"),
+            badge: isPro ? "pro" : "signIn",
+            detail: t(sessionEnded ? "settings.sync.signedOut" : otherwise),
             title,
         };
     }

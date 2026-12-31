@@ -7,7 +7,7 @@ import receiptIcon from "@/assets/images/app-icon-previews/receipt.png";
 import oriNotifications from "@/assets/images/ori/notifications.webp";
 import { AccountTile } from "@/components/account-tile";
 import type { PressScaleProps } from "@/components/press-scale";
-import { AreaTile, AreaTileBadge } from "@/components/settings/area-tile";
+import { AreaTile } from "@/components/settings/area-tile";
 import { useBiometricLock, useBiometricName } from "@/components/settings/biometric-lock";
 import { LogoStack } from "@/components/settings/logo-tile";
 import { Text } from "@/components/text";
@@ -45,7 +45,9 @@ export function LedgerTile(props: HomeTileProps) {
     const accounts = useBankAccounts(db);
     const { overview } = useOverviewOf(db, accounts, currency, useNow());
     const title = t("settings.section.ledger");
-    const detail = t("accounts.census", { count: accounts.length });
+    const census = t("accounts.census", { count: accounts.length });
+    // The same mark as the Log shelf: an account in a currency with no rate counts as zero in the total.
+    const detail = hidden || (overview?.exact ?? true) ? census : `${census} · ${currency}?`;
     const logos = accounts
         .filter((account) => account.imageUri !== null)
         .slice(0, ACCOUNT_LOGOS)
@@ -202,9 +204,9 @@ export function PrivacyTile(props: HomeTileProps) {
         <AreaTile
             {...props}
             area="privacy"
-            art={on ? <AreaTileBadge label={t("settings.home.lock.active")} on /> : undefined}
             detail={withName ?? withFingerprint}
             icon="Shield01"
+            status={on ? { label: t("settings.home.lock.active"), on } : undefined}
             title={t("settings.section.privacy")}
         />
     );

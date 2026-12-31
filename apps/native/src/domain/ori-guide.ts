@@ -53,6 +53,9 @@ const more = (item: TranslatableKey) => [tapAdd, tap("log.add.more"), tap(item)]
 
 const inSettings = (item: TranslatableKey) => step("guide.step.settings", { item, tab: "nav.tab.runway" });
 
+/** The account row shows the person's name, so the step says where it is instead of what it reads. */
+const inAccount = step("guide.step.settingsAccount", { tab: "nav.tab.runway" });
+
 const addToAccounts = (item: TranslatableKey) =>
     step("guide.step.balances", { item, tab: "nav.tab.balances", view: "balances.view.accounts" });
 
@@ -262,7 +265,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     }),
     plan: () => ({
         open: { href: paywallHref("settings"), place: "settings.panel.plan" },
-        steps: [inSettings("nav.settings.account"), tap("settings.panel.plan"), step("guide.step.plan")],
+        steps: [inAccount, tap("settings.panel.plan"), step("guide.step.plan")],
         tell: null,
     }),
     receipt: () => ({
@@ -296,7 +299,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     sync: () => ({
         open: { href: "/settings/sync", place: "settings.row.sync" },
         steps: [
-            inSettings("nav.settings.account"),
+            inAccount,
             tap("settings.row.sync"),
             step("guide.step.syncOn", { item: "settings.sync.toggle" }),
             step("guide.step.syncOthers"),
