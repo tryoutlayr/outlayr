@@ -6,7 +6,7 @@ import {
     referralsEarnOnPayment,
 } from "@outlayr/money/contract";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -24,6 +24,7 @@ import { useLongWait } from "@/hooks/use-long-wait";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import {
+    announceClaim,
     cancelPendingClaim,
     claimInviteCommand,
     claimOnceSignedIn,
@@ -135,6 +136,7 @@ function ClaimActions({ code, name }: { code: string; name: string | null }) {
             ? t("referrals.claim.sharedPaid", { name })
             : t("referrals.claim.shared", { days: REFERRAL_DAYS_TO_EARN, name });
     }
+    const navigation = useNavigation();
     const router = useRouter();
     const leave = useLeave();
     const haptics = useHaptics();
@@ -147,6 +149,10 @@ function ClaimActions({ code, name }: { code: string; name: string | null }) {
         {
             onSettled: () => setClaiming(false),
             onSuccess: (outcome) => {
+                if (!navigation.isFocused()) {
+                    announceClaim(outcome);
+                    return;
+                }
                 if (outcome === "claimed") {
                     haptics("success");
                     confirmClaimOnAccount();

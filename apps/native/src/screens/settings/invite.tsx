@@ -242,7 +242,8 @@ function CodeForm() {
                 largeText ? "w-full" : "flex-1 text-right"
             )}
             onChangeText={(text) => {
-                const code = normalizeReferralCode(text);
+                // Only as it grows: put back while deleting, the space could never be deleted.
+                const code = text.length > typed.length ? normalizeReferralCode(text) : null;
                 setTyped(code === null ? text : formatReferralCode(code));
                 setWrong(false);
             }}

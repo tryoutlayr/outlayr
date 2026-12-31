@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
 import { useFocusEffect } from "expo-router";
+import { useId } from "react";
 import { AccessibilityInfo } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
@@ -12,10 +13,11 @@ import { claimConfirmationAtom, endClaimConfirmation, holdClaimConfirmation } fr
 /** The month an invite just gave, at the top of the account page until that page is closed. */
 export function InviteClaimed() {
     const t = useTranslation();
-    const confirmed = useAtomValue(claimConfirmationAtom) === "confirmed";
+    const visit = useId();
+    const confirmed = useAtomValue(claimConfirmationAtom).shownOn === visit;
     const title = t("referrals.claim.claimed");
-    useFocusEffect(holdClaimConfirmation);
-    useOnUnmount(endClaimConfirmation);
+    useFocusEffect(() => holdClaimConfirmation(visit));
+    useOnUnmount(() => endClaimConfirmation(visit));
     useMirror([confirmed, title], () => {
         if (confirmed) {
             AccessibilityInfo.announceForAccessibility(title);

@@ -57,33 +57,39 @@ export const markRewardsSeenCommand = createCommand({
     label: "referrals:mark-seen",
 });
 
-/** Where a claimed month is confirmed: on the account page while it is in front, in a notice from anywhere else. */
-export const claimConfirmationAtom = Atom.make<"notice" | "account" | "confirmed">("notice").pipe(
-    Atom.keepAlive,
-    Atom.withLabel("referrals:claim-confirmation")
-);
+/**
+ * A claimed month is confirmed on the account page in front, or in a notice when there is none. `shownOn` is one visit
+ * to that page, so another copy of it, or a later visit, does not say it again. `next` is the visit about to open.
+ */
+export const claimConfirmationAtom = Atom.make<{ front: string | null; shownOn: string | null }>({
+    front: null,
+    shownOn: null,
+}).pipe(Atom.keepAlive, Atom.withLabel("referrals:claim-confirmation"));
 
+const NEXT_VISIT = "next";
+
+/** The caller opens the account page right after. */
 export function confirmClaimOnAccount(): void {
-    appAtomRegistry.set(claimConfirmationAtom, "confirmed");
+    appAtomRegistry.update(claimConfirmationAtom, ({ front }) => ({ front, shownOn: front ?? NEXT_VISIT }));
 }
 
-const moveConfirmation = (next: "notice" | "account") =>
-    appAtomRegistry.update(claimConfirmationAtom, (now) => (now === "confirmed" ? now : next));
-
-/** A focus effect for the account page. A confirmation outlives a page opened on top of it. */
-export function holdClaimConfirmation(): () => void {
-    moveConfirmation("account");
-    return () => moveConfirmation("notice");
+/** A focus effect for the account page. */
+export function holdClaimConfirmation(visit: string): () => void {
+    appAtomRegistry.update(claimConfirmationAtom, ({ shownOn }) => ({
+        front: visit,
+        shownOn: shownOn === NEXT_VISIT ? visit : shownOn,
+    }));
+    return () =>
+        appAtomRegistry.update(claimConfirmationAtom, (now) => (now.front === visit ? { ...now, front: null } : now));
 }
 
-/** For when the account page itself is left, so a later visit does not say it again. */
-export function endClaimConfirmation(): void {
-    appAtomRegistry.set(claimConfirmationAtom, "notice");
+export function endClaimConfirmation(visit: string): void {
+    appAtomRegistry.update(claimConfirmationAtom, (now) => (now.shownOn === visit ? { ...now, shownOn: null } : now));
 }
 
-function announceClaim(outcome: ClaimOutcome): void {
+export function announceClaim(outcome: ClaimOutcome): void {
     if (outcome === "claimed") {
-        if (appAtomRegistry.get(claimConfirmationAtom) !== "notice") {
+        if (appAtomRegistry.get(claimConfirmationAtom).front !== null) {
             confirmClaimOnAccount();
             return;
         }
