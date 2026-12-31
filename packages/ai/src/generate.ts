@@ -175,12 +175,14 @@ export async function* generateObjectStream<S extends Schema.Decoder<unknown>>(
 }
 
 interface GroundedPrompt extends Prompt {
+    /** Zero leaves the search tool out, so nothing in the prompt can become a query. */
     readonly maxSearches: number;
     readonly maxTurns: number;
     readonly regionCode?: string;
 }
 
 export interface Source {
+    readonly title?: string;
     readonly url: string;
 }
 
@@ -192,7 +194,7 @@ export interface Grounded {
     readonly text: string;
 }
 
-const SearchResults = Schema.Array(Schema.Struct({ url: Schema.String }));
+const SearchResults = Schema.Array(Schema.Struct({ title: Schema.optionalKey(Schema.String), url: Schema.String }));
 
 const SearchMetadata = Schema.Union([
     Schema.Struct({ sources: SearchResults }),
@@ -227,7 +229,7 @@ class GroundedRun {
                 Option.getOrElse((): readonly Source[] => [])
             );
             for (const source of found.filter(({ url }) => !isGroundingRedirect(url))) {
-                this.sources.set(source.url, { url: source.url });
+                this.sources.set(source.url, source);
             }
         }
         if (chunk.type === "TOOL_CALL_RESULT") {
@@ -235,7 +237,7 @@ class GroundedRun {
             if (Option.isSome(search)) {
                 this.searchCalls += search.value.searches;
                 for (const source of search.value.sources) {
-                    this.sources.set(source.url, { url: source.url });
+                    this.sources.set(source.url, source);
                 }
             }
         }
@@ -267,7 +269,7 @@ const runGrounded = async (model: TextModel, webSearch: WebSearch, prompt: Groun
         ...callOptions(model, prompt, abort),
         agentLoopStrategy: maxIterations(prompt.maxTurns),
         stream: true,
-        tools: [webSearch(prompt.maxSearches, prompt.regionCode)],
+        tools: prompt.maxSearches > 0 ? [webSearch(prompt.maxSearches, prompt.regionCode)] : [],
     });
     for await (const chunk of chunks) {
         run.read(chunk);

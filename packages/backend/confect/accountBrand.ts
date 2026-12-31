@@ -19,23 +19,6 @@ export function companyName(said: string): string | null {
     return words.length === 0 || words.length > MAX_COMPANY_WORDS ? null : words.join(" ");
 }
 
-const plain = (text: string) => text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
-
-/**
- * Whether a company's own website has its name for an address, as chase.com or cash.app do. An answer can repeat words
- * that only came from the person, and those must not reach a list everyone reads.
- */
-export function isNameOfSite(company: string, domain: string): boolean {
-    const name = plain(company).replaceAll(/[^\p{L}\p{N}]/gu, "");
-    const labels = plain(domain).replaceAll("-", "").split(".");
-    // Never the ending by itself: it names no company.
-    return labels
-        .slice(0, -1)
-        .some((_, from) =>
-            labels.slice(from).some((_label, more) => labels.slice(from, from + more + 1).join("") === name)
-        );
-}
-
 /** Where the shared answer for a company is kept, or null for a name nothing could be looked up by. */
 export function accountKeys(company: string, scope: string): readonly [string, ...string[]] | null {
     if ([...company].length > MAX_NAME_LENGTH || !isMatchableKey(merchantKey(company))) {

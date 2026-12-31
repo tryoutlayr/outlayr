@@ -18,6 +18,7 @@ import type { Id } from "./_generated/id";
 import {
     applyToTree,
     BACKGROUND_REQUEST_TIMEOUT_MS,
+    catalogMatch,
     rateLimiter,
     runSuggest,
     tagsForHit,
@@ -26,7 +27,7 @@ import {
 import { groundedAnswer, groundedCharge } from "./groundedLookup";
 import { traceModel } from "./lib/aiTracing";
 import type { EnrichmentResult } from "./lib/enrichmentResult";
-import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
+import { CANONICAL_CATEGORIES, isBusinessName, isKnowledgeKey, isNameOfSite } from "./lib/merchantTrust";
 import { runEdge, runTransactionEdge } from "./lib/runEdge";
 import { tagLanguage, tagsMissing } from "./merchantKnowledge";
 
@@ -59,20 +60,28 @@ export const share = Effect.fn("EnrichmentQueue.share")(function* share(
     if (categoryName === null || domain === null || merchantName === null || !CANONICAL_CATEGORIES.has(categoryName)) {
         return answer;
     }
+    // No search confirmed this name, so the catalog or the site's own address has to.
+    const isKnown = catalogMatch(merchantName) !== undefined || isNameOfSite(merchantName, domain);
+    if (!isKnown || !isBusinessName(merchantName)) {
+        return answer;
+    }
+    // Everyone reads this list, so what the person wrote around the business stays off it: not in a key, nor in the
+    // tags and emoji read from it. Without a language the next reader fills the tags in from the business name.
+    const nothingAdded = row.name.trim().toLowerCase() === merchantName.toLowerCase();
     const resolvedAt = yield* Clock.currentTimeMillis;
     yield* Effect.promise(() =>
         ctx.runMutation(internal.merchantKnowledge.record, {
             categoryName,
             domain,
-            emoji: answer.emoji,
-            keys: knowledgeKeys(row.name, row.currency, merchantName).filter(isKnowledgeKey),
+            emoji: nothingAdded ? answer.emoji : null,
+            keys: knowledgeKeys(merchantName, row.currency).filter(isKnowledgeKey),
             merchantName,
             modelId,
             parentCategoryName: null,
             resolvedAt,
             source: "model",
-            tags: [...answer.tags],
-            tagLanguage: tagLanguage(row.locale),
+            tags: nothingAdded ? [...answer.tags] : [],
+            tagLanguage: nothingAdded ? tagLanguage(row.locale) : undefined,
         })
     );
     return answer;

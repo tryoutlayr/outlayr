@@ -56,12 +56,13 @@ const aiConsent = {
             "pt-PT": "Pesquisa na web",
         }),
         "aiConsent.lookupSends": t({
-            en: "The AI provider may search the web for the name of a merchant or of the company an account is with",
-            de: "Der KI-Anbieter kann im Web nach dem Namen eines Händlers oder des Unternehmens, bei dem ein Konto ist, suchen",
-            es: "El proveedor de IA puede buscar en la web el nombre de un comercio o de la empresa de una cuenta",
-            fr: "Le fournisseur d'IA peut rechercher le nom d'un commerçant ou de l'entreprise d'un compte sur le web",
-            pt: "O provedor de IA pode buscar na web o nome de um estabelecimento ou da empresa de uma conta",
-            "pt-PT": "O fornecedor de IA pode pesquisar na web o nome de um estabelecimento ou da empresa de uma conta",
+            en: "The AI provider may search the web through Firecrawl for the name of a merchant or of the company an account is with",
+            de: "Der KI-Anbieter kann im Web über Firecrawl nach dem Namen eines Händlers oder des Unternehmens, bei dem ein Konto ist, suchen",
+            es: "El proveedor de IA puede buscar en la web mediante Firecrawl el nombre de un comercio o de la empresa de una cuenta",
+            fr: "Le fournisseur d'IA peut rechercher sur le web via Firecrawl le nom d'un commerçant ou de l'entreprise d'un compte",
+            pt: "O provedor de IA pode buscar na web pelo Firecrawl o nome de um estabelecimento ou da empresa de uma conta",
+            "pt-PT":
+                "O fornecedor de IA pode pesquisar na web através do Firecrawl o nome de um estabelecimento ou da empresa de uma conta",
         }),
         "aiConsent.notifications": t({
             en: "Bank notifications",

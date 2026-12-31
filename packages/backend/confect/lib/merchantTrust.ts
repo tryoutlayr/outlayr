@@ -18,6 +18,52 @@ export function isKnowledgeKey(key: string): boolean {
     );
 }
 
+// Seven words is the longest real name on the list so far.
+const MAX_BUSINESS_WORDS = 7;
+const PERSONAL_REFERENCE = /@|(?:\d\D?){5}/u;
+
+// What joins a business to the rest of a note: "El Corral con Pedro". Under 1% of the shops on the list have one.
+const NOTE_WORDS: ReadonlySet<string> = new Set(["avec", "con", "for", "fur", "mit", "para", "por", "pour", "with"]);
+
+/** A model picks the name out of what a person wrote, and this refuses the picks that kept some of the note. */
+export function isBusinessName(name: string): boolean {
+    const words = merchantKey(name).split(" ");
+    return (
+        !PERSONAL_REFERENCE.test(name) &&
+        words.length <= MAX_BUSINESS_WORDS &&
+        !words.some((word) => NOTE_WORDS.has(word))
+    );
+}
+
+const plain = (text: string) => text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Whether a company's own website has its name for an address, as chase.com or cash.app do. An answer can repeat words
+ * that only came from the person, and those must not reach a list everyone reads.
+ */
+export function isNameOfSite(company: string, domain: string): boolean {
+    const name = plain(company).replaceAll(/[^\p{L}\p{N}]/gu, "");
+    const labels = plain(domain).replaceAll("-", "").split(".");
+    // Never the ending by itself: it names no company.
+    return labels
+        .slice(0, -1)
+        .some((_, from) =>
+            labels.slice(from).some((_label, more) => labels.slice(from, from + more + 1).join("") === name)
+        );
+}
+
+/** Whether the public web calls a business by this name: its own site, or the title of a page the search found. */
+export function isPublicName(name: string, domain: string, sources: readonly { title?: string }[]): boolean {
+    const words = merchantKey(name).split(" ");
+    return (
+        isNameOfSite(name, domain) ||
+        sources.some(({ title = "" }) => {
+            const said = new Set(merchantKey(title).split(" "));
+            return words.every((word) => said.has(word));
+        })
+    );
+}
+
 export const MODEL_TTL_MS = 30 * DAY_MS;
 export const WEB_TTL_MS = 90 * DAY_MS;
 
