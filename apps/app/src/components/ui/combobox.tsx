@@ -2,6 +2,7 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { isComposing } from "@ui-sdk/core";
 import {
     Combobox as ComboboxRoot,
     ComboboxClear as ComboboxClearPart,
@@ -14,9 +15,9 @@ import {
     ComboboxTrigger as ComboboxTriggerPart,
     createComboboxController,
 } from "@ui-sdk/react/combobox";
-import type { ComboboxOpenChangeReason, ComboboxProps } from "@ui-sdk/react/combobox";
+import type { ComboboxController, ComboboxOpenChangeReason, ComboboxProps } from "@ui-sdk/react/combobox";
 import { createContext, useContext, useRef, useState } from "react";
-import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
+import type { ComponentProps, Dispatch, KeyboardEvent, ReactNode, SetStateAction } from "react";
 
 import { GlassBackdrop } from "@/components/ui/glass";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
@@ -27,7 +28,10 @@ import { cn } from "@/lib/utils";
 
 type Button = HTMLButtonElement | null;
 const ComboboxButton = createContext<[Button, Dispatch<SetStateAction<Button>>] | null>(null);
-const ClearHighlight = createContext<(() => void) | undefined>(undefined);
+const ComboboxControls = createContext<{
+    close: ComboboxController["close"];
+    highlight: (value: null) => void;
+} | null>(null);
 // The list is done with. Focus or a press that went elsewhere keeps what it took.
 const DONE = new Set<ComboboxOpenChangeReason>(["close-press", "escape-key", "item-press", "trigger-press"]);
 // The kit's own count is English only, and nothing was read out before it.
@@ -41,12 +45,9 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
     const button = useState<Button>(null);
     const done = useRef(false);
     const [controller] = useState(() => props.controller ?? createComboboxController<Value, Multiple>());
-    const [clearHighlight] = useState(() => () => {
-        controller.highlight(null);
-    });
     return (
         <ComboboxButton.Provider value={button}>
-            <ClearHighlight.Provider value={clearHighlight}>
+            <ComboboxControls.Provider value={controller}>
                 <ComboboxRoot<Value, Multiple>
                     announcement={silent}
                     {...props}
@@ -71,7 +72,7 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
                         props.onOpenChangeComplete?.(open);
                     }}
                 />
-            </ClearHighlight.Provider>
+            </ComboboxControls.Provider>
         </ComboboxButton.Provider>
     );
 }
@@ -89,6 +90,10 @@ function ComboboxTrigger({
     const setButton = useContext(ComboboxButton)?.[1];
     return (
         <ComboboxTriggerPart
+            // The kit draws a plain button, and a button's label hides the value inside it from a screen reader.
+            aria-haspopup="listbox"
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/role-has-required-aria-props -- the kit sets the states.
+            role="combobox"
             className={cn(!bare && "[&_svg:not([class*='size-'])]:size-4", className)}
             ref={setButton}
             {...props}
@@ -126,9 +131,19 @@ function ComboboxInput({
     showTrigger?: boolean;
     showClear?: boolean;
 }) {
+    const controls = useContext(ComboboxControls);
+    const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        pickOnSpace(event);
+        // The kit leaves the list open on an Enter that has nothing to pick.
+        const picks = event.currentTarget.getAttribute("aria-activedescendant");
+        if (event.key === "Enter" && !picks && !isComposing(event.nativeEvent)) {
+            event.preventDefault();
+            controls?.close({ event: event.nativeEvent, reason: "close-press" });
+        }
+    };
     return (
         <InputGroup className={cn("w-auto", className)}>
-            <ComboboxInputPart onKeyDown={pickOnSpace} render={<InputGroupInput disabled={disabled} />} {...props} />
+            <ComboboxInputPart onKeyDown={keyDown} render={<InputGroupInput disabled={disabled} />} {...props} />
             <InputGroupAddon align="inline-end">
                 {showTrigger && (
                     <InputGroupButton
@@ -175,11 +190,11 @@ function ComboboxContent({
 }
 
 function ComboboxList({ className, ...props }: ComponentProps<typeof ComboboxListPart>) {
-    const clearHighlight = useContext(ClearHighlight);
+    const controls = useContext(ComboboxControls);
     return (
         <ComboboxListPart
             ref={highlightList}
-            onPointerLeave={(event) => restHighlight(event, clearHighlight)}
+            onPointerLeave={(event) => restHighlight(event, () => controls?.highlight(null))}
             className={cn(
                 "max-h-[min(18rem,var(--room-height))] min-h-0 scroll-py-1 [scrollbar-width:none] overflow-y-auto overscroll-contain has-[[data-slot=combobox-item]:not([hidden])]:p-1",
                 className
