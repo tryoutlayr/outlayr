@@ -1,5 +1,5 @@
 import { Box, DockedSearchBar, Icon, IconButton, Text } from "@expo/ui/jetpack-compose";
-import { align, fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
+import { align, fillMaxWidth, zIndex } from "@expo/ui/jetpack-compose/modifiers";
 import { useRef, useState } from "react";
 
 import { MaterialHost } from "@/components/material-host";
@@ -43,7 +43,8 @@ export const SheetSearchBar: typeof SheetSearchBarBase = ({ onChangeText, placeh
                 </DockedSearchBar>
                 {value === "" ? null : (
                     <IconButton
-                        modifiers={[align("centerEnd")]}
+                        // Material's bar draws itself at 1, over whatever follows it.
+                        modifiers={[align("centerEnd"), zIndex(2)]}
                         onClick={() => {
                             typed.current = "";
                             setGeneration((current) => current + 1);
