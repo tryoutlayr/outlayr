@@ -57,7 +57,7 @@ export function HubPage({ apps, assistants, connected, locked, usage }: HubPageP
                 <AreaPage
                     {...scroll}
                     area="automation"
-                    footer={t("settings.hub.neverMovesMoney")}
+                    footer={anyConnected ? t("settings.hub.neverMovesMoney") : undefined}
                     header={
                         <AreaCentered caption={caption}>
                             <ConnectionPicture

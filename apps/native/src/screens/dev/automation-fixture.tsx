@@ -98,7 +98,13 @@ const isStart = Schema.is(Schema.Literals(["many", "none", "one", "three"]));
  * pauses, ends, then leaves. `?header=<one|three>` shows the header of the pages behind it instead.
  */
 export default function AutomationFixture() {
-    const params = useLocalSearchParams<{ free?: string; header?: string; show?: string }>();
+    const params = useLocalSearchParams<Params>();
+    return <State key={params.show} params={params} />;
+}
+
+type Params = Partial<Record<"free" | "header" | "show", string>>;
+
+function State({ params }: { params: Params }) {
     const [states, setStates] = useState<States>(START[isStart(params.show) ? params.show : "three"]);
 
     if (params.header !== undefined) {
