@@ -64,6 +64,17 @@
     position: relative;
 }
 
+/*
+ * iOS alone. A finger cannot scroll a list that is a stacking context with the mark below its rows: the page moves
+ * instead. The popup around it is one too, so the mark still shows. Nor does the page move at the list's end.
+ */
+@supports (-webkit-touch-callout: none) {
+    .app-shell[popover] [data-travel] {
+        isolation: auto;
+        overscroll-behavior: contain;
+    }
+}
+
 [data-travel][data-mark]::before {
     content: "";
     position: absolute;

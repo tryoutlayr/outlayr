@@ -234,6 +234,8 @@ export function SelectionDock({ className, open, spacerClassName, ...bar }: Sele
                 {...bar}
                 className={cn(
                     "pointer-events-none sticky bottom-[calc(var(--app-dock-floor)+1.25rem)] z-30 flex h-0 shrink-0 items-end justify-center",
+                    // Up with the iPhone's keyboard, and down with it.
+                    "motion-safe:supports-[-webkit-touch-callout:none]:transition-[bottom] motion-safe:supports-[-webkit-touch-callout:none]:duration-250 motion-safe:supports-[-webkit-touch-callout:none]:ease-[cubic-bezier(0.38,0.7,0.125,1)]",
                     className
                 )}
                 open={open}
