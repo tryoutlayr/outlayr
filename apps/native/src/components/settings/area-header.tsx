@@ -3,7 +3,7 @@ import { use, useState } from "react";
 import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 
-import { AmountsHiddenContext, FlowFigure } from "@/components/amount-text";
+import { AmountsHiddenContext, FlowFigure, intlDecimal } from "@/components/amount-text";
 import { FontScaleCapContext, Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { amountHeroLength } from "@/domain/amount-hero-size";
@@ -17,6 +17,8 @@ const MINUS = "\u2212";
 const AMOUNT_SIZE = 38;
 /** Mean advance of a bold grouped figure, in em. A rolling figure reports no width before layout. */
 const ADVANCE = 0.62;
+/** Bold text this size counts as large, which is all the dimmed cents have the contrast for. */
+const LARGE_TEXT = 18.67;
 
 function Caption({ centered = false, children }: { centered?: boolean; children: string }) {
     const { ink } = useArea();
@@ -66,7 +68,8 @@ export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmount
     const [width, setWidth] = useState(0);
     const parts = amountParts(amount, code, showCents ?? setting, language);
     const sign = amount < 0 ? MINUS : "";
-    const characters = sign.length + parts.symbol.length + amountHeroLength(amount, parts.minorUnits);
+    const rounded = roundMoney(Math.abs(amount), parts.minorUnits);
+    const characters = sign.length + parts.symbol.length + amountHeroLength(rounded, parts.minorUnits);
     const scale = Math.min(fontScale, LARGEST_TITLE_FONT_SCALE);
     const size = width === 0 ? AMOUNT_SIZE : Math.min(AMOUNT_SIZE, Math.floor(width / (characters * ADVANCE * scale)));
     return (
@@ -76,33 +79,35 @@ export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmount
                     hidden ? t("log.amounts.hidden") : `${sign}${withCurrencySymbol(parts, amountDigits(parts))}`
                 }
                 accessible
-                className="flex-row items-baseline"
                 onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
             >
-                <FontScaleCapContext value={LARGEST_TITLE_FONT_SCALE}>
-                    <FlowFigure
-                        className="font-sans-bold tabular-nums"
-                        color={ink}
-                        format={{ maximumFractionDigits: 0, useGrouping: true }}
-                        locale={parts.locale}
-                        prefix={hidden ? undefined : `${sign}${symbolPrefix(parts.symbol)}`}
-                        size={hidden ? AMOUNT_SIZE : size}
-                        text={hidden ? maskedAmount(code) : undefined}
-                        value={Math.trunc(roundMoney(Math.abs(amount), parts.minorUnits))}
-                    />
-                    {!hidden && parts.fraction ? (
+                {/* Each rolling figure is a stop of its own on Android. */}
+                <View className="flex-row items-baseline" importantForAccessibility="no-hide-descendants">
+                    <FontScaleCapContext value={LARGEST_TITLE_FONT_SCALE}>
                         <FlowFigure
                             className="font-sans-bold tabular-nums"
-                            color={cents}
-                            flush
-                            format={{ minimumIntegerDigits: parts.minorUnits, useGrouping: false }}
+                            color={ink}
+                            format={{ maximumFractionDigits: 0, useGrouping: true }}
                             locale={parts.locale}
-                            prefix={parts.locale.decimal}
-                            size={size}
-                            value={Number(parts.fraction)}
+                            prefix={hidden ? undefined : `${sign}${symbolPrefix(parts.symbol)}`}
+                            size={hidden ? AMOUNT_SIZE : size}
+                            text={hidden ? maskedAmount(code) : undefined}
+                            value={Math.trunc(rounded)}
                         />
-                    ) : null}
-                </FontScaleCapContext>
+                        {!hidden && parts.fraction ? (
+                            <FlowFigure
+                                className="font-sans-bold tabular-nums"
+                                color={size * scale < LARGE_TEXT ? ink : cents}
+                                flush
+                                format={{ minimumIntegerDigits: parts.minorUnits, useGrouping: false }}
+                                locale={parts.locale}
+                                prefix={intlDecimal(parts.locale.tag)}
+                                size={size}
+                                value={Number(parts.fraction)}
+                            />
+                        ) : null}
+                    </FontScaleCapContext>
+                </View>
             </View>
             {caption ? <Caption>{caption}</Caption> : null}
         </BesideArt>
@@ -124,6 +129,7 @@ export function AreaPicture({ art, caption, size, title }: AreaPictureProps) {
     return (
         <BesideArt art={art}>
             <Text
+                accessibilityRole="header"
                 className={large ? "font-sans-bold text-2xl" : "font-sans-bold text-title"}
                 maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
                 style={{ color: ink }}
@@ -151,7 +157,11 @@ export function AreaCentered({ caption, children, title }: AreaCenteredProps) {
             {title || caption ? (
                 <View className="gap-0.5">
                     {title ? (
-                        <Text className="text-body font-sans-bold text-center" style={{ color: ink }}>
+                        <Text
+                            accessibilityRole="header"
+                            className="text-body font-sans-bold text-center"
+                            style={{ color: ink }}
+                        >
                             {title}
                         </Text>
                     ) : null}

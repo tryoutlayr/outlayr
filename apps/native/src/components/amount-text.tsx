@@ -27,7 +27,8 @@ const FIT_WIDTH_FLOOR = 14;
 
 export const AmountsHiddenContext = createContext(false);
 
-function intlDecimal(tag: string): string {
+/** The decimal mark the rolling digits' own `Intl` locale uses, which a device setting can differ from. */
+export function intlDecimal(tag: string): string {
     return new Intl.NumberFormat(tag, { minimumFractionDigits: 1, useGrouping: false }).format(1.5).charAt(1);
 }
 

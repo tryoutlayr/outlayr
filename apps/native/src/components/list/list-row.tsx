@@ -85,8 +85,9 @@ function RowValue({ lines, tone = "muted", value }: { lines?: number; tone?: Val
 
 function Disclosure({ external, tone, value }: { external?: boolean; tone?: ValueTone; value?: string }) {
     const colors = useColors();
+    const inCard = useInCard();
     return (
-        <View className="shrink flex-row items-center gap-1.5">
+        <View className={cn("flex-row items-center gap-1.5", inCard && "shrink")}>
             {value ? <RowValue lines={1} tone={tone} value={value} /> : null}
             <HugeiconsIcon
                 color={colors.subtle}
@@ -232,6 +233,7 @@ export function ToggleRow({
     titleLines?: number;
 }) {
     const colors = useColors();
+    const inCard = useInCard();
     return (
         <RowShell
             detail={detail}
@@ -245,6 +247,8 @@ export function ToggleRow({
             <Switch
                 accessibilityLabel={title}
                 onValueChange={onValueChange}
+                // React Native's iOS switch pins itself to the top of its row.
+                style={inCard && { alignSelf: "center" }}
                 testID={testID}
                 trackColor={{ false: colors.subtle, true: colors.tint }}
                 value={value}

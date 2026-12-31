@@ -37,6 +37,8 @@ export function SettingsScreen({
             onScroll={onScroll}
             ref={scrollRef}
             scrollEventThrottle={16}
+            // Without it `scrollTo` stops at 0, which is under the header.
+            scrollToOverflowEnabled
         >
             {children}
             {footer ? <Text className="text-muted text-subtitle pt-8 text-center">{footer}</Text> : null}

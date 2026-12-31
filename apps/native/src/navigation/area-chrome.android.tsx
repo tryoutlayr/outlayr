@@ -1,4 +1,4 @@
-import { Stack, useIsFocused } from "expo-router";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
 import { useAreaColors, useDarkArea } from "@/theme/use-area-colors";
@@ -6,6 +6,7 @@ import { useMaterialColors } from "@/theme/use-material-colors";
 
 import type { AreaChromeProps } from "./area-chrome";
 import { appBarTitleStyle } from "./material-chrome";
+import { useStatusBarInView } from "./use-status-bar-in-view";
 
 export type { AreaChromeProps } from "./area-chrome";
 
@@ -15,7 +16,7 @@ export function AreaChrome({ area }: AreaChromeProps) {
     const { ground, ink } = useAreaColors(area);
     const lightBar = useDarkArea(area);
     // A page pushed on top keeps this one mounted, and would inherit its white clock.
-    const focused = useIsFocused();
+    const inView = useStatusBarInView();
     return (
         <>
             <Stack.Screen
@@ -25,7 +26,7 @@ export function AreaChrome({ area }: AreaChromeProps) {
                     headerTitleStyle: { ...appBarTitleStyle(m3), color: ink },
                 }}
             />
-            {lightBar && focused ? <StatusBar style="light" /> : null}
+            {lightBar && inView ? <StatusBar style="light" /> : null}
         </>
     );
 }

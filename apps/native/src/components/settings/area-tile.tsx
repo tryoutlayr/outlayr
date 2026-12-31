@@ -21,17 +21,29 @@ export interface AreaTileProps extends Omit<PressScaleProps, "children" | "class
     /** Spoken and drawn, already formatted. */
     amount?: string;
     area: SettingsArea;
-    /** Top right, at most 58 by 46: a `LogoStack`, an `AreaTileBadge` or a picture. Decoration, never spoken. */
+    /** Top right, at most 58 by 46: a `LogoStack` or a picture. Decoration, never spoken. */
     art?: ReactNode;
     detail?: string;
     icon: SettingsIconName;
+    /** An `AreaTileBadge` in the place of `art`, spoken with the title. */
+    status?: { label: string; on: boolean };
     title: string;
     /** One full-width line instead of half a row. */
     wide?: boolean;
 }
 
 /** An area on the Settings home. Every other prop reaches the Pressable, so it can be the child of a `Link asChild`. */
-export function AreaTile({ amount, area, art, detail, icon, title, wide = false, ...pressable }: AreaTileProps) {
+export function AreaTile({
+    amount,
+    area,
+    art,
+    detail,
+    icon,
+    status,
+    title,
+    wide = false,
+    ...pressable
+}: AreaTileProps) {
     const { ground, ink } = useAreaColors(area);
     const largeText = useAccessibilityTextSize();
     const words = (
@@ -60,14 +72,15 @@ export function AreaTile({ amount, area, art, detail, icon, title, wide = false,
             {amount}
         </Text>
     ) : null;
-    const picture = art ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {art}
-        </View>
-    ) : null;
+    const picture =
+        art || status ? (
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {status ? <AreaTileBadge label={status.label} on={status.on} /> : art}
+            </View>
+        ) : null;
     return (
         <PressScale
-            accessibilityLabel={[title, detail, amount].filter(Boolean).join(", ")}
+            accessibilityLabel={[title, status?.label, detail, amount].filter(Boolean).join(", ")}
             accessibilityRole="button"
             {...pressable}
             className="flex-1"

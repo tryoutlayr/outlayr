@@ -5,12 +5,15 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Scroll
 import Animated, {
     Extrapolation,
     interpolate,
+    useAnimatedReaction,
     useAnimatedRef,
     useAnimatedStyle,
+    useReducedMotion,
     useScrollOffset,
 } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { Text } from "@/components/text";
 import { AreaChrome } from "@/navigation/area-chrome";
@@ -31,6 +34,8 @@ const TEXT_INSET = 4;
 const OVERSCROLL = 1200;
 /** Where the title's letters end in the bar UIKit draws under the status bar. */
 const TITLE_BOTTOM = 32;
+/** How far down the status bar its clock's digits end. */
+const CLOCK_BOTTOM = 0.65;
 /** The header's top padding. */
 const TOP_INSET = 8;
 /** The height of its words, which end it. */
@@ -67,37 +72,62 @@ export function AreaPage({
 }: AreaPageProps) {
     const { top } = useSafeAreaInsets();
     const scroller = useAnimatedRef<ScrollViewInstance>();
-    useImperativeHandle<ScrollViewInstance | null, ScrollViewInstance | null>(scrollRef, () => scroller.current);
+    useImperativeHandle<ScrollViewInstance | null, ScrollViewInstance | null>(scrollRef, () => scroller.current, [
+        scroller,
+    ]);
     const offset = useScrollOffset(scroller);
-    const [headerHeight, setHeaderHeight] = useState<number | null>(null);
-    const [overArea, setOverArea] = useState(true);
-    const [mounted, setMounted] = useState(false);
-    const trackTitle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        onScroll?.(event);
-        if (Platform.OS !== "ios") {
-            return;
+    const [height, setHeight] = useState(Number.POSITIVE_INFINITY);
+    const [scrolled, setScrolled] = useState(false);
+    const [behindTitle, setBehindTitle] = useState(true);
+    const [behindClock, setBehindClock] = useState(true);
+    useAnimatedReaction(
+        () => {
+            // The offset reads zero until the first report, where a short header would seem to have scrolled away.
+            const bottom = scrolled ? height - offset.get() : Number.POSITIVE_INFINITY;
+            return {
+                clock: bottom > top * CLOCK_BOTTOM,
+                // Under a header the native scroll view rests above zero, so its first report always moves this.
+                scrolled: offset.get() !== 0,
+                title: bottom > top + TITLE_BOTTOM,
+            };
+        },
+        (now, before) => {
+            if (Platform.OS !== "ios") {
+                return;
+            }
+            if (now.scrolled && !before?.scrolled) {
+                scheduleOnRN(setScrolled, true);
+            }
+            if (now.title !== before?.title) {
+                scheduleOnRN(setBehindTitle, now.title);
+            }
+            if (now.clock !== before?.clock) {
+                scheduleOnRN(setBehindClock, now.clock);
+            }
         }
-        setMounted(true);
-        if (headerHeight !== null) {
-            setOverArea(event.nativeEvent.contentOffset.y + top + TITLE_BOTTOM < headerHeight);
-        }
-    };
+    );
     return (
         <>
             <ScreenChrome>
-                <AreaChrome area={area} edgeEffect={overArea && mounted ? "hidden" : "automatic"} overArea={overArea} />
+                <AreaChrome
+                    area={area}
+                    behindClock={behindClock}
+                    behindTitle={behindTitle}
+                    edgeEffect={behindTitle && scrolled ? "hidden" : "automatic"}
+                />
             </ScreenChrome>
             <SettingsScreen
                 footer={footer}
                 gutter={CARD_GUTTER}
                 keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-                onScroll={trackTitle}
+                onScroll={onScroll}
                 scrollRef={scroller}
             >
                 <AreaTop
                     area={area}
                     offset={offset}
-                    onLayout={({ nativeEvent: { layout } }) => setHeaderHeight(layout.height)}
+                    onLayout={({ nativeEvent: { layout } }) => setHeight(layout.height)}
+                    scrolled={scrolled}
                     title={title}
                 >
                     {header}
@@ -113,10 +143,11 @@ interface AreaTopProps {
     children: ReactNode;
     offset: SharedValue<number>;
     onLayout: (event: LayoutChangeEvent) => void;
+    scrolled: boolean;
     title: string;
 }
 
-function AreaTop({ area, children, offset, onLayout, title }: AreaTopProps) {
+function AreaTop({ area, children, offset, onLayout, scrolled, title }: AreaTopProps) {
     const { ground, ink } = useAreaColors(area);
     const readable = useReadableGutter(CARD_GUTTER);
     const gutter = Platform.OS === "ios" ? readable : CARD_GUTTER;
@@ -160,7 +191,7 @@ function AreaTop({ area, children, offset, onLayout, title }: AreaTopProps) {
                     paddingTop: TOP_INSET,
                 }}
             >
-                <UnderTitle offset={offset}>
+                <UnderTitle offset={offset} scrolled={scrolled}>
                     <AreaContext value={area}>{children}</AreaContext>
                 </UnderTitle>
             </View>
@@ -169,16 +200,26 @@ function AreaTop({ area, children, offset, onLayout, title }: AreaTopProps) {
 }
 
 /** The clear iOS header shows whatever scrolls under it, so the words are gone before they reach its title. */
-function UnderTitle({ children, offset }: { children: ReactNode; offset: SharedValue<number> }) {
+function UnderTitle({
+    children,
+    offset,
+    scrolled,
+}: {
+    children: ReactNode;
+    offset: SharedValue<number>;
+    scrolled: boolean;
+}) {
+    const reducedMotion = useReducedMotion();
     const { top } = useSafeAreaInsets();
     const [height, setHeight] = useState(0);
     const fade = useAnimatedStyle(() => {
-        if (Platform.OS !== "ios") {
+        if (Platform.OS !== "ios" || !scrolled) {
             return { opacity: 1 };
         }
         const belowTitle = TOP_INSET - offset.get() - top - TITLE_BOTTOM;
         const gone = -Math.min(Math.max(height - WORDS, 0), WORDS);
-        return { opacity: interpolate(belowTitle, [gone, FADE_FROM], [0, 1], Extrapolation.CLAMP) };
+        const opacity = interpolate(belowTitle, [gone, FADE_FROM], [0, 1], Extrapolation.CLAMP);
+        return { opacity: reducedMotion ? Math.round(opacity) : opacity };
     });
     return (
         <Animated.View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)} style={fade}>

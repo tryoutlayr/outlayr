@@ -13,7 +13,7 @@ import type { AssistantMarkId } from "@/components/assistant-marks";
 import { ChoiceRow, LinkRow, PickerRow, ToggleRow } from "@/components/list/list-row";
 import { AreaAmount, AreaCentered, AreaPicture } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
-import { AreaTile, AreaTileBadge, AreaTilePair } from "@/components/settings/area-tile";
+import { AreaTile, AreaTilePair } from "@/components/settings/area-tile";
 import { IconTile } from "@/components/settings/icon-tile";
 import { LogoGrid } from "@/components/settings/logo-grid";
 import { LogoStack, LogoTile } from "@/components/settings/logo-tile";
@@ -125,6 +125,13 @@ export default function SettingsPiecesFixture() {
                     value={segment}
                 />
                 <ToggleRow icon="Bell" onValueChange={setOn} title="Switch" value={on} />
+                <ToggleRow
+                    detail="Only on days with nothing logged. From this device, never a server."
+                    icon="Bell"
+                    onValueChange={setOn}
+                    title="Switch with a detail"
+                    value={on}
+                />
                 <SegmentedRow
                     icon="Clock01"
                     onChange={setSegment}
@@ -218,7 +225,7 @@ export default function SettingsPiecesFixture() {
                     />
                     <AreaTile
                         area="notifications"
-                        art={<AreaTileBadge label="On" on />}
+                        status={{ label: "On", on: true }}
                         icon="Bell"
                         onPress={noop}
                         title="Notifications"

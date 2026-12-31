@@ -45,7 +45,7 @@ function LogoButton({ className, item }: { className: string; item: LogoGridItem
             onPress={item.onPress}
         >
             {item.logo}
-            <Text className="text-label font-sans-semibold text-foreground text-center" numberOfLines={2}>
+            <Text className="text-label font-sans-semibold text-foreground text-center" numberOfLines={3}>
                 {item.label}
             </Text>
         </Pressable>

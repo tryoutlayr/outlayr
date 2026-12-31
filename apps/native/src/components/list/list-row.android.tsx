@@ -92,7 +92,7 @@ function Trailing({
         return null;
     }
     return (
-        <View className="shrink flex-row items-center gap-1">
+        <View className={cn("flex-row items-center gap-1", inCard && "shrink")}>
             {value ? (
                 <Text className={cn(inCard ? "text-caption shrink" : "text-body", VALUE_COLOR[tone])} numberOfLines={1}>
                     {value}
