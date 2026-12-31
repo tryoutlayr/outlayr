@@ -1554,6 +1554,28 @@ export const features = {
         says: ["link my bank", "linked banks", "connect my bank account", "bank sign-in expired"],
         steps: [{ see: "Sign in again" }, { press: 'label="Link another bank"' }, { see: "US banks" }],
     },
+    "bank-ended": {
+        link: "/dev/banks?show=ended",
+        proves: "A bank that ended its link says so on its page, says how to reconnect, and offers to link that bank again.",
+        says: ["the bank ended this link", "reconnect my bank", "my bank says off"],
+        steps: [
+            { see: "The bank ended this link" },
+            { see: "To reconnect, link Chase again" },
+            { see: "Link Chase again" },
+        ],
+    },
+    "bank-balance": {
+        link: "/dev/banks",
+        proves: "A bank whose accounts all report a balance opens on their total, with what the card owes taken off.",
+        says: ["how much is in my bank", "bank total", "link another bank"],
+        steps: [{ see: "in Chase, pulled today" }, { see: "$1,204.80" }, { see: "Wells Fargo" }],
+    },
+    "bank-account": {
+        link: "/dev/bank-account",
+        proves: "An account's sheet says what it is and which ledger account it files into, and asks before unlinking it.",
+        says: ["unlink my bank", "disconnect bank account", "which account does my bank file into"],
+        steps: [{ see: "Files into" }, { press: 'label="Unlink account"' }, { see: "New charges stop arriving" }],
+    },
     "bank-emails": {
         link: "/settings/integrations/emails",
         proves: "A signed-in Pro account sees its private address, what each forwarded email became, and the review of the ones that need details.",

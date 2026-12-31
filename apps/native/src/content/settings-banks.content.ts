@@ -10,6 +10,27 @@ const settingsBanks = {
             fr: "Banques liées",
             pt: "Bancos vinculados",
         }),
+        "settings.banks.title": t({
+            en: "Banks",
+            de: "Banken",
+            es: "Bancos",
+            fr: "Banques",
+            pt: "Bancos",
+        }),
+        "settings.banks.region": t({
+            en: "US and Canada",
+            de: "USA und Kanada",
+            es: "EE. UU. y Canadá",
+            fr: "États-Unis et Canada",
+            pt: "EUA e Canadá",
+        }),
+        "settings.banks.balanceIn": t({
+            en: "in {bank}, pulled {when}",
+            de: "bei {bank}, abgerufen {when}",
+            es: "en {bank}, actualizado {when}",
+            fr: "chez {bank}, relevé {when}",
+            pt: "em {bank}, atualizado {when}",
+        }),
         "settings.banks.linkTitle": t({
             en: "Link a bank",
             de: "Bank verknüpfen",
@@ -87,6 +108,29 @@ const settingsBanks = {
             es: "El banco terminó este vínculo",
             fr: "La banque a mis fin à ce lien",
             pt: "O banco encerrou este vínculo",
+        }),
+        "settings.banks.endedHelp": t({
+            en: "New charges stopped arriving. To reconnect, link {bank} again and sign in. Entries already filed stay where they are.",
+            de: "Es kommen keine neuen Abbuchungen mehr an. Verknüpfe {bank} erneut und melde dich an, um die Verbindung wiederherzustellen. Bereits erfasste Einträge bleiben, wo sie sind.",
+            es: "Dejaron de llegar cargos nuevos. Para reconectar, vincula {bank} de nuevo e inicia sesión. Los movimientos ya registrados se quedan donde están.",
+            fr: "Les nouveaux débits n'arrivent plus. Pour rétablir la connexion, liez à nouveau {bank} et connectez-vous. Les écritures déjà classées restent où elles sont.",
+            pt: "As cobranças novas pararam de chegar. Para reconectar, vincule {bank} de novo e entre na sua conta. Os lançamentos já registrados ficam onde estão.",
+            "pt-PT":
+                "Os novos débitos deixaram de chegar. Para voltar a ligar, vincule {bank} de novo e inicie sessão. Os registos já feitos ficam onde estão.",
+        }),
+        "settings.banks.linkAgain": t({
+            en: "Link {bank} again",
+            de: "{bank} erneut verknüpfen",
+            es: "Vincular {bank} de nuevo",
+            fr: "Lier à nouveau {bank}",
+            pt: "Vincular {bank} de novo",
+        }),
+        "settings.banks.seeMore": t({
+            en: "See more",
+            de: "Mehr",
+            es: "Ver más",
+            fr: "Voir plus",
+            pt: "Ver mais",
         }),
         "settings.banks.signInAgain": t({
             en: "Sign in again",

@@ -1,28 +1,28 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
 import * as Cause from "effect/Cause";
-import { Button } from "panelui-native/components/button";
+import * as Schema from "effect/Schema";
+import { useNavigation, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { View } from "react-native";
+import type { ComponentProps } from "react";
+import { Platform, Pressable, View } from "react-native";
 
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { PickerRow } from "@/components/list/list-row";
-import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { SettingsAction } from "@/components/settings/settings-action";
 import { Text } from "@/components/text";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
-import { useDatabase } from "@/contexts/local-data-context";
+import { cn } from "@/components/tw";
 import { useBankAccounts } from "@/data/accounts";
 import type { Database } from "@/db/client";
-import { accountTitle, repairFailure } from "@/domain/linked-banks";
+import { formatSentenceDate } from "@/domain/dates";
+import { repairFailure } from "@/domain/linked-banks";
 import type { BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
 import { useMerchantMark } from "@/hooks/use-merchant-mark";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import type { Language } from "@/i18n/languages";
 import { useWhen } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
@@ -32,6 +32,28 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
 const NO_ACCOUNT = "";
+const ANDROID = Platform.OS === "android";
+
+interface BankButtonProps {
+    disabled?: boolean;
+    label: string;
+    onPress: () => void;
+}
+
+/** Why an account stopped, or null while it works. */
+export function bankStatusLine(t: TranslateFn, account: LinkedBankAccount, language: Language): string | null {
+    if (account.status === "disconnected") {
+        return t("settings.banks.ended");
+    }
+    if (account.status !== "relink") {
+        return null;
+    }
+    return account.pulledAt === null
+        ? t("settings.banks.expired")
+        : `${t("settings.banks.expired")}, ${t("settings.banks.pausedSince", {
+              date: formatSentenceDate(new Date(account.pulledAt), language),
+          })}`;
+}
 
 export function BankGlyph({ size = 28 }: { size?: number }) {
     const colors = useColors();
@@ -65,16 +87,40 @@ export function kindLabel(t: TranslateFn, kind: LinkedBankAccount["kind"]): stri
     return t(`settings.banks.kind.${kind}`);
 }
 
+/** The one full button of a bank's page or sheet. */
+export function BankButton({ disabled = false, label, onPress }: BankButtonProps) {
+    return <SettingsAction busy={false} busyLabel="" disabled={disabled} label={label} onPress={onPress} />;
+}
+
+/** A row of a `SettingsCard` that does something instead of opening something. */
+export function CardAction({ label, onPress }: { label: string; onPress: () => void }) {
+    return (
+        <Pressable
+            accessibilityRole="button"
+            className={cn(
+                "min-h-12 justify-center border-t py-2 active:opacity-60",
+                ANDROID ? "border-m3-outline-variant" : "border-separator"
+            )}
+            onPress={onPress}
+        >
+            <Text className={cn("text-subtitle font-sans-semibold", ANDROID ? "text-m3-primary" : "text-tint")}>
+                {label}
+            </Text>
+        </Pressable>
+    );
+}
+
 /** Which ledger account the server files this bank's entries into. */
 export function BankFilesIntoRow({
     account,
     db,
     detail,
+    icon,
+    leading,
     title,
-}: {
+}: Pick<ComponentProps<typeof PickerRow>, "detail" | "icon" | "leading"> & {
     account: LinkedBankAccount;
     db: Database;
-    detail?: string;
     title?: string;
 }) {
     const t = useTranslation();
@@ -105,7 +151,8 @@ export function BankFilesIntoRow({
         <PickerRow
             attention={!current}
             detail={detail}
-            icon={account.kind === "credit" ? "CreditCard" : "Bank"}
+            icon={icon}
+            leading={leading}
             onChange={(next) => setFilesInto({ accountId: next || null, id: account.id })}
             options={options}
             title={title ?? t("settings.banks.detail.filesInto")}
@@ -114,41 +161,65 @@ export function BankFilesIntoRow({
     );
 }
 
-type LinkFailure = "canceled" | "retired" | "failed" | "expired" | "unrepaired";
+const LinkFailure = Schema.Literals(["canceled", "expired", "failed", "retired", "unrepaired"]);
+export type LinkFailure = typeof LinkFailure.Type;
+export const isLinkFailure = Schema.is(LinkFailure);
+
+interface FailedLink {
+    retry: (() => void) | null;
+}
+
+/** The failure sheet is a route of its own, so the link it offers to try again waits for it here. */
+export const failedLink: FailedLink = { retry: null };
 
 interface LinkAttempt {
     added: ReadonlySet<string>;
-    institution: BankInstitution;
-    repair: LinkedBankAccount["id"] | null;
+}
+
+const NOTHING_ADDED: LinkAttempt = { added: new Set() };
+
+interface BankLinkOptions {
+    accounts: readonly LinkedBankAccount[];
+    failedRoute: "/onboarding/bank-link-failed" | "/settings/integrations/banks/failed";
+    /** Takes the new accounts instead of the result sheet. */
+    onAdded?: (added: readonly LinkedBankAccount["id"][], institution: BankInstitution) => void;
+    /** A sign in again worked, and there is nothing more to show. */
+    onFinished?: () => void;
+    /** The result sheet takes the place of the link sheet rather than covering it. */
+    replaces?: boolean;
 }
 
 /**
- * Runs the bank's sign-in sheet, then shows the accounts the link added so each can be given a wallet account.
+ * Runs the bank's sign-in sheet, then opens the accounts the link added so each can be given a wallet account.
  * A sign-in again adds none, so it ends without a sheet.
  */
-export function useBankLink(
-    accounts: readonly LinkedBankAccount[],
-    onFinished?: () => void,
-    /** Takes the new accounts instead of the result sheet. */
-    onAdded?: (added: readonly LinkedBankAccount["id"][], institution: BankInstitution) => void
-) {
+export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replaces = false }: BankLinkOptions) {
     const t = useTranslation();
+    const router = useRouter();
+    const navigation = useNavigation();
     const { language } = useLanguage();
     const haptics = useHaptics();
     const openPaywall = useOpenPaywall();
     const [busy, setBusy] = useState(false);
-    const [attempt, setAttempt] = useState<LinkAttempt | null>(null);
-    const [failure, setFailure] = useState<LinkFailure | null>(null);
-    const resultRef = useRef<BottomSheetModal>(null);
-    const failureRef = useRef<BottomSheetModal>(null);
-    // The command's handlers close over the render that started it, before `attempt` held the bank.
+    const [attempt, setAttempt] = useState(NOTHING_ADDED);
+    // The command's handlers close over the render that started it.
     const linking = useRef<BankInstitution | null>(null);
     const repairing = useRef<LinkedBankAccount["id"] | null>(null);
-    const fresh = attempt ? accounts.filter((account) => attempt.added.has(account.id)) : [];
+    const fresh = accounts.filter((account) => attempt.added.has(account.id));
 
     // The new accounts reach the overview query on its own clock, before or after the action returns.
     useWhen(fresh.length > 0, () => {
-        resultRef.current?.present();
+        const result = {
+            params: { ids: [...attempt.added].join(",") },
+            pathname: "/settings/integrations/banks/linked",
+        } as const;
+        setAttempt(NOTHING_ADDED);
+        if (replaces) {
+            router.replace(result);
+        } else {
+            router.push(result);
+        }
+        return undefined;
     });
 
     const run = useAtomAction(
@@ -165,178 +236,58 @@ export function useBankLink(
                     const repairIssue = repairFailure(outcome, repairing.current);
                     if (repairIssue !== null) {
                         haptics("error");
-                        setFailure(repairIssue);
-                        failureRef.current?.present();
+                        showFailure(repairIssue);
                         return;
                     }
                     haptics("success");
                     // A sign-in again adds no accounts, so no result sheet would ever close the link screen.
                     if (outcome.added.length === 0) {
-                        onFinished?.();
+                        if (navigation.isFocused()) {
+                            onFinished?.();
+                        }
                         return;
                     }
                     if (onAdded && linking.current) {
-                        setAttempt(null);
                         onAdded(outcome.added, linking.current);
                         return;
                     }
-                    setAttempt((current) => current && { ...current, added: new Set(outcome.added) });
+                    setAttempt({ added: new Set(outcome.added) });
                 } else if (outcome.kind === "plan") {
                     openPaywall("banks");
                 } else if (outcome.kind !== "unavailable") {
-                    setFailure(outcome.kind);
-                    failureRef.current?.present();
+                    showFailure(outcome.kind);
                 }
             },
         },
         SILENT
     );
 
-    const link = (institution: BankInstitution, repair: LinkedBankAccount["id"] | null) => {
-        if (busy || (attempt?.added.size ?? 0) > 0) {
-            return;
-        }
-        setAttempt({ added: new Set(), institution, repair });
+    const start = (institution: BankInstitution, repair: LinkedBankAccount["id"] | null) => {
         linking.current = institution;
         repairing.current = repair;
         setBusy(true);
         run({ institution: institution.id, language, repair });
     };
 
-    const sheets = (
-        <>
-            <BankResultSheet
-                accounts={fresh}
-                onDismiss={() => {
-                    setAttempt(null);
-                    onFinished?.();
-                }}
-                ref={resultRef}
-            />
-            <BankFailureSheet
-                failure={failure}
-                onRetry={() => {
-                    failureRef.current?.dismiss();
-                    if (attempt !== null) {
-                        link(attempt.institution, attempt.repair);
-                    }
-                }}
-                ref={failureRef}
-            />
-        </>
-    );
+    const showFailure = (failure: LinkFailure) => {
+        // The link can outlive the screen that asked for it.
+        if (!navigation.isFocused()) {
+            return;
+        }
+        failedLink.retry = () => {
+            if (linking.current !== null) {
+                start(linking.current, repairing.current);
+            }
+        };
+        router.push({ params: { reason: failure }, pathname: failedRoute });
+    };
 
-    return { busy, link, sheets };
-}
+    const link = (institution: BankInstitution, repair: LinkedBankAccount["id"] | null) => {
+        if (busy || attempt.added.size > 0) {
+            return;
+        }
+        start(institution, repair);
+    };
 
-function SheetBody({ children }: { children: ReactNode }) {
-    const sheetBottom = useSheetBottomPadding(24);
-    return (
-        <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-            <SheetGestureRoot style={FIT_CONTENT}>
-                <View className="gap-3 px-5 pt-2">{children}</View>
-            </SheetGestureRoot>
-        </BottomSheetView>
-    );
-}
-
-function BankResultSheet({
-    ref,
-    accounts,
-    onDismiss,
-}: {
-    ref: RefObject<BottomSheetModal | null>;
-    accounts: readonly LinkedBankAccount[];
-    onDismiss: () => void;
-}) {
-    const t = useTranslation();
-    const db = useDatabase();
-    const sheetSurface = useSheetSurface();
-    const [first] = accounts;
-
-    return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            onDismiss={onDismiss}
-            ref={ref}
-        >
-            <SheetBody>
-                {first ? (
-                    <View className="items-center gap-2">
-                        <BankMark institution={first.institution} size={40} />
-                        <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                            {t("settings.banks.result.title", { bank: first.institution })}
-                        </Text>
-                    </View>
-                ) : null}
-                <View className="border-border border-t">
-                    {accounts.map((account) => (
-                        <BankFilesIntoRow
-                            account={account}
-                            db={db}
-                            detail={kindLabel(t, account.kind)}
-                            key={account.id}
-                            title={accountTitle(account)}
-                        />
-                    ))}
-                </View>
-                <Text className="text-muted text-subtitle leading-snug">{t("settings.banks.result.skip")}</Text>
-                <Button
-                    className="rounded-full"
-                    fullWidth
-                    onPress={() => ref.current?.dismiss()}
-                    size="lg"
-                    variant="primary"
-                >
-                    {t("common.done")}
-                </Button>
-            </SheetBody>
-        </BottomSheetModal>
-    );
-}
-
-function BankFailureSheet({
-    ref,
-    failure,
-    onRetry,
-}: {
-    ref: RefObject<BottomSheetModal | null>;
-    failure: LinkFailure | null;
-    onRetry: () => void;
-}) {
-    const t = useTranslation();
-    const sheetSurface = useSheetSurface();
-    const retryable = failure !== "retired";
-
-    return (
-        <BottomSheetModal backgroundStyle={{ backgroundColor: sheetSurface }} enableDynamicSizing ref={ref}>
-            <SheetBody>
-                <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                    {t(
-                        failure === "unrepaired"
-                            ? "settings.banks.failure.unrepairedTitle"
-                            : "settings.banks.failure.title"
-                    )}
-                </Text>
-                <Text className="text-muted text-subtitle leading-snug">
-                    {t(`settings.banks.failure.${failure ?? "failed"}`)}
-                </Text>
-                {retryable ? (
-                    <Button className="rounded-full" fullWidth onPress={onRetry} size="lg" variant="primary">
-                        {t("common.retry")}
-                    </Button>
-                ) : null}
-                <Button
-                    className="rounded-full"
-                    fullWidth
-                    onPress={() => ref.current?.dismiss()}
-                    size="lg"
-                    variant={retryable ? "ghost" : "primary"}
-                >
-                    {t("settings.banks.failure.notNow")}
-                </Button>
-            </SheetBody>
-        </BottomSheetModal>
-    );
+    return { busy, link };
 }
