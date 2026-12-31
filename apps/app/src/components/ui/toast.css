@@ -8,11 +8,6 @@
     height: var(--toast-front-height);
 }
 
-/* Open, the region covers the gaps too, so crossing one does not close the stack. */
-[data-slot="toast-region"][data-expanded] {
-    height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 14px);
-}
-
 @media (max-width: 600px) {
     [data-slot="toast-region"] {
         right: 1rem;
@@ -60,8 +55,28 @@
     scale: 1;
 }
 
+/* Open, each toast covers the gap above it, so crossing one does not close the stack. */
+[data-slot="toast"][data-expanded]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 15px;
+}
+
+/* Past the third. The wrapper makes it inert too, so nothing presses what nobody sees. */
+[data-slot="toast"][data-hidden] {
+    opacity: 0;
+}
+
 [data-slot="toast"][data-swiping] {
     transition: none;
+}
+
+/* UI SDK leaves the offset of a swiped-away toast on the element, and a toast that reuses its id mid-exit gets it. */
+[data-slot="toast"][data-swipe-direction]:not([data-swiping], [data-ending-style]) {
+    --toast-swipe-x: 0px !important;
+    --toast-swipe-y: 0px !important;
 }
 
 [data-slot="toast"][data-starting-style] {
@@ -71,17 +86,6 @@
 
 [data-slot="toast"][data-starting-style][data-front] {
     --toast-away: 100%;
-}
-
-/* A toast that waited for room comes in from one place further back. */
-[data-slot="toast"][data-starting-style]:not([data-front]) {
-    --toast-rest: calc((var(--toast-index, 0) + 1) * -14px);
-    scale: calc(1 - (var(--toast-index, 0) + 1) * 0.05);
-}
-
-[data-slot="toast"][data-starting-style][data-expanded]:not([data-front]) {
-    --toast-rest: calc(-1 * (var(--toast-offset, 0px) + var(--toast-height, 0px) + (var(--toast-index, 0) + 1) * 14px));
-    scale: 1;
 }
 
 /* A leaving toast keeps its index, so it needs the extra step to stay above the one taking its place. */
