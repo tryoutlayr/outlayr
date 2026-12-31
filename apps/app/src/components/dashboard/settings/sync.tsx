@@ -6,7 +6,6 @@ import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
 import { ChartSpan } from "@/components/ui/chart-motion";
 import { toast } from "@/components/ui/toast";
@@ -17,6 +16,7 @@ import type { SyncStatus } from "@/lib/sync-status";
 
 import { currentMinute, serverMinute, subscribeMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection, StatStrip, Tray } from "./parts";
+import { useSendNow } from "./sync-now";
 
 const serverSync = () => INITIAL_SYNC;
 
@@ -57,7 +57,7 @@ export function Sync() {
     const { sections } = useIntlayer("dashboard-settings");
     const { locale } = useLocale();
     const { clockTime } = useDisplayFormat();
-    const committer = useLedgerCommitter();
+    const sendNow = useSendNow();
     const { transactions } = useLedgerBooks();
     const { lastSuperseded, lastSyncedAt, peak, status, waiting } = useSyncExternalStore(
         subscribeSync,
@@ -65,13 +65,6 @@ export function Sync() {
         serverSync
     );
     const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
-
-    const sendNow = () => {
-        committer.resume();
-        if (status === "upToDate") {
-            toast(copy.sent.value);
-        }
-    };
 
     const syncedStat = () => {
         if (lastSyncedAt === null) {

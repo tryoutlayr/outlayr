@@ -10,7 +10,6 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDateFormat, timeOfDay } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -33,6 +32,7 @@ import {
     ShowCentsRow,
     ThemeRow,
 } from "./quick-controls";
+import { useSendNow } from "./sync-now";
 
 function usePlanStat() {
     const copy = useIntlayer("dashboard-settings");
@@ -108,8 +108,7 @@ function OverviewDesktop() {
     const copy = useIntlayer("dashboard-settings");
     const banksCopy = useIntlayer("dashboard-banks");
     const syncCopy = useIntlayer("dashboard-sync");
-    const committer = useLedgerCommitter();
-    const { sync, banks } = useSettingsLive();
+    const { banks } = useSettingsLive();
     const accounts = banks?.accounts ?? [];
     const relink = accounts.filter((account) => account.status === "relink");
     const link = useBankLink(accounts);
@@ -118,12 +117,7 @@ function OverviewDesktop() {
     const syncStat = useSyncStat();
     const connectionsStat = useConnectionsStat();
     const categoriesStat = useCategoriesStat();
-    const sendNow = () => {
-        committer.resume();
-        if (sync.status === "upToDate") {
-            toast(syncCopy.sent.value);
-        }
-    };
+    const sendNow = useSendNow();
     return (
         <div className="flex min-w-0 flex-col gap-6">
             <div>

@@ -454,7 +454,7 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
     useMirror([dbClient, onLanded, router, userId], () => {
         dropOldCopy();
         watchSync(convexClient());
-        ledgerCommitter(dbClient, userId).resume();
+        void ledgerCommitter(dbClient, userId).resume();
         retry();
         const stops = [
             onSessionChange(() => {
