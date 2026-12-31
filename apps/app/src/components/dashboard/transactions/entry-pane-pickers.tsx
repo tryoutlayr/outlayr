@@ -87,14 +87,15 @@ function Picker({
             >
                 <Command
                     className="[&_[data-slot=command-input]]:text-app-body [&_[data-slot=command-input-wrapper]]:h-10 [&_[data-slot=command-input-wrapper]]:px-3"
-                    shouldFilter={false}
+                    filter={false}
+                    onQueryChange={setQuery}
+                    query={query}
                 >
                     <CommandInput
                         aria-label={searchLabel}
                         autoFocus
-                        onValueChange={setQuery}
+                        onEscape={() => change(false)}
                         placeholder={placeholder}
-                        value={query}
                     />
                     <CommandList className="max-h-72 p-1.5">
                         {shown.length === 0 ? (

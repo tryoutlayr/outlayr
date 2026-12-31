@@ -115,9 +115,7 @@
 }
 
 /* The mark is the highlight. This outranks the per-row fills in index.css. */
-:root
-    [data-travel][data-mark]
-    :is([data-highlighted], [data-slot="menu-trigger"][data-open], [cmdk-item][aria-selected="true"]) {
+:root [data-travel][data-mark] :is([data-highlighted], [data-slot="menu-trigger"][data-open]) {
     background-color: transparent;
     box-shadow: none;
 }

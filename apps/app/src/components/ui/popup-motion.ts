@@ -4,7 +4,7 @@ import "./popup-motion.css";
 
 export const POPUP_MOTION = "app-popup-motion origin-(--transform-origin)";
 
-const ACTIVE = '[data-highlighted], [cmdk-item][aria-selected="true"], [data-slot="menu-trigger"][data-open]';
+const ACTIVE = '[data-highlighted], [data-slot="menu-trigger"][data-open]';
 const BUTTON = ':is(button[data-cursor], [data-buttons="all"] button):enabled';
 /** Focus outranks a resting pointer, because Enter presses it. Then the selected row, if the list has one. */
 const CHOICES = [`${BUTTON}:focus-visible`, `${BUTTON}:hover`, `${BUTTON}:focus`, 'button[data-cursor="on"]:enabled'];
@@ -143,10 +143,6 @@ export function highlightList(list: HTMLElement | null) {
         } else {
             spring.jump(next);
         }
-        // Clearing a search makes cmdk choose the first row but leaves the list scrolled past it.
-        if (item !== current && item.hasAttribute("cmdk-item") && next.y + next.height <= list.scrollTop) {
-            list.scrollTop = next.y - next.height;
-        }
         target = next;
         current = item;
         list.dataset.mark = item.matches('[data-variant="destructive"], .text-destructive') ? "spend" : "active";
@@ -158,7 +154,7 @@ export function highlightList(list: HTMLElement | null) {
     changes.observe(list, {
         subtree: true,
         childList: true,
-        attributeFilter: ["data-highlighted", "data-open", "aria-selected", "data-cursor", "hidden"],
+        attributeFilter: ["data-highlighted", "data-open", "data-cursor", "hidden"],
     });
     const sizes = new ResizeObserver(sync);
     sizes.observe(list);

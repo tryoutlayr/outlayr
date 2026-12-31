@@ -7,7 +7,6 @@ import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
 import { useDeferredValue, useRef, useState } from "react";
@@ -40,10 +39,13 @@ import { Button } from "@/components/ui/button";
 import {
     Command,
     CommandDialog,
+    CommandEmpty,
     CommandGroup,
+    CommandGroupLabel,
     CommandInput,
     CommandItem,
     CommandList,
+    CommandMark,
     CommandShortcut,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
@@ -120,32 +122,19 @@ export function paletteResults(
     return { accounts, categories, entries, merchants: [...merchants.values()].slice(0, GROUP_LIMIT) };
 }
 
-function Marked({ needle, text }: { needle: string; text: string }) {
-    const at = needle === "" ? -1 : text.toLocaleLowerCase().indexOf(needle);
-    if (at === -1) {
-        return text;
-    }
-    return (
-        <>
-            {text.slice(0, at)}
-            <mark className="decoration-app-tint bg-transparent text-inherit underline decoration-2 underline-offset-3">
-                {text.slice(at, at + needle.length)}
-            </mark>
-            {text.slice(at + needle.length)}
-        </>
-    );
-}
-
 function Figures({ children }: { children: ReactNode }) {
     return <span className="dash-figure flex shrink-0 items-center gap-3">{children}</span>;
 }
 
-const action = (
-    icon: IconSvgElement,
-    label: string,
-    run: () => void,
-    { shortcut, value }: { shortcut?: string; value: string }
-) => (
+interface PaletteAction {
+    icon: IconSvgElement;
+    label: string;
+    run: () => void;
+    shortcut?: string;
+    value: string;
+}
+
+const actionRow = ({ icon, label, run, shortcut, value }: PaletteAction) => (
     <CommandItem key={value} onSelect={run} value={value}>
         <HugeiconsIcon className="text-muted-foreground shrink-0" icon={icon} size={18} strokeWidth={1.6} />
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -205,16 +194,10 @@ function CloseKey({ onClose }: { onClose: () => void }) {
 }
 
 export function CommandPalette() {
-    const wanted = usePaletteOpen();
-    // It first mounts already wanted, and Base UI skips the entrance of a dialog that mounts open.
-    const [mounted, setMounted] = useState(false);
-    useOnMount(() => {
-        setMounted(true);
-    });
-    const open = wanted && mounted;
+    const open = usePaletteOpen();
     const claim = usePaletteClaim();
     const [search, setSearch] = useState("");
-    const [selection, setSelection] = useState("");
+    const [selection, setSelection] = useState<string | null>(null);
     const draft = useQuickExpense(search);
     const input = useRef<HTMLInputElement>(null);
     const review = useRef<HTMLDivElement>(null);
@@ -270,9 +253,6 @@ export function CommandPalette() {
               ...found.accounts.map(({ id }) => `account-${id}`),
           ]
         : [];
-    const options = pageNeedle && !draft ? [...destinations.map(({ to }) => `nav-${to}`), ...hits] : [];
-    // cmdk can retain the last action after filtering swaps out the entire list.
-    const active = options.includes(selection) ? selection : options[0];
     if (open && found !== null && firstRows === null) {
         setFirstRows(hits.slice(0, 8));
     }
@@ -285,7 +265,7 @@ export function CommandPalette() {
         id === null ? "" : (ledger.books.accounts.find((each) => each.localId === id)?.name ?? "");
     const close = () => {
         setFirstRows(null);
-        setSelection("");
+        setSelection(null);
         setPaletteOpen(false);
         setSearch("");
     };
@@ -301,17 +281,53 @@ export function CommandPalette() {
         close();
         flows.open({ kind: "entry", note });
     };
-    const jump = ({ icon, label, to }: (typeof destinations)[number]) =>
-        action(
-            icon,
-            label,
-            () => {
+    const actions: PaletteAction[] = [
+        { icon: Add01Icon, label: add.entry.value, run: () => addEntry(), shortcut: "↵", value: "action-add-entry" },
+        {
+            icon: ArrowDataTransferHorizontalIcon,
+            label: copy.addTransfer.value,
+            run: () => {
                 close();
-                void navigate({ to });
+                flows.open({ kind: "transfer" });
             },
-            { value: `nav-${to}` }
-        );
+            value: "action-transfer",
+        },
+        ...(sidebar
+            ? [
+                  {
+                      icon: SidebarLeftIcon,
+                      label: nav.collapse.value,
+                      run: () => {
+                          close();
+                          sidebar.toggleSidebar();
+                      },
+                      shortcut: "⌘B",
+                      value: "action-toggle-sidebar",
+                  },
+              ]
+            : []),
+    ];
+    const jumps: PaletteAction[] = destinations.map(({ icon, label, to }) => ({
+        icon,
+        label,
+        run: () => {
+            close();
+            void navigate({ to });
+        },
+        value: `nav-${to}`,
+    }));
     const defaultAccounts = needle === "" ? paletteAccounts(ledger) : [];
+    const shown = pageNeedle
+        ? [...jumps.map(({ value }) => value), ...hits]
+        : [
+              ...(claim.entry?.actions.map(({ key }) => `entry-action-${key}`) ?? []),
+              ...actions.map(({ value }) => value),
+              ...jumps.map(({ value }) => value),
+              ...defaultAccounts.map(({ id }) => `default-account-${id}`),
+          ];
+    const options = draft ? [] : shown;
+    // Ledger results land a render after the text, so the highlight is ours: the row moved to, else the first drawn.
+    const active = selection !== null && options.includes(selection) ? selection : (options[0] ?? null);
     return (
         <CommandDialog
             className="app-shell ph-no-capture top-[min(8.5rem,12dvh)] max-h-[84dvh] overflow-y-auto"
@@ -329,53 +345,53 @@ export function CommandPalette() {
             <CloseKey onClose={close} />
             <Command
                 className="h-auto"
-                label={copy.label.value}
-                shouldFilter={false}
+                filter={false}
+                onQueryChange={(text) => {
+                    setSelection(null);
+                    setSearch(text);
+                }}
+                // The kit also proposes a row when the text changes, picked among the rows of the search before.
+                onValueChange={(value, { reason }) => {
+                    if (reason === "list-navigation" || reason === "item-hover") {
+                        setSelection(value);
+                    }
+                }}
+                query={search}
                 value={active}
-                onValueChange={setSelection}
             >
                 <CommandInput
-                    ref={input}
+                    aria-label={copy.label.value}
+                    onEscape={close}
                     onKeyDown={(event) => {
-                        if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                        if (event.key !== "Enter") {
                             return;
                         }
                         if (draft) {
                             event.preventDefault();
-                            event.stopPropagation();
                             review.current?.querySelector<HTMLElement>("button:enabled, input:enabled")?.focus();
                             return;
                         }
                         // Page matches update synchronously, while the ledger scan can be a keystroke behind.
-                        const page = destinations.find(({ to }) => `nav-${to}` === active);
-                        if (page || query !== search) {
+                        if (query !== search && !active?.startsWith("nav-")) {
                             event.preventDefault();
-                            event.stopPropagation();
-                            if (page) {
-                                close();
-                                void navigate({ to: page.to });
-                            }
                         }
                     }}
-                    onValueChange={(text) => {
-                        setSelection("");
-                        setSearch(text);
-                    }}
                     placeholder={copy.placeholder.value}
-                    value={search}
+                    ref={input}
                 >
                     <Kbd className="max-sm:hidden pointer-coarse:hidden">Esc</Kbd>
                 </CommandInput>
-                <CommandList className={draft ? "hidden" : "max-h-[min(31rem,62dvh)]"}>
+                <CommandList className={draft ? "hidden" : "max-h-[min(31rem,62dvh)] empty:hidden"}>
                     {!draft && !pageNeedle ? (
                         <>
                             {claim.entry ? (
-                                <CommandGroup heading={claim.entry.title}>
+                                <CommandGroup>
+                                    <CommandGroupLabel>{claim.entry.title}</CommandGroupLabel>
                                     {claim.entry.actions.map((entryAction) => (
                                         <CommandItem
                                             className={
                                                 entryAction.destructive
-                                                    ? "text-app-spend data-[selected=true]:text-app-spend"
+                                                    ? "text-app-spend data-highlighted:text-app-spend"
                                                     : undefined
                                             }
                                             key={entryAction.key}
@@ -396,40 +412,17 @@ export function CommandPalette() {
                                     ))}
                                 </CommandGroup>
                             ) : null}
-                            <CommandGroup heading={copy.actions}>
-                                {action(Add01Icon, add.entry.value, () => addEntry(), {
-                                    shortcut: "↵",
-                                    value: "action-add-entry",
-                                })}
-                                {action(
-                                    ArrowDataTransferHorizontalIcon,
-                                    copy.addTransfer.value,
-                                    () => {
-                                        close();
-                                        flows.open({ kind: "transfer" });
-                                    },
-                                    { value: "action-transfer" }
-                                )}
-                                {sidebar
-                                    ? action(
-                                          SidebarLeftIcon,
-                                          nav.collapse.value,
-                                          () => {
-                                              close();
-                                              sidebar.toggleSidebar();
-                                          },
-                                          { shortcut: "⌘B", value: "action-toggle-sidebar" }
-                                      )
-                                    : null}
+                            <CommandGroup>
+                                <CommandGroupLabel>{copy.actions}</CommandGroupLabel>
+                                {actions.map(actionRow)}
                             </CommandGroup>
-                            <CommandGroup
-                                className="**:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-flow-col **:[[cmdk-group-items]]:grid-cols-2 **:[[cmdk-group-items]]:grid-rows-6"
-                                heading={copy.goTo}
-                            >
-                                {destinations.map(jump)}
+                            <CommandGroup>
+                                <CommandGroupLabel>{copy.goTo}</CommandGroupLabel>
+                                <div className="grid grid-flow-col grid-cols-2 grid-rows-6">{jumps.map(actionRow)}</div>
                             </CommandGroup>
                             {defaultAccounts.length > 0 ? (
-                                <CommandGroup heading={nav.accounts}>
+                                <CommandGroup>
+                                    <CommandGroupLabel>{nav.accounts}</CommandGroupLabel>
                                     {defaultAccounts.map((row) => (
                                         <CommandItem
                                             key={row.id}
@@ -456,13 +449,17 @@ export function CommandPalette() {
                             ) : null}
                         </>
                     ) : null}
-                    {!draft && pageNeedle && destinations.length > 0 ? (
-                        <CommandGroup heading={copy.goTo}>{destinations.map(jump)}</CommandGroup>
+                    {!draft && pageNeedle && jumps.length > 0 ? (
+                        <CommandGroup>
+                            <CommandGroupLabel>{copy.goTo}</CommandGroupLabel>
+                            {jumps.map(actionRow)}
+                        </CommandGroup>
                     ) : null}
                     {found === null || !pageNeedle ? null : (
                         <>
                             {found.entries.length > 0 ? (
-                                <CommandGroup heading={copy.entries}>
+                                <CommandGroup>
+                                    <CommandGroupLabel>{copy.entries}</CommandGroupLabel>
                                     {found.entries.map(({ details, name, row }) => (
                                         <CommandItem
                                             {...rise(`entry-${row.id}`)}
@@ -484,17 +481,17 @@ export function CommandPalette() {
                                             />
                                             <span className="flex min-w-0 flex-1 flex-col">
                                                 <span className="min-w-0 wrap-anywhere">
-                                                    <Marked needle={needle} text={name} />
+                                                    <CommandMark query={needle} text={name} />
                                                 </span>
                                                 <span className="text-muted-foreground text-app-caption block min-w-0 wrap-anywhere">
                                                     {details === "" ? (
-                                                        <Marked
-                                                            needle={needle}
+                                                        <CommandMark
+                                                            query={needle}
                                                             text={ledger.categories.get(row.topId)?.name ?? ""}
                                                         />
                                                     ) : (
                                                         <>
-                                                            {copy.note} <Marked needle={needle} text={details} />
+                                                            {copy.note} <CommandMark query={needle} text={details} />
                                                         </>
                                                     )}
                                                     {accountName(row.accountId) === ""
@@ -513,7 +510,8 @@ export function CommandPalette() {
                                 </CommandGroup>
                             ) : null}
                             {found.merchants.length > 0 ? (
-                                <CommandGroup heading={copy.merchants}>
+                                <CommandGroup>
+                                    <CommandGroupLabel>{copy.merchants}</CommandGroupLabel>
                                     {found.merchants.map((merchant) => (
                                         <CommandItem
                                             {...rise(`merchant-${merchant.name}`)}
@@ -529,7 +527,7 @@ export function CommandPalette() {
                                         >
                                             {itemIcon(Store01Icon)}
                                             <span className="min-w-0 flex-1 truncate">
-                                                <Marked needle={needle} text={merchant.name} />
+                                                <CommandMark query={needle} text={merchant.name} />
                                             </span>
                                             <Figures>
                                                 <span className="text-muted-foreground text-app-caption">
@@ -543,7 +541,8 @@ export function CommandPalette() {
                                 </CommandGroup>
                             ) : null}
                             {found.categories.length > 0 ? (
-                                <CommandGroup heading={copy.categories}>
+                                <CommandGroup>
+                                    <CommandGroupLabel>{copy.categories}</CommandGroupLabel>
                                     {found.categories.map((category) => (
                                         <CommandItem
                                             {...rise(`category-${category.id}`)}
@@ -567,7 +566,7 @@ export function CommandPalette() {
                                                 />
                                             </span>
                                             <span className="min-w-0 flex-1 truncate">
-                                                <Marked needle={needle} text={category.name} />
+                                                <CommandMark query={needle} text={category.name} />
                                             </span>
                                             <Figures>
                                                 <span className="text-muted-foreground text-app-caption">
@@ -581,7 +580,8 @@ export function CommandPalette() {
                                 </CommandGroup>
                             ) : null}
                             {found.accounts.length > 0 ? (
-                                <CommandGroup heading={nav.accounts}>
+                                <CommandGroup>
+                                    <CommandGroupLabel>{nav.accounts}</CommandGroupLabel>
                                     {found.accounts.map((row) => {
                                         const books = ledger.books.accounts.find((each) => each.localId === row.id);
                                         return (
@@ -600,41 +600,41 @@ export function CommandPalette() {
                                             >
                                                 {books ? <AccountTile account={accountLook(books)} size="md" /> : null}
                                                 <span className="min-w-0 flex-1 truncate">
-                                                    <Marked needle={needle} text={row.name} />
+                                                    <CommandMark query={needle} text={row.name} />
                                                 </span>
                                             </CommandItem>
                                         );
                                     })}
                                 </CommandGroup>
                             ) : null}
-                            {count === 0 && destinations.length === 0 ? (
-                                <div
-                                    className="flex flex-col items-center gap-1 py-10 text-center"
-                                    data-slot="command-empty"
-                                >
-                                    <span className="bg-app-fill text-muted-foreground rounded-app-md mb-2 flex size-10 items-center justify-center">
-                                        <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={1.5} />
-                                    </span>
-                                    <span className="text-app-label text-foreground font-semibold">
-                                        {copy.noMatches}
-                                    </span>
-                                    <span className="text-app-caption text-muted-foreground">
-                                        {copy.noEntry({ query: query.trim() })}
-                                    </span>
-                                    <Button
-                                        className="mt-3"
-                                        onClick={() => addEntry(query.trim())}
-                                        type="button"
-                                        variant="outline"
-                                    >
-                                        <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />
-                                        {copy.addAs({ query: query.trim() })}
-                                    </Button>
-                                </div>
-                            ) : null}
                         </>
                     )}
                 </CommandList>
+                <CommandEmpty className="flex flex-col items-center gap-1 px-2 py-12 text-center empty:hidden">
+                    {() =>
+                        // Ours to time: results land a render behind, so a list with no rows is not yet "no match".
+                        found !== null && pageNeedle !== "" && count === 0 && destinations.length === 0 ? (
+                            <>
+                                <span className="bg-app-fill text-muted-foreground rounded-app-md mb-2 flex size-10 items-center justify-center">
+                                    <HugeiconsIcon icon={Search01Icon} size={18} strokeWidth={1.5} />
+                                </span>
+                                <span className="text-app-label text-foreground font-semibold">{copy.noMatches}</span>
+                                <span className="text-app-caption text-muted-foreground">
+                                    {copy.noEntry({ query: query.trim() })}
+                                </span>
+                                <Button
+                                    className="mt-3"
+                                    onClick={() => addEntry(query.trim())}
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} />
+                                    {copy.addAs({ query: query.trim() })}
+                                </Button>
+                            </>
+                        ) : null
+                    }
+                </CommandEmpty>
             </Command>
             {draft ? (
                 <div ref={review} className="app-row-in motion-reduce:animate-none">
