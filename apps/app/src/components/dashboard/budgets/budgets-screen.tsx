@@ -359,16 +359,20 @@ function LineRow({
                 <TableCell align="end" className="px-2 align-middle">
                     <ForecastCell
                         amount={money(line.forecast ?? line.standing.spent)}
-                        status={<StatusText outDate={line.outDate} status={line.status} />}
+                        status={
+                            line.standing.ownLimit ? null : <StatusText outDate={line.outDate} status={line.status} />
+                        }
                     />
                 </TableCell>
             ) : (
                 <TableCell align="end" className="text-app-label px-2 align-middle">
-                    <StatusText
-                        outDate={line.outDate}
-                        projected={model.phase === "ahead" && line.carry !== 0}
-                        status={line.status}
-                    />
+                    {line.standing.ownLimit ? null : (
+                        <StatusText
+                            outDate={line.outDate}
+                            projected={model.phase === "ahead" && line.carry !== 0}
+                            status={line.status}
+                        />
+                    )}
                 </TableCell>
             )}
             <TableCell className="relative z-10 pe-1.5 text-end align-middle">
@@ -423,13 +427,15 @@ function CompactLine({
                 <p className="dash-figure text-app-body min-w-0 whitespace-nowrap">
                     {money(line.standing.spent)} / {limitText}
                 </p>
-                <p className="text-app-label shrink-0 text-end">
-                    <StatusText
-                        outDate={line.outDate}
-                        projected={model.phase === "ahead" && line.carry !== 0}
-                        status={line.status}
-                    />
-                </p>
+                {line.standing.ownLimit ? null : (
+                    <p className="text-app-label shrink-0 text-end">
+                        <StatusText
+                            outDate={line.outDate}
+                            projected={model.phase === "ahead" && line.carry !== 0}
+                            status={line.status}
+                        />
+                    </p>
+                )}
             </div>
             {line.standing.ownLimit ? null : (
                 <>
