@@ -20,24 +20,24 @@ Start from a wrapper that exists: `popover.tsx` for free content, `menu-content.
 5. **Move it** with the class `POPUP_MOTION` and a ref from `popup-motion.ts`: `menuMotion` for menus, `popupMotion` for the rest. A list with highlighted rows also takes `highlightList`.
 6. **Keep it open while the window is away:** wrap `onOpenChange` of a menu, select or combobox in `ignoreWindowBlur`.
 7. **Mind the keys:** `<OverlayHotkeys>` around free content or a menu pauses the page's shortcuts. Arrows stop at the ends of a select (`loop={false}`) and go round in a list with a search field.
-8. **A search field in it** takes `pickOnSpace` and `restHighlight` from `list-highlight.ts`, and closes the list on an Enter that has nothing to pick. Ignore keys while `isComposing(event.nativeEvent)`, or an input method's Enter picks a row.
-9. **Name its button.** One that opens a list and is not a kit trigger also needs `role="combobox"` and `aria-haspopup="listbox"`: on a plain button, the name hides the chosen value from a screen reader. Style its open state with `data-open`.
+8. **A search field in it** takes `pickOnSpace` and `restHighlight` from `list-highlight.ts`, and closes the list on an Enter that has nothing to pick, as `ComboboxInput` does. Ignore keys while `isComposing(event.nativeEvent)`, or an input method's Enter picks a row.
+9. **Name its button.** One that opens a list also needs `role="combobox"` and `aria-haspopup="listbox"`: on a plain button, the name hides the chosen value from a screen reader. The kit's combobox trigger is a plain button, so use our `ComboboxTrigger`, which sets both. Style its open state with `data-open`.
 
 Then check, after a full page load: the popup is a child of `body`, a long list ends inside the window, and focus lands where it should after Escape, a pick and a press outside.
 
 ## Buttons and colors
 
 - **A `Button` with no `variant` is the filled main action.** A surface has one. Cancel is `secondary`, a quiet button `ghost`, a delete `destructive`.
-- **The answers at the end of a dialog or sheet sit in a row with `ACTIONS`,** and what stands apart from them takes `ACTIONS_LEAD` (`actions.ts`). They set every width and height, on phones too, so a button there sets none.
-- **A button that is saving sets `aria-busy`.** Disabled alone, it goes grey. On an incomplete form the save button stays filled, and pressing it shows what is missing.
-- **Two reds:** `text-destructive` is for deleting and for a field's error, `text-app-danger-text` only for late and over the limit. A delete button's fill is `app-danger` with `app-on-danger` on it. `app-well` fills a cancel button and a track.
+- **The answers at the end of a dialog or sheet sit in a row with `ACTIONS`,** and what stands apart from them takes `ACTIONS_LEAD` (`actions.ts`). On a phone they share out the width and make the buttons taller. On a desktop each button keeps the size of its `size` prop. So a button there has no width or height class.
+- **A button that is saving sets `aria-busy`.** Disabled alone, it goes grey. On an incomplete form leave the save button enabled, so pressing it shows what is missing.
+- **Two reds:** `text-destructive` is for deleting and for a field's error, `text-app-danger-text` for late and over the limit. A delete button's fill is `app-danger` with `app-on-danger` on it. `app-well` fills a cancel button and a track.
 
 ## Traps
 
 ### Placement and size
 
 - **The kit's measurements do not inherit.** Once one popup has mounted, `--available-height` and `--available-width` are registered as non-inheriting for the whole page, so a child that reads them gets nothing. Read `--room-height` and `--room-width`, the copies `popup-motion.css` sets on the popup. The same holds for `--scroll-area-*` and `--drawer-*`: copy the value on the part that carries it. `--anchor-width` and `--transform-origin` inherit as usual.
-- **Popups live in the browser's top layer, above every `z-index`.** A portal from another package under an open modal is covered and takes no input. Replace it with the kit's part, or wrap it with `bindPersistentLayer`.
+- **Popups live in the browser's top layer, above every `z-index`.** A portal from another package under an open modal is covered and takes no input. Replace it with the kit's part, or put it in a `popover="manual"` wrapper, open that with `showPopover()` and pass it to `bindPersistentLayer`.
 
 ### Mounting
 
@@ -50,7 +50,7 @@ Then check, after a full page load: the popup is a child of `body`, a long list 
 - **A handler that refuses a change calls `details.cancel()`.** Ignoring the call leaves the kit's state and yours apart, and it warns in development.
 - **The kit returns focus to the opener by itself,** when closing starts, and leaves it alone if another popup has opened since. Set `finalFocus` only when the opener is not where focus belongs.
 - **A press outside a menu can leave focus on the body.** The kit gives focus to whatever focusable thing was pressed, and our `main` is one. `Menu` in `menu-content.tsx` puts it back on the trigger.
-- **An open dialog makes the body's other children `inert`.** Something of ours that lives in the body and must work above a dialog needs `bindPersistentLayer`.
+- **An open dialog makes the body's other children `inert`.** Something of ours that lives in the body and must work above a dialog needs the same wrapper and `bindPersistentLayer`.
 - **Sheets and drawers keep `driver="pointer"`.** The kit's default on touch is native scroll snapping: a short slow pull closes the sheet, and a refused one leaves it below the screen.
 - **A list keeps the last row the pointer crossed highlighted,** so Enter would pick it over the typed match. `restHighlight` hands the highlight back.
 
@@ -60,7 +60,7 @@ Then check, after a full page load: the popup is a child of `body`, a long list 
 - **A part keeps its own `data-slot`** (`tabs-tab`, `menu-item`) over one passed to it. **A trigger or close part drawn as our `Button` has `data-slot="button"`,** so `[data-slot=combobox-trigger]` never finds it. To find one element, mark it with an attribute of its own.
 - **The kit adds a hidden live region with `role="alert"`** (`data-ui-sdk-announcer`) with the first toast. A query for alerts finds it too.
 - **`layer.css` stays the first import in `index.css`.** A layer declared after Tailwind's would beat utilities instead of losing to them.
-- **`layer.css` hides every element that has both `data-slot` and `hidden`, with `!important`.** Our own markup carries `data-slot` too, so no class shows such an element again. Remove the attribute instead.
+- **`layer.css` hides every element that has both `data-slot` and `hidden`, with `!important`.** Only `hidden="until-found"` is spared. Our own markup carries `data-slot` too, so no class shows such an element again. Remove the attribute instead.
 
 ### On the dev server
 
