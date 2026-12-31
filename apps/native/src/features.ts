@@ -338,8 +338,8 @@ export const features = {
         ],
     },
     "installments-by-month": {
-        link: "/settings",
-        proves: "Settings offers the switch to count installments by month, with its due-date description.",
+        link: "/settings/log",
+        proves: "Accounts and log offers the switch to count installments by month, with its due-date description.",
         says: ["count installments by month", "installments by due date", "use due dates in budgets and insights"],
         steps: [
             { see: "Count installments by month" },
@@ -1186,14 +1186,14 @@ export const features = {
             { press: 'label="Clear search"' },
             { fill: ['id="explore-search"', "Settings"] },
             { press: 'id="tool-settings"' },
-            { see: "Currency" },
+            { see: "Security and privacy" },
         ],
     },
     "settings-appearance": {
-        link: "/settings",
-        proves: "Settings opens and shows the appearance controls.",
+        link: "/settings/appearance",
+        proves: "Appearance opens on the theme, the accent and the chart switch.",
         says: ["change the theme", "make the app dark", "appearance settings"],
-        steps: [{ see: "Appearance" }],
+        steps: [{ see: "Animated charts" }],
     },
     "erase-everything": {
         link: "/settings/erase",
@@ -1202,15 +1202,10 @@ export const features = {
         steps: [{ press: 'label="Everything"' }, { see: "app settings and shared profiles are kept" }],
     },
     "app-tour": {
-        link: "/settings",
+        link: "/settings/help",
         proves: "Take the tour restarts the guided tour on Log, walks its three stops to Done, and Settings then shows its spotlight.",
         says: ["the app tour", "show me around", "replay the tutorial", "where things are"],
         steps: [
-            { scroll: "down" },
-            { scroll: "down" },
-            { scroll: "down" },
-            { scroll: "down" },
-            { scroll: "down" },
             { press: 'label="Take the tour"' },
             { see: "Tap + to add an expense, income or a transfer." },
             { press: 'label="Next"' },

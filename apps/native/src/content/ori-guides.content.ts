@@ -655,14 +655,6 @@ const oriGuides = {
             pt: "Toque em {item}.",
             "pt-PT": "Toca em {item}.",
         }),
-        "guide.step.themeOpen": t({
-            en: "In {tab}, tap the gear.",
-            de: "Tippe in {tab} auf das Zahnrad.",
-            es: "En {tab}, toca el engranaje.",
-            fr: "Dans {tab}, touchez la roue dentée.",
-            pt: "Em {tab}, toque na engrenagem.",
-            "pt-PT": "Em {tab}, toca na roda dentada.",
-        }),
         "guide.step.themePick": t({
             en: "Under {section}, choose {light}, {dark} or {system}.",
             de: "Wähle unter {section} {light}, {dark} oder {system}.",

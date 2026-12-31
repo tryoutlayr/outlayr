@@ -133,7 +133,8 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     category: ({ android }) => ({
         open: { href: "/settings/categories", place: "settings.row.categories" },
         steps: [
-            inSettings("settings.row.categories"),
+            inSettings("settings.section.ledger"),
+            tap("settings.row.categories"),
             step("guide.step.category"),
             tap(android ? "common.save" : "categories.addCategory"),
         ],
@@ -146,7 +147,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     }),
     currency: () => ({
         open: { href: "/settings/currency", place: "settings.row.currency" },
-        steps: [inSettings("settings.row.currency"), step("guide.step.currency")],
+        steps: [inSettings("settings.section.money"), tap("settings.row.currency"), step("guide.step.currency")],
         tell: tells("guide.example.currency", "guide.start.currency"),
     }),
     debt: () => ({
@@ -196,7 +197,8 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     export: () => ({
         open: { href: "/settings/export", place: "settings.controls.export" },
         steps: [
-            inSettings("settings.controls.export"),
+            inSettings("settings.section.data"),
+            tap("settings.controls.export"),
             step("guide.step.exportPick", { archive: "settings.export.archiveAction", csv: "settings.export.action" }),
         ],
         tell: null,
@@ -213,7 +215,12 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     }),
     import: () => ({
         open: { href: "/import", place: "settings.controls.import" },
-        steps: [inSettings("settings.controls.import"), step("guide.step.importPick"), step("guide.step.importCheck")],
+        steps: [
+            inSettings("settings.section.data"),
+            tap("settings.controls.import"),
+            step("guide.step.importPick"),
+            step("guide.step.importCheck"),
+        ],
         tell: null,
     }),
     income: () => ({
@@ -255,7 +262,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     }),
     plan: () => ({
         open: { href: paywallHref("settings"), place: "settings.panel.plan" },
-        steps: [inSettings("settings.panel.plan"), step("guide.step.plan")],
+        steps: [inSettings("nav.settings.account"), tap("settings.panel.plan"), step("guide.step.plan")],
         tell: null,
     }),
     receipt: () => ({
@@ -289,16 +296,17 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     sync: () => ({
         open: { href: "/settings/sync", place: "settings.row.sync" },
         steps: [
-            inSettings("settings.row.sync"),
+            inSettings("nav.settings.account"),
+            tap("settings.row.sync"),
             step("guide.step.syncOn", { item: "settings.sync.toggle" }),
             step("guide.step.syncOthers"),
         ],
         tell: null,
     }),
     theme: () => ({
-        open: { href: "/settings", place: "settings.screenTitle" },
+        open: { href: "/settings/appearance", place: "settings.section.appearance" },
         steps: [
-            step("guide.step.themeOpen", { tab: "nav.tab.runway" }),
+            inSettings("settings.section.appearance"),
             step("guide.step.themePick", {
                 dark: "settings.colorScheme.dark",
                 light: "settings.colorScheme.light",
@@ -322,7 +330,11 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
               },
     undelete: () => ({
         open: { href: "/settings/deleted", place: "settings.row.deleted" },
-        steps: [inSettings("settings.row.deleted"), step("guide.step.undelete", { item: "settings.deleted.restore" })],
+        steps: [
+            inSettings("settings.section.data"),
+            tap("settings.row.deleted"),
+            step("guide.step.undelete", { item: "settings.deleted.restore" }),
+        ],
         tell: null,
     }),
     widgets: () => ({
