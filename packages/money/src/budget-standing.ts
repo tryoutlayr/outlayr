@@ -2,7 +2,7 @@ import { carriedSince, effectiveLimit, rolloverCarry } from "./budget-rollover";
 import { lastMsBefore } from "./budget-spent";
 import { advanceBudgetWindow, BUDGET_TYPE, windowEndMs } from "./budget-window";
 import { decimalsFor } from "./currency";
-import { fromWall, wall, wallDay } from "./ledger-zone";
+import { fromWall, wall, wallDay, wallStart } from "./ledger-zone";
 import type { OffsetAt } from "./ledger-zone";
 import { roundMoney } from "./round";
 import { limitIn } from "./valuation";
@@ -32,14 +32,11 @@ export function budgetStanding(
     carries: boolean,
     spentThrough: (start: Date, last: Date) => number,
     leavesOut: (start: Date, last: Date) => boolean,
-    clock: BudgetClock
+    clock: BudgetClock,
+    /** Wall time, like `now`: a skipped midnight has no instant to come back from. */
+    opening = budget.startDate === null ? clock.now : wallStart(budget.startDate, clock.offsetAt)
 ) {
-    const window = advanceBudgetWindow(
-        budget.startDate === null ? clock.now : wall(budget.startDate, clock.offsetAt(budget.startDate)),
-        budget.type,
-        clock.now,
-        true
-    );
+    const window = advanceBudgetWindow(opening, budget.type, clock.now, true);
     const last = new Date(windowEndMs(window, clock.now.getTime()));
     const spent = spentThrough(window.start, last);
     const valued = limitIn(

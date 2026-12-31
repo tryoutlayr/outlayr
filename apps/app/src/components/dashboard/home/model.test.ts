@@ -333,6 +333,31 @@ describe("rangeBudgets", () => {
         expect(over("2026-09-06..2026-10-02")).toMatchObject({ from: "2026-09-06", limit: 2700, spent: 0 });
     });
 
+    // The range opens on September 6, so the week before is only read by its carry.
+    it.each([
+        { created: "2026-08-31T15:00:00Z", remaining: 888 },
+        // Created as its week opened, so that week carries too and none before it.
+        { created: "2026-08-23T04:00:00Z", remaining: 988 },
+    ])("carries a late purchase into a week with no opening midnight, created $created", ({ created, remaining }) => {
+        const weeks = {
+            ...books,
+            appMeta: [{ key: "timeZone", value: "America/Santiago" }],
+            budgets: books.budgets.map((row) => ({
+                ...row,
+                dateCreated: Date.parse(created),
+                rollover: true,
+                startDate: Date.parse("2026-10-25T03:00:00Z"),
+                type: BUDGET_TYPE.week,
+            })),
+            transactions: [{ ...entry(1, "2026-09-05", "food", 12), date: Date.parse("2026-09-06T03:30:00Z") }],
+        };
+        const read = prepareLedger(weeks, Date.parse("2026-11-10T15:00:00Z"));
+        expect(rangeBudgets(read, periodOf("2026-09-06..2026-10-31", 1)).get("food")).toMatchObject({
+            limit: 800,
+            remaining,
+        });
+    });
+
     // Each month's own limit already holds what the month before left, so summing them counted it again.
     it("carries unspent money into the first month of a range only", () => {
         const carried = prepareLedger(
