@@ -3,7 +3,7 @@ import { leavesMoneyOut, spentForCategory, spentForMain } from "@outlayr/money/b
 import { budgetStanding } from "@outlayr/money/budget-standing";
 import type { StoredBudget } from "@outlayr/money/budget-standing";
 import { advanceBudgetWindow, BUDGET_TYPE, periodEnd, previousPeriodStart } from "@outlayr/money/budget-window";
-import { fromWall, wall, wallDay, wallMidnight } from "@outlayr/money/ledger-zone";
+import { fromWall, wall, wallDay, wallMidnight, wallStart } from "@outlayr/money/ledger-zone";
 import { limitIn } from "@outlayr/money/valuation";
 
 import { endOfDay, partsBetween, round, rowsBetween, startOfDay, total } from "./dashboard-series-ledger";
@@ -271,14 +271,8 @@ function steppedBack(anchor: Date, type: number, now: Date) {
     return start;
 }
 
-function anchoredBy(ledger: Ledger, budget: StoredBudget, now: Date): StoredBudget {
-    if (budget.startDate === null) {
-        return budget;
-    }
-    const anchor = wall(budget.startDate, ledger.offsetAt(budget.startDate));
-    const start = steppedBack(anchor, budget.type, now);
-    return start === anchor ? budget : { ...budget, startDate: fromWall(start.getTime(), ledger.offsetAt) };
-}
+const anchorAt = (ledger: Ledger, { startDate, type }: StoredBudget, now: Date) =>
+    startDate === null ? undefined : steppedBack(wallStart(startDate, ledger.offsetAt), type, now);
 
 const wallAt = (ledger: Ledger, instant: number) => wall(instant, ledger.offsetAt(instant));
 
@@ -292,7 +286,7 @@ function readAt(ledger: Ledger, budget: StoredBudget, categoryId: string | null,
     const filed = expensesOf(ledger, categoryId);
     let leftOut: readonly string[] = [];
     const standing = budgetStanding(
-        anchoredBy(ledger, budget, now),
+        budget,
         budget.rollover,
         (start, last) =>
             categoryId === null ? spentForMain(filed, start, last) : spentForCategory(filed, categoryId, start, last),
@@ -300,7 +294,8 @@ function readAt(ledger: Ledger, budget: StoredBudget, categoryId: string | null,
             leftOut = filed.filter((row) => leavesMoneyOut([row], categoryId, start, last)).map((row) => row.id);
             return leftOut.length > 0;
         },
-        clock
+        clock,
+        anchorAt(ledger, budget, now)
     );
     return { clock, filed, leftOut, standing };
 }
@@ -350,9 +345,9 @@ function standingIn(ledger: Ledger, budget: StoredBudget, categoryId: string | n
 export const standingAt = (ledger: Ledger, budget: StoredBudget, categoryId: string | null, asOf: number) =>
     standingIn(ledger, budget, categoryId, wallAt(ledger, asOf));
 
-function windowAt(ledger: Ledger, { startDate, type }: StoredBudget, now: Date) {
-    const anchor = startDate === null ? new Date(wallMidnight(ledger.today)) : wallAt(ledger, startDate);
-    return advanceBudgetWindow(steppedBack(anchor, type, now), type, now, true);
+function windowAt(ledger: Ledger, budget: StoredBudget, now: Date) {
+    const anchor = anchorAt(ledger, budget, now) ?? steppedBack(new Date(wallMidnight(ledger.today)), budget.type, now);
+    return advanceBudgetWindow(anchor, budget.type, now, true);
 }
 
 /**

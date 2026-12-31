@@ -56,7 +56,7 @@ function Lines({ ledger }: { ledger: Ledger }) {
     }
     return (
         <>
-            <Heading aside={say(total.left, total.over)} />
+            <Heading aside={total.known ? say(total.left, total.over) : undefined} />
             {lines.slice(0, SHOWN).map((line) => (
                 <PanelLink
                     aside={
