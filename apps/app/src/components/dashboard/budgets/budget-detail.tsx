@@ -33,8 +33,9 @@ import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 
 import { SteadyLabel } from "../steady-label";
-import { Dot, Meter, MonthStepper, PaceChart, RowMenu, useBudgetMonth, useMonthNames } from "./bud";
+import { Dot, MonthStepper, PaceChart, RowMenu, useBudgetMonth, useMonthNames } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
+import { BudgetMeter } from "./budget-meter";
 import { cadenceOf, useWindowNames } from "./cadence";
 import type { Cadence } from "./cadence";
 import { useBudgetFlows } from "./flow-context";
@@ -717,6 +718,7 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
                 {detail.history.map((window) => {
                     const left = window.limit === null ? null : round(ledger, window.limit - window.spent);
                     const rowLabel = label(window.from, cadence);
+                    const limit = window.limit !== null && window.limit > 0 ? window.limit : null;
                     return (
                         <div
                             className={cn(
@@ -728,12 +730,13 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
                             key={window.from}
                         >
                             <span className="text-muted-foreground truncate">{rowLabel}</span>
-                            <Meter
+                            <BudgetMeter
                                 className="h-1.5"
                                 color={detail.color}
-                                label={`${rowLabel} ${money(window.spent)}`}
-                                limit={window.limit !== null && window.limit > 0 ? window.limit : top}
+                                limit={limit ?? top}
+                                name={rowLabel}
                                 spent={window.spent}
+                                valueText={limit === null ? money(window.spent) : undefined}
                             />
                             <span className="dash-figure text-end whitespace-nowrap">{money(window.spent)}</span>
                             {showLeft ? (

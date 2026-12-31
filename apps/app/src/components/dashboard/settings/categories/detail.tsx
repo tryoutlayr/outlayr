@@ -6,6 +6,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { BudgetMeter, TodayLabel } from "@/components/dashboard/budgets/budget-meter";
+import { todayShareOf } from "@/components/dashboard/budgets/meter-share";
 import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat, usePeriodTitle } from "@/components/dashboard/home/format";
 import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
@@ -28,7 +30,7 @@ import { useViewport } from "@/lib/viewport";
 import { PageHeader, ParentRow, StatStrip, Tray, SettingsSection } from "../parts";
 import { CategoryEditor } from "./editor";
 import type { EditorTarget } from "./editor";
-import { budgetProgress, categoryFigures } from "./model";
+import { categoryFigures } from "./model";
 
 const ENTRIES_SHOWN = 10;
 const CELL = "whitespace-nowrap";
@@ -158,7 +160,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     });
     const shown = figures.rows.slice(0, ENTRIES_SHOWN);
     const names = ledger.categories;
-    const progress = budget ? budgetProgress(budget.effectiveLimit, budget.spent) : null;
+    const todayShare = budget ? todayShareOf(budget.from, budget.to, ledger.today) : null;
     const budgetAmount = budget ? money(Math.abs(budget.remaining), ledger.currency) : "";
     let limitCaption: ReactNode = undefined;
     if (budget) {
@@ -255,33 +257,26 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                             },
                         ]}
                     />
-                    {budget && progress ? (
+                    {budget && !budget.ownLimit ? (
                         <div className="border-app-rule border-b py-3">
                             <div className="flex items-center justify-between gap-3">
                                 <span className="text-app-muted text-app-label">{copy.monthlyBudget}</span>
                                 <span className="text-app-label font-app-mono tabular-nums">
-                                    {percent(progress.percent / 100)}
+                                    {percent(budget.effectiveLimit > 0 ? budget.spent / budget.effectiveLimit : 0)}
                                 </span>
                             </div>
-                            <div className="relative mt-2">
-                                <progress
-                                    aria-label={copy.monthlyBudget.value}
-                                    aria-valuetext={
-                                        budget.overBudget
-                                            ? copy.over({ amount: budgetAmount }).value
-                                            : copy.under({ amount: budgetAmount }).value
-                                    }
-                                    className="bg-app-fill [&::-moz-progress-bar]:bg-app-ink [&::-webkit-progress-bar]:bg-app-fill [&::-webkit-progress-value]:bg-app-ink block h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
-                                    max={Math.max(budget.effectiveLimit, budget.spent)}
-                                    value={Math.min(budget.spent, budget.effectiveLimit)}
+                            <div className="mt-2">
+                                {todayShare === null ? null : (
+                                    <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />
+                                )}
+                                <BudgetMeter
+                                    className="bg-app-fill h-1.5"
+                                    color="var(--color-app-ink)"
+                                    limit={budget.effectiveLimit}
+                                    name={copy.monthlyBudget.value}
+                                    spent={budget.spent}
+                                    todayShare={todayShare}
                                 />
-                                {progress.overflow > 0 ? (
-                                    <span
-                                        aria-hidden
-                                        className="bg-app-spend pointer-events-none absolute inset-y-0 right-0 rounded-full"
-                                        style={{ width: `${progress.overflow}%` }}
-                                    />
-                                ) : null}
                             </div>
                         </div>
                     ) : null}

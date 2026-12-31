@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { BudgetMeter, TodayKey } from "@/components/dashboard/budgets/budget-meter";
 import { useBudgetFlows } from "@/components/dashboard/budgets/flow-context";
+import { todayShareOf } from "@/components/dashboard/budgets/meter-share";
 import { isNear } from "@/components/dashboard/budgets/near";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
@@ -15,11 +17,9 @@ import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { staggerStyle, useCategoryName, useWholeMoney } from "./format";
-import { Meter } from "./meter";
 import { budgetRows, rangeBudgets } from "./model";
 import type { SetupState } from "./model";
 
-const PERCENT = 100;
 const LINK =
     "text-app-ink decoration-app-rule hover:decoration-app-ink text-app-label inline-flex h-auto cursor-pointer items-center rounded-app-xs px-0 py-0 font-medium underline decoration-1 underline-offset-[3px] hover:bg-transparent";
 
@@ -48,36 +48,47 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
     const dimmed = filters.categories.length > 0 && !filters.categories.includes(category.topId);
     const over = standing.overBudget;
     const { ownLimit } = standing;
-    const percent = Math.min(PERCENT, Math.round((standing.spent / Math.max(standing.effectiveLimit, 1)) * PERCENT));
     const near = isNear(standing.effectiveLimit, standing.spent, ledger.currency);
     const underColor = near ? "var(--color-app-warn)" : category.color;
     const color = over ? "var(--color-app-danger-text)" : underColor;
     return (
-        <button
-            className={`app-home-row-in focus-visible:rounded-app-sm block w-full text-start wrap-anywhere focus-visible:-outline-offset-2 ${dimmed ? "opacity-40" : ""}`}
-            onClick={() => setFilters({ category: category.topId })}
-            style={staggerStyle(index)}
-            type="button"
-        >
-            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-app-label text-app-ink font-medium">{name}</span>
-                {over ? (
-                    <span className="text-app-danger-text dash-figure text-app-caption">
-                        {copy.overAmount({ amount: money(-standing.remaining, ledger.currency) })}
-                    </span>
-                ) : null}
-                <span className="dash-figure text-app-label ms-auto text-end">
-                    <span className="text-app-ink">{whole(standing.spent)}</span>
-                    <span className="text-app-muted"> {copy.of} </span>
-                    <span className="text-app-muted">
-                        {ownLimit ? money(ownLimit.amount, ownLimit.currency) : whole(standing.effectiveLimit)}
+        // Beside the button, not in it: a screen reader drops a meter inside one. The overlay takes clicks on the bar.
+        <div className={cn("app-home-row-in relative", dimmed && "opacity-40")} style={staggerStyle(index)}>
+            <button
+                className="focus-visible:after:rounded-app-sm focus-visible:after:outline-app-focus block w-full text-start wrap-anywhere outline-none after:absolute after:inset-0 after:z-10 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
+                onClick={() => setFilters({ category: category.topId })}
+                type="button"
+            >
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="text-app-label text-app-ink font-medium">{name}</span>
+                    {over ? (
+                        <span className="text-app-danger-text dash-figure text-app-caption">
+                            {copy.overAmount({ amount: money(-standing.remaining, ledger.currency) })}
+                        </span>
+                    ) : null}
+                    <span className="dash-figure text-app-label ms-auto text-end">
+                        <span className="text-app-ink">{whole(standing.spent)}</span>
+                        <span className="text-app-muted"> {copy.of} </span>
+                        <span className="text-app-muted">
+                            {ownLimit ? money(ownLimit.amount, ownLimit.currency) : whole(standing.effectiveLimit)}
+                        </span>
                     </span>
                 </span>
-            </span>
+            </button>
             {ownLimit ? null : (
-                <Meter className="mt-2" color={color} index={index} label={`${name} ${percent}%`} value={percent} />
+                <div className="mt-2">
+                    <BudgetMeter
+                        className="bg-app-track h-[3px]"
+                        color={color}
+                        index={index}
+                        limit={standing.effectiveLimit}
+                        name={name}
+                        spent={standing.spent}
+                        todayShare={todayShareOf(standing.from, standing.to, ledger.today)}
+                    />
+                </div>
             )}
-        </button>
+        </div>
     );
 }
 
@@ -123,10 +134,14 @@ export function Budgets({ setup }: { setup: SetupState | null }) {
     if (rows.length === 0) {
         return <NoBudgets setup={setup} />;
     }
+    const marked = rows.some(
+        ({ standing }) => !standing.ownLimit && todayShareOf(standing.from, standing.to, ledger.today) !== null
+    );
     return (
         <section className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h2 className="text-app-compact me-auto font-semibold">{copy.budgets}</h2>
+                {marked ? <TodayKey className="text-app-muted text-app-label" /> : null}
                 <span className="dash-figure text-app-muted text-app-label">
                     {copy.onTrackCount({ count: rows.length - over, total: rows.length })} {copy.onTrackLabel}
                 </span>

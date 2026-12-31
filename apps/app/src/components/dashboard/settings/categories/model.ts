@@ -110,28 +110,6 @@ export interface CategoryLine {
     spent: number;
 }
 
-export interface BudgetProgress {
-    base: number;
-    overflow: number;
-    percent: number;
-}
-
-/** Widths in percent, from the same minor units as the bar, with any excess split out as overflow. */
-export function budgetProgress(limit: number, spent: number): BudgetProgress {
-    if (limit <= 0) {
-        return { base: 0, overflow: 0, percent: 0 };
-    }
-    if (spent > limit) {
-        return {
-            base: (limit / spent) * 100,
-            overflow: ((spent - limit) / spent) * 100,
-            percent: (spent / limit) * 100,
-        };
-    }
-    const used = Math.max(0, spent);
-    return { base: (used / limit) * 100, overflow: 0, percent: (used / limit) * 100 };
-}
-
 const idsOf = (row: LedgerRow) =>
     [...new Set([row.topId, row.categoryId])].filter((id) => id !== null).filter((id) => id !== UNCATEGORIZED_ID);
 

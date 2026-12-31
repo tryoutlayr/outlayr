@@ -5,7 +5,7 @@ import { UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow } from "../../../../lib/test-ledger";
-import { budgetProgress, categoryDeleteCheck, categoryProblem, categoryFigures, categoryTree } from "./model";
+import { categoryDeleteCheck, categoryProblem, categoryFigures, categoryTree } from "./model";
 import type { Category } from "./model";
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
@@ -102,18 +102,6 @@ describe("a category's share", () => {
         } as never;
 
         expect(categoryFigures(ledger, category("food"), december).share).toBeCloseTo(0.1);
-    });
-});
-
-describe("a category budget bar", () => {
-    it("splits an overrun into the filled limit and the visible overflow in the same units", () => {
-        expect(budgetProgress(300, 284)).toEqual({ base: (284 / 300) * 100, overflow: 0, percent: (284 / 300) * 100 });
-        const over = budgetProgress(300, 325);
-        expect(over.base + over.overflow).toBeCloseTo(100);
-        expect(over.base).toBeCloseTo((300 / 325) * 100);
-        expect(over.overflow).toBeCloseTo((25 / 325) * 100);
-        expect(over.percent).toBeCloseTo((325 / 300) * 100);
-        expect(budgetProgress(0, 325)).toEqual({ base: 0, overflow: 0, percent: 0 });
     });
 });
 
