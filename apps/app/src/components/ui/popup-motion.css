@@ -151,11 +151,6 @@
     background: var(--color-app-count);
 }
 
-/* Sonner restarts its curve when the stack changes mid-flight. One that leaves fast hides the seam. */
-[data-sonner-toaster] [data-sonner-toast] {
-    transition-timing-function: var(--ease-app-slide-soft);
-}
-
 @media (prefers-reduced-motion: reduce) {
     .app-shell.app-popup-motion {
         transition: none;

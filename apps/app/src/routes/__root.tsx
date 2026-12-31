@@ -25,7 +25,7 @@ import { IntlayerProvider } from "react-intlayer";
 
 import { AppConsentBanner } from "@/components/consent-banner";
 import { LostPage } from "@/components/error-page";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toast";
 import { ENV } from "@/env";
 import { acceptedLanguageTags } from "@/lib/accept-language";
 import { convexUrlsScript } from "@/lib/convex";

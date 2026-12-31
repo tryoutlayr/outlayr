@@ -7,7 +7,6 @@ import { useLoaderData } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { SiteLink } from "@/components/site-link";
 import { Button } from "@/components/ui/button";
@@ -15,6 +14,7 @@ import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
+import { toast } from "@/components/ui/toast";
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import { purchaseMutationKey, usePurchaseBusy } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";

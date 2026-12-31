@@ -5,11 +5,11 @@ import { Link } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
 import { ChartSpan } from "@/components/ui/chart-motion";
+import { toast } from "@/components/ui/toast";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";

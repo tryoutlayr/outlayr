@@ -19,7 +19,6 @@ import { Table } from "panelui-web/table";
 import { Suspense, lazy, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { SignupProductNewsGate } from "@/components/account/product-news";
 import { BrandPage, Centered, SessionEmail } from "@/components/brand-page";
@@ -42,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
+import { toast } from "@/components/ui/toast";
 import {
     emailSourcesQuery,
     joinedProfilesQuery,
@@ -308,7 +308,10 @@ function Unlocked() {
             const bankSync = addOn !== null && HELD_STATES.has(addOn.state);
             const action = {
                 label: managePlan.value,
-                onClick: () => navigate({ to: "/settings/plan" }),
+                // A returned promise would hold the toast until the route had loaded.
+                onAction: () => {
+                    void navigate({ to: "/settings/plan" });
+                },
             };
             if (bankSync || plan?.tier === "pro_banking") {
                 toast.success(bankSyncOn.value, { action });

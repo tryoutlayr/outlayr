@@ -5,10 +5,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Fragment, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { flowMotion, restingUnder } from "@/components/ui/flow-motion";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 import type { Category, CategoryNode } from "./model";
@@ -122,7 +122,7 @@ export function ReorderList({ tree }: { tree: readonly CategoryNode[] }) {
     const [drag, setDrag] = useState<{ id: string; order: readonly string[]; scope: string } | null>(null);
     const [announcement, setAnnouncement] = useState<ReactNode>(null);
     const seq = useRef(0);
-    const status = useRef<string | number | null>(null);
+    const status = useRef<string | null>(null);
 
     const orderFor = (scope: string) =>
         scope === "top"
@@ -158,7 +158,7 @@ export function ReorderList({ tree }: { tree: readonly CategoryNode[] }) {
             const retry = toast.error(settings.saveFailedRestored.value, {
                 action: {
                     label: settings.retry.value,
-                    onClick: () => {
+                    onAction: () => {
                         if (seq.current === current) {
                             commitOrder(order);
                         }

@@ -2,10 +2,10 @@ import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, useTransition } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { toast } from "@/components/ui/toast";
 import { warmChunk } from "@/lib/chunk-reload";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +49,7 @@ export function EveryDayTrigger({ className }: { className?: string }) {
                 setPanel(await prepareCalendar());
             } catch {
                 toast.error(crash.title.value, {
-                    action: { label: crash.reload.value, onClick: () => window.location.reload() },
+                    action: { label: crash.reload.value, onAction: () => window.location.reload() },
                 });
             }
         });

@@ -3,12 +3,12 @@ import { useMatch } from "@tanstack/react-router";
 import { useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { Fact } from "@/components/dashboard/accounts/fields";
 import { accountRows } from "@/components/dashboard/accounts/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { toast } from "@/components/ui/toast";
 import { keptImported } from "@/lib/app-import/extras";
 import { useLanded } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -75,7 +75,7 @@ function useUndoImport() {
         }
         store.change(target.id, { undoPending: true, undoneAt: now });
         const toastId = toast(history.importUndone.value, {
-            action: { label: history.dismiss.value, onClick: () => toast.dismiss(toastId) },
+            action: { label: history.dismiss.value },
             description,
         });
         const release = markInFlight(target.id);
@@ -88,8 +88,8 @@ function useUndoImport() {
                 }
                 store.change(target.id, { undoPending: false, undoneAt: null });
                 toast.dismiss(toastId);
-                const errorId = toast.error(history.undoFailed.value, {
-                    action: { label: history.dismiss.value, onClick: () => toast.dismiss(errorId) },
+                toast.error(history.undoFailed.value, {
+                    action: { label: history.dismiss.value },
                     description: history.undoFailedBody.value,
                 });
             })

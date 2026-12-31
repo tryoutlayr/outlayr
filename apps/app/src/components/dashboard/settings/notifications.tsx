@@ -8,7 +8,6 @@ import { useId, useReducer, useRef, useState, useSyncExternalStore } from "react
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
@@ -16,6 +15,7 @@ import { LoadError, useKeptFailure } from "@/components/ui/load-error";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { TimeField } from "@/components/ui/time-field";
+import { toast } from "@/components/ui/toast";
 import { pushConfigQuery, pushEndpointQuery, reminderQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
 import { clockOf } from "@/lib/ledger";
@@ -94,7 +94,7 @@ function useReminderControl({
         toast.error(frame.saveFailedRestored.value, {
             action: {
                 label: frame.retry.value,
-                onClick: retry,
+                onAction: retry,
             },
             duration: 10_000,
         });

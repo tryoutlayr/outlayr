@@ -11,7 +11,6 @@ import { Link, useLoaderData, useNavigate, useRouteContext, useSearch } from "@t
 import { useId, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Empty } from "@/components/dashboard/home/empty";
@@ -34,6 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
 import { seededCategories } from "@/lib/category-writes";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { endRequest, followErasure, startErasure, stopAsking } from "@/lib/erasure";

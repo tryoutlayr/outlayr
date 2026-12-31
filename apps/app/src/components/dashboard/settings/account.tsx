@@ -8,7 +8,6 @@ import { useId, useRef, useState } from "react";
 import type { ComponentProps, FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
-import { toast } from "sonner";
 
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -18,6 +17,7 @@ import { flowMotion } from "@/components/ui/flow-motion";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
+import { toast } from "@/components/ui/toast";
 import { AuthFailure } from "@/lib/account";
 import { convexDeletionSteps, deletionProvider, runDeletion, storedDeletion } from "@/lib/account-deletion";
 import { accountsQuery, limitsQuery, planQuery, sessionsQuery, useProfile } from "@/lib/account-state";

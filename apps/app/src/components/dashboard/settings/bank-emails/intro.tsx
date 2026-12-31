@@ -5,13 +5,13 @@ import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SiteLink } from "@/components/site-link";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { convexClient } from "@/lib/convex";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";

@@ -1,9 +1,9 @@
 import { useRouteContext } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { toast } from "@/components/ui/toast";
 import { profileOf, settingsRows } from "@/lib/ledger-write";
 
 import { instantStore } from "./instant-store";
@@ -35,7 +35,7 @@ export function useInstantSetting(
         toast.error(copy.saveFailedRestored.value, {
             action: {
                 label: copy.retry.value,
-                onClick: () => {
+                onAction: () => {
                     if ((profileOf(dbClient) ?? "personal") === profile) {
                         retry();
                     }

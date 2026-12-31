@@ -16,7 +16,6 @@ import { useMatch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { MoreIcon } from "#nav-icons";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
@@ -30,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { flowInside, flowMotion } from "@/components/ui/flow-motion";
 import { Kbd } from "@/components/ui/kbd";
+import { toast } from "@/components/ui/toast";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";

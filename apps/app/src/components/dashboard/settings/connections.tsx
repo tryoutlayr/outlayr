@@ -11,7 +11,6 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { Button } from "@/components/ui/button";
@@ -26,6 +25,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "@/components/ui/toast";
 import { connectionsQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
 

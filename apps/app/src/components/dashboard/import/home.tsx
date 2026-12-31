@@ -4,13 +4,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { ROW_WRAP } from "@/components/dashboard/recurring/row-style";
 import { SuggestDialog } from "@/components/dashboard/settings/about/suggest";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -47,14 +47,14 @@ function useOpenFile() {
     const { history, home } = useIntlayer("dashboard-import");
     const notionAllowed = useNotionAllowed();
     const upload = useExportUpload(() => {
-        const id = toast.error(home.notionArchiveTitle.value, {
-            action: { label: history.dismiss.value, onClick: () => toast.dismiss(id) },
+        toast.error(home.notionArchiveTitle.value, {
+            action: { label: history.dismiss.value },
             description: home.notionArchiveBody.value,
         });
     });
     const unsupported = () => {
-        const id = toast.error(home.unsupportedTitle.value, {
-            action: { label: history.dismiss.value, onClick: () => toast.dismiss(id) },
+        toast.error(home.unsupportedTitle.value, {
+            action: { label: history.dismiss.value },
             description: home.unsupportedBody.value,
         });
     };
