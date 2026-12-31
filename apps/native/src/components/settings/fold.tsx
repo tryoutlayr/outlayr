@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { View } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import type { WithTimingConfig } from "react-native-reanimated";
 
@@ -20,6 +19,8 @@ export function Fold({ children, clip = false, open, timing }: FoldProps) {
         height: shown.get() === 1 ? "auto" : contentHeight.get() * shown.get(),
         opacity: shown.get(),
     }));
+    // Out of the flow while it moves: a child in the flow of a closed parent is measured as zero.
+    const contentStyle = useAnimatedStyle(() => ({ position: shown.get() === 1 ? "relative" : "absolute" }));
     return (
         <Animated.View
             accessibilityElementsHidden={!open}
@@ -27,7 +28,12 @@ export function Fold({ children, clip = false, open, timing }: FoldProps) {
             pointerEvents={open ? "auto" : "none"}
             style={[clip && { overflow: "hidden" }, style]}
         >
-            <View onLayout={({ nativeEvent: { layout } }) => contentHeight.set(layout.height)}>{children}</View>
+            <Animated.View
+                onLayout={({ nativeEvent: { layout } }) => contentHeight.set(layout.height)}
+                style={[{ width: "100%" }, contentStyle]}
+            >
+                {children}
+            </Animated.View>
         </Animated.View>
     );
 }

@@ -280,7 +280,7 @@ const settingsNotifications = {
         }),
         "settings.notifications.sampleDailyBody": t({
             en: "Log it in a few seconds.",
-            de: "In ein paar Sekunden erfasst.",
+            de: "Erfasse es in ein paar Sekunden.",
             es: "Anótalo en unos segundos.",
             fr: "Notez-le en quelques secondes.",
             pt: "Registre em poucos segundos.",
@@ -323,7 +323,7 @@ const settingsNotifications = {
             es: "Mañana se cobra una suscripción",
             fr: "Un abonnement se renouvelle demain",
             pt: "Uma assinatura renova amanhã",
-            "pt-PT": "Uma subscrição renova amanhã",
+            "pt-PT": "Uma subscrição é renovada amanhã",
         }),
     },
     key: "settings-notifications" as const,
