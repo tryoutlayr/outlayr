@@ -16,6 +16,8 @@ describe("currencyPickerRows", () => {
             expect(codes(query, "es")).toContain("USD");
         }
         expect(codes("couronne tcheque", "fr")).toStrictEqual(["CZK"]);
+        expect(codes("WEISSRUSSISCHER", "de")).toStrictEqual(["BYN"]);
+        expect(codes("pa'anga", "pt")).toStrictEqual(["TOP"]);
     });
 
     it("still finds it by its English name, code and symbol", () => {
@@ -27,10 +29,9 @@ describe("currencyPickerRows", () => {
     it("sorts by the name on screen after the suggested ones, an accented letter beside its plain one", () => {
         const spanish = codes("", "es");
         expect(spanish.slice(0, 2)).toStrictEqual(["USD", "VES"]);
-        // Corona ... Dólar ... Euro ... Peso: by code, EUR sat among the E and the króna far below.
-        expect(spanish.indexOf("SEK")).toBeLessThan(spanish.indexOf("CAD"));
-        expect(spanish.indexOf("CAD")).toBeLessThan(spanish.indexOf("EUR"));
-        expect(spanish.indexOf("EUR")).toBeLessThan(spanish.indexOf("ARS"));
+        // Córdoba, Corona, Dólar, Euro: unfolded, both accented names would fall behind every plain one.
+        const names = ["NIO", "CZK", "CAD", "EUR"];
+        expect(spanish.filter((code) => names.includes(code))).toStrictEqual(names);
     });
 
     it("keeps favourites on top in their own order, once", () => {

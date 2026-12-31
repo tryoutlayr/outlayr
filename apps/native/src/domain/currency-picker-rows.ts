@@ -28,10 +28,11 @@ const BY_CODE: ReadonlyMap<string, CurrencyCode> = new Map(
 /** Lead the full list ahead of the alphabet. */
 const SUGGESTED: readonly CurrencyCode[] = ["USD", "VES"];
 
-const COMBINING_MARKS = /\p{M}/gu;
+/** Accents, and apostrophes: a keyboard types a curly one, and Tonga's paʻanga has a letter of its own for it. */
+const UNTYPED = /[\p{M}'’ʻ]/gu;
 
 function fold(text: string): string {
-    return text.normalize("NFD").replaceAll(COMBINING_MARKS, "").toLowerCase();
+    return text.normalize("NFD").replaceAll(UNTYPED, "").toLowerCase().replaceAll("ß", "ss");
 }
 
 interface ListedCurrency {
