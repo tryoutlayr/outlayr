@@ -1,4 +1,5 @@
 import { desc, isNull } from "drizzle-orm";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { useRouter } from "expo-router";
@@ -17,7 +18,7 @@ const isState = Schema.is(State);
 const BANK_TEXT = "Chase\nCompra de $32,50 en Mercado Central con tu tarjeta ••0421.";
 
 const stage = Effect.fn("PurchasesFixture.stage")(function* stage(db: Database, state: typeof State.Type) {
-    const now = Date.now();
+    const now = yield* Clock.currentTimeMillis;
     const ran = state === "ran" || state === "working";
     const newest = db
         .select({ id: transactions.id })
@@ -26,9 +27,14 @@ const stage = Effect.fn("PurchasesFixture.stage")(function* stage(db: Database, 
         .orderBy(desc(transactions.date))
         .limit(1)
         .get();
+    yield* Meta.remove(db, ["lastWalletEntry", "walletLastRunAt"]);
     yield* Meta.set(db, "walletShortcutAdded", state === "added" || ran);
-    yield* Meta.set(db, "walletLastRunAt", ran ? now : null);
-    yield* Meta.set(db, "lastWalletEntry", state === "working" && newest ? { at: now, txId: newest.id } : null);
+    if (ran) {
+        yield* Meta.set(db, "walletLastRunAt", now);
+    }
+    if (state === "working" && newest) {
+        yield* Meta.set(db, "lastWalletEntry", { at: now, txId: newest.id });
+    }
     yield* Meta.set(
         db,
         "walletCards",
