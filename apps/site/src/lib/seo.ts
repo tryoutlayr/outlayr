@@ -166,10 +166,30 @@ function proOffers(locale: SiteLocale): Offer[] {
     );
 }
 
+function webOffers(locale: SiteLocale): Offer[] {
+    const url = pageUrl("/pricing", locale);
+    return PRICED_REGIONS.map((region): Offer => {
+        const { amount, currency } = offerPrice(region, "pro_annual", "web");
+        const price = amount.toFixed(2);
+        const name = "Outlayr Pro, yearly (bought on the web)";
+        return {
+            "@type": "Offer",
+            availability: IN_STOCK,
+            eligibleRegion: region,
+            name: region === "US" ? name : `${name} (${region})`,
+            price,
+            priceCurrency: currency,
+            priceSpecification: billed(price, "P1Y", currency),
+            url,
+        };
+    });
+}
+
 function offers(locale: SiteLocale): Offer[] {
     return [
         { "@type": "Offer", availability: IN_STOCK, name: "Outlayr", price: "0", priceCurrency: "USD" },
         ...proOffers(locale),
+        ...webOffers(locale),
     ];
 }
 

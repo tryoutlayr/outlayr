@@ -33,7 +33,6 @@ export function siteGraph(locale: SiteLocale): Graph {
                     postalCode: "19709",
                     streetAddress: "651 N Broad St, Suite 201",
                 },
-                brand: { "@type": "Brand", name: "Outlayr" },
                 contactPoint: {
                     "@type": "ContactPoint",
                     availableLanguage: publishedLocales("/support").map((published) => LANGUAGES[published].lang),
