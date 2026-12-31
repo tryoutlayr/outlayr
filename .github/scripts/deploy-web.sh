@@ -9,9 +9,23 @@ served=""
 compared=""
 relation=""
 
+# The registry can take a minute to show an image it was just sent.
+move_latest() {
+    for _ in $(seq 12); do
+        if timeout 60 docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:sha-$GITHUB_SHA"; then return 0; fi
+        sleep "$PAUSE"
+    done
+    return 1
+}
+
 # Coolify runs `latest`. It moves here, after the check for a newer build, so a rerun never points it back.
 deploy() {
-    docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:sha-$GITHUB_SHA"
+    read_served
+    if ! stop_if_newer; then
+        echo "::error::Could not compare $served, which the site serves, with $GITHUB_SHA. Not deploying."
+        exit 1
+    fi
+    move_latest
     curl --fail-with-body --silent --show-error --max-time 60 --request POST \
         --header "Authorization: Bearer $COOLIFY_TOKEN" \
         "https://hephaestus.sh/api/v1/deploy?uuid=$APP&force=false"
@@ -30,18 +44,14 @@ read_served() {
     served="$(jq --raw-output '.revision // empty' <<< "${answer%$'\n'*}" 2> /dev/null)" || served=""
 }
 
-# A newer merge holds this commit too, and its own run proves it.
-is_newer() {
-    if [ -z "$served" ] || [ "$served" = "$GITHUB_SHA" ]; then return 1; fi
+# A newer merge holds this commit too, and its own run proves it. Fails when GitHub cannot compare the two.
+stop_if_newer() {
+    if [ -z "$served" ] || [ "$served" = "$GITHUB_SHA" ]; then return 0; fi
     if [ "$served" != "$compared" ]; then
-        relation="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$served" --jq .status)" || return 1
+        relation="$(timeout 30 gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$served" --jq .status)" || return 1
         compared="$served"
     fi
-    [ "$relation" = "ahead" ]
-}
-
-stop_if_newer() {
-    if is_newer; then
+    if [ "$relation" = "ahead" ]; then
         echo "::notice::The site already serves $served, which is newer than $GITHUB_SHA"
         exit 0
     fi
@@ -52,7 +62,7 @@ wait_until_live() {
     local streak=0
     for _ in $(seq "$CHECKS"); do
         read_served
-        stop_if_newer
+        stop_if_newer || true
         if [ "$served" = "$GITHUB_SHA" ]; then streak=$((streak + 1)); else streak=0; fi
         if [ "$streak" -ge 3 ]; then
             echo "The site serves $served"
@@ -62,8 +72,6 @@ wait_until_live() {
     done
 }
 
-read_served
-stop_if_newer
 deploy
 wait_until_live
 echo "::warning::The site serves ${served:-no commit}, not $GITHUB_SHA. Deploying once more."
