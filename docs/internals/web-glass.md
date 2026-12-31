@@ -17,7 +17,7 @@ For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.t
 - The kit measures only in the browser, so the server's page has no marker to show. Until the list has `data-measured` the chosen tab draws its own, `GlassTabRest` or the bar in `tabs.tsx`. `GlassTabLens` sets the attribute for a pill and `observeSelection` for a bar. The two markers must cover the same box, or every load twitches.
 - The tab's own marker is placed by layout alone. A transform or a `clip-path` is not snapped to whole pixels: a 2 px bar on a tab at a fractional height spread over three rows. It reaches the tab's border box by taking the tab's border widths (`border-width: inherit`), because some tabs have a border and some have none.
 - The kit scrolls a newly chosen tab into view at once, and no option turns that off. `observeSelection` puts the list back where it was last painted and glides from there. Without that the pill travels while its strip jumps.
-- The kit skips a list that `checkVisibility()` calls hidden and measures it when it shows, so one of a `hidden md:flex` pair gets its pill then.
+- The kit skips a list that `checkVisibility()` calls hidden and measures it when it shows, so one of a `hidden md:flex` pair gets its pill then. It also leaves the old box on a list that hides. `GlassTabLens` clears it, or the pill would come back on the old tab and travel to the new one.
 
 ## Two clocks cost a frame
 
@@ -56,6 +56,7 @@ For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.t
 - The page colour is `--color-app-page`. `--color-app-bg` is whiter in light mode and shows as a flash on anything drawn over the page.
 - `glass.css` is in no cascade layer, so it wins over every utility. `[data-glass]` sets `box-shadow`, so `ring-*` and `shadow-*` do nothing on it. Use `outline`, or mark the utility important.
 - `isolate` on a wrapper keeps a card's `z-index` inside that wrapper.
+- A typed route transition gives `#main` a picture of its own, painted over everything left in the root picture. What floats over the page needs a `view-transition-name` too, as the phone tab bar has. Its rules must outlive it, or on a page without the bar its old picture still fades.
 
 ## No canvas
 
