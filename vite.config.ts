@@ -86,6 +86,16 @@ const RENDER_TEST_IMPORT = {
         "Render tests live only under lib, data, i18n and theme, to guard auth, sync or data reset. Test the logic as a pure function and check the screen on a simulator.",
     name: "@testing-library/react",
 };
+const REPLACED_KIT_IMPORTS = {
+    group: ["@base-ui/react", "cmdk", "panelui-web", "sonner"].flatMap((name) => [name, `${name}/**`]),
+    message:
+        "The web app's kit is UI SDK, through the wrappers in @/components/ui. docs/internals/web-ui-sdk.md says how to add a missing one.",
+};
+const BARE_KIT_IMPORT = {
+    group: ["@ui-sdk/react", "@ui-sdk/react/**"],
+    message:
+        "Import the wrapper from @/components/ui: it has our look and works around the kit's traps. docs/internals/web-ui-sdk.md says how to add a missing one.",
+};
 const NATIVE_RESTRICTED_IMPORTS = [
     EFFECT_ROOT_IMPORT,
     LIVE_QUERY_IMPORT,
@@ -291,6 +301,24 @@ export default defineConfig({
                 files: ["apps/native/src/app/**"],
                 rules: {
                     "unicorn/filename-case": "off",
+                },
+            },
+            {
+                files: ["apps/app/**"],
+                rules: {
+                    "no-restricted-imports": [
+                        "error",
+                        { paths: [EFFECT_ROOT_IMPORT], patterns: [REPLACED_KIT_IMPORTS, BARE_KIT_IMPORT] },
+                    ],
+                },
+            },
+            {
+                files: ["apps/app/src/components/ui/**"],
+                rules: {
+                    "no-restricted-imports": [
+                        "error",
+                        { paths: [EFFECT_ROOT_IMPORT], patterns: [REPLACED_KIT_IMPORTS] },
+                    ],
                 },
             },
             {
