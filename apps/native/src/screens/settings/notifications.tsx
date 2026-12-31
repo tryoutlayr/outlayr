@@ -35,7 +35,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { useBudgetAlertsOn } from "@/lib/budget-push";
 import { useCloudAccount } from "@/lib/convex";
 import { showDeniedAlert } from "@/lib/notification-denied";
-import { useNotificationPermission } from "@/lib/notification-permission";
+import { phoneBlocksNotifications, useNotificationPermission } from "@/lib/notification-permission";
 import { notifyFailure } from "@/lib/notify";
 import { useProductNews } from "@/lib/product-news";
 import { useReviewAlertsOn } from "@/lib/review-push";
@@ -88,8 +88,7 @@ export function Notifications() {
     const cloudAccount = useCloudAccount();
     const largeText = useAccessibilityTextSize();
     const permission = useNotificationPermission();
-    // What the phone blocks is not on, whatever the setting says. Unread or unreadable, the settings stand.
-    const blocked = permission === "denied" || permission === "undetermined";
+    const blocked = phoneBlocksNotifications(permission);
     const daily = !blocked && settings.get("showNotifications");
     const subscriptions = !blocked && settings.get("subscriptionReminders");
     const installments = !blocked && settings.get("installmentReminders");

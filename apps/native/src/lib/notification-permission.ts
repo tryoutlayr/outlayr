@@ -45,3 +45,7 @@ const snapshot = () => current;
 export function useNotificationPermission(): ReminderPermission | null {
     return useSyncExternalStore(subscribe, snapshot);
 }
+
+/** What the phone blocks is not on, whatever the setting says. Unread or unreadable, the settings stand. */
+export const phoneBlocksNotifications = (asked: ReminderPermission | null): boolean =>
+    asked === "denied" || asked === "undetermined";
