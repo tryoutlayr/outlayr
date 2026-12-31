@@ -10,11 +10,14 @@ import { useLanguage } from "@/i18n/context";
 
 import { useArea } from "./area-context";
 
+/** Keeps the caption under the figure at the figure's own cap, as in `AreaHeader`. */
+const LARGEST_CAPTION_FONT_SCALE = 2;
+
 const WHOLE = { maximumFractionDigits: 0, useGrouping: true } as const;
 
 /** How many entries a page is about, for the top of an `AreaPage`. The digits roll when it changes. */
 export function LedgerCount({ caption, count }: { caption: string; count: number }) {
-    const { ink } = useArea();
+    const { ground, ink } = useArea();
     const { language } = useLanguage();
     const largeText = useAccessibilityTextSize();
     return (
@@ -33,7 +36,12 @@ export function LedgerCount({ caption, count }: { caption: string; count: number
                         />
                     </FontScaleCapContext>
                 </View>
-                <Text className="text-caption font-sans-semibold" style={{ color: ink }}>
+                {/* Rolling digits fade out past their own line, so the caption covers what reaches it. */}
+                <Text
+                    className="text-caption font-sans-semibold"
+                    maxFontSizeMultiplier={LARGEST_CAPTION_FONT_SCALE}
+                    style={{ backgroundColor: ground, color: ink }}
+                >
                     {caption}
                 </Text>
             </View>
