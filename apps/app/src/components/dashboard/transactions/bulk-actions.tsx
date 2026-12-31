@@ -222,7 +222,11 @@ export function BulkActions({ action, onClose, selection }: BulkActionsProps) {
                     }
                 }}
                 open={action?.step === "delete"}
-                title={words.bulk.deleteTitle({ count: String(doomed.length) })}
+                title={
+                    doomed.length === 1
+                        ? words.bulk.deleteTitleOne
+                        : words.bulk.deleteTitle({ count: String(doomed.length) })
+                }
                 tone="destructive"
             />
         </>

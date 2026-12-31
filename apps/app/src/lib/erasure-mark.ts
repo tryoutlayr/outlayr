@@ -1,4 +1,6 @@
-const markKey = (userId: string) => `outlayr-erased:${userId}`;
+/** With a profile, the mark of an erased one that stayed for what was written there since. */
+const markKey = (userId: string, profileId: string | null = null) =>
+    `outlayr-erased:${userId}${profileId === null ? "" : `:${profileId}`}`;
 
 /** The registry the server rendered from can't say when the last erase was. As none, it would make old news new. */
 export const ERASE_UNKNOWN = -1;
@@ -14,17 +16,11 @@ export const hearErasure = (at: number) => {
 /** What this page shows may be erased by now, so nothing on it can be offered back. */
 export const isErasing = () => heardOf > settledHere;
 
-/** Whether this page heard of an erase after this call. */
-export const watchErasure = () => {
-    const from = heardOf;
-    return () => heardOf !== from;
-};
-
 /** An Undo offered before an erase would bring back what went. */
 export const unlessErased = (undo: () => void) => {
-    const erasedSince = watchErasure();
+    const offeredAt = heardOf;
     return () => {
-        if (!erasedSince()) {
+        if (heardOf === offeredAt) {
             undo();
         }
     };
@@ -40,15 +36,24 @@ export const keepPageFor = (job: Promise<void>) => {
 
 export const hasJobs = () => jobs.size > 0;
 
-/** The last erase this browser cleaned up after, by the server's clock. */
-export function browserMark(userId: string) {
+function readMark(key: string) {
     try {
-        return Number(localStorage.getItem(markKey(userId))) || 0;
+        return Number(localStorage.getItem(key)) || 0;
     } catch {
         // Storage is off, so nothing was kept.
         return 0;
     }
 }
+
+/** The last erase this browser cleaned up after, by the server's clock. */
+export const browserMark = (userId: string) => readMark(markKey(userId));
+
+/** The last erase known here, dealt with or not. What is written now was written after it. */
+export const lastErasure = (userId: string) => Math.max(heardOf, browserMark(userId));
+
+/** Whether an erase took what was in this ledger at `madeAfter`. Until the page has dealt with one, it may have. */
+export const isErasedSince = (madeAfter: number, userId: string, profileId: string | null) =>
+    madeAfter < (isErasing() ? lastErasure(userId) : readMark(markKey(userId, profileId)));
 
 /** The last erase this page has dealt with. */
 export const pageMark = () => settledHere;
@@ -60,16 +65,28 @@ export function subscribeMarks(listener: () => void) {
     };
 }
 
-export function markErasure(userId: string, at: number) {
-    settledHere = Math.max(settledHere, at);
-    try {
-        localStorage.setItem(markKey(userId), String(Math.max(browserMark(userId), at)));
-    } catch {
-        // Storage is off: the page still knows.
-    }
+const tell = () => {
     for (const listener of listeners) {
         listener();
     }
+};
+
+/** This browser cleaned up. The page still shows what went, until it starts over or settles. */
+export function markErasure(userId: string, at: number, kept: string | null) {
+    try {
+        for (const key of new Set([markKey(userId, kept), markKey(userId)])) {
+            localStorage.setItem(key, String(Math.max(readMark(key), at)));
+        }
+    } catch {
+        // Storage is off: the page still knows.
+    }
+    tell();
+}
+
+/** What this page shows is what the erase left. */
+export function settleErasure(at: number) {
+    settledHere = Math.max(settledHere, at);
+    tell();
 }
 
 export const isMark = (key: string) => key.startsWith(markKey(""));

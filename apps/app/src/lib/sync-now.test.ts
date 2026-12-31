@@ -74,22 +74,22 @@ describe("the runs a person waits on", () => {
 
     it("does not call a sync done while its changes are still on their way, or when the server refused one", async () => {
         const sent = Promise.withResolvers<CommitOutcome[]>();
-        const resume = vi.fn<() => Promise<CommitOutcome[]>>(() => sent.promise);
-        const run = syncNow.start({ resume });
+        const retry = vi.fn<() => Promise<CommitOutcome[]>>(() => sent.promise);
+        const run = syncNow.start({ retry });
         tell({ ...ONLINE, hasInflightRequests: true });
         const refused = new Error("refused");
-        sent.resolve([{ status: "saved" }, { error: refused, retry: () => Promise.race([]), status: "failed" }]);
+        sent.resolve([{ status: "saved" }, { error: refused, status: "failed" }]);
         await vi.advanceTimersByTimeAsync(LONG_MS);
         expect(syncNow.getState().status).toBe("running");
-        void syncNow.start({ resume });
-        expect(resume).toHaveBeenCalledTimes(1);
+        void syncNow.start({ retry });
+        expect(retry).toHaveBeenCalledTimes(1);
 
         tell(ONLINE);
         expect((await run).error).toBe(refused);
     });
 
     it("ends a sync that cannot reach the server instead of waiting for good", async () => {
-        const run = syncNow.start({ resume: () => Promise.race([]) });
+        const run = syncNow.start({ retry: () => Promise.race([]) });
         tell(OFFLINE);
         await vi.advanceTimersByTimeAsync(LONG_MS);
         expect((await run).error).toBeInstanceOf(ConnectionLost);

@@ -4,17 +4,16 @@ import WifiOff01Icon from "@hugeicons/core-free-icons/WifiOff01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMirror, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useOnline } from "@/hooks/use-online";
-import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 import { cn } from "@/lib/utils";
+
+import { useSync } from "./stored-changes";
 
 /** Every save syncs, so a quick one says nothing. */
 const SAYS_SYNCING_AFTER = 1000;
-
-const readStatus = () => readSync().status;
 
 function useSlowSync(syncing: boolean) {
     const [slow, setSlow] = useState(false);
@@ -35,7 +34,7 @@ function useSlowSync(syncing: boolean) {
 export function SyncMark() {
     const { bar } = useIntlayer("dashboard-shell");
     const online = useOnline();
-    const status = useSyncExternalStore(subscribeSync, readStatus, () => INITIAL_SYNC.status);
+    const { status } = useSync();
     const slow = useSlowSync(status === "syncing");
     const mark = (() => {
         if (!online) {

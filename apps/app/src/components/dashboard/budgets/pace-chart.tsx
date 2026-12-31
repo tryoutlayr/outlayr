@@ -1,17 +1,18 @@
 import { useIntlayer } from "react-intlayer";
-import { Line, LineChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Line, LineChart, ReferenceDot, ReferenceLine, Text, useXAxisTicks, XAxis, YAxis } from "recharts";
 import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { chartLine, ChartContainer, chartToday, ChartTooltip } from "@/components/ui/chart";
 import { addDays, daysBetween } from "@/lib/ledger";
 
-import { EdgeTick } from "../chart-tick";
+import { labelWidth } from "../home/pace-callouts";
 import { PACE_CHART_HEIGHT } from "./pace-chart-size";
 
 const PACE_PLOT = { height: PACE_CHART_HEIGHT, width: 610 };
 const CHART_LEFT = 52;
 const NEAR_DAY_TICKS = 8;
+const TICK_GAP = 12;
 
 function chartTop(value: number) {
     if (!(value > 0)) {
@@ -29,8 +30,69 @@ interface PaceDatum {
     forecast: number | null;
 }
 
-function PaceTick(props: XAxisTickContentProps) {
-    return <EdgeTick {...props} className="text-app-caption" style={{ fontFamily: "var(--font-app-mono)" }} />;
+interface PlacedTick {
+    anchor: "end" | "middle" | "start";
+    left: number;
+    right: number;
+    x: number;
+}
+
+/** Places every label that clears the ones before it: Today first, since it names the dot, then both ends. */
+function placeTicks(ticks: readonly { label: string; today: boolean; x: number }[]) {
+    const placed = new Map<number, PlacedTick>();
+    const first = ticks[0]?.x ?? 0;
+    const last = ticks.at(-1)?.x ?? 0;
+    const rank = (index: number) => {
+        if (ticks[index]?.today) {
+            return 0;
+        }
+        return index === 0 || index === ticks.length - 1 ? 1 : 2;
+    };
+    for (const index of [...ticks.keys()].toSorted((a, b) => rank(a) - rank(b))) {
+        const tick = ticks[index];
+        if (tick) {
+            const width = labelWidth(tick.label);
+            let spot: PlacedTick = { anchor: "middle", left: tick.x - width / 2, right: tick.x + width / 2, x: tick.x };
+            if (spot.left < first) {
+                spot = { anchor: "start", left: first, right: first + width, x: first };
+            } else if (spot.right > last) {
+                spot = { anchor: "end", left: last - width, right: last, x: last };
+            }
+            const { left, right } = spot;
+            if (
+                [...placed.values()].every((other) => left >= other.right + TICK_GAP || right <= other.left - TICK_GAP)
+            ) {
+                placed.set(index, spot);
+            }
+        }
+    }
+    return placed;
+}
+
+function PaceTick({ index, payload, tickFormatter, verticalAnchor, y }: XAxisTickContentProps) {
+    const { month } = useIntlayer("dashboard-budgets");
+    const labelOf = (value: string, at: number) => tickFormatter?.(value, at) ?? value;
+    const ticks = (useXAxisTicks() ?? []).map(({ coordinate, value }, at) => {
+        const label = labelOf(String(value), at);
+        return { label, today: label === month.today.value, x: coordinate };
+    });
+    const spot = placeTicks(ticks).get(index);
+    if (!spot) {
+        return null;
+    }
+    return (
+        <Text
+            className="text-app-caption"
+            fill="var(--color-app-muted)"
+            style={{ fontFamily: "var(--font-app-mono)", fontVariantNumeric: "tabular-nums" }}
+            textAnchor={spot.anchor}
+            verticalAnchor={verticalAnchor}
+            x={spot.x}
+            y={y}
+        >
+            {labelOf(String(payload.value), index)}
+        </Text>
+    );
 }
 
 function paceTickIndexes(phase: "ahead" | "closed" | "current", total: number, todayIndex: number | null) {

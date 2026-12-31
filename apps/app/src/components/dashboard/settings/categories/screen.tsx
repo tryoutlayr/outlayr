@@ -39,7 +39,7 @@ import { PageHeader, SettingsSection, Tray, useSaveSettings } from "../parts";
 import { DeleteCategoryDialog } from "./delete-dialog";
 import { CategoryEditor } from "./editor";
 import type { EditorTarget } from "./editor";
-import { categoryLines, categoryTree, INCOME_COLOR, MAX_EXPENSE_CATEGORIES } from "./model";
+import { categoryLines, categoryTree, INCOME_COLOR, limitFigures, MAX_EXPENSE_CATEGORIES } from "./model";
 import type { Category } from "./model";
 import { usePresetLabel } from "./preset-label";
 import { ReorderList } from "./reorder";
@@ -332,6 +332,7 @@ export function Categories() {
     const lineCells = (row: Category, child = false) => {
         const line = lines.get(row.localId);
         const budget = budgets.get(row.localId);
+        const limits = budget ? limitFigures(budget, ledger.currency) : null;
         return (
             <>
                 <TableCell align="end" className="w-20 pe-2 max-sm:w-16" numeric>
@@ -343,16 +344,18 @@ export function Categories() {
                     </span>
                 </TableCell>
                 <TableCell align="end" className="max-sm:hidden">
-                    {budget ? (
-                        <span className="font-app-mono tabular-nums">{money(budget.limit, ledger.currency)}</span>
+                    {limits ? (
+                        <span className="font-app-mono tabular-nums">
+                            {money(limits.limit.amount, limits.limit.currency)}
+                        </span>
                     ) : (
                         <span className="text-app-muted">{copy.noBudget}</span>
                     )}
                 </TableCell>
                 <TableCell align="end" className="whitespace-nowrap max-sm:hidden">
-                    {budget ? (
-                        <span className={cn("font-app-mono tabular-nums", budget.overBudget && "text-app-spend")}>
-                            {money(budget.remaining, ledger.currency)}
+                    {limits && limits.left !== null ? (
+                        <span className={cn("font-app-mono tabular-nums", budget?.overBudget && "text-app-spend")}>
+                            {money(limits.left, ledger.currency)}
                         </span>
                     ) : null}
                 </TableCell>

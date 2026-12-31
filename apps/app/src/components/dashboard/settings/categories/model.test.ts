@@ -1,11 +1,13 @@
+import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { describe, expect, it } from "vite-plus/test";
 
 import { categoryPush, reorderedCategories } from "../../../../lib/category-writes";
-import { UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
+import { categoryBudget } from "../../../../lib/dashboard-series";
+import { prepareLedger, UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
-import { categoryRow } from "../../../../lib/test-ledger";
-import { categoryDeleteCheck, categoryProblem, categoryFigures, categoryTree } from "./model";
+import { budgetRow, categoryRow, ledgerBooks, transactionRow } from "../../../../lib/test-ledger";
+import { categoryDeleteCheck, categoryProblem, categoryFigures, categoryTree, limitFigures } from "./model";
 import type { Category } from "./model";
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
@@ -102,6 +104,71 @@ describe("a category's share", () => {
         } as never;
 
         expect(categoryFigures(ledger, category("food"), december).share).toBeCloseTo(0.1);
+    });
+});
+
+describe("a category's limit", () => {
+    const entry = (localId: string, day: string, amount: number, categoryId: string | null = "food") =>
+        transactionRow({
+            accountId: "chase",
+            amount,
+            amountUsd: amount,
+            categoryId,
+            date: Date.parse(`${day}T12:00:00Z`),
+            day: Date.parse(`${day}T00:00:00Z`),
+            localId,
+        });
+    const read = (fields: Partial<Parameters<typeof budgetRow>[0]> = {}) => {
+        const ledger = prepareLedger(
+            ledgerBooks({
+                appMeta: [{ key: "timeZone", value: "UTC" }],
+                budgets: [
+                    budgetRow({
+                        amount: 120,
+                        amountUsd: 120,
+                        categoryId: "food",
+                        localId: "food-limit",
+                        startDate: Date.parse("2026-11-02T00:00:00Z"),
+                        type: BUDGET_TYPE.week,
+                        ...fields,
+                    }),
+                ],
+                categories: [category("food")],
+                transactions: [
+                    entry("fall", "2026-11-05", 40),
+                    entry("first", "2026-12-01", 70),
+                    entry("last", "2026-12-29", 30),
+                    entry("loose", "2026-12-30", 10, null),
+                ],
+            }),
+            Date.parse("2026-12-31T15:00:00Z")
+        );
+        const december = periodOf("2026-12", 1);
+        const budget = categoryBudget(ledger, "food", december);
+        if (!budget) {
+            throw new Error("no budget");
+        }
+        return { budget, december, ledger };
+    };
+
+    it("shares an open yearly budget's spending so far, not what is spent after the month on screen", () => {
+        const { ledger } = read({ startDate: Date.parse("2026-01-01T00:00:00Z"), type: BUDGET_TYPE.year });
+        const november = periodOf("2026-11", 1);
+        const budget = categoryBudget(ledger, "food", november);
+        const figures = categoryFigures(ledger, category("food"), november, budget);
+        expect(figures).toMatchObject({ share: 1, spent: 40 });
+    });
+
+    it("shows a limit no rate converts as it was set, never as zero with nothing left", () => {
+        const { budget } = read({ amount: 900, amountUsd: null, currency: "KPW" });
+        expect(limitFigures(budget, "USD")).toStrictEqual({ left: null, limit: { amount: 900, currency: "KPW" } });
+    });
+
+    it("sits beside the spending of the budget's own week, not of the month on screen", () => {
+        const { budget, december, ledger } = read();
+        const figures = categoryFigures(ledger, category("food"), december, budget);
+        expect(figures).toMatchObject({ count: 2, share: 0.75, spent: 30 });
+        expect(figures.months.at(-1)?.amount).toBe(100);
     });
 });
 

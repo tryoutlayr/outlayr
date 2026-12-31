@@ -5,7 +5,7 @@ import { ConvexError } from "convex/values";
 import { IMPORTED_KEY } from "./app-import/extras";
 import { forgetBarCounts } from "./bar-counts";
 import { convexClient } from "./convex";
-import { hasJobs, hearErasure, isErasing, isMark, markErasure, noteErased } from "./erasure-mark";
+import { hasJobs, hearErasure, isMark, lastErasure, markErasure, noteErased, settleErasure } from "./erasure-mark";
 import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, ledgerSync } from "./ledger-db";
 import { HISTORY_COOKIE } from "./ledger-history";
@@ -17,7 +17,7 @@ import { noteProfileDeleted } from "./profile-loss";
 import { removeProfileAndSwitch, switchToProfile } from "./profile-switch";
 import { reviveProfile } from "./profile-writes";
 import { answerOrThrow } from "./sync-answer";
-import { forgetProfileUnsent } from "./unsent";
+import { readUnsent, settleUnsent, unsentKeys } from "./unsent";
 
 const CLOCK_TIMEOUT_MS = 10_000;
 const ERASE_TIMEOUT_MS = 30_000;
@@ -37,7 +37,7 @@ const within = <Answer>(answer: Promise<Answer>, ms: number) =>
 let hasAsked = false;
 /** The moment a request nobody answered went by. Asked again, it must not reach what was written since. */
 let unansweredBefore: number | null = null;
-/** The dialog that asked is still up, so nothing new can be typed here. */
+/** The dialog that asked and got its answer is still up, so nothing new can be typed here. */
 let isAsking = false;
 
 export const stopAsking = () => {
@@ -60,28 +60,24 @@ export async function startErasure(
     starters: { id: string; name: string }[]
 ): Promise<number | "refused" | typeof NO_ANSWER> {
     const client = convexClient();
-    isAsking = true;
     let at: number | typeof NO_ANSWER;
     try {
         // Convex runs one page's mutations in order, so what this one had sent is in before the moment is taken.
         const before =
             unansweredBefore ?? (await within(client.mutation(api.oriChats.serverTime, {}), CLOCK_TIMEOUT_MS));
         if (before === NO_ANSWER) {
-            stopAsking();
             return "refused";
         }
         unansweredBefore = before;
         at = await within(client.mutation(api.dataErasure.erase, { before, starters, userId }), ERASE_TIMEOUT_MS);
     } catch {
-        stopAsking();
         endRequest();
         return "refused";
     }
-    if (at === NO_ANSWER) {
-        stopAsking();
-    } else {
+    if (at !== NO_ANSWER) {
         endRequest();
         hasAsked = true;
+        isAsking = true;
     }
     return at;
 }
@@ -126,29 +122,23 @@ function watchTyping() {
 }
 
 /**
- * A reload must not drop what the person is writing since the erase, nor what they saved and the server lacks. Watches
- * from the moment the page hears of the erase, and `failedBefore` leaves out the saves that had failed by then.
+ * A reload must not drop what the person is writing since the erase. A save the server refuses is no reason to wait:
+ * the committer stores one made since, for the next load to offer again.
  */
 function watchPage(db: DbClient, userId: string) {
     const typing = watchTyping();
     const committer = ledgerCommitter(db, userId);
-    // What a later erase holds back does not count either: it cannot be sent, so waiting for it would never end.
-    const failed = () => committer.getSnapshot().failed - committer.heldBack();
-    const failedBefore = failed();
     const isBusy = () => typing.isTyping() || hasJobs();
     return {
-        release: committer.release,
         stop: typing.stop,
         untilQuiet: async () => {
             while (!isDialogUp()) {
-                if (
-                    !isBusy() &&
+                if (!isBusy()) {
                     // oxlint-disable-next-line no-await-in-loop -- each look waits on the one before it.
-                    (await committer.flushAll()) &&
-                    failed() <= failedBefore &&
-                    !isBusy()
-                ) {
-                    return;
+                    await committer.flushAll();
+                    if (!isBusy()) {
+                        return;
+                    }
                 }
                 // oxlint-disable-next-line no-await-in-loop -- as above.
                 await sleep(NEXT_LOOK_MS);
@@ -157,12 +147,18 @@ function watchPage(db: DbClient, userId: string) {
     };
 }
 
-/** Whether the open profile holds something the server let in after the erase. */
-async function isUsedSince(db: DbClient, profileId: string) {
+/** Whether the open profile shows something written after the erase, or stores a save of it that failed. */
+function holdsNew(db: DbClient, userId: string, profileId: string) {
+    const { appMeta: _settings, exchangeRates: _rates, ...tables } = ledgerBooks(db);
+    return (
+        Object.values(tables).some((rows) => rows.some((row) => row.deletedAt === null)) ||
+        unsentKeys(profileId).some((key) => (readUnsent(key)?.madeAfter ?? 0) >= lastErasure(userId))
+    );
+}
+
+async function untilCaughtUp(db: DbClient, profileId: string) {
     const nextSeq = await convexClient().query(api.sync.currentSeq, { profileId });
     await ledgerSync(db).reached(nextSeq - 1);
-    const { appMeta: _settings, exchangeRates: _rates, ...tables } = ledgerBooks(db);
-    return Object.values(tables).some((rows) => rows.some((row) => row.deletedAt === null));
 }
 
 /**
@@ -193,9 +189,6 @@ export function forgetErased(userId: string, goneProfiles: readonly string[]) {
                 (profileId === undefined || goneProfiles.includes(profileId))
             );
         });
-        for (const profileId of goneProfiles) {
-            forgetProfileUnsent(profileId);
-        }
     } catch {
         // Storage is off, so nothing was kept.
     }
@@ -231,19 +224,27 @@ async function finish(
     untilQuiet: () => Promise<void>
 ) {
     const profileId = profileOf(db);
-    let gone = await deletedProfiles();
-    const isErasedHere = profileId !== null && gone.includes(profileId);
+    const erased = await deletedProfiles();
+    const isErasedHere = profileId !== null && erased.includes(profileId);
     if (isErasedHere || (profileId === null && isNews)) {
         await untilQuiet();
     }
-    if (isErasedHere && (await isUsedSince(db, profileId))) {
-        await reviveProfile(profileId, profileName, categoryLabel);
-        gone = gone.filter((id) => id !== profileId);
+    if (isErasedHere) {
+        await untilCaughtUp(db, profileId);
     }
-    const hadTraces = forgetErased(userId, gone);
+    const goneNow = () =>
+        isErasedHere && holdsNew(db, userId, profileId) ? erased.filter((id) => id !== profileId) : erased;
+    const hadTraces = forgetErased(userId, goneNow());
     void window.cookieStore?.delete({ name: HISTORY_COOKIE, path: "/" }).catch(() => undefined);
     await Promise.all([forgetBarCounts(), clearLedgerCopy()]);
-    markErasure(userId, at);
+    // Asked again: something can be written while the copies go.
+    const gone = goneNow();
+    const kept = isErasedHere && !gone.includes(profileId) ? profileId : null;
+    if (kept !== null) {
+        await reviveProfile(kept, profileName, categoryLabel);
+    }
+    settleUnsent(at, { erased, gone });
+    markErasure(userId, at, kept);
     if (profileId === null) {
         if (isNews || hadTraces) {
             if (hasAsked && window.location.pathname === "/settings/data") {
@@ -261,6 +262,7 @@ async function finish(
         window.location.reload();
         return leaving();
     }
+    settleErasure(at);
 }
 
 async function follow(follower: Follower) {
@@ -278,10 +280,6 @@ async function follow(follower: Follower) {
                 done = at;
             }
         }
-        // The page can hear of a later erase before anything here follows it.
-        if (!isErasing()) {
-            page.release();
-        }
     } finally {
         page.stop();
     }
@@ -292,7 +290,7 @@ async function follow(follower: Follower) {
  * only if the page stays as it is.
  */
 export function followErasure(at: number, cameWhileOpen: boolean, follower: Follower): Promise<void> {
-    // Before the count of failed saves is taken: this can run ahead of the page's own note of the erase.
+    // This can run ahead of the page's own note of the erase, and a save made from here on was made since.
     hearErasure(at);
     target = Math.max(target, at);
     isNews ||= cameWhileOpen;

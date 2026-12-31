@@ -470,7 +470,8 @@ function Freshness({ phone = false, row }: { phone?: boolean; row: AccountRow })
                 <button
                     className={cn(
                         "text-app-tint text-app-label h-app-control-sm rounded-app-xs hover:bg-app-hover relative z-10 -my-1 inline-flex flex-none cursor-pointer items-center border-0 bg-transparent px-1.5 py-0 font-[550]",
-                        phone && "-my-3 min-h-11"
+                        // The 44px target reaches past the button, so its hover never tints the name above.
+                        phone && "after:absolute after:inset-x-0 after:-inset-y-2"
                     )}
                     onClick={(event) => {
                         event.preventDefault();
@@ -578,7 +579,8 @@ function AccountRowView({
                     to="/accounts/$accountId"
                     viewTransition={viewTransition("push-left")}
                 >
-                    {row.name}
+                    {/* Over the Check target, which reaches up to the name. */}
+                    <span className="relative z-20">{row.name}</span>
                 </Link>
                 <div
                     className={cn(

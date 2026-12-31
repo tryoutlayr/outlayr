@@ -85,8 +85,9 @@ Every ledger commit goes through `ledgerCommitter` (`lib/ledger-committer.ts`), 
 
 Under the hook:
 
-- Unsent rows are written to `localStorage` when their push starts and removed when it is answered. `resume()`, run as each signed-in load starts, shows what a closed page left, sends it once the server has answered the load, and drops rows of another account. A refused load leaves them stored. Sign-out clears them (`forgetLedger`).
-- A failed commit leaves nothing shown and nothing stored. `retry()` on its outcome shows and pushes the same rows again.
+- Unsent rows are written to `localStorage` when their push starts and removed when the server takes them. `resume()`, run as each signed-in load starts, shows what a closed page left, sends it once the server has answered the load, and drops rows of another account. A refused load leaves them stored. Sign-out clears them (`forgetLedger`).
+- A new save that fails is rolled back and not stored, except while the page follows an erase, because the page is about to start over.
+- A stored change the server refuses stays stored. The status bar counts it, only `retry()` sends it again (Retry, Sync now), and only the person's Discard, a sign-out or an erase drops it. The server cannot say whether it will ever take one, so nothing gives up by itself.
 - A held commit (`{ holdMs }`) is the Undo window: it is pushed when the hold runs out, on `flush()` or on `pagehide`, and `undo()` and `add()` return false after that. It reaches storage when it is pushed, not while it is held, so another tab cannot send what the person may still undo.
 - A dehydrate holds only rows the server has confirmed, so a page never carries an unsent row and `resume()` cannot apply one twice. `ledger-committer.test.ts` pins this.
 - A failed commit rolls back every unsent commit on the same rows, as TanStack DB does for conflicting transactions.

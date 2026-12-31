@@ -264,6 +264,20 @@ describe("rangeBudgets", () => {
         expect(food("2026-08-15..2026-09-09")).toMatchObject({ limit: 200, spent: 50 });
     });
 
+    it("counts a week that crosses a month edge once, with what was spent up to the end of the range", () => {
+        const weekly = {
+            ...books,
+            budgets: books.budgets.map((row) => ({
+                ...row,
+                startDate: Date.parse("2026-08-31T00:00:00Z"),
+                type: BUDGET_TYPE.week,
+            })),
+            transactions: [entry(1, "2026-09-29", "food", 20), entry(2, "2026-10-02", "food", 30)],
+        };
+        const read = rangeBudgets(prepareLedger(weekly, NOW), periodOf("2026-09-20..2026-10-03", 1));
+        expect(read.get("food")).toMatchObject({ from: "2026-09-28", limit: 100, remaining: 50, spent: 50 });
+    });
+
     it("marks Today on a running month only, since a quarter's summed limit has no single window", () => {
         const at = (key: string) => {
             const read = prepareLedger(books, NOW);

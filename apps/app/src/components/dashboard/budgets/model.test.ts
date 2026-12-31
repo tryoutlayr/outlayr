@@ -11,6 +11,7 @@ import {
     allBudgetsHistory,
     budgetDetail,
     budgetsOverview,
+    headline,
     limitPreview,
     limitTargets,
     linePace,
@@ -204,6 +205,20 @@ describe("budgets in a currency no rate converts", () => {
         expect(detail?.history.map((window) => window.limit)).toStrictEqual([null, null, null, null, null, null]);
         expect(detail?.history.flatMap((window) => window.leftOut)).toStrictEqual(["ves"]);
         expect(allBudgetsHistory(ledgerWith([unpriced]), periodOf("2026-11", 1)).at(-1)?.limit).toBeNull();
+    });
+
+    it("leaves both the limit and its spending out of All budgets, and still counts a priced child", () => {
+        const priced = (categoryId: string, amount: number) =>
+            budgetRow({ ...foodLimit, amount, amountUsd: amount, categoryId, localId: `${categoryId}-limit` });
+        const mixed = ledgerWith([unpriced, priced("groceries", 100), priced("fun", 80)]);
+        const november = periodOf("2026-11", 1);
+        const overview = budgetsOverview(mixed, november);
+        expect(overview.totals).toMatchObject({ limits: 180, spent: 250 });
+        expect(headline(overview)).toMatchObject({ known: true, left: -70, over: true });
+        expect(allBudgetsHistory(mixed, november).at(-1)).toMatchObject({ limit: 180, spent: 250 });
+        const detail = allBudgetsDetail(mixed, november);
+        expect(detail.daily.at(-1)).toBe(250);
+        expect(detail.rows.map((row) => row.id)).toStrictEqual(["cinema", "groceries"]);
     });
 });
 

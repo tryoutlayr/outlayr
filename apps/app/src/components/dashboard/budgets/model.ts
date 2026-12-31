@@ -149,7 +149,7 @@ export interface BudgetsOverview {
         onTrack: number;
         open: number;
         over: number;
-        /** Spending within each limit's own window. */
+        /** Spending within each limit's own window. This and `limits` skip a limit no rate converts. */
         spent: number;
         total: number;
         uncategorized: number;
@@ -163,14 +163,12 @@ export function headline(model: BudgetsOverview) {
         const { effectiveLimit, overBudget, ownLimit, remaining, spent } = overall.standing;
         return { known: ownLimit === null, left: remaining, limit: effectiveLimit, over: overBudget, spent };
     }
-    // Limits no rate converts can't say the month is over them.
-    const known = lines.every((line) => line.standing.ownLimit === null);
     const left = totals.limits - totals.spent;
     return {
-        known,
-        left: known ? left : Math.max(left, 0),
+        known: lines.some((line) => line.standing.ownLimit === null),
+        left,
         limit: totals.limits,
-        over: known && left < 0,
+        over: left < 0,
         spent: totals.spent,
     };
 }
@@ -518,8 +516,10 @@ function readOverview(ledger: Ledger, period: Period): BudgetsOverview {
             ledger,
             values.reduce((acc, value) => acc + value, 0)
         );
-    const byCategory = new Map(lines.map((line) => [line.categoryId, line]));
-    const shares = lines.map((line) => {
+    // A limit no rate converts has nothing to set its spending against, so the totals skip both, as Home's do.
+    const priced = lines.filter((line) => line.standing.ownLimit === null);
+    const byCategory = new Map(priced.map((line) => [line.categoryId, line]));
+    const shares = priced.map((line) => {
         const target = line.categoryId === null ? undefined : ledger.budgetTargets.get(line.categoryId);
         const parent = target && target.id !== target.topId ? byCategory.get(target.topId) : undefined;
         return parent ? childShare(ledger, line, parent, through) : shareOf(ledger, line);
@@ -773,7 +773,7 @@ export function allBudgetsHistory(ledger: Ledger, period: Period): readonly Budg
         return {
             from: month.from,
             leftOut: overview.lines.flatMap((line) => line.standing.leftOut),
-            limit: overview.lines.some((line) => line.standing.ownLimit !== null) ? null : overview.totals.limits,
+            limit: headline(overview).known ? overview.totals.limits : null,
             phase,
             spent: phase === "ahead" ? 0 : overview.totals.spent,
             to: month.to,
@@ -787,7 +787,8 @@ export function allBudgetsDetail(ledger: Ledger, period: Period): BudgetDetail {
     const window = overview.pace?.window ?? { from: period.from, to: period.to };
     const { phase } = overview;
     const through = lastDay(ledger, period);
-    const windows = new Map(overview.lines.map((line) => [line.categoryId, line.standing]));
+    const priced = overview.lines.filter((line) => line.standing.ownLimit === null);
+    const windows = new Map(priced.map((line) => [line.categoryId, line.standing]));
     const included = (id: string | null, day: string) => {
         const standing = windows.get(id);
         return standing && day >= standing.from && day <= standing.to;

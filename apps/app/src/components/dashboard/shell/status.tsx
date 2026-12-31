@@ -3,17 +3,17 @@ import LockKeyIcon from "@hugeicons/core-free-icons/LockKeyIcon";
 import WifiOff01Icon from "@hugeicons/core-free-icons/WifiOff01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { useLocation, useMatch, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useOnline } from "@/hooks/use-online";
 import { isLeavingSession } from "@/lib/leave-session";
-import { ledgerCommitter } from "@/lib/ledger-committer";
+import type { LedgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { createSpring } from "@/lib/spring";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 import { FloatingBar, Steady } from "../floating-bar";
 import { StatusBarsNode } from "./status-bars";
+import { useStoredChanges } from "./stored-changes";
 
 const useSync = () => useSyncExternalStore(subscribeSync, readSync, () => INITIAL_SYNC);
 
@@ -130,6 +131,30 @@ function Bar({
     );
 }
 
+/** The server cannot say whether it will ever take a change, so only the person gives one up. */
+function DiscardRefused({ busy, committer }: { busy: boolean; committer: LedgerCommitter }) {
+    const { confirm, sync } = useIntlayer("dashboard-shell");
+    // The changes the person was asked about. One refused while they decide is not among them.
+    const [asked, setAsked] = useState<string[] | null>(null);
+    return (
+        <>
+            <Button disabled={busy} onClick={() => setAsked(committer.refused())} size="sm" variant="ghost">
+                {sync.discard}
+            </Button>
+            <ConfirmDialog
+                action={sync.discard}
+                body={sync.discardBody}
+                cancel={confirm.cancel}
+                onAction={() => committer.discard(asked ?? [])}
+                onOpenChange={() => setAsked(null)}
+                open={asked !== null}
+                title={sync.discardTitle}
+                tone="destructive"
+            />
+        </>
+    );
+}
+
 /** One bar under the page bar, highest priority first: session, offline, failed sync. */
 export function StatusBarsProvider({ children }: { children: ReactNode }) {
     const online = useOnline();
@@ -137,11 +162,8 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
     const { isAuthenticated, isLoading } = useConvexAuth();
     const href = useLocation({ select: (location) => location.href });
     const navigate = useNavigate();
-    // The raw committer, not useLedgerCommitter: the route's pending screen has no dashboard or flows context yet.
-    const committer = ledgerCommitter(
-        useLedgerDb(),
-        useMatch({ from: "/_account/_app", select: (match) => match.loaderData?.userId })
-    );
+    const { committer, refused } = useStoredChanges();
+    const [retrying, setRetrying] = useState(false);
     const replayable = useSyncExternalStore(committer.subscribe, committer.replayable, committer.replayable);
     const hydrated = useHydrated();
     const { loadError, offline, session, sync } = useIntlayer("dashboard-shell");
@@ -181,13 +203,16 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                 {waiting > 0 ? <span className="shrink-0 font-mono">{offline.waiting({ count: waiting })}</span> : null}
             </Bar>
         );
-    } else if (status === "failed") {
+    } else if (status === "failed" || refused > 0) {
         bar = (
             <Bar onRise={onRise} risen={risen}>
                 <HugeiconsIcon className="text-app-warn shrink-0" icon={DatabaseSync01Icon} size={16} />
                 <output className="block min-w-0 flex-1 basis-40 wrap-anywhere">
                     {sync.failedLine}
-                    {lastSyncedAt === null ? null : (
+                    {refused > 0 ? (
+                        <span className="text-muted-foreground"> {offline.waiting({ count: refused })}</span>
+                    ) : null}
+                    {status !== "failed" || lastSyncedAt === null ? null : (
                         <span className="text-muted-foreground">
                             {" "}
                             {loadError.savedAt({
@@ -200,13 +225,24 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                         </span>
                     )}
                 </output>
-                {replayable > 0 ? (
-                    <Button onClick={committer.resume} size="sm" variant="ghost">
-                        {loadError.retry}
-                    </Button>
-                ) : (
-                    <span className="text-muted-foreground text-app-label shrink-0">{sync.reconnecting}</span>
-                )}
+                <span className="ms-auto flex shrink-0 items-center gap-x-2">
+                    {refused > 0 ? <DiscardRefused busy={retrying} committer={committer} /> : null}
+                    {replayable > 0 || refused > 0 ? (
+                        <Button
+                            disabled={retrying}
+                            onClick={() => {
+                                setRetrying(true);
+                                void committer.retry().finally(() => setRetrying(false));
+                            }}
+                            size="sm"
+                            variant={refused > 0 ? "outline" : "ghost"}
+                        >
+                            {loadError.retry}
+                        </Button>
+                    ) : (
+                        <span className="text-muted-foreground text-app-label shrink-0">{sync.reconnecting}</span>
+                    )}
+                </span>
             </Bar>
         );
     }
