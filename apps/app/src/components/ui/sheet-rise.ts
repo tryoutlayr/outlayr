@@ -20,6 +20,9 @@ const slideOf = (element: Element | null) => {
     return null;
 };
 
+/** Slides that make the whole way already. A resize that leaves the height alone finds the same one again. */
+const joined = new WeakSet<Animation>();
+
 /**
  * The keyboard can come up while a sheet still rises. The kit then does two things at once: it restarts the rise from
  * above the page, and slides the layer around the sheet up from the keyboard. Safari does not keep the two in step,
@@ -29,7 +32,7 @@ const joinRise = (sheet: Element) => {
     const layer = sheet.parentElement;
     const slide = slideOf(layer);
     const rise = slideOf(sheet);
-    if (!layer || !slide) {
+    if (!layer || !slide || joined.has(slide.animation)) {
         return;
     }
     const slideFrom = (down: number) => slide.effect.setKeyframes({ translate: [`0 ${down}px`, "0 0"] });
@@ -39,17 +42,22 @@ const joinRise = (sheet: Element) => {
     if (!rise || rise.end !== 0) {
         return;
     }
+    joined.add(slide.animation);
     slideFrom(isDown(layer) + isDown(sheet));
     rise.effect.setKeyframes({ translate: ["0 0", "0 0"] });
     // The kit takes a sheet that is grabbed or closed on its way from where its own rise would be by then.
-    rise.animation.addEventListener("cancel", () => {
+    const takeOver = () => {
         const left = isDown(layer) - isDown(sheet);
-        if (Math.abs(left) >= 1) {
+        // The kit cancels a slide it replaces, and that one stays gone.
+        if (Math.abs(left) >= 1 && slide.animation.playState !== "idle") {
             slideFrom(left);
             slide.animation.currentTime = 0;
             slide.animation.play();
         }
-    });
+    };
+    rise.animation.addEventListener("cancel", takeOver);
+    // It also cancels a rise that came to its end.
+    rise.animation.addEventListener("finish", () => rise.animation.removeEventListener("cancel", takeOver));
 };
 
 if (isIOS) {
