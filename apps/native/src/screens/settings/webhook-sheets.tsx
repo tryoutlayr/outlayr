@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -13,14 +13,11 @@ import { SettingsCard } from "@/components/settings/settings-card";
 import { SheetHeader } from "@/components/sheet-header";
 import { ROUNDED, Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
-import { useDatabase } from "@/contexts/local-data-context";
-import { useSyncStatus } from "@/data/use-sync-status";
 import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useLongWait } from "@/hooks/use-long-wait";
-import { useProEntitled } from "@/hooks/use-pro-locked";
 import { useWebhookStatus } from "@/hooks/use-webhook-status";
 import { useTranslation } from "@/i18n/context";
-import { useOnChange, useOnMount, useOnUnmount } from "@/lib/lifecycle";
+import { useOnMount, useOnUnmount, useWhen } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { endpointAddress, newSigningSecret } from "@/lib/webhook-settings";
 import type { WebhookEndpoint } from "@/lib/webhook-settings";
@@ -34,13 +31,13 @@ import {
 } from "@/state/webhook-commands";
 import { useColors } from "@/theme/use-colors";
 
+import { useCanManageWebhooks } from "./use-can-manage-webhooks";
 import { WebhookAction } from "./webhook-action";
-import { webhookMint } from "./webhook-mint";
-import type { ShownSecret } from "./webhook-mint";
+import { useSheetSession } from "./webhook-session";
+import type { ShownSecret, WebhookSession } from "./webhook-session";
 
 const ANDROID = Platform.OS === "android";
 const SHEET_BOTTOM = 28;
-const WEBHOOKS_ROUTE = "/settings/integrations/webhooks";
 
 /** `fitToContents` measures the body, so nothing here takes `flex-1`. */
 function WebhookSheet({ children, title }: { children: ReactNode; title: string }) {
@@ -69,10 +66,8 @@ function WebhookSheet({ children, title }: { children: ReactNode; title: string 
     );
 }
 
-/** Shows a secret in the sheet that asked for it, or in one of its own when that sheet is gone. */
-function useSecret() {
-    const router = useRouter();
-    const [secret, setSecret] = useState<ShownSecret | null>(null);
+/** Whether this sheet is still there to say how its own work went. */
+function useOpen() {
     const open = useRef(true);
     useOnMount(() => {
         open.current = true;
@@ -80,20 +75,13 @@ function useSecret() {
             open.current = false;
         };
     });
-    const show = (next: ShownSecret) => {
-        if (open.current) {
-            setSecret(next);
-        } else if (webhookMint.handOver(next)) {
-            router.push(`${WEBHOOKS_ROUTE}/secret`);
-        }
-    };
-    return { open, secret, show };
+    return open;
 }
 
-function SecretSheet({ secret }: { secret: ShownSecret }) {
+function SecretSheet({ onClose, secret }: { onClose: () => void; secret: ShownSecret }) {
     const t = useTranslation();
     const [copied, setCopied] = useState(false);
-    useOnUnmount(webhookMint.end);
+    useOnUnmount(onClose);
 
     return (
         <WebhookSheet
@@ -120,31 +108,29 @@ function SecretSheet({ secret }: { secret: ShownSecret }) {
     );
 }
 
-/** A secret whose own sheet is not open: a new token, or one that arrived after its sheet closed. */
 export function WebhookSecretSheet() {
-    const router = useRouter();
-    const [secret] = useState(webhookMint.waiting);
-    // Reached by a link there is no secret to show, and nothing here may make one.
-    useOnMount(() => {
-        if (secret === null) {
-            router.dismissTo(WEBHOOKS_ROUTE);
-        }
-        return undefined;
-    });
-    return secret === null ? null : <SecretSheet secret={secret} />;
+    const session = useSheetSession();
+    // Kept, because closing the sheet clears the session's before the sheet has left the screen.
+    const [secret] = useState(session?.secret ?? null);
+    return session === null || secret === null ? null : <SecretSheet onClose={() => session.end()} secret={secret} />;
 }
 
 export function AddWebhookSheet() {
+    const session = useSheetSession();
+    return session === null ? null : <AddForm session={session} />;
+}
+
+function AddForm({ session }: { session: WebhookSession }) {
     const t = useTranslation();
     const colors = useColors();
-    const { open, secret, show } = useSecret();
+    const open = useOpen();
     const [url, setUrl] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const slow = useLongWait(busy);
 
     const refuse = (message: string) => {
-        webhookMint.end();
+        session.end();
         setError(message);
         if (!open.current) {
             notifyFailure({ title: message });
@@ -157,7 +143,7 @@ export function AddWebhookSheet() {
         onSuccess: ({ result, secret: value }) => {
             switch (result.kind) {
                 case "added": {
-                    show({ kind: "signing", value });
+                    session.show({ kind: "signing", value });
                     break;
                 }
                 case "invalidUrl": {
@@ -181,17 +167,13 @@ export function AddWebhookSheet() {
     });
 
     const submit = () => {
-        if (!webhookMint.begin()) {
+        if (!session.begin()) {
             return;
         }
         setError(null);
         setBusy(true);
         addEndpoint({ secret: newSigningSecret(), url: url.trim() });
     };
-
-    if (secret !== null) {
-        return <SecretSheet secret={secret} />;
-    }
 
     return (
         <WebhookSheet title={t("settings.webhooks.addAddress")}>
@@ -235,10 +217,15 @@ export function AddWebhookSheet() {
 }
 
 export function WebhookAddressSheet() {
+    const session = useSheetSession();
+    return session === null ? null : <Address session={session} />;
+}
+
+function Address({ session }: { session: WebhookSession }) {
     const { id } = useLocalSearchParams<{ id?: string }>();
+    const t = useTranslation();
     const router = useRouter();
-    const entitled = useProEntitled();
-    const syncOn = useSyncStatus(useDatabase()).enabled;
+    const focused = useIsFocused();
     const status = useWebhookStatus();
     const endpoints = status.kind === "ready" ? status.status.endpoints : null;
     const found = endpoints?.find((endpoint) => endpoint._id === id);
@@ -247,35 +234,27 @@ export function WebhookAddressSheet() {
     if (found !== undefined && found !== kept) {
         setKept(found);
     }
-    const gone = endpoints !== null && found === undefined;
-    const close = () => router.dismissTo(WEBHOOKS_ROUTE);
-    useOnMount(() => {
-        if (gone) {
-            close();
-        }
-        return undefined;
-    });
-    useOnChange([gone], ([now]) => {
-        if (now) {
-            close();
-        }
+    // Only from the top: going back would otherwise close whatever a link opened over this sheet.
+    useWhen(focused && endpoints !== null && found === undefined, () => {
+        router.back();
         return undefined;
     });
 
-    return kept === undefined ? null : <AddressActions canManage={entitled && syncOn} endpoint={kept} onDone={close} />;
+    return kept === undefined ? (
+        <WebhookSheet title={t("nav.settings.webhooks")}>
+            <InlineFailure message={status.kind === "error" ? t("settings.webhooks.failed") : null} />
+        </WebhookSheet>
+    ) : (
+        <AddressActions endpoint={kept} session={session} />
+    );
 }
 
-export function AddressActions({
-    canManage,
-    endpoint,
-    onDone,
-}: {
-    canManage: boolean;
-    endpoint: WebhookEndpoint;
-    onDone: () => void;
-}) {
+function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; session: WebhookSession }) {
     const t = useTranslation();
-    const { open, secret, show } = useSecret();
+    const router = useRouter();
+    const navigation = useNavigation();
+    const canManage = useCanManageWebhooks();
+    const open = useOpen();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -287,7 +266,7 @@ export function AddressActions({
     };
     const fail = () => refuse(t("settings.webhooks.failed"));
     const failMint = () => {
-        webhookMint.end();
+        session.end();
         fail();
     };
     const onSettled = () => setBusy(false);
@@ -298,9 +277,9 @@ export function AddressActions({
         onSuccess: (sent) => {
             if (!sent) {
                 refuse(t("settings.webhooks.testSoon"));
-            } else if (open.current) {
+            } else if (navigation.isFocused()) {
                 // Its row on the page says how the test went.
-                onDone();
+                router.back();
             }
         },
     });
@@ -309,7 +288,7 @@ export function AddressActions({
         onSettled,
         onSuccess: ({ saved, secret: value }) => {
             if (saved) {
-                show({ kind: "signing", value });
+                session.show({ kind: "signing", value });
             } else {
                 failMint();
             }
@@ -324,7 +303,7 @@ export function AddressActions({
     };
 
     const rotate = () => {
-        if (webhookMint.begin()) {
+        if (session.begin()) {
             start(() => saveSecret({ endpointId: endpoint._id, secret: newSigningSecret() }));
         }
     };
@@ -338,10 +317,6 @@ export function AddressActions({
                 text: t("settings.webhooks.removeAction"),
             },
         ]);
-
-    if (secret !== null) {
-        return <SecretSheet secret={secret} />;
-    }
 
     return (
         <WebhookSheet title={endpointAddress(endpoint.url)}>

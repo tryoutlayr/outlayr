@@ -34,8 +34,10 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { revokeInboundTokenCommand, setInboundTokenCommand } from "@/state/webhook-commands";
 import { useColors } from "@/theme/use-colors";
 
+import { useCanManageWebhooks } from "./use-can-manage-webhooks";
 import { WebhookAction } from "./webhook-action";
-import { webhookMint } from "./webhook-mint";
+import { useWebhookSession } from "./webhook-session";
+import type { WebhookSession } from "./webhook-session";
 
 const TOKEN_HINT = "••••";
 const TICK_MS = 60_000;
@@ -56,18 +58,11 @@ function agoText(t: TranslateFn, at: number, now: number): string {
 }
 
 export function Webhooks() {
-    const db = useDatabase();
     const { accountId } = useAuthSession();
-    const entitled = useProEntitled();
-    const syncOn = useSyncStatus(db).enabled;
-    useOnMount(webhookMint.enterPage);
+    const ready = useCanManageWebhooks();
 
     // One page for every state, so its header does not mount again when the status arrives.
-    return (
-        <WebhooksPage>
-            {accountId === null ? <PlanPrompts /> : <SignedInWebhooks ready={entitled && syncOn} />}
-        </WebhooksPage>
-    );
+    return <WebhooksPage>{accountId === null ? <PlanPrompts /> : <SignedInWebhooks ready={ready} />}</WebhooksPage>;
 }
 
 function SignedInWebhooks({ ready }: { ready: boolean }) {
@@ -151,6 +146,7 @@ export function PlanPrompts() {
 
 export function WebhookSections({ canManage, status }: { canManage: boolean; status: WebhookStatusView }) {
     const router = useRouter();
+    const session = useWebhookSession();
     const [now, setNow] = useState(Date.now);
     const timers = useTimers();
 
@@ -166,27 +162,23 @@ export function WebhookSections({ canManage, status }: { canManage: boolean; sta
         return timers.after(TICK_MS, tick);
     });
 
-    // A sheet opened now would be under the one that shows the secret on its way.
-    const open = (href: Parameters<typeof router.push>[0]) => {
-        if (!webhookMint.isBusy()) {
-            router.push(href);
+    const params = { session: session.id };
+    const add = () => {
+        if (!session.busy) {
+            router.push({ params, pathname: "/settings/integrations/webhooks/add" });
         }
     };
+    const openAddress = (id: string) =>
+        router.push({ params: { ...params, id }, pathname: "/settings/integrations/webhooks/address" });
 
     return (
         <>
             {canManage ? null : <PlanPrompts />}
             {status.inbound !== null || canManage ? (
-                <Receive canManage={canManage} inbound={status.inbound} now={now} />
+                <Receive canManage={canManage} inbound={status.inbound} now={now} session={session} />
             ) : null}
             {status.endpoints.length > 0 || canManage ? (
-                <Send
-                    canManage={canManage}
-                    endpoints={status.endpoints}
-                    now={now}
-                    onAdd={() => open("/settings/integrations/webhooks/add")}
-                    onOpen={(id) => open({ params: { id }, pathname: "/settings/integrations/webhooks/address" })}
-                />
+                <Send canManage={canManage} endpoints={status.endpoints} now={now} onAdd={add} onOpen={openAddress} />
             ) : null}
         </>
     );
@@ -196,35 +188,36 @@ function Receive({
     canManage,
     inbound,
     now,
+    session,
 }: {
     canManage: boolean;
     inbound: WebhookStatusView["inbound"];
     now: number;
+    session: WebhookSession;
 }) {
     const t = useTranslation();
-    const router = useRouter();
     const [copied, setCopied] = useState(false);
     const address = inboundEndpoint(CONVEX_SITE_URL);
 
     const fail = () => notifyFailure({ title: t("settings.webhooks.failed") });
     const failMint = () => {
-        webhookMint.end();
+        session.end();
         fail();
     };
     const saveToken = useAtomAction(setInboundTokenCommand, {
         onFailure: failMint,
         onSuccess: ({ saved, token }) => {
-            if (!saved) {
+            if (saved) {
+                session.show({ kind: "token", value: token });
+            } else {
                 failMint();
-            } else if (webhookMint.handOver({ kind: "token", value: token })) {
-                router.push("/settings/integrations/webhooks/secret");
             }
         },
     });
     const revokeToken = useAtomAction(revokeInboundTokenCommand, { onFailure: fail });
 
     const createToken = () => {
-        if (webhookMint.begin()) {
+        if (session.begin()) {
             saveToken({ token: newInboundToken() });
         }
     };

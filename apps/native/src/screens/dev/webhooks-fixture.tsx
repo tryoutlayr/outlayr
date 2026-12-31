@@ -1,11 +1,12 @@
 import * as Schema from "effect/Schema";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 import { useNow } from "@/data/use-now";
+import { useAuthSession } from "@/lib/auth-session";
 import { useOnMount } from "@/lib/lifecycle";
 import type { WebhookEndpointId, WebhookStatusView } from "@/lib/webhook-settings";
-import { webhookMint } from "@/screens/settings/webhook-mint";
-import type { ShownSecret } from "@/screens/settings/webhook-mint";
+import { useWebhookSession } from "@/screens/settings/webhook-session";
+import type { ShownSecret } from "@/screens/settings/webhook-session";
 import { PlanPrompts, WebhookSections, WebhooksPage } from "@/screens/settings/webhooks";
 
 const MINUTE = 60_000;
@@ -64,19 +65,23 @@ function statusFor(show: string | undefined, now: number): WebhookStatusView {
 }
 
 /**
- * The webhooks page in any state, with no account behind it: `?show=<empty|created|many|readonly|free>`, and a
- * secret's sheet with an example in it: `?show=<token|signing>`.
+ * The webhooks page in any state: `?show=<empty|created|many|readonly|free>`, and a secret's sheet with an example in
+ * it: `?show=<token|signing>`. Signed out only, because its buttons are the real ones and would replace a real token.
  */
 export default function WebhooksFixture() {
+    const { accountId } = useAuthSession();
+    return accountId === null ? <Staged /> : <Redirect href="/settings/integrations/webhooks" />;
+}
+
+function Staged() {
     const { show } = useLocalSearchParams<{ show?: string }>();
-    const router = useRouter();
+    const session = useWebhookSession();
     const now = useNow();
     useOnMount(() => {
-        const leave = webhookMint.enterPage();
-        if (isSecret(show) && webhookMint.begin() && webhookMint.handOver(SECRETS[show])) {
-            router.push("/settings/integrations/webhooks/secret");
+        if (isSecret(show) && session.begin()) {
+            session.show(SECRETS[show]);
         }
-        return leave;
+        return undefined;
     });
     return (
         <WebhooksPage>
