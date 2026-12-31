@@ -10,7 +10,7 @@ Daniel Esteves, sole member of danestves LLC, owns the security program. He appr
 
 - The backend: self-hosted Convex at `api.tryoutlayr.com` and its egress proxy (`self-hosting.md`).
 - The iOS, Android and web apps, and the marketing site.
-- The providers the privacy policy names as receiving user data, and every account that holds credentials for production: Plaid, Stripe, Apple, Google, RevenueCat, PostHog, Anthropic, ElevenLabs, Notion, Expo, Cloudflare, OVHcloud, email delivery and GitHub. AI assistants a user connects, such as Claude, read synced data under their own policies; Outlayr's part is the approval and the access it grants.
+- The providers the privacy policy names as receiving user data, and every account that holds credentials for production: Plaid, Stripe, Apple, Google, RevenueCat, PostHog, Anthropic, Firecrawl, ElevenLabs, Notion, Expo, Cloudflare, OVHcloud, email delivery and GitHub. AI assistants a user connects, such as Claude, read synced data under their own policies; Outlayr's part is the approval and the access it grants.
 - What can deploy to or read production: the production server, GitHub Actions workflows that use the `production` environment (backend, web app, site and OTA update deploys, and store builds with their signing secrets), Daniel's laptop and the `talos` dev box.
 
 ## Risk assessment policy

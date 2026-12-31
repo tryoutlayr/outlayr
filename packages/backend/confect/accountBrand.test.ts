@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { isNameOfSite } from "./accountBrand";
+import { isNameOfSite } from "./lib/merchantTrust";
 import { authenticatedAs, modules, seedAuthUser, seedProUser } from "./test.helpers";
 
 const ASK = {

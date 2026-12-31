@@ -382,7 +382,9 @@ const runGroundedFollowUp: (ports: EnrichmentPorts) => Effect.Effect<void> = Eff
     if (emitDomainResult(ports, key, result, request.currency) || result?.grounding !== true) {
         return;
     }
-    scheduleRecheck(ports, { call, key, request, stale }, GROUNDED_RECHECK_MS, 1);
+    // A web answer is filed under the business alone, so what was typed around it would miss.
+    const found = { ...request, name: result.merchantName ?? request.name };
+    scheduleRecheck(ports, { call, key, request: found, stale }, GROUNDED_RECHECK_MS, 1);
 });
 
 const runTiers = Effect.fn("TransactionEnrichment.runTiers")(function* runTiers(

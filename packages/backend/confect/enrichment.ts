@@ -157,7 +157,7 @@ const DOMAIN_LINE =
 const MERCHANT_INDEX = buildPatternIndex(MERCHANT_CATALOG);
 const TOP_UP = /^(?:recarga|top up) | (?:recarga|top up)$/g;
 
-function catalogMatch(name: string) {
+export function catalogMatch(name: string) {
     return MERCHANT_INDEX.get(merchantKey(name)) ?? MERCHANT_INDEX.get(descriptorKey(name).replaceAll(TOP_UP, ""));
 }
 
@@ -385,9 +385,12 @@ export const tagsForHit = Effect.fn("Enrichment.tagsForHit")(function* tagsForHi
     args: RunSuggestArgs
 ): Effect.fn.Return<readonly string[]> {
     const language = tagLanguage(args.locale);
+    if (hit.merchantName === undefined) {
+        return [];
+    }
     // The row's merchant, not the descriptor: a hit can come through an alias key. No category tree either, since
     // these tags are shared and the person's own category names stay out of the prompt.
-    const answer = yield* runSuggest(model, { ...args, categoryTree: [], name: hit.merchantName ?? args.name }).pipe(
+    const answer = yield* runSuggest(model, { ...args, categoryTree: [], name: hit.merchantName }).pipe(
         Effect.catchTags({ ModelCallError: () => Effect.succeed(null) })
     );
     // An empty answer would mark the row filled for this language and drop tags another language can use.

@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import type { Source } from "./generate";
 import { resolveTextModel } from "./model";
 import type { TextModel } from "./model";
 import type { TextProviderName } from "./provider";
@@ -21,7 +22,11 @@ type RespondTo = Exclude<FakeResponseStep, FakeResponse>;
 const HOSTED_SEARCH = "web_search";
 
 const decodeSearch = Schema.decodeUnknownSync(
-    Schema.fromJsonString(Schema.Struct({ sources: Schema.Array(Schema.Struct({ url: Schema.String })) }))
+    Schema.fromJsonString(
+        Schema.Struct({
+            sources: Schema.Array(Schema.Struct({ title: Schema.optionalKey(Schema.String), url: Schema.String })),
+        })
+    )
 );
 
 class HostedSearchFake extends FakeTextAdapter<"fake-model"> {
@@ -88,10 +93,15 @@ export function fakeModel(responses: readonly FakeResponseStep[], options: FakeM
 
 export const answers = <Answer>(value: Answer): FakeResponse => ({ text: JSON.stringify(value) });
 
-export const searched = (text: string, urls: readonly string[]): FakeResponse => ({
+export const searched = (text: string, found: readonly (string | Source)[]): FakeResponse => ({
     finishReason: "stop",
     text,
-    toolCalls: [{ input: { sources: urls.map((url) => ({ url })) }, name: HOSTED_SEARCH }],
+    toolCalls: [
+        {
+            input: { sources: found.map((source) => (Predicate.isString(source) ? { url: source } : source)) },
+            name: HOSTED_SEARCH,
+        },
+    ],
 });
 
 export const fails = (message = "provider unavailable"): FakeResponse => ({ error: message });

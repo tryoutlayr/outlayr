@@ -219,7 +219,8 @@ describe(resolveJob, () => {
 
     it("searches the web for a merchant once a day, leaving later jobs to the fast model", async () => {
         const t = setup();
-        const grounding = fakeModel([fails("no publishable answer")], {
+        const unproven = { categoryName: null, domain: null, merchantName: "Care4Bag", tags: [] };
+        const grounding = fakeModel([answers(unproven), searched(JSON.stringify(unproven), []), fails("asked again")], {
             feature: "grounded_lookup",
             repeat: true,
             webSearch: true,
@@ -245,7 +246,7 @@ describe(resolveJob, () => {
         await resolve();
         const retry = await resolve();
 
-        expect(grounding.requests).toHaveLength(1);
+        expect(grounding.requests).toHaveLength(2);
         expect(retry).toMatchObject({ categoryName: "Travel", merchantName: "Care4Bag" });
     });
 
@@ -271,21 +272,18 @@ describe(resolveJob, () => {
 describe("shared answers", () => {
     it.each([null, "Paycheck"])(
         "keeps a grounded expense private when the shared category is %s",
-        async (canonicalCategory) => {
+        async (categoryName) => {
             vi.stubGlobal("fetch", () => Promise.resolve(logoResponse()));
             const t = setup();
             const response = {
-                canonicalCategory,
                 categoryName: "Travel",
                 domain: "care4bag.gr",
                 domainConfidence: "high",
                 merchantName: "Care4Bag",
                 tags: ["luggage"],
             };
-            const { model } = fakeModel([searched(JSON.stringify(response), ["https://www.care4bag.gr/"])], {
-                feature: "grounded_lookup",
-                webSearch: true,
-            });
+            const site = searched(JSON.stringify({ ...response, categoryName }), ["https://www.care4bag.gr/"]);
+            const { model } = fakeModel([answers(response), site], { feature: "grounded_lookup", webSearch: true });
 
             const answer = await t.action((ctx) =>
                 Effect.runPromise(resolveJob(ctx, queuedRow({ grounded: true }), { grounded: model }))
@@ -339,7 +337,8 @@ describe("shared answers", () => {
             });
             const noSite = { categoryName: "Travel", domain: null, domainConfidence: "low", tags: [] };
             const fast = fastModel({ ...noSite, brand: "Care4Bag", isNewCategory: false });
-            const web = fakeModel([searched(JSON.stringify({ ...noSite, merchantName: "Care4Bag" }), [])], {
+            const found = { ...noSite, merchantName: "Care4Bag" };
+            const web = fakeModel([answers(found), searched(JSON.stringify(found), [])], {
                 feature: "grounded_lookup",
                 webSearch: true,
             });
@@ -350,12 +349,38 @@ describe("shared answers", () => {
                 )
             );
 
-            expect(web.requests).toHaveLength(grounded ? 1 : 0);
+            expect(web.requests).toHaveLength(grounded ? 2 : 0);
             expect(answer).toMatchObject({ domain: "care4bag.gr" });
             const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
             expect(rows.map(({ key }) => key)).toStrictEqual(["care4bag|eur"]);
         }
     );
+
+    it.each([
+        ["Care4Bag maleta de Pedro", "Care4Bag", ["care4bag|eur"]],
+        ["Care4Bag 💍", "Care4Bag", ["care4bag|eur"]],
+        ["Care4Bag maleta de Pedro", "Care4Bag Pedro", []],
+        ["Care4Bag para Pedro", "Care4Bag para Pedro", []],
+    ])("shares nothing a note adds: %s, read as %s", async (name, brand, keys) => {
+        const t = setup();
+        const answer = {
+            brand,
+            categoryName: "Travel",
+            domain: "care4bag.gr",
+            domainConfidence: "high",
+            emoji: "💍",
+            isNewCategory: false,
+            tags: ["maleta", "Pedro"],
+        };
+
+        await t.action((ctx) =>
+            Effect.runPromise(resolveJob(ctx, queuedRow({ locale: "es-VE", name }), { fast: fastModel(answer) }))
+        );
+
+        const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+        expect(rows.map(({ key }) => key)).toStrictEqual(keys);
+        expect(JSON.stringify(rows)).not.toMatch(/maleta|pedro|💍/iu);
+    });
 
     it("categorizes a person's transfer without publishing the name", async () => {
         const t = setup();
