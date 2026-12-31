@@ -74,7 +74,7 @@ function FieldSelect({
 }) {
     return (
         <Select
-            items={items}
+            items={[...items]}
             onValueChange={(next) => {
                 if (next !== null && isTarget(next)) {
                     onPick(next);
@@ -85,7 +85,7 @@ function FieldSelect({
             <SelectTrigger data-edit={label} aria-label={label} className="w-full max-sm:h-11!">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
-            <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
+            <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--room-width))]">
                 {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                         {item.label}

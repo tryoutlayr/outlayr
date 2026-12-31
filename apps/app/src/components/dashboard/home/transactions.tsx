@@ -1,9 +1,7 @@
-import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
@@ -19,7 +17,13 @@ import { dayRunsOf } from "@/components/dashboard/transactions/model";
 import type { PageSearch } from "@/components/dashboard/transactions/search";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
@@ -59,8 +63,6 @@ const NAME_LINK =
     "text-app-label text-app-ink min-w-0 font-medium outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline";
 const SORT_TRIGGER =
     "text-app-label text-app-ink hover:text-app-tint inline-flex cursor-pointer items-center gap-1 rounded-app-xs border-0 bg-transparent p-0 font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-tint";
-const SORT_ROW =
-    "group/dropdown-menu-item data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-sm text-app-label relative flex min-h-8.5 cursor-default items-center gap-3 px-2 py-1.5 outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0";
 const ROW = "app-home-row-in relative grid min-h-9 items-center gap-x-2 gap-y-1 py-1.5 @4xl:items-start @4xl:gap-x-4";
 const ROW_GRID_WITH_ACCOUNT = "grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,1fr)_8.75rem_6.875rem_6.25rem]";
 const ROW_GRID_NO_ACCOUNT = "grid-cols-[minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,1fr)_8.75rem_6.25rem]";
@@ -211,29 +213,13 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                                 <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-44" sideOffset={6}>
-                                <MenuPrimitive.RadioGroup
-                                    onValueChange={(value: string) => {
-                                        const next = SORTS.find((each) => each === value);
-                                        if (next) {
-                                            setSort(next);
-                                        }
-                                    }}
-                                    value={sort}
-                                >
+                                <DropdownMenuRadioGroup onValueChange={setSort} value={sort}>
                                     {SORTS.map((each) => (
-                                        <MenuPrimitive.RadioItem
-                                            className={SORT_ROW}
-                                            closeOnClick
-                                            key={each}
-                                            value={each}
-                                        >
+                                        <DropdownMenuRadioItem closeOnSelect key={each} value={each}>
                                             {copy.sort[each]}
-                                            <MenuPrimitive.RadioItemIndicator className="text-app-tint ms-auto flex items-center">
-                                                <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} />
-                                            </MenuPrimitive.RadioItemIndicator>
-                                        </MenuPrimitive.RadioItem>
+                                        </DropdownMenuRadioItem>
                                     ))}
-                                </MenuPrimitive.RadioGroup>
+                                </DropdownMenuRadioGroup>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>

@@ -1,56 +1,43 @@
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import { useHydrated } from "@tanstack/react-router";
+import { Tooltip as TooltipRoot, TooltipArrow, TooltipContent as TooltipPopup } from "@ui-sdk/react/tooltip";
+import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+import { popupContainer, popupEdge } from "./popup-container";
 import { POPUP_MOTION, glideFromNeighbour } from "./popup-motion";
 
-function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
-    return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
-}
-
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
-    return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
-}
-
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-    return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+/** Ours open at once. The kit has no provider to say so for all of them, so each root does. */
+function Tooltip({ delay = 0, ...props }: React.ComponentProps<typeof TooltipRoot>) {
+    return <TooltipRoot delay={delay} {...props} />;
 }
 
 function TooltipContent({
     className,
-    side = "top",
-    sideOffset = 4,
-    align = "center",
-    alignOffset = 0,
     children,
     ...props
-}: TooltipPrimitive.Popup.Props &
-    Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+}: Omit<React.ComponentProps<typeof TooltipPopup>, "children"> & { children?: React.ReactNode }) {
+    // The kit keeps a closed tooltip in the page, so the server writes it in place. React would adopt that element
+    // for a portal and later look for it in the body, so the move waits until the page has hydrated.
+    const hydrated = useHydrated();
     return (
-        <TooltipPrimitive.Portal>
-            <TooltipPrimitive.Positioner
-                align={align}
-                alignOffset={alignOffset}
-                side={side}
-                sideOffset={sideOffset}
-                className="isolate z-50"
-            >
-                <TooltipPrimitive.Popup
-                    ref={glideFromNeighbour}
-                    data-slot="tooltip-content"
-                    className={cn(
-                        "app-shell ph-no-capture bg-app-ink text-app-bg! rounded-app-xs text-app-caption z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 px-2 py-1.5",
-                        POPUP_MOTION,
-                        className
-                    )}
-                    {...props}
-                >
-                    {children}
-                    <TooltipPrimitive.Arrow className="bg-app-ink fill-app-ink z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
-                </TooltipPrimitive.Popup>
-            </TooltipPrimitive.Positioner>
-        </TooltipPrimitive.Portal>
+        <TooltipPopup
+            ref={glideFromNeighbour}
+            arrowPadding={5}
+            collisionPadding={popupEdge}
+            container={hydrated ? popupContainer : undefined}
+            className={cn(
+                "app-shell ph-no-capture bg-app-ink text-app-bg! rounded-app-xs text-app-caption inline-flex w-fit max-w-xs items-center gap-1.5 px-2 py-1.5",
+                POPUP_MOTION,
+                className
+            )}
+            {...props}
+        >
+            {children}
+            <TooltipArrow className="bg-app-ink size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+        </TooltipPopup>
     );
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+export { TooltipTrigger } from "@ui-sdk/react/tooltip";
+export { Tooltip, TooltipContent };

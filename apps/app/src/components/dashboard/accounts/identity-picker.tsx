@@ -10,7 +10,7 @@ import { institutionById, searchInstitutions } from "@outlayr/money/institution-
 import { readIdentityLink } from "@outlayr/shared/identity-link";
 import { useOnUnmount, useTimers } from "@outlayr/shared/lifecycle";
 import { useRef, useState } from "react";
-import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from "react";
+import type { ChangeEvent, KeyboardEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { PopoverAnchor } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { checkIdentityLinkLogo } from "@/lib/logo-link";
 import { logoUrl } from "@/lib/photo-src";
@@ -676,7 +677,7 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
 }
 
 export function IdentityPicker({
-    anchorRef,
+    anchor,
     handPicked = false,
     identity,
     initials,
@@ -684,7 +685,7 @@ export function IdentityPicker({
     onChange,
     photoError,
 }: {
-    anchorRef?: RefObject<HTMLElement | null>;
+    anchor?: PopoverAnchor;
     handPicked?: boolean;
     identity: Identity;
     initials: ReactNode;
@@ -757,8 +758,8 @@ export function IdentityPicker({
             </PopoverTrigger>
             <PopoverContent
                 align="start"
-                anchor={anchorRef ?? trigger}
-                className="w-(--anchor-width) max-w-(--available-width) gap-0 p-3"
+                anchor={anchor}
+                className="w-(--anchor-width) max-w-(--room-width) gap-0 p-3"
                 instant
                 side="bottom"
                 sideOffset={8}

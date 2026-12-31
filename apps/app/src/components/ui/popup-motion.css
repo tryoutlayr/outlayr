@@ -1,3 +1,23 @@
+/* The kit stops --available-height and --available-width inheriting, page-wide. A popup hands its children copies that do. */
+.app-shell[popover] {
+    --room-height: var(--available-height);
+    --room-width: var(--available-width);
+}
+
+/*
+ * The browser dresses a popover, and the kit undresses only its popovers and tooltips, not its menus and lists.
+ * In the kit's layer, the lowest one, so every class of ours still wins.
+ */
+@layer ui-sdk {
+    .app-shell[popover] {
+        overflow: visible;
+        color: inherit;
+        background: none;
+        width: auto;
+        height: auto;
+    }
+}
+
 .app-shell:has(> [data-glass="surface"]) {
     isolation: isolate;
     border-color: var(--color-app-edge);
@@ -72,8 +92,12 @@
 }
 
 [data-travel] {
-    position: relative;
     isolation: isolate;
+}
+
+/* A kit popup is fixed in the top layer, and holds the mark there as it is. */
+[data-travel]:not([popover]) {
+    position: relative;
 }
 
 [data-travel][data-mark]::before {
@@ -106,7 +130,7 @@
 /* The mark is the highlight. This outranks the per-row fills in index.css. */
 :root
     [data-travel][data-mark]
-    :is([data-highlighted], [data-slot="menu-sub-trigger"][data-popup-open], [cmdk-item][aria-selected="true"]) {
+    :is([data-highlighted], [data-slot="menu-trigger"][data-open], [cmdk-item][aria-selected="true"]) {
     background-color: transparent;
     box-shadow: none;
 }

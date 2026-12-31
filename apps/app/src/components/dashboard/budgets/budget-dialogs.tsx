@@ -352,7 +352,7 @@ function CategoryPick({
     const taken = choices.filter((choice) => choice.taken);
     return (
         <Select
-            items={choices.map((choice) => ({ label: choice.name, value: choice.id }))}
+            items={[...free, ...taken].map((choice) => ({ label: choice.name, value: choice.id }))}
             onValueChange={(next) => {
                 if (next !== null) {
                     onPick(next);

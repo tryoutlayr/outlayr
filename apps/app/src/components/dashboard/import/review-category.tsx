@@ -84,9 +84,9 @@ function useCategoryItems(choice: CategoryChoice | null, income: boolean, newNam
 }
 
 const QUIET_TRIGGER =
-    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-auto min-h-11 @min-[40rem]:min-h-8 w-full max-w-full min-w-0 justify-between gap-1 rounded-app-sm px-1 text-start font-normal";
+    "text-app-body text-app-ink hover:bg-app-hover data-open:bg-app-hover h-auto min-h-11 @min-[40rem]:min-h-8 w-full max-w-full min-w-0 justify-between gap-1 rounded-app-sm px-1 text-start font-normal";
 const BULK_TRIGGER =
-    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-popup-open:border-app-strong h-app-control w-40 max-w-full min-h-0 max-sm:min-h-11 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
+    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-open:border-app-strong h-app-control w-40 max-w-full min-h-0 max-sm:min-h-11 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
 
 /**
  * The category picker for review rows and the bulk bar: a quiet borderless combobox trigger on desktop, a
@@ -235,26 +235,23 @@ export function ReviewCategoryPick({
 
     return (
         <Combobox
-            autoHighlight
-            filter={(option, next) => pickMatches(option, next)}
-            inputValue={query}
-            isItemEqualToValue={(item, pick) => item.value === pick.value}
+            autoHighlight="selected"
+            filter={pickMatches}
             items={items}
-            itemToStringLabel={(item) => item.label}
-            itemToStringValue={(item) => item.value}
-            onInputValueChange={setQuery}
             onOpenChange={(next) => {
-                if (!next) {
+                if (next) {
                     setQuery("");
                 }
                 onOpenChange?.(next);
             }}
+            onQueryChange={setQuery}
             onValueChange={(next) => {
                 if (next) {
-                    onPick(choiceOf(next.value));
+                    onPick(choiceOf(next));
                 }
             }}
-            value={selected}
+            query={query}
+            value={selected?.value ?? null}
         >
             <ComboboxTrigger
                 aria-label={label}
@@ -271,20 +268,21 @@ export function ReviewCategoryPick({
             </ComboboxTrigger>
             <ComboboxContent
                 align="start"
-                className="flex w-[max(var(--anchor-width),16rem)] max-w-[min(20rem,var(--available-width))] flex-col"
+                className="flex w-[max(var(--anchor-width),16rem)] max-w-[min(20rem,var(--room-width))] flex-col"
             >
                 <ComboboxInput
+                    autoFocus
                     aria-label={reviewCopy.searchCategories.value}
                     placeholder={reviewCopy.searchCategories.value}
                     showTrigger={false}
                 />
                 <ComboboxEmpty>{reviewCopy.noCategories.value}</ComboboxEmpty>
                 <ComboboxList>
-                    {(item: Item) => (
-                        <ComboboxItem className="min-h-9" key={item.value} value={item}>
+                    {items.map((item) => (
+                        <ComboboxItem className="min-h-9" key={item.value} value={item.value}>
                             <span className="min-w-0 wrap-anywhere">{item.label}</span>
                         </ComboboxItem>
-                    )}
+                    ))}
                 </ComboboxList>
             </ComboboxContent>
         </Combobox>

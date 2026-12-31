@@ -49,11 +49,13 @@ function Add({ children, onClick }: { children: ReactNode; onClick: () => void }
 }
 
 function ConditionRow({
+    labelledBy,
     onChange,
     onRemove,
     problem,
     row,
 }: {
+    labelledBy: string;
     onChange: (row: DraftCondition) => void;
     onRemove: () => void;
     problem: boolean;
@@ -68,6 +70,7 @@ function ConditionRow({
             >
                 <Pick
                     className={WRAP_PICK}
+                    labelledBy={labelledBy}
                     onPick={(value) => {
                         const field = FIELDS.find((each) => each === value);
                         if (field) {
@@ -80,6 +83,7 @@ function ConditionRow({
                 />
                 <Pick
                     className={WRAP_PICK}
+                    labelledBy={labelledBy}
                     onPick={(value) => {
                         const op = opsOf(row.field).find((each) => each === value);
                         if (op) {
@@ -113,6 +117,7 @@ function ConditionRow({
 
 function ActionRow({
     canCategory,
+    labelledBy,
     onChange,
     onRemove,
     problem,
@@ -120,6 +125,7 @@ function ActionRow({
     tagListId,
 }: {
     canCategory: boolean;
+    labelledBy: string;
     onChange: (row: DraftAction) => void;
     onRemove: () => void;
     problem: boolean;
@@ -142,6 +148,7 @@ function ActionRow({
             >
                 <Pick
                     className={WRAP_PICK}
+                    labelledBy={labelledBy}
                     onPick={(value) => {
                         if (value === row.type) {
                             return;
@@ -160,6 +167,7 @@ function ActionRow({
                     <Pick
                         className={`${WRAP_PICK} col-span-2 sm:col-span-1`}
                         invalid={problem}
+                        labelledBy={labelledBy}
                         noun={categoryNoun}
                         onPick={(categoryId) => onChange({ ...row, categoryId })}
                         options={[...spending, ...earning]}
@@ -224,6 +232,7 @@ export function RuleForm({
 }) {
     const { columns, sheet } = useIntlayer("dashboard-rules");
     const nameId = useId();
+    const labelId = useId();
     const tagListId = useId();
     const total = String(others.length + 1);
     const last = others.at(-1);
@@ -253,7 +262,7 @@ export function RuleForm({
             {problems?.name ? <p className={`${ERROR} mt-1.5`}>{sheet.errors.name}</p> : null}
 
             <div className={LABEL}>
-                {columns.when}
+                <span id={`${labelId}-when`}>{columns.when}</span>
                 <Tabs
                     className="ml-auto"
                     onValueChange={(value) => onChange({ ...draft, match: value === "any" ? "any" : "all" })}
@@ -272,6 +281,7 @@ export function RuleForm({
             {draft.conditions.map((row, index) => (
                 <ConditionRow
                     key={row.id}
+                    labelledBy={`${labelId}-when`}
                     onChange={(next) =>
                         onChange({
                             ...draft,
@@ -290,11 +300,14 @@ export function RuleForm({
                 {sheet.addCondition}
             </Add>
 
-            <div className={LABEL}>{columns.outcome}</div>
+            <div className={LABEL} id={`${labelId}-outcome`}>
+                {columns.outcome}
+            </div>
             {draft.actions.map((row, index) => (
                 <ActionRow
                     canCategory={row.type === "category" || !hasCategory}
                     key={row.id}
+                    labelledBy={`${labelId}-outcome`}
                     onChange={(next) =>
                         onChange({ ...draft, actions: draft.actions.map((each) => (each.id === row.id ? next : each)) })
                     }
@@ -318,10 +331,13 @@ export function RuleForm({
                 {sheet.addAction}
             </Add>
 
-            <div className={LABEL}>{sheet.position}</div>
+            <div className={LABEL} id={`${labelId}-position`}>
+                {sheet.position}
+            </div>
             <div className={`${PICKS} min-w-0`}>
                 <Pick
                     className={WRAP_PICK}
+                    labelledBy={`${labelId}-position`}
                     onPick={(value) => onChange({ ...draft, position: Number(value) })}
                     options={positions}
                     quiet={false}

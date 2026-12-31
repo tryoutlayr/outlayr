@@ -4,7 +4,7 @@ import "./popup-motion.css";
 
 export const POPUP_MOTION = "app-popup-motion origin-(--transform-origin)";
 
-const ACTIVE = '[data-highlighted], [cmdk-item][aria-selected="true"], [data-slot="menu-sub-trigger"][data-popup-open]';
+const ACTIVE = '[data-highlighted], [cmdk-item][aria-selected="true"], [data-slot="menu-trigger"][data-open]';
 const BUTTON = ':is(button[data-cursor], [data-buttons="all"] button):enabled';
 /** Focus outranks a resting pointer, because Enter presses it. Then the selected row, if the list has one. */
 const CHOICES = [`${BUTTON}:focus-visible`, `${BUTTON}:hover`, `${BUTTON}:focus`, 'button[data-cursor="on"]:enabled'];
@@ -158,7 +158,7 @@ export function highlightList(list: HTMLElement | null) {
     changes.observe(list, {
         subtree: true,
         childList: true,
-        attributeFilter: ["data-highlighted", "data-popup-open", "aria-selected", "data-cursor", "hidden"],
+        attributeFilter: ["data-highlighted", "data-open", "aria-selected", "data-cursor", "hidden"],
     });
     const sizes = new ResizeObserver(sync);
     sizes.observe(list);
@@ -240,7 +240,7 @@ const EDGE = new Map([
     ["end", 1],
 ]);
 
-/** Each menu and tooltip is its own Base UI root, so the arriving one takes over the leaving neighbour's place. */
+/** Each menu and tooltip is a root of its own, so the arriving one takes over the leaving neighbour's place. */
 export function glideFromNeighbour(popup: HTMLElement | null) {
     if (!popup) {
         return;
@@ -273,13 +273,13 @@ export function glideFromNeighbour(popup: HTMLElement | null) {
         glide.jump({ x, y });
         glide.to({ x: 0, y: 0 });
     };
-    // The first size report comes after Base UI has placed the popup and before it paints.
+    // The first size report comes after the popup is placed and before it paints.
     const arrival = new ResizeObserver(() => {
         arrival.disconnect();
         arrive();
     });
     arrival.observe(popup);
-    // Base UI keeps the element when a popup reopens before its exit ends, so no ref runs again. One still on its way
+    // The element stays when a popup reopens before its exit ends, so no ref runs again. One still on its way
     // to its anchor carries on from there.
     const reopened = new MutationObserver(() => {
         if (popup.dataset.open !== undefined) {

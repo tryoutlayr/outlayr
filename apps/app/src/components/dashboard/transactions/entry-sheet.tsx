@@ -14,7 +14,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
-import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -28,7 +27,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { Kbd as KeyCap } from "@/components/ui/kbd";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu-content";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { SheetRow } from "@/components/ui/sheet-row";
 import { editableDoc } from "@/lib/bulk-writes";
@@ -236,54 +235,54 @@ function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onL
     return (
         <>
             <Menu>
-                <Menu.Trigger
+                <MenuTrigger
                     aria-label={detail.more.value}
                     render={<Button look="panel" size="icon-sm" variant="ghost" />}
                 >
                     <HugeiconsIcon icon={MoreVerticalIcon} size={18} />
-                </Menu.Trigger>
-                <MenuContent sideOffset={6}>
+                </MenuTrigger>
+                <MenuContent align="end" sideOffset={6}>
                     {needsReview ? (
-                        <Menu.Item onClick={() => reviewed([id])}>
+                        <MenuItem onClick={() => reviewed([id])}>
                             <HugeiconsIcon icon={TickDouble02Icon} size={15} />
                             {review.mark}
-                        </Menu.Item>
+                        </MenuItem>
                     ) : null}
-                    <Menu.Item onClick={copyLink}>
+                    <MenuItem onClick={copyLink}>
                         <HugeiconsIcon icon={Link01Icon} size={15} />
                         {detail.copyLink}
-                    </Menu.Item>
+                    </MenuItem>
                     {onLogAgain ? (
-                        <Menu.Item onClick={onLogAgain}>
+                        <MenuItem onClick={onLogAgain}>
                             <HugeiconsIcon icon={Copy01Icon} size={15} />
                             {form.logAgain}
-                        </Menu.Item>
+                        </MenuItem>
                     ) : null}
                     {onLogAgain ? (
-                        <Menu.Item onClick={() => setRuling(true)}>
+                        <MenuItem onClick={() => setRuling(true)}>
                             <HugeiconsIcon icon={MagicWand01Icon} size={15} />
                             {bulk.createRule}
-                        </Menu.Item>
+                        </MenuItem>
                     ) : null}
                     {onEditMerchant ? (
-                        <Menu.Item onClick={onEditMerchant}>
+                        <MenuItem onClick={onEditMerchant}>
                             <HugeiconsIcon icon={Store01Icon} size={15} />
                             {merchant.edit}
-                        </Menu.Item>
+                        </MenuItem>
                     ) : null}
                     {onEditAllFields ? (
-                        <Menu.Item onClick={onEditAllFields}>
+                        <MenuItem onClick={onEditAllFields}>
                             <HugeiconsIcon icon={PencilEdit02Icon} size={15} />
                             {detail.allFields}
-                        </Menu.Item>
+                        </MenuItem>
                     ) : null}
                     {deletesOthers(id) ? null : (
                         <>
-                            <Menu.Separator />
-                            <Menu.Item onClick={onDelete} variant="destructive">
+                            <MenuSeparator />
+                            <MenuItem onClick={onDelete} variant="destructive">
                                 <HugeiconsIcon icon={Delete02Icon} size={15} />
                                 {bulk.delete}
-                            </Menu.Item>
+                            </MenuItem>
                         </>
                     )}
                 </MenuContent>

@@ -223,7 +223,7 @@ function HeroAmount({
                                 aria-label={form.currency.value}
                                 className="border-app-rule text-app-label h-[34px] w-auto gap-1 rounded-[7px] border bg-transparent px-2.5 font-medium shadow-none focus-visible:ring-2"
                             >
-                                <SelectValue>{(value) => value ?? currency}</SelectValue>
+                                <SelectValue>{currency}</SelectValue>
                             </SelectTrigger>
                             <SelectContent align="start" className="border-app-rule w-[206px] rounded-[10px]">
                                 {currencyOptionsFor(currencies, locale).map(({ label, value: code }) => (
@@ -354,12 +354,6 @@ function AccountSelect({
         { label: detail.outside.value, value: NONE },
         ...rows.map((row) => ({ label: row.name, value: row.id })),
     ];
-    const labelOf = (next: string | null) => {
-        if (next === NONE) {
-            return detail.outside.value;
-        }
-        return rows.find((row) => row.id === next)?.name ?? detail.outside.value;
-    };
     return (
         <Select
             items={items}
@@ -374,10 +368,10 @@ function AccountSelect({
                 aria-label={fields.account.value}
                 className={cn(
                     ENDPOINT_FONT,
-                    "border-0 bg-transparent p-0 shadow-none hover:bg-transparent data-popup-open:bg-transparent [&_svg]:size-[14px]"
+                    "border-0 bg-transparent p-0 shadow-none hover:bg-transparent data-open:bg-transparent [&_svg]:size-[14px]"
                 )}
             >
-                <SelectValue>{(next) => labelOf(next)}</SelectValue>
+                <SelectValue>{rows.find((row) => row.id === value)?.name ?? detail.outside}</SelectValue>
             </SelectTrigger>
             <SelectContent
                 align="start"
@@ -472,27 +466,10 @@ function PersonPicker({
             row: null,
         });
     }
-    const selected: PersonItem | null = person
-        ? {
-              id: person.account.id,
-              kind: "person",
-              label: person.account.name,
-              name: person.account.name,
-              row: person,
-          }
-        : null;
     return (
         <Combobox
-            autoHighlight
-            filter={null}
-            inputValue={query}
-            isItemEqualToValue={(item, value) =>
-                item.kind === value.kind && (item.kind === "create" || item.id === value.id)
-            }
-            items={items}
-            itemToStringLabel={(item) => item.label}
-            itemToStringValue={(item) => item.id}
-            onInputValueChange={onQuery}
+            autoHighlight="selected"
+            filter={false}
             onOpenChange={(next) => {
                 if (next) {
                     onOpen();
@@ -500,13 +477,21 @@ function PersonPicker({
                     onClose();
                 }
             }}
+            // The kit also writes the chosen row's label here, and closing commits what the field holds as a name.
+            onQueryChange={(next, details) => {
+                if (details.reason === "input-change") {
+                    onQuery(next);
+                }
+            }}
             onValueChange={(next) => {
-                if (next !== null && (next.kind === "person" || next.name !== "")) {
-                    onPick(next);
+                const item = items.find((each) => each.id === next);
+                if (item !== undefined && (item.kind === "person" || item.name !== "")) {
+                    onPick(item);
                 }
             }}
             open={open}
-            value={selected}
+            query={query}
+            value={person?.account.id ?? null}
         >
             <ComboboxTrigger
                 aria-invalid={invalid || undefined}
@@ -515,7 +500,7 @@ function PersonPicker({
                     <Button
                         className={cn(
                             ENDPOINT_FONT,
-                            "border-0 bg-transparent p-0 font-[550] shadow-none hover:bg-transparent focus-visible:ring-2 data-popup-open:bg-transparent"
+                            "border-0 bg-transparent p-0 font-[550] shadow-none hover:bg-transparent focus-visible:ring-2 data-open:bg-transparent"
                         )}
                         type="button"
                         variant="ghost"
@@ -528,7 +513,7 @@ function PersonPicker({
             </ComboboxTrigger>
             <ComboboxContent
                 align="end"
-                className="border-app-rule w-[min(340px,var(--available-width))] min-w-0 gap-0 rounded-[10px] p-0"
+                className="border-app-rule w-[min(340px,var(--room-width))] min-w-0 gap-0 rounded-[10px] p-0"
                 sideOffset={6}
             >
                 <ComboboxInput
@@ -540,14 +525,15 @@ function PersonPicker({
                     showTrigger={false}
                 />
                 <ComboboxList className="p-[5px]">
-                    {(item: PersonItem) => (
+                    {items.map((item) => (
                         <ComboboxItem
                             className={cn(
                                 "data-highlighted:bg-app-fill data-selected:bg-app-fill min-h-[42px] gap-2 rounded-[6px] px-2.5 py-1.5",
                                 "[&>span]:hidden"
                             )}
                             key={item.id}
-                            value={item}
+                            label={item.label}
+                            value={item.id}
                         >
                             {item.kind === "create" ? (
                                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0 text-start">
@@ -568,7 +554,7 @@ function PersonPicker({
                                 </div>
                             )}
                         </ComboboxItem>
-                    )}
+                    ))}
                 </ComboboxList>
             </ComboboxContent>
         </Combobox>
@@ -743,7 +729,7 @@ function DayPopover({
                     <Button
                         aria-label={ariaLabel}
                         className={cn(
-                            "border-app-rule text-app-label text-app-ink hover:bg-app-fill data-popup-open:border-app-ink h-[34px] gap-1.5 rounded-[7px] border bg-transparent px-2.5 font-medium shadow-none",
+                            "border-app-rule text-app-label text-app-ink hover:bg-app-fill data-open:border-app-ink h-[34px] gap-1.5 rounded-[7px] border bg-transparent px-2.5 font-medium shadow-none",
                             selected && "border-app-ink bg-app-fill",
                             triggerClassName
                         )}
@@ -1178,7 +1164,7 @@ function DateNoteRow({
                 day={day}
                 max={max}
                 onPick={onDay}
-                triggerClassName="text-app-body hover:bg-transparent data-popup-open:border-transparent border-0 bg-transparent px-0 text-app-ink shadow-none"
+                triggerClassName="text-app-body hover:bg-transparent data-open:border-transparent border-0 bg-transparent px-0 text-app-ink shadow-none"
             >
                 <HugeiconsIcon
                     aria-hidden

@@ -10,7 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -116,7 +116,6 @@ function ActionMenu({
     onClose: () => void;
     start: Start;
 }) {
-    const popup = useRef<HTMLDivElement>(null);
     const own = action?.step === start ? action : null;
     // Keep the anchor and contents until the popup has finished closing.
     const [menu, setMenu] = useState(own);
@@ -131,12 +130,6 @@ function ActionMenu({
         setStep(start);
         setNeedle("");
     };
-    // The next menu or dialog may already hold focus by the time this popup lets go of it.
-    const returnFocus = () => {
-        const { activeElement } = document;
-        const held = activeElement === document.body || popup.current?.contains(activeElement) === true;
-        return held ? (menu?.anchor ?? false) : false;
-    };
     return (
         <Popover
             onOpenChange={(next) => {
@@ -150,8 +143,7 @@ function ActionMenu({
                 anchor={menu?.anchor}
                 className="bg-app-group! w-80! max-w-[calc(100vw-1rem)] gap-0! overflow-y-auto p-0!"
                 collisionPadding={8}
-                finalFocus={returnFocus}
-                ref={popup}
+                finalFocus={menu?.anchor}
                 side="top"
                 sideOffset={12}
             >

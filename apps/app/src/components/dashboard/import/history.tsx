@@ -314,7 +314,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                         "input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]"
                     )) ||
                 document.querySelector(
-                    "[data-slot=menu-content], [data-slot=dropdown-menu-content], [data-slot=select-content], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-popup]"
+                    "[data-slot=menu-content], [data-slot=select-content], [data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-popup]"
                 )
             ) {
                 return;

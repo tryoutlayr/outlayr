@@ -29,7 +29,14 @@ import { switchToProfile } from "@/lib/profile-switch";
 import { ProfileEditor } from "./editor";
 
 /** `render` swaps the default ghost button, as the sidebar does with its own menu button. */
-export function ProfileSwitcher({ render }: { render?: ReactElement }) {
+export function ProfileSwitcher({
+    align = "start",
+    render,
+}: {
+    /** The side its button sits on. The menu only slides along a window edge, it never swaps sides by itself. */
+    align?: "end" | "start";
+    render?: ReactElement;
+}) {
     const copy = useIntlayer("profiles");
     const shareCopy = useIntlayer("profile-sharing");
     const loaded = useMatch({ from: "/_account/_app", select: (match) => match.loaderData, shouldThrow: false });
@@ -95,7 +102,7 @@ export function ProfileSwitcher({ render }: { render?: ReactElement }) {
                     <span className="text-app-label min-w-0 flex-1 truncate font-[550] tracking-[-0.01em]">{name}</span>
                     <HugeiconsIcon className="shrink-0 opacity-60" icon={UnfoldMoreIcon} size={14} strokeWidth={1.6} />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-64" side="bottom" sideOffset={6}>
+                <DropdownMenuContent align={align} className="w-64" side="bottom" sideOffset={6}>
                     <DropdownMenuGroup>
                         <DropdownMenuLabel>{copy.a11ySwitch}</DropdownMenuLabel>
                         <DropdownMenuItem onClick={() => requestSwitch(null)}>

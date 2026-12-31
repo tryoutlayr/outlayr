@@ -57,8 +57,9 @@ function fill() {
     for (const element of visible) {
         if (resting.has(element)) {
             spare.push(element);
-        } else if (element.closest("[data-base-ui-portal]")) {
-            // Every Base UI overlay is portaled. `data-open` would also match an open accordion.
+        } else if (element.closest("[data-base-ui-portal], [popover]")) {
+            // Every Base UI overlay is portaled, and a UI SDK popup carries `popover`. `data-open` would also match an
+            // open accordion.
             order.unshift(element);
         } else {
             order.push(element);

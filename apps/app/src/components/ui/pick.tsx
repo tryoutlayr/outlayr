@@ -1,40 +1,51 @@
-import { Combobox } from "@base-ui/react/combobox";
-import { Select as BaseSelect } from "@base-ui/react/select";
-import type { BaseUIEvent } from "@base-ui/react/types";
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
-import { Select } from "panelui-web/select";
-import { useId, useRef, useState } from "react";
+import { isComposing } from "@ui-sdk/core";
+import {
+    Select,
+    SelectContent as SelectPopup,
+    SelectEmpty,
+    SelectGroup,
+    SelectGroupLabel,
+    SelectInput,
+    SelectItem,
+    SelectList,
+    SelectStatus,
+    SelectTrigger,
+    SelectValue,
+} from "@ui-sdk/react/select";
+import { useId, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { GlassBackdrop } from "@/components/ui/glass";
+import { pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
+import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { SelectContent } from "@/components/ui/select-content";
 import { pickMarkRange, pickMatches as matches } from "@/lib/pick-match";
 import { cn } from "@/lib/utils";
 
 const SEARCH_FROM = 8;
-// SAFETY: Combobox.Root's type omits the "always" mode its engine reads; the first row needs it on open.
-const OPEN_HIGHLIGHT = "always" as never;
 // Import and onboarding set their own heights. Let the content raise that floor for long labels.
 const TRIGGER =
     "h-app-control min-h-min min-w-0 shrink px-3 py-1 text-start text-app-label font-normal whitespace-normal";
+// A short list opens from a field of its own. A searchable one opens from a Button.
+const FIELD =
+    "group/select-trigger inline-flex cursor-pointer items-center gap-2 rounded-lg outline-none transition-[background-color,border-color,box-shadow,color] duration-150 select-none focus-visible:ring-[3px] focus-visible:ring-ring/30 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4";
 const POPUP =
-    "app-shell app-list ph-no-capture relative transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) min-w-[min(var(--anchor-width),var(--available-width))] max-w-[min(20rem,var(--available-width))] flex-col overflow-hidden p-1 outline-none";
+    "app-shell app-list ph-no-capture transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--room-height) min-w-[min(var(--anchor-width),var(--room-width))] max-w-[min(20rem,var(--room-width))] flex-col overflow-hidden p-1 outline-none";
 const OPTION =
     "data-disabled:text-app-muted data-disabled:pointer-events-none data-highlighted:bg-(--color-app-highlight) data-highlighted:text-app-ink flex cursor-default items-center gap-2 rounded-app-sm py-0.75 text-app-body outline-none select-none";
 const SEARCH_ROW =
     "border-app-rule text-app-muted -mx-1 -mt-1 mb-1 flex h-app-control shrink-0 items-center gap-2 border-b px-3";
 const FOOTER =
     "border-app-rule text-app-label text-app-muted -mx-1 -mb-1 mt-1 flex h-app-control shrink-0 items-center gap-2 border-t px-2";
-const LIST = "max-h-[min(18rem,var(--available-height))] min-h-0 overflow-y-auto overscroll-contain";
-
-const SUB_OPTION = "ps-7";
+const LIST = "max-h-[min(18rem,var(--room-height))] min-h-0 overflow-y-auto overscroll-contain";
 
 export interface PickOption {
     icon?: ReactNode;
@@ -58,13 +69,6 @@ export interface PickGroup {
     negative?: boolean;
     options: readonly PickOption[];
 }
-
-const optionClass = (option: PickOption, query: string, indent: boolean) =>
-    cn(
-        OPTION,
-        indent ? cn(SUB_OPTION, "pe-2") : "px-2",
-        option.secondary || (query.trim() !== "" && option.parent) ? "min-h-app-row" : "min-h-app-control-sm"
-    );
 
 type Source = { options: readonly PickOption[]; groups?: never } | { groups: readonly PickGroup[]; options?: never };
 
@@ -101,44 +105,6 @@ interface PickBase {
 
 export type PickProps = PickBase & Source & Selection;
 
-const optionsOf = (source: Source) => {
-    if (source.groups) {
-        return source.groups.flatMap((group) => group.options);
-    }
-    return [...source.options];
-};
-
-const groupsOf = (source: Source): readonly PickGroup[] => {
-    if (source.groups) {
-        return source.groups;
-    }
-    return [{ label: "", options: source.options }];
-};
-
-const triggerText = (option: PickOption | null) => option?.short ?? option?.label;
-
-const isComposing = (event: KeyboardEvent<HTMLInputElement>) => event.nativeEvent.isComposing || event.keyCode === 229;
-
-const preventBaseUI = (event: KeyboardEvent<HTMLInputElement>) => {
-    // SAFETY: Base UI merges this handler with an event carrying preventBaseUIHandler.
-    (event as BaseUIEvent<KeyboardEvent<HTMLInputElement>>).preventBaseUIHandler();
-};
-
-/**
- * Base UI restores its open anchor only when its own input clears, so a controlled Escape clear
- * has to reach the input as an edit instead of a prop write.
- */
-const clearTyped = (input: HTMLInputElement | null) => {
-    const setValue =
-        input === null ? undefined : Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    if (input === null || setValue === undefined) {
-        return false;
-    }
-    setValue.call(input, "");
-    input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-    return true;
-};
-
 function Marked({ label, query }: { label: string; query: string }) {
     const range = pickMarkRange(label, query);
     if (range === null) {
@@ -153,23 +119,44 @@ function Marked({ label, query }: { label: string; query: string }) {
     );
 }
 
-function Chevron({ bare }: { bare: boolean }) {
-    if (bare) {
-        return null;
-    }
-    return <HugeiconsIcon className="text-app-muted ms-auto shrink-0" icon={ArrowDown01Icon} size={16} />;
+/** A field shows both directions, as a native select does. A quiet one shows one, and turns it over while open. */
+function FieldChevron({ quiet }: { quiet: boolean }) {
+    return (
+        <span
+            aria-hidden
+            className={cn(
+                "text-muted-foreground flex",
+                quiet &&
+                    "transition-transform duration-200 group-data-open/select-trigger:rotate-180 motion-reduce:transition-none"
+            )}
+        >
+            <svg
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                viewBox="0 0 24 24"
+            >
+                <path d={quiet ? "m6 9 6 6 6-6" : "m7 15 5 5 5-5M7 9l5-5 5 5"} />
+            </svg>
+        </span>
+    );
 }
 
-function Tick() {
-    return <HugeiconsIcon className="text-app-tint ms-auto shrink-0" icon={Tick02Icon} size={16} />;
-}
-
-function Spacer() {
-    return <span className="size-4 flex-none" />;
-}
-
-function OptionBody({ option, query, selected }: { option: PickOption; query: string; selected?: boolean }) {
-    const secondary = query.trim() !== "" && option.parent ? option.parent : option.secondary;
+function Row({
+    option,
+    query,
+    selected,
+    ticked,
+}: {
+    option: PickOption;
+    query: string;
+    selected: boolean;
+    ticked: boolean;
+}) {
+    const searching = query.trim() !== "";
+    const secondary = searching && option.parent ? option.parent : option.secondary;
     let balanceTone = "text-app-muted";
     if (selected) {
         balanceTone = "text-app-ink";
@@ -178,7 +165,12 @@ function OptionBody({ option, query, selected }: { option: PickOption; query: st
         balanceTone = "text-app-spend";
     }
     return (
-        <>
+        <SelectItem
+            className={cn(OPTION, option.parent && !searching ? "ps-7 pe-2" : "px-2")}
+            data-row={secondary ? "two" : undefined}
+            disabled={option.disabled}
+            value={option.value}
+        >
             {option.icon}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span
@@ -198,74 +190,14 @@ function OptionBody({ option, query, selected }: { option: PickOption; query: st
                     {option.balance}
                 </span>
             ) : null}
-        </>
-    );
-}
-
-function GroupHead({ group }: { group: PickGroup }) {
-    return (
-        <>
-            <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">{group.label}</span>
-            {group.total ? (
-                <span
-                    className={cn(
-                        "text-app-caption ms-auto shrink-0 text-right font-mono font-normal tabular-nums",
-                        group.negative ? "text-app-spend" : "text-app-muted"
-                    )}
-                >
-                    {group.total}
+            {ticked ? (
+                <span className="text-app-tint ms-auto flex-none">
+                    <HugeiconsIcon icon={Tick02Icon} size={16} />
                 </span>
-            ) : null}
-        </>
-    );
-}
-
-function GroupHeadLine({ children }: { children: ReactNode }) {
-    return (
-        <Combobox.GroupLabel className="text-app-caption text-app-ink flex min-h-7 items-baseline gap-2 px-2 pt-2 font-medium">
-            {children}
-        </Combobox.GroupLabel>
-    );
-}
-
-function EmptyState({
-    createLabel,
-    empty,
-    label,
-    onCreate,
-}: {
-    createLabel: string;
-    empty: boolean;
-    label: string;
-    onCreate?: () => void;
-}) {
-    return (
-        <>
-            <Combobox.Empty className="flex flex-col">
-                {empty ? (
-                    <>
-                        <div aria-hidden className="px-2 pt-1.5">
-                            <div className="bg-app-ghost rounded-app-xs mb-2 h-2 w-3/5 opacity-50" />
-                            <div className="bg-app-ghost rounded-app-xs h-2 w-2/5 opacity-50" />
-                        </div>
-                        <p className="text-app-label text-app-muted px-2 py-1.5">{label}</p>
-                    </>
-                ) : null}
-            </Combobox.Empty>
-            {empty && onCreate ? (
-                <div className="flex flex-col">
-                    <div className="border-app-rule bg-app-rule -mx-1 my-1 h-px" />
-                    <button
-                        className="text-app-body min-h-app-control-sm rounded-app-sm flex cursor-default items-center gap-2 px-2 text-left outline-none select-none hover:bg-(--color-app-highlight)"
-                        onClick={onCreate}
-                        type="button"
-                    >
-                        <HugeiconsIcon className="text-app-muted" icon={Add01Icon} size={16} />
-                        {createLabel}
-                    </button>
-                </div>
-            ) : null}
-        </>
+            ) : (
+                <span className="size-4 flex-none" />
+            )}
+        </SelectItem>
     );
 }
 
@@ -275,151 +207,13 @@ function triggerClasses(quiet: boolean, align: "start" | "end") {
     }
     return cn(
         TRIGGER,
-        "text-muted-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground active:not-disabled:scale-100",
+        "text-muted-foreground data-open:bg-accent data-open:text-accent-foreground active:not-disabled:scale-100",
         align === "start" ? "-ms-2 me-0" : "-me-2 ml-auto"
     );
 }
 
-function SelectRow({ indent, option, selected }: { indent: boolean; option: PickOption; selected: boolean }) {
-    if (option.disabled) {
-        return (
-            <div
-                aria-disabled="true"
-                aria-selected={selected}
-                className={optionClass(option, "", indent)}
-                data-disabled
-                data-row={option.secondary ? "two" : undefined}
-                data-slot="select-item"
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a disabled row stays outside base-ui's collection.
-                role="option"
-            >
-                <OptionBody option={option} query="" selected={selected} />
-                {selected ? (
-                    <span className="text-app-tint ms-auto flex-none">
-                        <HugeiconsIcon icon={Tick02Icon} size={16} />
-                    </span>
-                ) : (
-                    <Spacer />
-                )}
-            </div>
-        );
-    }
-    return (
-        <BaseSelect.Item
-            className={optionClass(option, "", indent)}
-            data-row={option.secondary ? "two" : undefined}
-            data-slot="select-item"
-            disabled={option.disabled}
-            value={option.value}
-        >
-            <OptionBody option={option} query="" selected={selected} />
-            {selected ? (
-                <BaseSelect.ItemIndicator className="text-app-tint ms-auto flex-none">
-                    <HugeiconsIcon icon={Tick02Icon} size={16} />
-                </BaseSelect.ItemIndicator>
-            ) : (
-                <Spacer />
-            )}
-        </BaseSelect.Item>
-    );
-}
-
-function SingleSelect({
-    align = "end",
-    bare = false,
-    className,
-    contentClassName,
-    disabled = false,
-    fallbackLabel,
-    id,
-    invalid = false,
-    labelledBy,
-    onPick,
-    placeholder,
-    quiet = false,
-    source,
-    triggerRef,
-    value,
-}: PickBase & { source: Source; onPick: (value: string) => void; value: string | null }) {
-    const generated = useId();
-    const triggerId = id ?? generated;
-    const groups = groupsOf(source);
-    const options = optionsOf(source);
-    const selected = options.find((option) => option.value === value);
-    const shown = (current: string | null) => {
-        const option = options.find((each) => each.value === current);
-        return triggerText(option ?? null) ?? fallbackLabel ?? placeholder ?? "";
-    };
-    return (
-        <Select
-            disabled={disabled}
-            items={options.map((option) => ({ label: option.label, value: option.value }))}
-            onValueChange={(next) => next !== null && onPick(next)}
-            value={value}
-        >
-            <Select.Trigger
-                aria-invalid={invalid || undefined}
-                aria-labelledby={labelledBy === undefined ? undefined : `${labelledBy} ${triggerId}`}
-                className={cn(triggerClasses(quiet, align), className)}
-                icon={bare ? null : undefined}
-                id={triggerId}
-                ref={triggerRef}
-                variant={quiet ? "ghost" : "default"}
-            >
-                {selected?.icon}
-                <Select.Value className="wrap-anywhere whitespace-normal" placeholder={placeholder}>
-                    {shown}
-                </Select.Value>
-            </Select.Trigger>
-            <SelectContent align={quiet ? align : "start"} className={contentClassName}>
-                {groups.map((group, index) => (
-                    <Select.Group key={group.label === "" ? index : group.label}>
-                        {group.label === "" ? null : (
-                            <Select.GroupLabel className="flex items-baseline gap-2">
-                                <GroupHead group={group} />
-                            </Select.GroupLabel>
-                        )}
-                        {group.options.map((option) => (
-                            <SelectRow
-                                indent={Boolean(option.parent)}
-                                key={option.value}
-                                option={option}
-                                selected={option.value === value}
-                            />
-                        ))}
-                    </Select.Group>
-                ))}
-            </SelectContent>
-        </Select>
-    );
-}
-
-function SearchRow({ option, query, selected }: { option: PickOption; query: string; selected: boolean }) {
-    const indent = Boolean(option.parent) && query.trim() === "";
-    if (option.disabled) {
-        return (
-            <div
-                aria-disabled="true"
-                aria-selected={selected}
-                className={cn(optionClass(option, query, indent), "text-app-muted pointer-events-none")}
-                data-disabled
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a disabled row stays outside base-ui's collection.
-                role="option"
-            >
-                <OptionBody option={option} query={query} selected={selected} />
-                <Spacer />
-            </div>
-        );
-    }
-    return (
-        <Combobox.Item className={optionClass(option, query, indent)} value={option}>
-            <OptionBody option={option} query={query} selected={selected} />
-            {selected ? <Tick /> : <Spacer />}
-        </Combobox.Item>
-    );
-}
-
-function SingleSearchPick({
+/** One select. Past eight options it gains a search field, a count and, where the caller creates, a create row. */
+export function Pick({
     align = "end",
     bare = false,
     className,
@@ -427,201 +221,213 @@ function SingleSearchPick({
     countUnit,
     disabled = false,
     fallbackLabel,
+    groups: grouped,
     id,
     invalid = false,
     labelledBy,
     noun,
     onCreate,
     onPick,
+    options: flat,
     placeholder,
     quiet = false,
     searchLabel,
-    source,
     triggerRef,
     value,
-}: PickBase & { source: Source; onPick: (value: string) => void; value: string | null }) {
+}: PickProps) {
     const copy = useIntlayer("dashboard-shell").pick;
     const generated = useId();
-    const [query, setQuery] = useState("");
     const [open, setOpen] = useState(false);
-    const highlighted = useRef<PickOption | null>(null);
-    const input = useRef<HTMLInputElement>(null);
+    const [query, setQuery] = useState("");
     const triggerId = id ?? generated;
-    const groups = groupsOf(source);
-    const inputLabel = searchLabel ?? copy.search.value;
-    const options = optionsOf(source);
+    const groups: readonly PickGroup[] = grouped ?? [{ label: "", options: flat ?? [] }];
+    const options = groups.flatMap((group) => group.options);
+    const search = options.length > SEARCH_FROM;
     const selected = options.find((option) => option.value === value) ?? null;
+    const text = selected?.short ?? selected?.label ?? fallbackLabel ?? placeholder;
     const needle = query.trim();
-    const visible = options.filter((option) => matches(option, query));
-    const navigable = options.filter((option) => !option.disabled);
-    const total = countUnit === "currency" ? copy.currencyCount : copy.count;
-    const footer = total({ done: String(visible.length), total: String(options.length) }).value;
-    const emptyLabel =
-        noun === undefined ? copy.noneCalled({ query: needle }).value : copy.noneNoun({ noun, query: needle }).value;
-    const close = () => {
-        setOpen(false);
-        setQuery("");
+    const empty = !options.some((option) => matches(option, query));
+    const create =
+        onCreate && needle !== ""
+            ? () => {
+                  onCreate(needle);
+                  setOpen(false);
+              }
+            : undefined;
+    const row = (option: PickOption) => (
+        <Row
+            key={option.value}
+            option={option}
+            query={query}
+            selected={option.value === value}
+            // A searchable list never ticked a row it could not choose.
+            ticked={option.value === value && !(search && option.disabled)}
+        />
+    );
+    const rows =
+        needle === ""
+            ? groups.map((group, index) => (
+                  <SelectGroup className="flex flex-col" key={group.label === "" ? index : group.label}>
+                      {group.label === "" ? null : (
+                          <SelectGroupLabel className="text-app-caption text-app-ink flex min-h-7 items-baseline gap-2 px-2 pt-2 font-medium wrap-anywhere whitespace-normal">
+                              <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">{group.label}</span>
+                              {group.total ? (
+                                  <span
+                                      className={cn(
+                                          "text-app-caption ms-auto shrink-0 text-right font-mono font-normal tabular-nums",
+                                          group.negative ? "text-app-spend" : "text-app-muted"
+                                      )}
+                                  >
+                                      {group.total}
+                                  </span>
+                              ) : null}
+                          </SelectGroupLabel>
+                      )}
+                      {group.options.map(row)}
+                  </SelectGroup>
+              ))
+            : options.map(row);
+    const trigger = {
+        "aria-invalid": invalid || undefined,
+        "aria-labelledby": labelledBy === undefined ? undefined : `${labelledBy} ${triggerId}`,
+        id: triggerId,
+        ref: triggerRef,
     };
-    const create = onCreate
-        ? () => {
-              onCreate(needle);
-              setOpen(false);
-          }
-        : undefined;
     const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === "Enter" && isComposing(event)) {
-            preventBaseUI(event);
-            return;
-        }
-        if (isComposing(event)) {
-            return;
-        }
-        if (event.key === "Escape") {
+        pickOnSpace(event);
+        if (event.key === "Enter" && !isComposing(event.nativeEvent) && create && empty) {
             event.preventDefault();
-            event.stopPropagation();
-            preventBaseUI(event);
-            if (query === "") {
-                close();
-            } else if (!clearTyped(input.current)) {
-                setQuery("");
-            }
-            return;
-        }
-        if (event.key !== "Enter" || event.defaultPrevented) {
-            return;
-        }
-        if (create && needle !== "" && visible.length === 0) {
-            event.preventDefault();
-            preventBaseUI(event);
             create();
-            return;
-        }
-        if (highlighted.current === null) {
-            event.preventDefault();
-            preventBaseUI(event);
         }
     };
     return (
-        <Combobox.Root
-            autoHighlight={selected === null || selected.disabled ? OPEN_HIGHLIGHT : true}
+        <Select
             disabled={disabled}
-            filter={(option, next) => matches(option, next)}
-            inputValue={query}
-            isItemEqualToValue={(item, choice) => item.value === choice.value}
-            items={navigable}
-            itemToStringLabel={(item) => item.label}
-            itemToStringValue={(item) => item.value}
-            onInputValueChange={setQuery}
-            onItemHighlighted={(option) => {
-                highlighted.current = option ?? null;
-            }}
-            onOpenChange={(next, details) => {
+            filter={(item, typed) => options.some((option) => option.value === item.value && matches(option, typed))}
+            items={options.map((option) => ({ disabled: option.disabled, label: option.label, value: option.value }))}
+            // A short list stopped at its ends, a searchable one went round.
+            loop={search}
+            modal={!search}
+            onOpenChange={ignoreWindowBlur((next, details) => {
+                // Escape empties the search first, and closes the list once it is empty.
                 if (!next && details.reason === "escape-key" && query !== "") {
-                    details.cancel();
-                    if (!clearTyped(input.current)) {
-                        setQuery("");
-                    }
+                    setQuery("");
                     return;
                 }
                 setOpen(next);
-                if (!next) {
-                    setQuery("");
-                }
-            }}
-            onValueChange={(next) => {
-                if (next !== null) {
-                    onPick(next.value);
+            })}
+            onQueryChange={setQuery}
+            onValueChange={(next, details) => {
+                // A searchable pick's trigger was a plain button: letters typed on it chose nothing.
+                if (next !== null && !(search && details.reason === "list-navigation")) {
+                    onPick(next);
                 }
             }}
             open={open}
-            value={selected}
+            query={query}
+            value={value}
         >
-            <Combobox.Trigger
-                aria-invalid={invalid || undefined}
-                aria-labelledby={labelledBy === undefined ? undefined : `${labelledBy} ${triggerId}`}
-                disabled={disabled}
-                id={triggerId}
-                ref={triggerRef}
-                render={
-                    <Button
-                        className={cn(triggerClasses(quiet, align), className)}
-                        variant={quiet ? "ghost" : "outline"}
-                    />
-                }
-            >
-                {selected?.icon}
-                <span
-                    className="min-w-0 flex-1 wrap-anywhere whitespace-normal"
-                    data-placeholder={selected === null ? "" : undefined}
+            {search ? (
+                <SelectTrigger
+                    {...trigger}
+                    className={cn(triggerClasses(quiet, align), className)}
+                    render={(props) => <Button {...props} look="panel" variant={quiet ? "ghost" : "outline"} />}
                 >
-                    {triggerText(selected) ?? fallbackLabel ?? placeholder}
-                </span>
-                <Chevron bare={bare} />
-            </Combobox.Trigger>
-            <Combobox.Portal>
-                <Combobox.Positioner align={align} className="z-60" sideOffset={6}>
-                    <Combobox.Popup ref={popupMotion} className={cn(POPUP, contentClassName)}>
-                        <GlassBackdrop />
-                        <div className={SEARCH_ROW}>
-                            <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} />
-                            <Combobox.Input
-                                aria-label={inputLabel}
-                                className="text-app-body text-app-ink placeholder:text-app-muted h-full min-w-0 flex-1 bg-transparent outline-none pointer-coarse:text-base"
-                                onKeyDown={keyDown}
-                                placeholder={inputLabel}
-                                ref={input}
-                            />
-                        </div>
-                        <EmptyState
-                            createLabel={copy.create({ query: needle }).value}
-                            empty={visible.length === 0}
-                            label={emptyLabel}
-                            onCreate={needle === "" ? undefined : create}
+                    {selected?.icon}
+                    <span
+                        className="min-w-0 flex-1 wrap-anywhere whitespace-normal"
+                        data-placeholder={selected === null ? "" : undefined}
+                    >
+                        {text}
+                    </span>
+                    {bare ? null : (
+                        <HugeiconsIcon className="text-app-muted ms-auto shrink-0" icon={ArrowDown01Icon} size={16} />
+                    )}
+                </SelectTrigger>
+            ) : (
+                <SelectTrigger
+                    {...trigger}
+                    className={cn(
+                        FIELD,
+                        quiet
+                            ? "hover:bg-accent hover:text-foreground justify-between"
+                            : "text-foreground border-input bg-background hover:bg-accent/40 data-open:border-ring dark:bg-input/30 border shadow-xs",
+                        triggerClasses(quiet, align),
+                        className
+                    )}
+                >
+                    {selected?.icon}
+                    <SelectValue
+                        className="data-placeholder:text-muted-foreground/80 flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-start wrap-anywhere text-ellipsis whitespace-normal"
+                        placeholder={placeholder}
+                    >
+                        {text ?? ""}
+                    </SelectValue>
+                    {bare ? null : <FieldChevron quiet={quiet} />}
+                </SelectTrigger>
+            )}
+            {search ? (
+                <SelectPopup
+                    align={align}
+                    className={cn(POPUP, contentClassName)}
+                    collisionPadding={popupEdge}
+                    container={popupContainer}
+                    ref={popupMotion}
+                    sideOffset={6}
+                >
+                    <GlassBackdrop />
+                    <div className={SEARCH_ROW}>
+                        <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} />
+                        <SelectInput
+                            aria-label={searchLabel ?? copy.search.value}
+                            className="text-app-body text-app-ink placeholder:text-app-muted h-full min-w-0 flex-1 bg-transparent outline-none pointer-coarse:text-base"
+                            onKeyDown={keyDown}
+                            placeholder={searchLabel ?? copy.search.value}
                         />
-                        {visible.length === 0 ? null : (
-                            <Combobox.List ref={highlightList} className={LIST}>
-                                {needle === ""
-                                    ? groups.map((group, index) => (
-                                          <Combobox.Group key={group.label === "" ? index : group.label}>
-                                              {group.label === "" ? null : (
-                                                  <GroupHeadLine>
-                                                      <GroupHead group={group} />
-                                                  </GroupHeadLine>
-                                              )}
-                                              {group.options.map((option) => (
-                                                  <SearchRow
-                                                      key={option.value}
-                                                      option={option}
-                                                      query={query}
-                                                      selected={option.value === value}
-                                                  />
-                                              ))}
-                                          </Combobox.Group>
-                                      ))
-                                    : visible.map((option) => (
-                                          <SearchRow
-                                              key={option.value}
-                                              option={option}
-                                              query={query}
-                                              selected={option.value === value}
-                                          />
-                                      ))}
-                            </Combobox.List>
-                        )}
-                        <div className={FOOTER}>
-                            <span className="font-mono tabular-nums">{footer}</span>
+                    </div>
+                    <SelectEmpty className="flex flex-col">
+                        <div aria-hidden className="px-2 pt-1.5">
+                            <div className="bg-app-ghost rounded-app-xs mb-2 h-2 w-3/5 opacity-50" />
+                            <div className="bg-app-ghost rounded-app-xs h-2 w-2/5 opacity-50" />
                         </div>
-                    </Combobox.Popup>
-                </Combobox.Positioner>
-            </Combobox.Portal>
-        </Combobox.Root>
+                        <p className="text-app-label text-app-muted px-2 py-1.5">
+                            {noun === undefined
+                                ? copy.noneCalled({ query: needle })
+                                : copy.noneNoun({ noun, query: needle })}
+                        </p>
+                    </SelectEmpty>
+                    {empty && create ? (
+                        <div className="flex flex-col">
+                            <div className="border-app-rule bg-app-rule -mx-1 my-1 h-px" />
+                            <button
+                                className="text-app-body min-h-app-control-sm rounded-app-sm flex cursor-default items-center gap-2 px-2 text-left outline-none select-none hover:bg-(--color-app-highlight)"
+                                onClick={create}
+                                type="button"
+                            >
+                                <HugeiconsIcon className="text-app-muted" icon={Add01Icon} size={16} />
+                                {copy.create({ query: needle })}
+                            </button>
+                        </div>
+                    ) : null}
+                    <SelectList ref={highlightList} className={LIST} onPointerLeave={(event) => restHighlight(event)}>
+                        {rows}
+                    </SelectList>
+                    <div className={FOOTER}>
+                        <SelectStatus className="font-mono tabular-nums">
+                            {(state) =>
+                                (countUnit === "currency" ? copy.currencyCount : copy.count)({
+                                    done: String(state.count),
+                                    total: String(options.length),
+                                })
+                            }
+                        </SelectStatus>
+                    </div>
+                </SelectPopup>
+            ) : (
+                <SelectContent align={quiet ? align : "start"} className={contentClassName}>
+                    {rows}
+                </SelectContent>
+            )}
+        </Select>
     );
-}
-
-export function Pick(props: PickProps) {
-    const source: Source = props.groups ? { groups: props.groups } : { options: props.options ?? [] };
-    if (optionsOf(source).length <= SEARCH_FROM) {
-        return <SingleSelect {...props} source={source} />;
-    }
-    return <SingleSearchPick {...props} source={source} />;
 }

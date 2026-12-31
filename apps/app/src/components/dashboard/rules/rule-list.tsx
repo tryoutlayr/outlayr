@@ -9,7 +9,6 @@ import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import TestTubeIcon from "@hugeicons/core-free-icons/TestTubeIcon";
 import { useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
-import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
 import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
@@ -18,7 +17,7 @@ import { useIntlayer } from "react-intlayer";
 import { Button } from "@/components/ui/button";
 import { restingUnder } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
-import { MenuContent } from "@/components/ui/menu-content";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu-content";
 import { Switch } from "@/components/ui/switch";
 import { categoryOf, tagsOf } from "@/lib/rules";
 import type { Rule } from "@/lib/rules";
@@ -57,45 +56,45 @@ function RowMenu({
     const { menu, runPast } = useIntlayer("dashboard-rules");
     return (
         <Menu onOpenChange={onOpenChange}>
-            <Menu.Trigger
+            <MenuTrigger
                 aria-label={menu.more({ name: rule.name }).value}
                 render={
                     <Button className={`text-muted-foreground ${OVER}`} look="panel" size="icon-sm" variant="ghost" />
                 }
             >
                 <Glyph icon={MoreVerticalIcon} size={17} />
-            </Menu.Trigger>
+            </MenuTrigger>
             <MenuContent align="end" className="w-60" sideOffset={6}>
-                <Menu.Item onClick={() => actions.onEdit(rule)}>
+                <MenuItem onClick={() => actions.onEdit(rule)}>
                     <Glyph icon={PencilEdit01Icon} size={16} />
                     {menu.edit}
-                </Menu.Item>
-                <Menu.Item onClick={() => actions.onTest(rule)}>
+                </MenuItem>
+                <MenuItem onClick={() => actions.onTest(rule)}>
                     <Glyph icon={TestTubeIcon} size={16} />
                     {menu.test}
-                </Menu.Item>
-                <Menu.Item onClick={() => actions.onRun(rule)}>
+                </MenuItem>
+                <MenuItem onClick={() => actions.onRun(rule)}>
                     <Glyph icon={PlayIcon} size={16} />
                     {runPast}
-                </Menu.Item>
-                <Menu.Item onClick={() => actions.onDuplicate(rule)}>
+                </MenuItem>
+                <MenuItem onClick={() => actions.onDuplicate(rule)}>
                     <Glyph icon={Copy01Icon} size={16} />
                     {menu.duplicate}
-                </Menu.Item>
-                <Menu.Separator />
-                <Menu.Item onClick={() => actions.onMove(rule, 0)}>
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem onClick={() => actions.onMove(rule, 0)}>
                     <Glyph icon={ArrowUp02Icon} size={16} />
                     {menu.top}
-                </Menu.Item>
-                <Menu.Item onClick={() => actions.onToggle(rule, !rule.on)}>
+                </MenuItem>
+                <MenuItem onClick={() => actions.onToggle(rule, !rule.on)}>
                     <Glyph icon={rule.on ? PauseIcon : PlayIcon} size={16} />
                     {rule.on ? menu.disable : menu.enable}
-                </Menu.Item>
-                <Menu.Separator />
-                <Menu.Item onClick={() => actions.onDelete(rule)} variant="destructive">
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem onClick={() => actions.onDelete(rule)} variant="destructive">
                     <Glyph icon={Delete02Icon} size={16} />
                     {menu.delete}
-                </Menu.Item>
+                </MenuItem>
             </MenuContent>
         </Menu>
     );

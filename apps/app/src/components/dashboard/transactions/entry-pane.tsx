@@ -840,7 +840,7 @@ function EntryHeader({
                 )}
                 <DateEditor commit={commit} doc={doc}>
                     <SavedValue value={when}>
-                        <span className="text-app-label text-muted-foreground group-data-popup-open:text-app-tint text-start font-mono tabular-nums">
+                        <span className="text-app-label text-muted-foreground group-data-open:text-app-tint text-start font-mono tabular-nums">
                             {when}
                         </span>
                     </SavedValue>
@@ -850,7 +850,7 @@ function EntryHeader({
                 <span className="flex shrink-0 flex-col items-end gap-y-0.5">
                     <span
                         className={cn(
-                            "group-data-popup-open:text-app-tint text-app-figure sm:text-app-display font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums",
+                            "group-data-open:text-app-tint text-app-figure sm:text-app-display font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums",
                             income ? "text-app-income" : "text-app-ink"
                         )}
                     >
@@ -863,7 +863,7 @@ function EntryHeader({
                     </span>
                     {foreign === null ? null : (
                         <SavedValue value={`${foreign}:${foreignAmount}`}>
-                            <span className="text-app-caption text-muted-foreground group-data-popup-open:text-app-tint font-mono tabular-nums">
+                            <span className="text-app-caption text-muted-foreground group-data-open:text-app-tint font-mono tabular-nums">
                                 {money(foreignAmount, foreign)}
                             </span>
                         </SavedValue>
