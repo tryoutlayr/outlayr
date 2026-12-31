@@ -1,6 +1,7 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
 import * as Atom from "effect/reactivity/Atom";
-import { Redirect, Stack, useIsFocused, useNavigation, useRoute, useRouter } from "expo-router";
+import { randomUUID } from "expo-crypto";
+import { Redirect, Stack, useIsFocused, useLocalSearchParams, useNavigation, useRoute, useRouter } from "expo-router";
 import { HeaderHeightContext, StackActions } from "expo-router/react-navigation";
 import { useContext, useId, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ScrollView, useWindowDimensions, View } from "react-native";
@@ -36,8 +37,16 @@ function useAppCovered(): boolean {
     return covered || !lockOpen;
 }
 
-/** The question being asked, and the page that asked it. Suspended while the app is locked, with no sheet up. */
-const questionAtom = Atom.make<{ owner: string; suspended: boolean } | null>(null).pipe(
+interface PendingQuestion {
+    /** Each opening has its own, handed to its sheet. */
+    id: string;
+    /** The page that asked. */
+    owner: string;
+    /** The app locked over it, so no sheet is up. */
+    suspended: boolean;
+}
+
+const questionAtom = Atom.make<PendingQuestion | null>(null).pipe(
     Atom.keepAlive,
     Atom.withLabel("ai-consent:question")
 );
@@ -51,8 +60,9 @@ export function useAiConsentQuestion() {
     const [question, setQuestion] = useAtom(questionAtom);
     const mine = question?.owner === owner ? question : null;
     const open = () => {
-        setQuestion({ owner, suspended: false });
-        router.push("/settings/ai-consent");
+        const id = randomUUID();
+        setQuestion({ id, owner, suspended: false });
+        router.push({ params: { question: id }, pathname: "/settings/ai-consent" });
     };
     useWhen(mine !== null && mine.suspended && focused && !covered, () => {
         open();
@@ -68,19 +78,16 @@ export function useAiConsentQuestion() {
     };
 }
 
-/** A link can name this route, so it only asks for a page that did, and once: a second sheet would ask again. */
+/** A link can name this route, so it only asks what a page did. */
 export function AiConsentSheet() {
-    const navigation = useNavigation();
-    const { key, name } = useRoute();
+    const { question: id } = useLocalSearchParams<{ question?: string }>();
     const question = useAtomValue(questionAtom);
-    const [asked] = useState(
-        () => question !== null && navigation.getState()?.routes.find((route) => route.name === name)?.key === key
-    );
-    return asked ? <QuestionSheet /> : <Redirect href="/settings/privacy" />;
+    const [asked] = useState(() => question !== null && !question.suspended && question.id === id);
+    return asked && id !== undefined ? <QuestionSheet id={id} /> : <Redirect href="/settings/privacy" />;
 }
 
 /** What the AI features send, asked before any of it is turned on. Closing it any way but Yes saves nothing. */
-function QuestionSheet() {
+function QuestionSheet({ id }: { id: string }) {
     const db = useDatabase();
     const navigation = useNavigation();
     const { key } = useRoute();
@@ -98,11 +105,11 @@ function QuestionSheet() {
     const header = Platform.OS === "android" ? SHEET_HEADER_HEIGHT : headerHeight;
 
     // However the sheet closes, the question goes with it, unless the lock is what closed it.
-    useOnUnmount(() => setQuestion((question) => (question?.suspended ? question : null)));
+    useOnUnmount(() => setQuestion((question) => (question?.id === id && !question.suspended ? null : question)));
     // A native sheet draws above the app lock, so it would stay answerable while locked. Popped by key: a link may
     // have opened another screen over it.
     useWhen(covered, () => {
-        setQuestion((question) => question && { ...question, suspended: true });
+        setQuestion((question) => (question?.id === id ? { ...question, suspended: true } : question));
         navigation.dispatch({ ...StackActions.pop(), source: key, target: navigation.getState()?.key });
         return undefined;
     });
@@ -137,6 +144,8 @@ function QuestionSheet() {
                         if (allowed) {
                             saveAiConsent({ allowed, db });
                         }
+                        // Before the sheet goes, or a lock in the same moment would ask again.
+                        setQuestion(null);
                         navigation.goBack();
                     }}
                 />
