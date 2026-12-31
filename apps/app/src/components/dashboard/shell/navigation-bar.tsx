@@ -69,7 +69,7 @@ function Controls() {
     return (
         <div className="ms-auto flex min-w-0 items-center gap-1 xl:gap-2">
             <Button
-                className="text-muted-foreground hover:text-app-ink max-xl:hover:bg-app-hover gap-2 font-normal max-xl:size-9 max-xl:border-transparent max-xl:bg-transparent max-xl:px-0 xl:w-48 xl:justify-start"
+                className="text-muted-foreground hover:text-app-ink max-xl:hover:bg-app-hover gap-2 font-normal max-xl:size-9 max-xl:border-transparent max-xl:bg-transparent max-xl:px-0 xl:w-40 xl:justify-start min-[90rem]:w-48"
                 onClick={() => setPaletteOpen(true)}
                 variant="outline"
             >
