@@ -211,7 +211,7 @@ export function PlanPanel({
             <SheetContent
                 className="app-ins-sheet app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-xl inset-y-3! right-3! h-auto! w-[min(384px,calc(100vw-1.5rem))] max-w-none gap-0 p-0 shadow-(--shadow-app-sheet)"
                 finalFocus={() => openerOf(shown.id)}
-                initialFocus={docked ? "none" : "auto"}
+                initialFocus={docked ? "content" : "auto"}
                 side="right"
             >
                 <SheetTitle className="sr-only">{shown.name}</SheetTitle>

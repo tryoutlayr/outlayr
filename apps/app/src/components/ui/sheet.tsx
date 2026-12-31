@@ -159,7 +159,8 @@ function SheetContent({
             >
                 <div
                     className={cn(
-                        "app-sheet bg-app-bg text-popover-foreground rounded-app-2xl pointer-events-auto relative flex min-h-0 flex-col overflow-hidden shadow-(--shadow-app-sheet)",
+                        // The glass sits behind its host's text only on an `app-shell`.
+                        "app-shell app-sheet bg-app-bg text-popover-foreground rounded-app-2xl pointer-events-auto relative flex min-h-0 flex-col overflow-hidden shadow-(--shadow-app-sheet)",
                         SURFACES[dragSide],
                         size === "full" && "flex-1",
                         className
