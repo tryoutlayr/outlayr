@@ -1,4 +1,5 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { Button as ButtonPrimitive } from "@ui-sdk/react/button";
+import type { ButtonProps as ButtonPrimitiveProps } from "@ui-sdk/react/button";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 
@@ -33,15 +34,71 @@ const buttonVariants = cva(
     }
 );
 
-function Button({
-    className,
-    variant = "ghost",
-    size = "default",
-    ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+// The design canvas's button, at its 32, 34 and 44px sizes.
+const panelVariants = cva(
+    "focus-visible:ring-ring/40 relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-150 outline-none select-none focus-visible:ring-[3px] active:not-disabled:scale-[0.97] disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress motion-reduce:active:scale-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4",
+    {
+        variants: {
+            variant: {
+                default:
+                    "bg-primary text-primary-foreground hover:not-disabled:bg-primary/90 shadow-xs inset-shadow-[0_1px_0_rgb(255_255_255/0.12)] not-focus-visible:[box-shadow:var(--shadow-app-tint)]",
+                secondary: "bg-secondary text-secondary-foreground hover:not-disabled:bg-secondary/80",
+                outline:
+                    "border-app-edge bg-background text-foreground hover:not-disabled:bg-accent hover:not-disabled:text-accent-foreground dark:bg-input/30 border shadow-xs",
+                ghost: "text-foreground hover:not-disabled:bg-accent hover:not-disabled:text-accent-foreground",
+                destructive:
+                    "bg-destructive hover:not-disabled:bg-destructive/90 focus-visible:ring-destructive/40 text-white shadow-xs",
+                link: "text-foreground underline-offset-4 hover:underline",
+            },
+            size: {
+                sm: "h-8 rounded-md px-3 text-[0.8125rem]",
+                md: "h-app-control text-app-label/[calc(1.25/0.875)] rounded-lg px-3",
+                lg: "h-11 rounded-xl px-5 text-[0.9375rem]",
+                "icon-sm": "size-8 rounded-md",
+                icon: "size-9 rounded-lg",
+                "icon-lg": "size-11 rounded-xl [&_svg:not([class*=size-])]:size-5",
+            },
+        },
+        defaultVariants: {
+            variant: "default",
+            size: "md",
+        },
+    }
+);
+
+type ButtonLook =
+    | ({ look?: "app" } & VariantProps<typeof buttonVariants>)
+    | ({ look: "panel" } & VariantProps<typeof panelVariants>);
+
+type ButtonProps = Omit<ButtonPrimitiveProps, "className"> & ButtonLook & { className?: string };
+
+type Press = NonNullable<ButtonPrimitiveProps["onClick"]>;
+
+// The kit holds a button pending while a promise its handler returned runs, and keeps what the
+// handler throws in its own state. No screen expects the first, and the second would hide the
+// error from the page's error reporting, so the kit gets neither.
+function detached(onClick: Press): Press {
+    return (event, details) => {
+        try {
+            onClick(event, details);
+        } catch (error) {
+            reportError(error);
+        }
+    };
+}
+
+function Button({ className, look, onClick, size, variant, ...props }: ButtonProps) {
     return (
-        <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />
+        <ButtonPrimitive
+            className={cn(
+                look === "panel" ? panelVariants({ size, variant }) : buttonVariants({ size, variant }),
+                className
+            )}
+            onClick={onClick && detached(onClick)}
+            {...props}
+        />
     );
 }
 
 export { Button, buttonVariants };
+export type { ButtonProps };

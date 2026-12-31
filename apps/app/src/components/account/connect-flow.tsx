@@ -9,11 +9,11 @@ import { ConvexError } from "convex/values";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { SwapText } from "@/components/ui/swap-text";
 import { TextField } from "@/components/ui/text-field";
@@ -178,7 +178,14 @@ function FindRequest() {
                     size="lg"
                     value={code}
                 />
-                <Button aria-busy={busy} className="w-full" disabled={busy || !code.trim()} size="lg" type="submit">
+                <Button
+                    aria-busy={busy}
+                    className="w-full"
+                    disabled={busy || !code.trim()}
+                    look="panel"
+                    size="lg"
+                    type="submit"
+                >
                     <SwapText swapKey={busy}>{busy ? copy.checking : copy.continueLabel}</SwapText>
                 </Button>
             </form>
@@ -201,7 +208,9 @@ function Consent({ requestId }: { requestId: string }) {
         return (
             <ConnectShell rail={false} step="closed">
                 <AuthHead body={copy.expiredBody} title={copy.closedTitle} />
-                <Button render={<Link to="/connect" />}>{copy.enterCode}</Button>
+                <Button look="panel" render={<Link to="/connect" />}>
+                    {copy.enterCode}
+                </Button>
             </ConnectShell>
         );
     }
@@ -368,6 +377,7 @@ function Decision({
                             aria-busy={busy === "deny"}
                             className="w-full"
                             disabled={busy !== null}
+                            look="panel"
                             onClick={() => answer(false)}
                             size="lg"
                             type="button"
@@ -379,6 +389,7 @@ function Decision({
                             aria-busy={busy === "approve"}
                             className="w-full"
                             disabled={busy !== null}
+                            look="panel"
                             onClick={() => answer(true)}
                             size="lg"
                             type="button"

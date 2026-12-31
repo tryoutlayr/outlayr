@@ -1,12 +1,12 @@
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import { wallNoon } from "@outlayr/money/ledger-zone";
-import { Button } from "panelui-web/button";
 import { Sheet } from "panelui-web/sheet";
 import { useState } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { Button } from "@/components/ui/button";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -177,6 +177,7 @@ function Body({
                                     >
                                         <Button
                                             disabled={!ready}
+                                            look="panel"
                                             onClick={() => view(true)}
                                             size="sm"
                                             variant="outline"
@@ -209,6 +210,7 @@ function Body({
                 {existing && !testing ? (
                     <Button
                         className="text-destructive hover:text-destructive mr-auto"
+                        look="panel"
                         onClick={() => onDelete(existing)}
                         variant="ghost"
                     >
@@ -219,17 +221,19 @@ function Body({
                 {tried && problems.count > 0 && !testing ? (
                     <span className="text-destructive text-app-label mr-auto">{fixes}</span>
                 ) : null}
-                <Button onClick={onClose} variant="ghost">
+                <Button look="panel" onClick={onClose} variant="ghost">
                     {existing && testing ? close : cancel}
                 </Button>
                 {existing && testing ? (
-                    <Button disabled={run.changes.length === 0} onClick={() => onRun(rule)}>
+                    <Button disabled={run.changes.length === 0} look="panel" onClick={() => onRun(rule)}>
                         {run.changes.length === 0 ? runCopy.nothing : null}
                         {run.changes.length === 1 ? runCopy.confirmOne : null}
                         {run.changes.length > 1 ? runCopy.confirm({ count: String(run.changes.length) }) : null}
                     </Button>
                 ) : (
-                    <Button onClick={save}>{existing ? sheet.save : create}</Button>
+                    <Button look="panel" onClick={save}>
+                        {existing ? sheet.save : create}
+                    </Button>
                 )}
             </Sheet.Footer>
         </>

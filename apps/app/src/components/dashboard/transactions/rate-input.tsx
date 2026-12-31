@@ -1,10 +1,10 @@
 import { useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { Input } from "panelui-web/input";
 import { useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useSubmitGuard } from "@/components/ui/amount-draft";
+import { Input } from "@/components/ui/input";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { RATE_DECIMALS, rateDraft as draftRate, rateFigure } from "@/lib/exchange-quote";
 import { readTyped } from "@/lib/typed-amount";
@@ -94,6 +94,7 @@ export function PerUsdRateInput({
                 aria-label={form.ratePerUsd.value}
                 className="w-24 font-mono tabular-nums"
                 inputMode="decimal"
+                look="panel"
                 onBlur={blur}
                 onChange={change}
                 onFocus={() => {

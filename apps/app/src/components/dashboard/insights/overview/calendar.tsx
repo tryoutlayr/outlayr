@@ -255,7 +255,6 @@ function YearCalendar({ book, onSelect, selected }: CalendarProps & { book: Extr
                     <h3 className="text-app-title font-semibold">{dayFmt.monthYear(selectedMonth.key)}</h3>
                     <Button
                         className="h-8"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={monthTransactions}
@@ -337,7 +336,6 @@ function DaySummary({
                 <span className="font-mono whitespace-nowrap tabular-nums">{fmt.amount(spentThrough)}</span>
                 <Button
                     className="text-app-label h-7 px-2 font-normal"
-                    nativeButton={false}
                     render={
                         <Link search={transactions} to="/transactions" viewTransition={viewTransition("push-left")} />
                     }

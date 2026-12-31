@@ -5,9 +5,9 @@ import { useIntlayer } from "react-intlayer";
 import { Empty } from "@/components/dashboard/home/empty";
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import nativeLicenses from "../../../../../../native/src/screens/settings/licenses.json";
 import glassLicense from "../../../../../vendor/liquid-glass/LICENSE?raw";
@@ -54,29 +54,27 @@ export function LicensesTab() {
         <>
             <SettingsSection action={String(licenses.length)} title={copy.licenses}>
                 <div className="border-app-rule border-b py-3">
-                    <ToggleGroup
-                        variant="segmented"
+                    <SegmentedControl
                         aria-label={copy.license.value}
                         className="w-full"
-                        onValueChange={(next) => {
-                            const [picked] = next;
+                        onValueChange={(picked) => {
                             if (picked && isFilter(picked)) {
                                 setFilter(picked);
                                 setExpanded(false);
                             }
                         }}
-                        value={[filter]}
+                        value={filter}
                     >
                         {FILTERS.map((value) => (
-                            <ToggleGroupItem
+                            <SegmentedControlItem
                                 className="text-app-caption sm:text-app-label px-2"
                                 key={value}
                                 value={value}
                             >
                                 {filterLabel(value)}
-                            </ToggleGroupItem>
+                            </SegmentedControlItem>
                         ))}
-                    </ToggleGroup>
+                    </SegmentedControl>
                 </div>
                 {shown.length === 0 ? (
                     <Empty

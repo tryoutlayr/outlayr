@@ -149,13 +149,7 @@ function FreePlanCard() {
         <SettingsSection title={copy.free.title}>
             <div className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <p className="text-app-body text-app-muted min-w-0 flex-1 leading-[1.45]">{copy.free.body}</p>
-                <Button
-                    className="max-sm:h-11"
-                    nativeButton={false}
-                    render={<Link to="/settings/plan" />}
-                    size="sm"
-                    variant="outline"
-                >
+                <Button className="max-sm:h-11" render={<Link to="/settings/plan" />} size="sm" variant="outline">
                     {copy.free.upgrade}
                 </Button>
             </div>

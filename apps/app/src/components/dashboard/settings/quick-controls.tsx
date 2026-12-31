@@ -6,8 +6,8 @@ import { useContext, useSyncExternalStore } from "react";
 import { useIntlayer } from "react-intlayer";
 import { SkeletonBox } from "skullet/react";
 
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
 
 import { instantStatusText, useInstantSetting } from "./instant-save";
@@ -26,24 +26,23 @@ export function ThemeRow() {
     const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as const);
     return (
         <SettingRow field="preferences.theme" hint={copy.themeHint} label={copy.theme}>
-            <ToggleGroup
-                variant="segmented"
+            <SegmentedControl
                 aria-label={copy.theme.value}
                 data-setting-control=""
                 onValueChange={(next) => {
-                    const picked = THEMES.find((value) => value === next[0]);
+                    const picked = THEMES.find((value) => value === next);
                     if (picked) {
                         chooseTheme(picked);
                     }
                 }}
-                value={[theme]}
+                value={theme}
             >
                 {THEMES.map((value) => (
-                    <ToggleGroupItem key={value} value={value}>
+                    <SegmentedControlItem key={value} value={value}>
                         {copy[value]}
-                    </ToggleGroupItem>
+                    </SegmentedControlItem>
                 ))}
-            </ToggleGroup>
+            </SegmentedControl>
         </SettingRow>
     );
 }
@@ -191,21 +190,19 @@ export function ClockRow() {
             restoring={instant.restoring}
             status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
         >
-            <ToggleGroup
-                variant="segmented"
+            <SegmentedControl
                 aria-label={time.clock.value}
                 data-setting-control=""
-                onValueChange={(next) => {
-                    const [picked] = next;
+                onValueChange={(picked) => {
                     if (picked === "12" || picked === "24") {
                         instant.set(String(picked === "24"));
                     }
                 }}
-                value={[selected]}
+                value={selected}
             >
-                <ToggleGroupItem value="12">{time.twelveHour}</ToggleGroupItem>
-                <ToggleGroupItem value="24">{time.twentyFourHour}</ToggleGroupItem>
-            </ToggleGroup>
+                <SegmentedControlItem value="12">{time.twelveHour}</SegmentedControlItem>
+                <SegmentedControlItem value="24">{time.twentyFourHour}</SegmentedControlItem>
+            </SegmentedControl>
         </SettingRow>
     );
 }

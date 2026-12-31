@@ -7,13 +7,14 @@ import { formatReferralCode } from "@outlayr/money/contract";
 import { useTimers } from "@outlayr/shared/lifecycle";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@outlayr/shared/urls";
 import { Link } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { AuthHead, AuthSplit, ContextPanel, HeaderWho, TintAvatar } from "@/components/account/auth";
+import { AuthHead, AuthSplit, ContextPanel, HeaderWho } from "@/components/account/auth";
 import { LookTile } from "@/components/ledger/tiles";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { SwapText } from "@/components/ui/swap-text";
@@ -39,7 +40,7 @@ function HeaderAction({ code, signedIn }: { code: string | null; signedIn: boole
     const email = authClient.useSession().data?.user.email;
     if (!signedIn) {
         return (
-            <Button render={<Link search={loginSearch(code)} to="/login" />} size="sm" variant="outline">
+            <Button look="panel" render={<Link search={loginSearch(code)} to="/login" />} size="sm" variant="outline">
                 {copy.signIn}
             </Button>
         );
@@ -92,7 +93,7 @@ function InvalidInvite({ code, signedIn }: { code: string | null; signedIn: bool
                 </span>
                 <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{copy.invalidTitle}</h1>
                 <p className="text-muted-foreground text-app-body pt-2">{invite.refusal.invalid}</p>
-                <Button className="mt-6 w-full" render={<Link to="/" />} size="lg">
+                <Button className="mt-6 w-full" look="panel" render={<Link to="/" />} size="lg">
                     {copy.goHome}
                 </Button>
             </div>
@@ -112,7 +113,7 @@ function ReferralPanel({ code, name }: { code: string; name: string | null }) {
                         <HugeiconsIcon icon={GiftIcon} size={20} strokeWidth={1.8} />
                     </span>
                 ) : (
-                    <TintAvatar name={name} size={40} />
+                    <Avatar name={name} size={40} tone="tint" />
                 )}
                 <div className="min-w-0">
                     <p className="text-app-title font-semibold wrap-anywhere">{name ?? copy.fromFriend}</p>
@@ -150,7 +151,7 @@ function CopyCode({ code }: { code: string }) {
                 <p className="text-muted-foreground text-app-caption">{invite.codeLabel}</p>
                 <p className="dash-figure text-app-title tracking-[0.18em] select-all">{formatReferralCode(code)}</p>
             </div>
-            <Button aria-live="polite" onClick={copy} size="sm" variant="outline">
+            <Button aria-live="polite" look="panel" onClick={copy} size="sm" variant="outline">
                 <HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} size={16} />
                 <SwapText swapKey={copied}>{copied ? invite.copied : invite.copy}</SwapText>
             </Button>
@@ -209,21 +210,28 @@ function ClaimAction({
                     <HugeiconsIcon icon={Tick02Icon} size={16} />
                     {invite.claim.claimed}
                 </p>
-                <Button className="mt-4 w-full" render={<Link to="/" />} size="lg">
+                <Button className="mt-4 w-full" look="panel" render={<Link to="/" />} size="lg">
                     {copy.openDashboard}
                 </Button>
             </>
         );
     } else if (signedIn) {
         action = (
-            <Button aria-busy={busy} className="w-full" disabled={busy || recovery.blocked} onClick={claim} size="lg">
+            <Button
+                aria-busy={busy}
+                className="w-full"
+                disabled={busy || recovery.blocked}
+                look="panel"
+                onClick={claim}
+                size="lg"
+            >
                 <HugeiconsIcon icon={GiftIcon} size={18} />
                 <SwapText swapKey={busy}>{busy ? invite.claim.claiming : copy.claim}</SwapText>
             </Button>
         );
     } else {
         action = (
-            <Button className="w-full" render={<Link search={loginSearch(code)} to="/login" />} size="lg">
+            <Button className="w-full" look="panel" render={<Link search={loginSearch(code)} to="/login" />} size="lg">
                 {copy.signInToClaim}
             </Button>
         );
@@ -255,7 +263,7 @@ function ValidInvite({ code, name, signedIn }: { code: string; name: string | nu
                             <HugeiconsIcon icon={GiftIcon} size={16} strokeWidth={1.8} />
                         </span>
                     ) : (
-                        <TintAvatar name={name} size={FRIEND_AVATAR_SIZE} />
+                        <Avatar name={name} size={FRIEND_AVATAR_SIZE} tone="tint" />
                     )}
                     <p className="text-muted-foreground text-app-label">
                         {name === null ? copy.fromFriend : copy.from({ name })}

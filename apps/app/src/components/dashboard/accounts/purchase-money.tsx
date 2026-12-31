@@ -63,10 +63,10 @@ export function PurchaseAmountField({
     let groupClass: string | undefined;
     if (hero && bad) {
         groupClass =
-            "has-[[data-slot=input-group-control]:focus-visible]:border-app-warn rounded-app-sm border-app-warn bg-app-input ring-app-warn/20 has-[[data-slot=input-group-control]:focus-visible]:ring-app-warn/20 h-16 border px-2 shadow-none ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-3";
+            "has-[[data-slot=input]:focus-visible]:border-app-warn rounded-app-sm border-app-warn bg-app-input ring-app-warn/20 has-[[data-slot=input]:focus-visible]:ring-app-warn/20 h-16 border px-2 shadow-none ring-3 has-[[data-slot=input]:focus-visible]:ring-3";
     } else if (hero) {
         groupClass =
-            "has-[[data-slot=input-group-control]:focus-visible]:border-app-tint border-app-rule h-16 rounded-none border-0 border-b bg-transparent px-0 pb-2 shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0";
+            "has-[[data-slot=input]:focus-visible]:border-app-tint border-app-rule h-16 rounded-none border-0 border-b bg-transparent px-0 pb-2 shadow-none has-[[data-slot=input]:focus-visible]:ring-0";
     }
     return (
         <Field className={cn("min-w-0", hero ? "gap-1" : "gap-1.5")} data-invalid={bad || undefined}>

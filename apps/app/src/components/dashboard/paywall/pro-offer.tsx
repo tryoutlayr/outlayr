@@ -9,7 +9,6 @@ import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import { useMutation } from "@tanstack/react-query";
 import { useLoaderData, useRouteContext } from "@tanstack/react-router";
-import { Alert } from "panelui-web/alert";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -18,8 +17,8 @@ import { SiteLink } from "@/components/site-link";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useRecovery } from "@/components/ui/recovery";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SwapText } from "@/components/ui/swap-text";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { purchaseMutationKey, startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import type { paywallPrices } from "@/lib/paywall-prices";
@@ -41,12 +40,12 @@ type Prices = ReturnType<typeof paywallPrices>;
 /** A quiet line above a card's action: what went wrong, or what is still pending. */
 export function Notice({ icon = "warning", text }: { icon?: "time" | "warning"; text: ReactNode }) {
     return (
-        <Alert variant="plain">
-            <Alert.Icon className="text-muted-foreground">
+        <output className="bg-muted/50 flex items-start gap-3 rounded-2xl border px-3.5 py-3 text-sm">
+            <span aria-hidden="true" className="text-muted-foreground flex h-5 shrink-0 items-center">
                 <HugeiconsIcon icon={icon === "time" ? Clock01Icon : AlertCircleIcon} size={16} strokeWidth={2} />
-            </Alert.Icon>
-            <Alert.Description className="text-foreground">{text}</Alert.Description>
-        </Alert>
+            </span>
+            <span className="text-foreground min-w-0 flex-1">{text}</span>
+        </output>
     );
 }
 
@@ -123,27 +122,25 @@ export function OfferCard({
 export function TierSwitch({ className, mode }: { className?: string; mode: ProOfferMode }) {
     const copy = useIntlayer("paywall");
     return (
-        <ToggleGroup
+        <SegmentedControl
             aria-label={copy.plans.label.value}
             className={cn("w-fit shrink-0", className)}
-            onValueChange={(next) => {
-                const [value] = next;
+            onValueChange={(value) => {
                 if (value === "pro" || value === "pro_banking") {
                     mode.onTier(value);
                 }
             }}
-            value={[mode.tier]}
-            variant="segmented"
+            value={mode.tier}
         >
             {(["pro", "pro_banking"] as const).map((key) => {
                 const label = key === "pro" ? copy.compare.header.pro : copy.compare.header.banking;
                 return (
-                    <ToggleGroupItem className="max-sm:h-11" aria-label={label.value} key={key} value={key}>
+                    <SegmentedControlItem className="max-sm:h-11" aria-label={label.value} key={key} value={key}>
                         {label}
-                    </ToggleGroupItem>
+                    </SegmentedControlItem>
                 );
             })}
-        </ToggleGroup>
+        </SegmentedControl>
     );
 }
 

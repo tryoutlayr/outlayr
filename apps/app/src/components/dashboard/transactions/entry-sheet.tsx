@@ -14,7 +14,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Sheet } from "panelui-web/sheet";
 import { useRef, useState } from "react";
@@ -24,7 +23,7 @@ import { useIntlayer } from "react-intlayer";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile, FeeTile, MerchantTile } from "@/components/ledger/tiles";
-import { Button as AppButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
@@ -237,7 +236,10 @@ function MoreMenu({ row, onClose, onDelete, onEditAllFields, onEditMerchant, onL
     return (
         <>
             <Menu>
-                <Menu.Trigger aria-label={detail.more.value} render={<Button size="icon-sm" variant="ghost" />}>
+                <Menu.Trigger
+                    aria-label={detail.more.value}
+                    render={<Button look="panel" size="icon-sm" variant="ghost" />}
+                >
                     <HugeiconsIcon icon={MoreVerticalIcon} size={18} />
                 </Menu.Trigger>
                 <MenuContent sideOffset={6}>
@@ -355,7 +357,7 @@ function DetailBar({
             </span>
             <div className="flex shrink-0 items-center gap-0.5">
                 {onActions ? (
-                    <AppButton
+                    <Button
                         className="text-app-label h-8 gap-1.5 px-2 font-normal"
                         onClick={onActions}
                         type="button"
@@ -363,9 +365,9 @@ function DetailBar({
                     >
                         <span>{selection.actions}</span>
                         <KeyCap>⌘K</KeyCap>
-                    </AppButton>
+                    </Button>
                 ) : null}
-                <AppButton
+                <Button
                     aria-label={detail.previous.value}
                     className="text-app-label h-8 gap-1.5 px-2 font-normal"
                     onClick={() => onStep(-1)}
@@ -374,8 +376,8 @@ function DetailBar({
                 >
                     <KeyCap>K</KeyCap>
                     <span>{detail.previousShort}</span>
-                </AppButton>
-                <AppButton
+                </Button>
+                <Button
                     aria-label={detail.next.value}
                     className="text-app-label h-8 gap-1.5 px-2 font-normal"
                     onClick={() => onStep(1)}
@@ -384,7 +386,7 @@ function DetailBar({
                 >
                     <KeyCap>J</KeyCap>
                     <span>{detail.nextShort}</span>
-                </AppButton>
+                </Button>
                 {more}
             </div>
         </div>
@@ -1031,14 +1033,14 @@ function EntryBody({
     const done = (
         <Actions
             primary={
-                <Button className="min-w-32 flex-1" onClick={() => setEditing(undefined)} size="lg">
+                <Button className="min-w-32 flex-1" look="panel" onClick={() => setEditing(undefined)} size="lg">
                     {detail.done}
                 </Button>
             }
         />
     );
     const edit = (
-        <Button className="min-w-32 flex-1" onClick={() => setEditing("edit")} size="lg">
+        <Button className="min-w-32 flex-1" look="panel" onClick={() => setEditing("edit")} size="lg">
             <HugeiconsIcon icon={PencilEdit02Icon} size={15} />
             {detail.edit}
         </Button>
@@ -1121,7 +1123,7 @@ function EntryBody({
                         primary={edit}
                         secondary={
                             logAgain ? (
-                                <Button onClick={logAgain} size="lg" variant="outline">
+                                <Button look="panel" onClick={logAgain} size="lg" variant="outline">
                                     <HugeiconsIcon icon={Copy01Icon} size={15} />
                                     {form.logAgain}
                                 </Button>

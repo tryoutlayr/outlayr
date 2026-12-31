@@ -3,13 +3,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Link, useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useContext, useRef } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { BrandPage, Centered } from "@/components/brand-page";
 import { ShellReady } from "@/components/dashboard/shell/shell-ready";
 import { SlotError, useCanGoBack, useReference } from "@/components/slot-error";
+import { Button } from "@/components/ui/button";
 
 type Kind = "lost" | "crash";
 
@@ -48,7 +48,7 @@ export function FullError({ error, kind, path }: { error?: Error; kind: Kind; pa
     const title = kind === "crash" ? copy.crash.title : copy.lost.title;
     const body = kind === "crash" ? copy.crash.bodyPage : copy.lost.body;
     const backButton = canGoBack ? (
-        <Button onClick={() => router.history.back()} size="lg" type="button" variant="outline">
+        <Button look="panel" onClick={() => router.history.back()} size="lg" type="button" variant="outline">
             {copy.lost.back}
         </Button>
     ) : null;
@@ -79,14 +79,19 @@ export function FullError({ error, kind, path }: { error?: Error; kind: Kind; pa
                     </div>
                     <div className="mt-6 flex flex-col gap-2">
                         {kind === "crash" ? (
-                            <Button onClick={reload} size="lg" type="button">
+                            <Button look="panel" onClick={reload} size="lg" type="button">
                                 <HugeiconsIcon icon={ReloadIcon} strokeWidth={2} />
                                 {copy.crash.reload}
                             </Button>
                         ) : (
                             backButton
                         )}
-                        <Button render={<Link to="/" />} size="lg" variant={kind === "crash" ? "outline" : "default"}>
+                        <Button
+                            look="panel"
+                            render={<Link to="/" />}
+                            size="lg"
+                            variant={kind === "crash" ? "outline" : "default"}
+                        >
                             {copy.toDashboard}
                         </Button>
                     </div>

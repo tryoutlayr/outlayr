@@ -5,9 +5,7 @@ import { decimalsFor } from "@outlayr/money/currency";
 import { isBalanced, unallocated } from "@outlayr/money/split";
 import type { Allocation } from "@outlayr/money/split";
 import { addPart, openDraft, removePart, setPartAmount } from "@outlayr/money/split-draft";
-import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
-import { Input } from "panelui-web/input";
 import { useId, useState } from "react";
 import type { ClipboardEvent } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -15,8 +13,10 @@ import { useIntlayer } from "react-intlayer";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog-content";
 import { flowInside } from "@/components/ui/flow-motion";
+import { Input } from "@/components/ui/input";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
 import type { Doc } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
@@ -206,6 +206,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                             aria-label={record.split.value}
                                             className="w-full text-right font-mono tabular-nums"
                                             inputMode="decimal"
+                                            look="panel"
                                             onBlur={settle}
                                             onChange={(event) => change(index, event.target.value, event.target)}
                                             onFocus={(event) => event.target.select()}
@@ -225,6 +226,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                     <Button
                                         aria-label={record.removePart.value}
                                         disabled={rows.length < 2}
+                                        look="panel"
                                         onClick={() => remove(index)}
                                         size="icon-sm"
                                         type="button"
@@ -235,7 +237,14 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                 </div>
                             );
                         })}
-                        <Button className="self-start" onClick={add} size="sm" type="button" variant="ghost">
+                        <Button
+                            className="self-start"
+                            look="panel"
+                            onClick={add}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
                             <HugeiconsIcon icon={Add01Icon} size={14} />
                             {record.addCategory}
                         </Button>
@@ -246,7 +255,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                                     : record.left({ amount: money(left, entry.currency, "auto") })}
                             </span>
                             {balanced ? null : (
-                                <Button onClick={fillRest} size="sm" type="button" variant="ghost">
+                                <Button look="panel" onClick={fillRest} size="sm" type="button" variant="ghost">
                                     {record.fillRest}
                                 </Button>
                             )}
@@ -254,14 +263,20 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                     </Dialog.Body>
                     <Dialog.Footer>
                         {saved.length > 1 ? (
-                            <Button className="sm:mr-auto" onClick={() => commit([])} type="button" variant="ghost">
+                            <Button
+                                className="sm:mr-auto"
+                                look="panel"
+                                onClick={() => commit([])}
+                                type="button"
+                                variant="ghost"
+                            >
                                 {record.removeSplit}
                             </Button>
                         ) : null}
-                        <Button onClick={onClose} type="button" variant="outline">
+                        <Button look="panel" onClick={onClose} type="button" variant="outline">
                             {record.cancel}
                         </Button>
-                        <Button disabled={!complete || pending || !balanced} form={formId} type="submit">
+                        <Button disabled={!complete || pending || !balanced} form={formId} look="panel" type="submit">
                             {record.save}
                         </Button>
                     </Dialog.Footer>

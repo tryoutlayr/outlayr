@@ -22,8 +22,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupMotion } from "@/components/ui/popup-motion";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { liveCategories } from "@/lib/category-writes";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -328,7 +328,7 @@ function SymbolDialog({
     };
     const current = (tab === "icons" ? value.icon : value.emoji) ?? "";
     const itemClass =
-        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 focus-visible:ring-app-tint/25 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-group-indicator]]:hidden";
+        "size-full aspect-square rounded-app-sm border-transparent bg-transparent p-0 focus-visible:ring-app-tint/25 data-checked:border-app-tint data-checked:bg-transparent data-checked:ring-2 data-checked:ring-app-tint/30 [&_[data-slot=radio-indicator]]:hidden";
     return (
         <EditorSurface
             closeLabel={copy.close.value}
@@ -353,25 +353,23 @@ function SymbolDialog({
             open={open}
             title={copy.symbol}
         >
-            <ToggleGroup
-                variant="segmented"
+            <SegmentedControl
                 aria-label={copy.symbol.value}
                 className="w-full auto-cols-fr grid-flow-col"
-                onValueChange={(next) => {
-                    const [picked] = next;
+                onValueChange={(picked) => {
                     if (picked === "icons" || picked === "emoji") {
                         setTab(picked);
                     }
                 }}
-                value={[tab]}
+                value={tab}
             >
-                <ToggleGroupItem className="max-sm:h-11" value="icons">
+                <SegmentedControlItem className="max-sm:h-11" value="icons">
                     {copy.icons}
-                </ToggleGroupItem>
-                <ToggleGroupItem className="max-sm:h-11" value="emoji">
+                </SegmentedControlItem>
+                <SegmentedControlItem className="max-sm:h-11" value="emoji">
                     {copy.emoji}
-                </ToggleGroupItem>
-            </ToggleGroup>
+                </SegmentedControlItem>
+            </SegmentedControl>
             {tab === "icons" ? (
                 <InputGroup variant="spaced" className="max-sm:h-11">
                     <InputGroupAddon>
@@ -473,13 +471,13 @@ function ColorField({ onPick, value }: { onPick: (hex: string) => void; value: s
             <RadioGroup
                 aria-label={copy.color.value}
                 className="flex flex-row flex-wrap items-center gap-2"
-                onValueChange={onPick}
+                onValueChange={(next) => next !== null && onPick(next)}
                 value={value}
             >
                 {CATEGORY_PALETTE.map((hex) => (
                     <RadioGroupItem
                         aria-label={hex}
-                        className="data-checked:outline-app-tint size-7 rounded-full border-transparent p-0 data-checked:outline-2 data-checked:outline-offset-2 [&_[data-slot=radio-group-indicator]]:hidden"
+                        className="data-checked:outline-app-tint size-7 rounded-full border-transparent p-0 data-checked:outline-2 data-checked:outline-offset-2 [&_[data-slot=radio-indicator]]:hidden"
                         key={hex}
                         style={{ backgroundColor: hex }}
                         value={hex}
@@ -742,25 +740,23 @@ function EditorTypeField({ income, onIncome }: { income: boolean; onIncome: (inc
     return (
         <Field className="min-w-0 gap-1.5" data-setting-field="categories.type">
             <FieldLabel>{copy.type}</FieldLabel>
-            <ToggleGroup
-                variant="segmented"
+            <SegmentedControl
                 aria-label={copy.type.value}
                 className="w-full auto-cols-fr grid-flow-col"
-                onValueChange={(next) => {
-                    const [value] = next;
+                onValueChange={(value) => {
                     if (value === "expense" || value === "income") {
                         onIncome(value === "income");
                     }
                 }}
-                value={[income ? "income" : "expense"]}
+                value={income ? "income" : "expense"}
             >
-                <ToggleGroupItem className="max-sm:h-11" value="expense">
+                <SegmentedControlItem className="max-sm:h-11" value="expense">
                     {copy.expense}
-                </ToggleGroupItem>
-                <ToggleGroupItem className="max-sm:h-11" value="income">
+                </SegmentedControlItem>
+                <SegmentedControlItem className="max-sm:h-11" value="income">
                     {copy.income}
-                </ToggleGroupItem>
-            </ToggleGroup>
+                </SegmentedControlItem>
+            </SegmentedControl>
         </Field>
     );
 }

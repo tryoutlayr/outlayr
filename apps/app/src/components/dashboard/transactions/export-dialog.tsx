@@ -88,7 +88,7 @@ export function ExportDialog({ onClose, onExport, open, summary }: ExportDialogP
                 <Checkbox
                     checked={tagsAndNotes}
                     id={checkboxId}
-                    onCheckedChange={(checked) => setTagsAndNotes(checked)}
+                    onCheckedChange={(next) => setTagsAndNotes(next === true)}
                 />
                 {words.tagsAndNotes}
             </label>

@@ -142,7 +142,7 @@ export function ListToolbar({
         <div className="flex min-h-10 w-full min-w-0 items-center justify-end gap-1 @5xl:w-auto @5xl:shrink-0">
             <Button
                 aria-label={nav.search.value}
-                className="text-muted-foreground hover:bg-app-hover hover:text-app-ink rounded-app-sm text-app-label inline-flex h-9 shrink-0 items-center gap-1.5 border-0 bg-transparent px-2 font-normal md:hidden"
+                className="text-muted-foreground hover:bg-app-hover hover:text-app-ink rounded-app-sm text-app-label h-app-control inline-flex shrink-0 items-center gap-1.5 border-0 bg-transparent px-3 font-normal md:hidden"
                 onClick={() => setSearchOpen(true)}
                 type="button"
                 variant="ghost"

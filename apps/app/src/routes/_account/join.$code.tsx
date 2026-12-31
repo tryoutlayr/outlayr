@@ -6,8 +6,6 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { claimStatusKind } from "@outlayr/shared/profile-claim";
 import type { ClaimStatusKind } from "@outlayr/shared/profile-claim";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
-import { Avatar } from "panelui-web/avatar";
-import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -16,6 +14,8 @@ import { AuthSplit, ContextPanel } from "@/components/account/auth";
 import { SessionEmail } from "@/components/brand-page";
 import { PERSONAL_LOOK, ProfileTile } from "@/components/dashboard/profile/tile";
 import { signOut } from "@/components/dashboard/shell/account-menu";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { convexClient } from "@/lib/convex";
 import { readProfileInvite } from "@/lib/profile-invite";
@@ -73,7 +73,7 @@ function TopActions() {
     return (
         <span className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
             <SessionEmail />
-            <Button onClick={signOut} size="sm" variant="ghost">
+            <Button look="panel" onClick={signOut} size="sm" variant="ghost">
                 {account.signOut}
             </Button>
         </span>
@@ -160,7 +160,7 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
         <AuthSplit actions={<TopActions />} panel={<ProfilePanel look={look} name={name} ownerName={ownerName} />}>
             <div className="flex flex-col">
                 <div className="flex items-center gap-3">
-                    <Avatar name={inviter} size="sm" />
+                    <Avatar name={inviter} />
                     <p className="text-muted-foreground text-app-label">{copy.join.invited({ name: inviter })}</p>
                 </div>
                 <div className="mt-6 flex items-center gap-4">
@@ -183,13 +183,20 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
                     </Perk>
                 </div>
                 <div className="mt-5 grid gap-2.5 min-[400px]:grid-cols-2">
-                    <Button className="w-full" onClick={() => window.location.assign("/")} size="lg" variant="outline">
+                    <Button
+                        className="w-full"
+                        look="panel"
+                        onClick={() => window.location.assign("/")}
+                        size="lg"
+                        variant="outline"
+                    >
                         {copy.join.notNow}
                     </Button>
                     <Button
                         aria-busy={busy}
                         className="w-full"
                         disabled={busy || recovery.blocked}
+                        look="panel"
                         onClick={() => join().catch(() => undefined)}
                         size="lg"
                     >
@@ -224,6 +231,7 @@ function MemberSheet({ invite }: { invite: NonNullable<ProfileInvite> }) {
                 <Button
                     className="mt-6 w-full"
                     disabled={profileId === null}
+                    look="panel"
                     onClick={() => {
                         if (profileId !== null) {
                             switchToProfile(profileId, "/").catch(() => undefined);
@@ -304,7 +312,7 @@ function JoinError({
                 </span>
                 <h1 className="text-app-figure pt-5 font-semibold tracking-tight">{text.title}</h1>
                 <p className="text-muted-foreground text-app-body pt-2">{text.body}</p>
-                <Button className="mt-6 w-full" onClick={() => window.location.assign("/")} size="lg">
+                <Button className="mt-6 w-full" look="panel" onClick={() => window.location.assign("/")} size="lg">
                     {copy.error.close}
                 </Button>
             </div>

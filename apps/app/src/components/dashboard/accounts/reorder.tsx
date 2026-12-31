@@ -433,7 +433,6 @@ export function ReorderAccounts() {
                     <h1 className="text-app-title ms-1 min-w-0 truncate font-semibold">{flows.reorderTitle}</h1>
                     <div className="ms-auto flex items-center gap-1">
                         <Button
-                            nativeButton={false}
                             render={
                                 <Link to="/accounts" viewTransition={viewTransition("push-left", { back: true })} />
                             }

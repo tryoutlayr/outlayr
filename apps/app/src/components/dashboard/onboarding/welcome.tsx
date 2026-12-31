@@ -1,6 +1,6 @@
-import { Button } from "panelui-web/button";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { useLedgerSettings } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 
@@ -28,10 +28,10 @@ export function Welcome({ onContinue, onImport }: { onContinue: () => void; onIm
             <h1 className={`mb-2 ${HEADLINE}`}>{welcome.title}</h1>
             <p className={`mb-6 ${QUIET}`}>{welcome.line}</p>
             <div className="flex flex-col gap-2.5">
-                <Button autoFocus className={WIDE} onClick={onContinue} size="lg">
+                <Button autoFocus className={WIDE} look="panel" onClick={onContinue} size="lg">
                     {welcome.continue}
                 </Button>
-                <Button className={WIDE} onClick={onImport} size="lg" variant="outline">
+                <Button className={WIDE} look="panel" onClick={onImport} size="lg" variant="outline">
                     {welcome.importing}
                 </Button>
             </div>

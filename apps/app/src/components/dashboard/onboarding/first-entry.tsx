@@ -1,5 +1,4 @@
 import { decimalsFor } from "@outlayr/money/currency";
-import { Button } from "panelui-web/button";
 import { useId, useState } from "react";
 import type { CSSProperties } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -7,6 +6,7 @@ import { useIntlayer } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
+import { Button } from "@/components/ui/button";
 import { Pick } from "@/components/ui/pick";
 import { parseAmount } from "@/lib/account-writes";
 import { blankAccount, blankValues, createdEntry, draftOf, entryProblem } from "@/lib/entry-writes";
@@ -141,10 +141,10 @@ export function FirstEntry({
             current="first-entry"
             footer={
                 <div className="flex items-center gap-2">
-                    <Button className="ml-auto" onClick={onLater} size="lg" variant="ghost">
+                    <Button className="ml-auto" look="panel" onClick={onLater} size="lg" variant="ghost">
                         {firstEntry.later}
                     </Button>
-                    <Button className="flex-1 lg:flex-none" disabled={!ready} onClick={save} size="lg">
+                    <Button className="flex-1 lg:flex-none" disabled={!ready} look="panel" onClick={save} size="lg">
                         {firstEntry.save}
                     </Button>
                 </div>

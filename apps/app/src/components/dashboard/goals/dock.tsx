@@ -69,7 +69,6 @@ function DockHeader({
             <div className="flex h-[52px] items-center justify-between gap-2 border-b">
                 <Button
                     className="text-app-label h-8 px-0 font-medium hover:bg-transparent! max-sm:h-11"
-                    nativeButton={false}
                     render={
                         <Link
                             params={{ goalId: view.id }}

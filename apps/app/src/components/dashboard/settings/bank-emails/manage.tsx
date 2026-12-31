@@ -85,7 +85,12 @@ function TurnOff() {
                     <>
                         {off.body}
                         <span className="text-app-ink mt-4 flex items-start gap-3">
-                            <Checkbox checked={forget} className="mt-0.5" id={id} onCheckedChange={setForget} />
+                            <Checkbox
+                                checked={forget}
+                                className="mt-0.5"
+                                id={id}
+                                onCheckedChange={(next) => setForget(next === true)}
+                            />
                             <label className="min-w-0 flex-1 cursor-pointer" htmlFor={id}>
                                 {off.forget}
                             </label>
@@ -112,7 +117,6 @@ function Emails({ title }: { title: ReactNode }) {
                 recent.length > 0 ? (
                     <Button
                         className="max-sm:h-11"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={{ span: "all", type: "review" }}
@@ -200,7 +204,6 @@ export function Manage({ setup }: { setup: Setup }) {
             <Foot key="foot" start={limited ? <GetHelp /> : <RuleGuide />}>
                 {limited ? (
                     <Button
-                        nativeButton={false}
                         render={<Link to="/transactions" viewTransition={viewTransition("dissolve")} />}
                         variant="default"
                     >
@@ -244,7 +247,6 @@ export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) 
             >
                 {reason === "proEnded" ? (
                     <Button
-                        nativeButton={false}
                         render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
                         variant="default"
                     >

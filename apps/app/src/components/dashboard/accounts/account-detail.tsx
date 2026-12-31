@@ -613,7 +613,6 @@ function AccountEntriesSection({ className, row }: { className?: string; row: Ac
             right={
                 <Button
                     className={LINK_BUTTON}
-                    nativeButton={false}
                     render={<Link search={{ accounts: row.id, span: "all" }} to="/transactions" />}
                     size="sm"
                     variant="ghost"

@@ -196,7 +196,6 @@ export function YearEvidence({
                     {measure === "kept" ? null : (
                         <div className="border-app-rule mt-5 border-t pt-4 pb-2">
                             <Button
-                                nativeButton={false}
                                 render={
                                     <Link
                                         search={transactions}

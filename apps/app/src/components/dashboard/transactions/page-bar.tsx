@@ -96,7 +96,7 @@ export function TransactionsHeader({
                     variant="quiet"
                 />
                 {setup ? (
-                    <Button nativeButton={false} variant="outline" render={<Link to="/import" />}>
+                    <Button variant="outline" render={<Link to="/import" />}>
                         {page.import}
                     </Button>
                 ) : (

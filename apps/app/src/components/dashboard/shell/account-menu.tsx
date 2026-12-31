@@ -16,7 +16,7 @@ import * as Skullet from "skullet";
 
 import { useWide } from "@/components/dashboard/insights/use-wide";
 import { SiteLink } from "@/components/site-link";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -70,14 +70,6 @@ const isDark = () => document.documentElement.dataset.theme === "dark";
 
 const useDark = () => useSyncExternalStore(subscribeTheme, isDark, () => false);
 
-function initialsOf(name: string) {
-    const words = name.trim().split(/\s+/u).filter(Boolean);
-    const first = [...(words[0] ?? "")][0] ?? "";
-    const lastWord = words.at(-1) ?? "";
-    const last = words.length > 1 ? ([...lastWord][0] ?? "") : "";
-    return (first + last).toLocaleUpperCase();
-}
-
 function useIdentity() {
     const profile = useProfile();
     return {
@@ -103,15 +95,11 @@ function VerifiedName({ name, verified }: { name: string; verified: boolean }) {
     );
 }
 
-function CardAvatar({ name, size }: { name: string; size: number }) {
+function CardAvatar({ name }: { name: string }) {
     const unread = useNotices().feed?.unread ?? 0;
     return (
         <span className="relative flex-none">
-            <Avatar className={size >= 40 ? "size-10" : "size-8"}>
-                <AvatarFallback className="bg-app-count text-app-on-count font-app-sans text-app-caption font-medium">
-                    {initialsOf(name)}
-                </AvatarFallback>
-            </Avatar>
+            <Avatar aria-hidden="true" name={name} tone="count" />
             {unread > 0 ? <UnreadDot /> : null}
         </span>
     );
@@ -292,7 +280,7 @@ export function UserMenu() {
                             />
                         }
                     >
-                        <CardAvatar name={name} size={32} />
+                        <CardAvatar name={name} />
                         <span className="grid min-w-0 flex-1 leading-tight">
                             <b className="text-sidebar-foreground text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
                                 <VerifiedName name={name} verified={verified} />
@@ -408,7 +396,7 @@ export function AccountSheet() {
                 aria-label={account.label.value}
                 className="mx-[5px] flex size-11 items-center justify-center rounded-full"
             >
-                <CardAvatar name={name} size={32} />
+                <CardAvatar name={name} />
             </Sheet.Trigger>
             <SheetContent>
                 <Sheet.Header className="border-app-rule border-b px-4 pt-4 pb-3">

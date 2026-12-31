@@ -324,7 +324,6 @@ function InspectorActions({ item, onClose }: { item: DueRow; onClose: () => void
             )}
             <Button
                 className="w-full"
-                nativeButton={false}
                 render={<Link params={{ accountId: debt.account.id }} to="/debts/$accountId" />}
                 variant="outline"
             >

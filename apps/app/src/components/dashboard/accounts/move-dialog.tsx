@@ -141,7 +141,6 @@ export function MoveDialog({
             {preview?.kind === "ready" && preview.review > 0 ? (
                 <Button
                     className="gap-1.5 self-center"
-                    nativeButton={false}
                     onClick={onClose}
                     render={<Link search={{ accounts: account.localId, span: "all" }} to="/transactions" />}
                     size="sm"

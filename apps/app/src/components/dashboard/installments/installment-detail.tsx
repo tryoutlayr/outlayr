@@ -44,7 +44,6 @@ function DetailHeader({ view }: { view: PlanView }) {
                     <Button
                         aria-label={back.value}
                         className="text-muted-foreground -ms-2"
-                        nativeButton={false}
                         render={
                             <Link
                                 className="text-muted-foreground"
@@ -135,7 +134,6 @@ export function InstallmentDetail({ planId }: { planId: string }) {
                             <Button
                                 aria-label={back.value}
                                 className="text-muted-foreground -ms-2"
-                                nativeButton={false}
                                 render={
                                     <Link
                                         to="/installments"
@@ -154,7 +152,6 @@ export function InstallmentDetail({ planId }: { planId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b py-5">
                     <p className="text-app-body font-medium">{detail.notFound}</p>
                     <Button
-                        nativeButton={false}
                         render={
                             <Link to="/installments" viewTransition={viewTransition("push-left", { back: true })} />
                         }

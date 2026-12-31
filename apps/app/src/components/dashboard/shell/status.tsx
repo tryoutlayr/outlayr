@@ -5,12 +5,12 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useLocation, useMatch, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
-import { Button } from "panelui-web/button";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
+import { Button } from "@/components/ui/button";
 import { useOnline } from "@/hooks/use-online";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -170,6 +170,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                     </span>
                 ) : null}
                 <Button
+                    look="panel"
                     onClick={() => navigate({ search: { redirect: href }, to: "/login" })}
                     size="sm"
                     variant="outline"
@@ -206,7 +207,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
                     )}
                 </output>
                 {replayable > 0 ? (
-                    <Button onClick={committer.resume} size="sm" variant="ghost">
+                    <Button look="panel" onClick={committer.resume} size="sm" variant="ghost">
                         {loadError.retry}
                     </Button>
                 ) : (

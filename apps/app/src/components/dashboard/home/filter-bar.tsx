@@ -2,7 +2,6 @@ import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { Input } from "panelui-web/input";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -10,6 +9,7 @@ import { useIntlayer } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { toggledAccounts } from "@/components/dashboard/shell/filters";
 import { AccountTile } from "@/components/ledger/tiles";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { PopoverAnchor } from "@/components/ui/popover";
 import { highlightList } from "@/components/ui/popup-motion";
@@ -30,11 +30,11 @@ function useFilterSearch(searchLabel: string) {
         }
     };
     const search = (
-        <Input.Group className="mb-1.5 shrink-0">
-            <Input.Addon>
+        <InputGroup className="mb-1.5 shrink-0" variant="panel">
+            <InputGroupAddon>
                 <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={2} />
-            </Input.Addon>
-            <Input
+            </InputGroupAddon>
+            <InputGroupInput
                 aria-label={searchLabel}
                 className="pointer-coarse:text-base"
                 onChange={(event) => setQuery(event.target.value)}
@@ -47,7 +47,7 @@ function useFilterSearch(searchLabel: string) {
                 placeholder={searchLabel}
                 value={query}
             />
-        </Input.Group>
+        </InputGroup>
     );
     return { forget, matches, search };
 }

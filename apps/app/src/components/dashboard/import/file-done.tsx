@@ -703,7 +703,6 @@ function DoneBottom({
                         <div className="min-w-0">
                             <Button
                                 className="text-app-ink -ms-2 hidden @min-[56rem]:inline-flex"
-                                nativeButton={false}
                                 render={<Link search={{ tab: "history" }} to="/import" />}
                                 size="sm"
                                 variant="ghost"
@@ -988,7 +987,6 @@ function DoneLoaded({
                     </Button>
                     <Button
                         className="text-app-ink max-sm:min-h-11 @min-[56rem]:hidden"
-                        nativeButton={false}
                         render={<Link search={{ tab: "history" }} to="/import" />}
                         size="sm"
                         variant="ghost"

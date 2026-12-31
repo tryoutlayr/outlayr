@@ -8,7 +8,6 @@ import { P2P_QUOTE, P2P_RATE_TYPES } from "@outlayr/money/rates";
 import type { MarketRateType } from "@outlayr/money/rates";
 import type { FeeSide } from "@outlayr/money/transfer-reconcile";
 import { useOnUnmount } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -17,6 +16,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile } from "@/components/ledger/tiles";
 import { useAmountDraft } from "@/components/ui/amount-draft";
+import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { ExchangeField } from "@/components/ui/exchange-field";
 import { FeeInput } from "@/components/ui/fee-input";
@@ -357,6 +357,7 @@ export function TransferEditor({
                                 <Button
                                     aria-label={form.removeFee.value}
                                     className="text-muted-foreground -me-2"
+                                    look="panel"
                                     onClick={() => {
                                         feeDraftOf(side).report(false);
                                         pick({
@@ -378,6 +379,7 @@ export function TransferEditor({
                     <Slot label={detail.fee} quiet>
                         <Button
                             className="text-muted-foreground -me-2 ml-auto w-fit"
+                            look="panel"
                             onClick={() => change({ feeTexts: { ...values.feeTexts, source: "" } })}
                             size="sm"
                             type="button"
@@ -392,6 +394,7 @@ export function TransferEditor({
             {children}
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
                 <Button
+                    look="panel"
                     onClick={() => {
                         // The swap replaces every leg, so its drafts must clear before the save below reads them.
                         amountDraft.report(false);
@@ -411,6 +414,7 @@ export function TransferEditor({
                 <Button
                     className="text-app-spend"
                     disabled={deleteBlocked}
+                    look="panel"
                     onClick={onDelete}
                     size="sm"
                     variant="ghost"

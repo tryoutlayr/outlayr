@@ -1,12 +1,12 @@
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { isUsdValued } from "@outlayr/money/currency";
 import { useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { MoneyField } from "@/components/ui/money-field";
 import type { MoneyFieldValue } from "@/components/ui/money-field";
@@ -230,6 +230,7 @@ export function AmountForm({
             )}
             <div className={ACTIONS}>
                 <Button
+                    look="panel"
                     onClick={() => {
                         cancelledRef.current = true;
                         onClose();
@@ -241,6 +242,7 @@ export function AmountForm({
                     {record.cancel}
                 </Button>
                 <Button
+                    look="panel"
                     onClick={() => {
                         save(false);
                     }}
@@ -333,6 +335,7 @@ export function DateForm({
             )}
             <div className={ACTIONS}>
                 <Button
+                    look="panel"
                     onClick={() => {
                         cancelledRef.current = true;
                         onClose();
@@ -345,6 +348,7 @@ export function DateForm({
                 </Button>
                 <Button
                     disabled={dayInvalid || timeInvalid}
+                    look="panel"
                     onClick={() => {
                         save(false);
                     }}

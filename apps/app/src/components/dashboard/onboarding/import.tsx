@@ -7,7 +7,6 @@ import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
-import { Button } from "panelui-web/button";
 import { Frame as UiFrame } from "panelui-web/frame";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -15,6 +14,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { PhoneButton } from "@/components/dashboard/home/setup";
 import { SuggestDialog } from "@/components/dashboard/settings/about/suggest";
+import { Button } from "@/components/ui/button";
 import { useLedgerSettings } from "@/lib/ledger-settings";
 
 import { Frame, HEADLINE, QUIET, Tile } from "./chrome";
@@ -87,10 +87,10 @@ export function ImportSources({ onMoneyManager, onSkip }: { onMoneyManager: () =
             footer={
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <p className={`mr-auto ${QUIET}`}>{sources.privacy}</p>
-                    <Button onClick={() => setSuggesting(true)} size="sm" variant="ghost">
+                    <Button look="panel" onClick={() => setSuggesting(true)} size="sm" variant="ghost">
                         {sources.tellUs}
                     </Button>
-                    <Button onClick={onSkip} size="lg" variant="outline">
+                    <Button look="panel" onClick={onSkip} size="lg" variant="outline">
                         {sources.skip}
                     </Button>
                 </div>
@@ -127,7 +127,7 @@ export function MoneyManagerSteps({ onBack }: { onBack: () => void }) {
             footer={
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                     <span className={`mr-auto ${QUIET}`}>{moneyManager.fileHint}</span>
-                    <Button onClick={onBack} size="lg" variant="ghost">
+                    <Button look="panel" onClick={onBack} size="lg" variant="ghost">
                         <HugeiconsIcon icon={ArrowLeft02Icon} />
                         {back}
                     </Button>

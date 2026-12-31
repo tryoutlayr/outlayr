@@ -1,7 +1,6 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button as PanelButton } from "panelui-web/button";
 import type { ComponentProps } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -83,7 +82,7 @@ export function SetupHero({ setup }: { setup: SetupState }) {
     );
 }
 
-export function PhoneButton(button: ComponentProps<typeof PanelButton>) {
+export function PhoneButton(button: Omit<Extract<ComponentProps<typeof Button>, { look: "panel" }>, "look">) {
     const { phoneHint } = useIntlayer("dashboard-home").setup;
-    return <PanelButton aria-disabled title={phoneHint.value} {...button} />;
+    return <Button aria-disabled look="panel" title={phoneHint.value} {...button} />;
 }

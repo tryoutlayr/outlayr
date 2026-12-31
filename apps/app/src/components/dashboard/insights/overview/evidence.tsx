@@ -173,7 +173,6 @@ export function EvidenceInspector({
                     {entries.length === 0 ? null : (
                         <div className="border-app-rule mt-4 border-t pt-4">
                             <Button
-                                nativeButton={false}
                                 render={
                                     <Link
                                         search={transactions}

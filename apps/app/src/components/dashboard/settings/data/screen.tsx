@@ -336,7 +336,7 @@ function ExportTab() {
     const { ledger } = useDashboard();
     const entries = useLiveEntries();
     const recovery = useRecovery();
-    const [format, setFormat] = useState("csv");
+    const [format, setFormat] = useState<string | null>("csv");
     const [range, setRange] = useState<Range>({ from: "", key: "all", to: "" });
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -1261,7 +1261,6 @@ export function DataSettings() {
                 action={
                     <Button
                         className="max-sm:h-11"
-                        nativeButton={false}
                         render={<Link search={{ from: "data" }} to="/import/file" />}
                         size="sm"
                         variant="outline"

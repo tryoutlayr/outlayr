@@ -327,8 +327,9 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
-/* PanelUI's default controls share the 34px rhythm. Large touch and icon sizes keep their hit areas. */
-.app-shell [data-slot="button"].h-9 {
+/* PanelUI's default controls share the 34px rhythm. Large touch and icon sizes keep their hit areas.
+   Only its button carries data-variant: ours keeps the slot under a trigger, and its own h-9 means 36px. */
+.app-shell [data-slot="button"][data-variant].h-9 {
     height: var(--spacing-app-control);
     padding-inline: 12px;
     font-size: var(--text-app-label);
@@ -342,7 +343,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     border-color: var(--color-app-edge);
 }
 
-.app-shell [data-slot="chip"].app-control[data-pressed],
 .app-control[aria-pressed="true"] {
     background-color: var(--color-app-selected);
     color: var(--color-app-tint);
@@ -1427,7 +1427,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     transition-timing-function: var(--ease-app-dissolve);
 }
 
-[data-restoring] [data-slot="toggle-group-item"] {
+[data-restoring] [data-slot="segmented-control-item"] {
     transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
 }
@@ -1537,7 +1537,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     .app-reorder-row,
     .app-settings-pane [data-rows-enter] tbody tr,
     [data-restoring] [data-slot="switch-thumb"],
-    [data-restoring] [data-slot="toggle-group-item"] {
+    [data-restoring] [data-slot="segmented-control-item"] {
         animation: none;
         transition: none;
         transform: none;

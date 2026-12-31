@@ -1,23 +1,24 @@
-import { Field } from "panelui-web/field";
-import type { FieldProps } from "panelui-web/field";
-import { Input } from "panelui-web/input";
-import type { InputProps } from "panelui-web/input";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-export interface TextFieldProps extends Omit<InputProps, "children"> {
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import type { InputProps } from "@/components/ui/input";
+
+export interface TextFieldProps extends Omit<Extract<InputProps, { look: "panel" }>, "children" | "look"> {
     description?: ReactNode;
     error?: ReactNode;
-    invalid?: FieldProps["invalid"];
+    invalid?: ComponentProps<typeof Field>["invalid"];
     label: ReactNode;
 }
 
 export function TextField({ description, error, invalid, label, ...input }: TextFieldProps) {
     return (
-        <Field invalid={invalid ?? Boolean(error)}>
-            <Field.Label>{label}</Field.Label>
-            <Input {...input} />
-            {description && !error ? <Field.Description>{description}</Field.Description> : null}
-            {error ? <Field.Error match>{error}</Field.Error> : null}
+        // Left undefined, the field still shows what the browser's own validation finds on submit.
+        <Field invalid={invalid ?? (error ? true : undefined)} look="panel">
+            <FieldLabel>{label}</FieldLabel>
+            <Input look="panel" {...input} />
+            {description && !error ? <FieldDescription>{description}</FieldDescription> : null}
+            <FieldError>{error}</FieldError>
         </Field>
     );
 }

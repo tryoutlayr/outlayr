@@ -1,11 +1,11 @@
 import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useBlocker } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MoveQuestion } from "@/lib/email-questions";
 import type { EntryDraft } from "@/lib/entry-writes";
@@ -98,11 +98,11 @@ export function QueueDone({
                 {done ? words.done.skippedLine({ count: String(skipped) }) : words.done.emptyLine}
             </p>
             {done ? (
-                <Button onClick={onReviewSkipped} ref={primary} type="button">
+                <Button look="panel" onClick={onReviewSkipped} ref={primary} type="button">
                     {words.done.reviewSkipped}
                 </Button>
             ) : (
-                <Button onClick={onExit} ref={primary} type="button">
+                <Button look="panel" onClick={onExit} ref={primary} type="button">
                     {words.done.back}
                 </Button>
             )}

@@ -51,7 +51,6 @@ function NotFound() {
                 </EmptyHeader>
                 <EmptyContent className="w-auto max-w-none">
                     <Button
-                        nativeButton={false}
                         render={<Link to="/debts" viewTransition={viewTransition("push-left", { back: true })} />}
                         variant="outline"
                     >
@@ -89,7 +88,6 @@ function PersonBar({ item, row }: { item: DueRow; row: DebtRow }) {
             <Button
                 aria-label={title.value}
                 className="text-muted-foreground -ms-2 size-8 max-sm:size-11"
-                nativeButton={false}
                 render={<Link to="/debts" viewTransition={viewTransition("push-left", { back: true })} />}
                 size="icon-sm"
                 variant="ghost"

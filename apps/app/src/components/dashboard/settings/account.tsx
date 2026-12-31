@@ -77,7 +77,7 @@ function FormField({
     error,
     label,
     ...input
-}: Omit<ComponentProps<typeof Input>, "children"> & {
+}: Omit<Extract<ComponentProps<typeof Input>, { look?: "app" }>, "children"> & {
     description?: ReactNode;
     error?: ReactNode;
     label: ReactNode;
@@ -200,7 +200,9 @@ function FormBody({
             </Dialog.Body>
             <SettingsDialogFooter className="max-sm:flex-wrap">
                 {saveFailed ? <FormError className="mr-auto">{formCopy.saveFailed}</FormError> : null}
-                <Dialog.Close render={<Button disabled={busy} variant="ghost" />}>{account.cancel}</Dialog.Close>
+                <Dialog.Close render={<Button className="h-app-control!" disabled={busy} variant="ghost" />}>
+                    {account.cancel}
+                </Dialog.Close>
                 <Button variant="default" aria-busy={busy} disabled={busy} form={formId} type="submit">
                     {submitLabel}
                 </Button>
@@ -526,7 +528,6 @@ function Profile({ onOpen }: { onOpen: (dialog: OpenDialog) => void }) {
                     <SettingRow hint={renews ?? tier} label={account.plan}>
                         <Button
                             data-setting-control=""
-                            nativeButton={false}
                             render={<Link to="/settings/plan" />}
                             size="sm"
                             variant="outline"

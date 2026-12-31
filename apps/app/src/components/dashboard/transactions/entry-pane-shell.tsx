@@ -1,9 +1,9 @@
 import { useEventListener, useOnMount } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { Button } from "panelui-web/button";
 import { useRef } from "react";
 import type { ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
 import { flowMotionFrom } from "@/components/ui/flow-motion";
 
 import { useHandler } from "./use-handler";
@@ -60,7 +60,7 @@ export function PaneShell({ children, foot, tabIndex }: { children: ReactNode; f
 
 export function PaneDone({ children, onClick }: { children: ReactNode; onClick: () => void }) {
     return (
-        <Button onClick={onClick} type="button">
+        <Button look="panel" onClick={onClick} type="button">
             {children}
         </Button>
     );

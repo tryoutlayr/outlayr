@@ -1,9 +1,9 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
 import { SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
+import { renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import * as React from "react";
@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useIsMobile } from "@/hooks/use-mobile";
 import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 const SIDEBAR_WIDTH = "18.75rem";
 const SIDEBAR_WIDTH_ICON = "3.25rem";
@@ -231,7 +232,10 @@ function SidebarTrigger({
     label,
     children,
     ...props
-}: React.ComponentProps<typeof Button> & { label?: string }) {
+}: Omit<Extract<React.ComponentProps<typeof Button>, { look?: "app" }>, "children"> & {
+    children?: React.ReactNode;
+    label?: string;
+}) {
     // Onboarding's bare shell renders page headers with no sidebar to open.
     const sidebar = useSidebarOptional();
     if (!sidebar) {
@@ -243,14 +247,13 @@ function SidebarTrigger({
     return (
         <Button
             data-sidebar="trigger"
-            data-slot="sidebar-trigger"
             aria-expanded={expanded}
             type="button"
             variant="ghost"
             size="icon-sm"
             className={cn("text-muted-foreground hover:text-app-ink", className)}
-            onClick={(event) => {
-                onClick?.(event);
+            onClick={(event, details) => {
+                onClick?.(event, details);
                 if (isMobile) {
                     toggleSidebar();
                     return;
@@ -330,52 +333,36 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-function SidebarGroupLabel({
-    className,
-    render,
-    ...props
-}: useRender.ComponentProps<"div"> & React.ComponentProps<"div">) {
-    return useRender({
-        defaultTagName: "div",
-        props: mergeProps<"div">(
-            {
-                className: cn(
-                    "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-                    className
-                ),
-            },
-            props
-        ),
-        render,
-        state: {
-            slot: "sidebar-group-label",
-            sidebar: "group-label",
+function SidebarGroupLabel({ className, render, ...props }: Styled<PartProps<"div">>) {
+    return renderElement(
+        "div",
+        {
+            "data-sidebar": "group-label",
+            "data-slot": "sidebar-group-label",
+            className: cn(
+                "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                className
+            ),
+            ...props,
         },
-    });
+        render
+    );
 }
 
-function SidebarGroupAction({
-    className,
-    render,
-    ...props
-}: useRender.ComponentProps<"button"> & React.ComponentProps<"button">) {
-    return useRender({
-        defaultTagName: "button",
-        props: mergeProps<"button">(
-            {
-                className: cn(
-                    "text-sidebar-foreground/65 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground rounded-app-sm absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center p-0 outline-hidden transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-                    className
-                ),
-            },
-            props
-        ),
-        render,
-        state: {
-            slot: "sidebar-group-action",
-            sidebar: "group-action",
+function SidebarGroupAction({ className, render, ...props }: Styled<PartProps<"button">>) {
+    return renderElement(
+        "button",
+        {
+            "data-sidebar": "group-action",
+            "data-slot": "sidebar-group-action",
+            className: cn(
+                "text-sidebar-foreground/65 ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-foreground rounded-app-sm absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center p-0 outline-hidden transition-colors group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                className
+            ),
+            ...props,
         },
-    });
+        render
+    );
 }
 
 function SidebarGroupContent({ className, ...props }: React.ComponentProps<"div">) {
@@ -441,28 +428,23 @@ function SidebarMenuButton({
     tooltip,
     className,
     ...props
-}: useRender.ComponentProps<"button"> &
-    React.ComponentProps<"button"> & {
-        isActive?: boolean;
-        tooltip?: string;
-    } & VariantProps<typeof sidebarMenuButtonVariants>) {
+}: Styled<PartProps<"button">> & {
+    isActive?: boolean;
+    tooltip?: string;
+} & VariantProps<typeof sidebarMenuButtonVariants>) {
     const { isMobile, state } = useSidebar();
-    const comp = useRender({
-        defaultTagName: "button",
-        props: mergeProps<"button">(
-            {
-                className: cn(sidebarMenuButtonVariants({ variant, size }), className),
-            },
-            props
-        ),
-        render: tooltip ? <TooltipTrigger render={render} /> : render,
-        state: {
-            slot: "sidebar-menu-button",
-            sidebar: "menu-button",
-            size,
-            active: isActive,
+    const comp = renderElement(
+        "button",
+        {
+            "data-active": isActive ? "" : undefined,
+            "data-sidebar": "menu-button",
+            "data-size": size,
+            "data-slot": "sidebar-menu-button",
+            className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+            ...props,
         },
-    });
+        tooltip ? <TooltipTrigger render={render} /> : render
+    );
 
     if (!tooltip) {
         return comp;

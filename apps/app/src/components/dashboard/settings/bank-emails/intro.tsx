@@ -54,7 +54,12 @@ export function ConsentCheck({ checked, onChange }: { checked: boolean; onChange
     const id = useId();
     return (
         <div className="border-app-rule flex min-h-13 items-start gap-3 border-y py-3.5">
-            <Checkbox checked={checked} className="mt-0.5" id={id} onCheckedChange={onChange} />
+            <Checkbox
+                checked={checked}
+                className="mt-0.5"
+                id={id}
+                onCheckedChange={(next) => onChange(next === true)}
+            />
             <label className="min-w-0 flex-1 cursor-pointer leading-[1.45] font-medium" htmlFor={id}>
                 {start.consent}
             </label>
@@ -117,7 +122,6 @@ export function ProIntro() {
             <Say>{pro.privacy}</Say>
             <Foot start={<GetHelp />}>
                 <Button
-                    nativeButton={false}
                     render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
                     variant="default"
                 >

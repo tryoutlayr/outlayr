@@ -84,7 +84,6 @@ export function LegendAndFooter({ book }: { book: Daybook }) {
                     ) : null}
                     <Button
                         className="text-app-label h-7 gap-1 px-2 font-normal"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={onwardSearch("/insights/cash-flow")}

@@ -477,12 +477,7 @@ function ReviewFooter({
                     {copy.match.chooseDifferent}
                 </Button>
                 {lost ? (
-                    <Button
-                        nativeButton={false}
-                        render={<Link search={{ tab: "history" }} to="/import" />}
-                        size="sm"
-                        variant="outline"
-                    >
+                    <Button render={<Link search={{ tab: "history" }} to="/import" />} size="sm" variant="outline">
                         {copy.tabs.history}
                     </Button>
                 ) : (

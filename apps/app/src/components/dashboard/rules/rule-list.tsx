@@ -9,13 +9,13 @@ import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import TestTubeIcon from "@hugeicons/core-free-icons/TestTubeIcon";
 import { useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
 import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { restingUnder } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { MenuContent } from "@/components/ui/menu-content";
@@ -59,7 +59,9 @@ function RowMenu({
         <Menu onOpenChange={onOpenChange}>
             <Menu.Trigger
                 aria-label={menu.more({ name: rule.name }).value}
-                render={<Button className={`text-muted-foreground ${OVER}`} size="icon-sm" variant="ghost" />}
+                render={
+                    <Button className={`text-muted-foreground ${OVER}`} look="panel" size="icon-sm" variant="ghost" />
+                }
             >
                 <Glyph icon={MoreVerticalIcon} size={17} />
             </Menu.Trigger>

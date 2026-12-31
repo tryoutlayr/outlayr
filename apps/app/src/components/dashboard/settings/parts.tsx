@@ -1,8 +1,6 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { ChoiceCards } from "panelui-web/choice-cards";
 import { Frame } from "panelui-web/frame";
-import { Label } from "panelui-web/label";
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -11,8 +9,10 @@ import { toast } from "sonner";
 
 import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SwapText } from "@/components/ui/swap-text";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { writeSettings } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -356,13 +356,16 @@ export function Row({
                         settings ? "-my-3.5 basis-28 py-3.5" : "-my-2 py-2"
                     )}
                     htmlFor={labelFor}
+                    look="panel"
                 >
                     <span className="block">{label}</span>
                     {hint ? <span className={cn("text-app-muted block font-normal", hintClass)}>{hint}</span> : null}
                 </Label>
             ) : (
                 <div className={cn("min-w-0 flex-1", settings && "basis-28")}>
-                    <Label className="block">{label}</Label>
+                    <Label className="block" look="panel">
+                        {label}
+                    </Label>
                     {hint ? <p className={cn("text-app-muted", hintClass)}>{hint}</p> : null}
                 </div>
             )}
@@ -388,24 +391,22 @@ export function Choice<Value extends string | number>({
 }) {
     const picked = String(value);
     return (
-        <ToggleGroup
-            variant="segmented"
+        <SegmentedControl
             aria-label={label}
-            onValueChange={(next) => {
-                const [key] = next;
+            onValueChange={(key) => {
                 const option = options.find((each) => String(each.value) === key);
                 if (option) {
                     onChange(option.value);
                 }
             }}
-            value={[picked]}
+            value={picked}
         >
             {options.map((option) => (
-                <ToggleGroupItem key={String(option.value)} value={String(option.value)}>
+                <SegmentedControlItem key={String(option.value)} value={String(option.value)}>
                     {option.label}
-                </ToggleGroupItem>
+                </SegmentedControlItem>
             ))}
-        </ToggleGroup>
+        </SegmentedControl>
     );
 }
 
@@ -420,7 +421,7 @@ export function useSaveSettings() {
 }
 
 const SWATCH =
-    "size-7 rounded-full p-0 data-checked:outline-current hover:not-data-checked:outline-2 hover:not-data-checked:outline-solid hover:not-data-checked:outline-current/35 [&>[data-slot=choice-cards-check]]:hidden";
+    "size-7 rounded-full border-0 outline-offset-2 focus-visible:ring-2 focus-visible:ring-ring data-checked:outline-2 data-checked:outline-solid data-checked:outline-current hover:not-data-checked:outline-2 hover:not-data-checked:outline-solid hover:not-data-checked:outline-current/35 [&>[data-slot=radio-indicator]]:hidden";
 
 export function Swatches<Value extends string>({
     className,
@@ -436,9 +437,9 @@ export function Swatches<Value extends string>({
     value: Value;
 }) {
     return (
-        <ChoiceCards
+        <RadioGroup
             aria-label={label}
-            className={className}
+            className={cn("flex-row", className)}
             onValueChange={(next) => {
                 const picked = options.find((option) => option.value === next);
                 if (picked) {
@@ -448,7 +449,7 @@ export function Swatches<Value extends string>({
             value={value}
         >
             {options.map((option) => (
-                <ChoiceCards.Item
+                <RadioGroupItem
                     aria-label={option.label}
                     className={SWATCH}
                     key={option.value}
@@ -456,6 +457,6 @@ export function Swatches<Value extends string>({
                     value={option.value}
                 />
             ))}
-        </ChoiceCards>
+        </RadioGroup>
     );
 }

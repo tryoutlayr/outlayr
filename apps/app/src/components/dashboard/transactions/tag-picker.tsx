@@ -1,14 +1,14 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Chip } from "panelui-web/chip";
-import { Input } from "panelui-web/input";
 import { Menu } from "panelui-web/menu";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { Chip } from "@/components/ui/chip";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { MenuContent } from "@/components/ui/menu-content";
 import type { CommitRow, LedgerCommit } from "@/lib/ledger-committer";
 import type { Tag } from "@/lib/ledger-db";
@@ -116,7 +116,6 @@ export function TagPicker({
                                   }
                               }}
                               removeLabel={inline.removeTag({ name: tag.name }).value}
-                              size="sm"
                           >
                               <span className="min-w-0 wrap-anywhere whitespace-normal">#{tag.name}</span>
                           </Chip>
@@ -252,11 +251,11 @@ export function TagMenu({
                 {trigger ?? <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />}
             </Menu.Trigger>
             <MenuContent align="start" className="w-64 max-w-[var(--available-width)] p-2" side="bottom" sideOffset={4}>
-                <Input.Group size="sm">
-                    <Input.Addon>
+                <InputGroup size="sm" variant="panel">
+                    <InputGroupAddon>
                         <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
-                    </Input.Addon>
-                    <Input
+                    </InputGroupAddon>
+                    <InputGroupInput
                         aria-label={bulk.searchTags.value}
                         autoFocus
                         onChange={(event) => {
@@ -291,7 +290,7 @@ export function TagMenu({
                         placeholder={bulk.searchTags.value}
                         value={needle}
                     />
-                </Input.Group>
+                </InputGroup>
                 {tooLong ? (
                     <p className="text-destructive text-app-label px-1 pt-1.5">
                         {inline.tagTooLong({ limit: String(TAG_NAME_LIMIT) })}

@@ -313,7 +313,12 @@ export function RadioRows({
     value: string;
 }) {
     return (
-        <RadioGroup className="block gap-0" name={name} onValueChange={onValue} value={value}>
+        <RadioGroup
+            className="block gap-0"
+            name={name}
+            onValueChange={(next) => next !== null && onValue(next)}
+            value={value}
+        >
             {children}
         </RadioGroup>
     );

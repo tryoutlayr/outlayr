@@ -151,7 +151,6 @@ function YearBar({
                     <Button
                         aria-label={budgets.back.value}
                         className="text-muted-foreground hover:text-app-ink -ms-2 size-8"
-                        nativeButton={false}
                         render={
                             <Link
                                 search={(prev) => ({ ...prev, period: undefined })}

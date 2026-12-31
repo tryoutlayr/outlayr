@@ -18,13 +18,7 @@ export function LeftOutNote({ count }: { count: number }) {
     return (
         <div className="border-app-rule flex min-h-11 items-center justify-between gap-3 border-b py-2">
             <p className="text-app-danger-text text-app-label min-w-0 wrap-anywhere">{text(count)}</p>
-            <Button
-                className="shrink-0"
-                nativeButton={false}
-                render={<Link to="/settings/currency" />}
-                size="sm"
-                variant="outline"
-            >
+            <Button className="shrink-0" render={<Link to="/settings/currency" />} size="sm" variant="outline">
                 {leftOut.viewRates}
             </Button>
         </div>

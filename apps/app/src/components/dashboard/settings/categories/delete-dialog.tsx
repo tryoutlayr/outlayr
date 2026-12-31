@@ -105,7 +105,6 @@ export function useCategoryDeletePrompt({
                     {/* All dates, filtered to the top-level category. Nothing is preselected or moved. */}
                     <Button
                         variant="default"
-                        nativeButton={false}
                         render={<Link search={{ category: check.filterId, span: "all" }} to="/transactions" />}
                     >
                         {copy.openTransactions}

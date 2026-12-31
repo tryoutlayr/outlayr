@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -172,7 +173,7 @@ function HeroAmount({
             <InputGroup
                 className={cn(
                     "h-auto w-auto max-w-full justify-center gap-4 rounded-none border-0 bg-transparent p-0 shadow-none",
-                    "has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0",
+                    "has-[[data-slot=input]:focus-visible]:border-transparent has-[[data-slot=input]:focus-visible]:ring-0",
                     "has-[[data-slot][aria-invalid=true]]:border-transparent has-[[data-slot][aria-invalid=true]]:ring-0"
                 )}
             >
@@ -827,7 +828,7 @@ function PlanDecision({
                 value={value}
             >
                 <RadioGroupItem
-                    className="group border-app-rule data-checked:border-app-ink data-checked:bg-app-fill text-app-body text-app-ink hover:bg-app-fill h-[38px] min-h-[38px] w-full grid-flow-col items-center justify-start gap-2 rounded-[7px] border bg-transparent px-3 font-medium shadow-none [&_[data-slot=radio-group-indicator]]:hidden"
+                    className="group border-app-rule data-checked:border-app-ink data-checked:bg-app-fill text-app-body text-app-ink hover:bg-app-fill h-[38px] min-h-[38px] w-full grid-flow-col items-center justify-start gap-2 rounded-[7px] border bg-transparent px-3 font-medium shadow-none [&_[data-slot=radio-indicator]]:hidden"
                     value="keep"
                 >
                     <span
@@ -837,7 +838,7 @@ function PlanDecision({
                     {decision.keep({ date: date.day(oldDay) })}
                 </RadioGroupItem>
                 <RadioGroupItem
-                    className="group border-app-rule data-checked:border-app-ink data-checked:bg-app-fill text-app-body text-app-ink hover:bg-app-fill h-[38px] min-h-[38px] w-full grid-flow-col items-center justify-start gap-2 rounded-[7px] border bg-transparent px-3 font-medium shadow-none [&_[data-slot=radio-group-indicator]]:hidden"
+                    className="group border-app-rule data-checked:border-app-ink data-checked:bg-app-fill text-app-body text-app-ink hover:bg-app-fill h-[38px] min-h-[38px] w-full grid-flow-col items-center justify-start gap-2 rounded-[7px] border bg-transparent px-3 font-medium shadow-none [&_[data-slot=radio-indicator]]:hidden"
                     value="move"
                 >
                     <span
@@ -1096,29 +1097,26 @@ function VerbControl({
     const { title, verbs } = useIntlayer("dashboard-debts-new");
     const choices: readonly NewVerb[] = onCredit ? ["bought", "sold"] : ["lent", "borrowed"];
     return (
-        <ToggleGroup
+        <SegmentedControl
             aria-label={title.value}
             className="border-app-rule bg-app-bg mt-[18px] grid w-full grid-cols-2 rounded-[10px] border p-[3px] @max-[32rem]:mt-3.5"
-            onValueChange={(next) => {
-                const [picked] = next;
+            onValueChange={(picked) => {
                 if (picked === "lent" || picked === "borrowed" || picked === "bought" || picked === "sold") {
                     onChange(picked);
                 }
             }}
-            spacing={0}
-            value={[verb]}
-            variant="segmented"
+            value={verb}
         >
             {choices.map((each) => (
-                <ToggleGroupItem
-                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] leading-[1.1] font-[550] tracking-[-0.03em] hover:bg-transparent data-pressed:bg-transparent data-pressed:shadow-none"
+                <SegmentedControlItem
+                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] leading-[1.1] font-[550] tracking-[-0.03em] hover:bg-transparent data-checked:bg-transparent data-checked:shadow-none"
                     key={each}
                     value={each}
                 >
                     {verbs[each]}
-                </ToggleGroupItem>
+                </SegmentedControlItem>
             ))}
-        </ToggleGroup>
+        </SegmentedControl>
     );
 }
 

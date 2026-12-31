@@ -557,7 +557,7 @@ function JoinedProfiles({ personal = false }: { personal?: boolean }) {
             {joined.map((profile) => (
                 <Row
                     key={profile.profileId}
-                    label={profile.look.name}
+                    label={<span className="block truncate">{profile.look.name}</span>}
                     leading={<ProfileTile look={joinedLook(profile)} size="sm" />}
                 >
                     <Button

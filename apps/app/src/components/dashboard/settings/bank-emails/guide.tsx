@@ -175,7 +175,11 @@ function ChooseSenders({ guide }: { guide: Guide }) {
                                 htmlFor={box}
                                 key={name}
                             >
-                                <Checkbox checked={checked} id={box} onCheckedChange={(on) => toggle(domains, on)} />
+                                <Checkbox
+                                    checked={checked}
+                                    id={box}
+                                    onCheckedChange={(next) => toggle(domains, next === true)}
+                                />
                                 <Logo domain={domains[0] ?? name} name={name} />
                                 <span className="min-w-0 flex-1">
                                     <span className="block font-medium wrap-anywhere">{name}</span>
@@ -367,7 +371,6 @@ function useGmailStep(guide: Guide, step: number, setup: Setup): Step {
                             ) : null}
                             <Button
                                 className="self-start max-sm:h-11"
-                                nativeButton={false}
                                 render={
                                     <a
                                         aria-label={gmail.openLink.value}
@@ -508,7 +511,6 @@ function StepPage({ content, guide, step }: { content: Step; guide: Guide; step:
     const openLabel = service === "gmail" ? frame.openGmail : frame.openOutlook;
     const openService = (
         <Button
-            nativeButton={false}
             render={
                 <a
                     aria-label={openLabel.value}

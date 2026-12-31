@@ -1,6 +1,6 @@
-import { Button } from "panelui-web/button";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/rules";
 
 import { Empty } from "../home/empty";
@@ -44,13 +44,14 @@ export function SuggestedTable({
                     <div className="flex justify-end gap-2 sm:flex-none">
                         <Button
                             className="text-muted-foreground"
+                            look="panel"
                             onClick={() => onDismiss(suggestion)}
                             size="sm"
                             variant="ghost"
                         >
                             {suggested.dismiss}
                         </Button>
-                        <Button onClick={() => onAdd(suggestion)} size="sm" variant="outline">
+                        <Button look="panel" onClick={() => onAdd(suggestion)} size="sm" variant="outline">
                             {suggested.add}
                         </Button>
                     </div>
