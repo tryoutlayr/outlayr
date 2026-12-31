@@ -26,10 +26,10 @@ export function ReviewInbox() {
         .filter((item) => item.row === null || !goesWithPendingDelete(item.row, pendingId))
         .map(toMailItem);
     const others = useMailItems(db).filter((item) => reviewStart(item) === null);
-    if (!loaded) {
+    const anyWaiting = waiting.length > 0;
+    if (!loaded && !anyWaiting) {
         return <LoadingStep />;
     }
-    const anyWaiting = waiting.length > 0;
     return (
         <AmountsHiddenContext value={hidden}>
             <StepScreen

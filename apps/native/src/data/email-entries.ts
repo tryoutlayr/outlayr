@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "@/db/client";
@@ -23,6 +23,22 @@ export function useEntriesById(db: Database, ids: readonly string[]): ReadonlyMa
         [ids.join(",")]
     );
     return new Map(useDecoratedRows(db, rows).map((row) => [row.id, row]));
+}
+
+/** Which of these entries were deleted here, which the server only learns with the next sync. */
+export function useDeletedEntryIds(db: Database, ids: readonly string[]): ReadonlySet<string> {
+    const rows = useLiveQuery(
+        transactions,
+        () =>
+            ids.length === 0
+                ? NO_READ
+                : db
+                      .select({ id: transactions.id })
+                      .from(transactions)
+                      .where(and(inArray(transactions.id, [...ids]), isNotNull(transactions.deletedAt))),
+        [ids.join(",")]
+    );
+    return new Set(rows.map((row) => row.id));
 }
 
 export interface EmailTransfer {

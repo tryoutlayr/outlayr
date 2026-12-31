@@ -3,13 +3,13 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Alert, Switch, View } from "react-native";
+import { Alert, Platform, Switch, View } from "react-native";
 import type { AlertButton } from "react-native";
 
 import { AmountsHiddenContext, RowAmount } from "@/components/amount-text";
 import { CompactRowsContext } from "@/components/compact-rows";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { LinkRow } from "@/components/list/list-row";
+import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { AreaPicture } from "@/components/settings/area-header";
 import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { LogoTile } from "@/components/settings/logo-tile";
@@ -281,7 +281,15 @@ function TurnOn({ resuming = false }: { resuming?: boolean }) {
             )}
             <SettingsCard footer={t("settings.bankEmails.off.whoReads")} title={t("settings.bankEmails.off.before")}>
                 <CardText detail={t("settings.bankEmails.off.review")} title={t("settings.bankEmails.off.only")} />
-                <ConsentRow onValueChange={setAllowed} value={allowed} />
+                {Platform.OS === "android" ? (
+                    <ToggleRow
+                        onValueChange={setAllowed}
+                        title={t("settings.bankEmails.off.consent")}
+                        value={allowed}
+                    />
+                ) : (
+                    <ConsentRow onValueChange={setAllowed} value={allowed} />
+                )}
                 <SyncRow />
             </SettingsCard>
             <CenteredLink
@@ -294,7 +302,7 @@ function TurnOn({ resuming = false }: { resuming?: boolean }) {
     );
 }
 
-/** `ToggleRow` cuts a title after two lines, and what someone agrees to is always shown whole. */
+/** On iPhone `ToggleRow` cuts a title after two lines, and what someone agrees to is always shown whole. */
 function ConsentRow({ onValueChange, value }: { onValueChange: (value: boolean) => void; value: boolean }) {
     const t = useTranslation();
     const colors = useColors();
@@ -489,7 +497,7 @@ function FirstLanded() {
     const router = useRouter();
     const db = useDatabase();
     const items = useMailItems(db);
-    const waiting = useBankEmailReview(db).length > 0;
+    const waiting = useBankEmailReview(db).length;
     const keepByHand = useAtomAction(keepBankEmailByHandCommand, {}, SILENT);
     return (
         <StepScreen
@@ -507,7 +515,17 @@ function FirstLanded() {
             link={{ label: t("settings.bankEmails.landed.keep"), onPress: () => keepByHand(db) }}
         >
             {items.length > 0 ? (
-                <SettingsCard title={t(waiting ? "settings.bankEmails.toReview" : "settings.bankEmails.recent")}>
+                <SettingsCard
+                    accessory={
+                        waiting > 0 ? (
+                            <SectionLink
+                                label={t("log.review.seeAll", { count: waiting })}
+                                onPress={() => router.push("/settings/integrations/emails/review")}
+                            />
+                        ) : undefined
+                    }
+                    title={t(waiting > 0 ? "settings.bankEmails.toReview" : "settings.bankEmails.recent")}
+                >
                     <MailList db={db} items={items} />
                 </SettingsCard>
             ) : null}
