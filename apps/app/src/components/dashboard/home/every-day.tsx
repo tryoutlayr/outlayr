@@ -1,12 +1,12 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useLayoutMirror } from "@outlayr/shared/lifecycle";
-import { DayGrid } from "panelui-web/day-grid";
 import { useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { DayGrid, DayGridLegend, DayGridWeekdays } from "@/components/ui/day-grid";
 import { GlassLens } from "@/components/ui/glass";
 import { useChartMotion } from "@/lib/chart-motion";
 import { lastMonthIn } from "@/lib/dashboard-series-period";
@@ -22,19 +22,6 @@ import { useTracker } from "./pace-tracker";
 const WEEK = 7;
 const PERCENT = 100;
 const CARD_ENTRIES = 3;
-// The parts size and tint their dots by level with no per-level hook, so these key off the level's own class.
-const DOTS = [
-    "[&_[class*='pu-size:0.2']]:[--pu-size:0.16] [&_[class*='pu-size:0.2']]:bg-app-strong",
-    "[&_[class*='pu-size:0.42']]:[--pu-size:0.36] [&_[class*='pu-size:0.42']]:bg-[color-mix(in_oklab,var(--pu-color)_45%,var(--color-app-fill))]",
-    "[&_[class*='pu-size:0.6']]:[--pu-size:0.56] [&_[class*='pu-size:0.6']]:bg-[color-mix(in_oklab,var(--pu-color)_62%,var(--color-app-fill))]",
-    "[&_[class*='pu-size:0.8']]:[--pu-size:0.78] [&_[class*='pu-size:0.8']]:bg-[color-mix(in_oklab,var(--pu-color)_80%,var(--color-app-fill))]",
-].join(" ");
-const LEGEND = [
-    "text-app-label gap-1.5 [&>:first-child]:mr-0.5 [&>:last-child]:ml-0.5 [&_span_span]:size-3.5 [&_span_span]:shrink-0",
-    "[&>:nth-child(2)]:w-[2.24px] [&>:nth-child(3)]:w-[5.04px] [&>:nth-child(4)]:w-[7.84px] [&>:nth-child(5)]:w-[10.92px] [&>:nth-child(6)]:w-3.5",
-].join(" ");
-// The card below replaces the part's one-line tag.
-const NO_TAG = "[&>span.absolute]:hidden";
 
 function useMonthName(width: "narrow" | "short") {
     const { locale } = useLocale();
@@ -178,10 +165,7 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
                     ))}
                 </div>
             ) : (
-                <DayGrid.Weekdays
-                    className="dash-figure text-app-micro grid-cols-7 grid-rows-none! gap-1 [&>span]:justify-center"
-                    labels={letters}
-                />
+                <DayGridWeekdays labels={letters} />
             )}
             <div className="relative isolate z-10" ref={box}>
                 <GlassLens
@@ -195,12 +179,12 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
                     y={0}
                 />
                 <DayGrid
-                    lens={false}
                     aria-label={copy.title.value}
                     cells={cells}
-                    className={`${animated ? "app-days-in" : ""} touch-manipulation [&>button[aria-pressed=true]:not(:focus-visible)]:ring-0! [&>button[aria-pressed=true]:not(:focus-visible)]:ring-offset-0! ${DOTS} ${NO_TAG}`}
-                    columns={quarter ? undefined : WEEK}
+                    className={`${animated ? "app-days-in" : ""} touch-manipulation`}
+                    flow={quarter ? "column" : "row"}
                     offset={days.lead}
+                    onPick={(index) => point(box.current?.querySelectorAll("button")[index])}
                     onPointerLeave={dismiss}
                     onPointerMove={(event) => {
                         const { currentTarget, pointerType, target } = event;
@@ -209,10 +193,8 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
                             point(target.closest("button"));
                         }
                     }}
-                    onValueChange={(index) => point(box.current?.querySelectorAll("button")[index])}
-                    rows={quarter ? WEEK : undefined}
+                    picked={pointed?.active ? pointed.index : null}
                     style={tone}
-                    value={pointed?.active ? pointed.index : null}
                 />
                 <div
                     className="pointer-events-none invisible absolute top-0 left-0 z-30 mt-1.5 w-56 max-w-full"
@@ -355,8 +337,7 @@ function DayBreakdown() {
                 </div>
                 <div className="min-w-0 flex-[1_1_9rem]">{stats}</div>
             </div>
-            <DayGrid.Legend
-                className={`${LEGEND} ${DOTS}`}
+            <DayGridLegend
                 less={copy.less}
                 more={copy.more}
                 style={categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined)}

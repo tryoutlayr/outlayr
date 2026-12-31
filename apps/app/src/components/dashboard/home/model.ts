@@ -1,6 +1,5 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
-import type { DayLevel } from "panelui-web/day-grid";
 
 import { categoryBudgets, change, spendSeries } from "../../../lib/dashboard-series";
 import type { CategoryBudget } from "../../../lib/dashboard-series";
@@ -26,6 +25,7 @@ import {
     shiftPeriodKey,
 } from "../../../lib/dashboard-series-period";
 import type { RangeKind, Period } from "../../../lib/dashboard-series-period";
+import type { DayLevel } from "../../ui/day-grid";
 import { figureOf, foldFees } from "./rows";
 import type { FoldedRow } from "./rows";
 

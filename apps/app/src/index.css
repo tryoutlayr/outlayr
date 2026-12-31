@@ -731,6 +731,13 @@ html:has(.app-sheet-phone) body::after {
     animation: none;
 }
 
+/* The day grid's dots grow in from nothing, one diagonal after another. */
+@keyframes day-grid-in {
+    from {
+        scale: 0;
+    }
+}
+
 .app-days-in > button,
 .app-days-in > span > span {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
