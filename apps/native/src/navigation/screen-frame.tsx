@@ -1,5 +1,5 @@
 import type { NativeStackNavigationOptions } from "expo-router";
-import { createContext, use, useState } from "react";
+import { createContext, use, useContext, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
@@ -69,7 +69,7 @@ function useMeasuredSize(initial: () => ScreenSize | null = () => null) {
 
 /** Whether this sits in one pane of a wide layout, with something else beside it. */
 export function useInPane(): boolean {
-    return use(InPaneContext);
+    return useContext(InPaneContext);
 }
 
 /** A pane of a wide layout: content inside it sizes from the pane, so a phone-sized column fits as on a phone. */
