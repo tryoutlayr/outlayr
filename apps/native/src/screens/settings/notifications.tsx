@@ -2,13 +2,20 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 
-import { ChoiceRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
+import { ChoiceRow, ToggleRow } from "@/components/list/list-row";
+import { AreaCentered, AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { Fold } from "@/components/settings/fold";
+import { NoticeStack, STACK_MOVE } from "@/components/settings/notice-stack";
+import type { StackNotice } from "@/components/settings/notice-stack";
 import { ReminderTimeRow } from "@/components/settings/reminder-time-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { SegmentedControl } from "@/components/settings/segmented-control";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
+import { WEEKDAY_OPTIONS } from "@/data/settings-core";
 import { productNewsCountryCode } from "@/domain/product-news";
 import type { ProductNewsChoice } from "@/domain/product-news";
 import {
@@ -20,6 +27,7 @@ import {
     reminderTime,
 } from "@/domain/reminder";
 import type { TimeOfDay } from "@/domain/reminder";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEntry } from "@/hooks/use-bank-overview";
 import { useRegionCode } from "@/hooks/use-region-code";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -27,6 +35,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { budgetAlertsOn } from "@/lib/budget-push";
 import { useCloudAccount } from "@/lib/convex";
 import { showDeniedAlert } from "@/lib/notification-denied";
+import { useNotificationPermission } from "@/lib/notification-permission";
 import { notifyFailure } from "@/lib/notify";
 import { useProductNews } from "@/lib/product-news";
 import { reviewAlertsOn } from "@/lib/review-push";
@@ -92,129 +101,213 @@ export function Notifications() {
     const { state: settings } = useAppSettings();
     const bank = useBankEntry();
     const cloudAccount = useCloudAccount();
-    const enabled = settings.get("showNotifications");
-    const subscriptionsEnabled = settings.get("subscriptionReminders");
-    const installmentsEnabled = settings.get("installmentReminders");
-    const weeklyEnabled = settings.get("weeklyRecap");
-    const option = settings.get("notificationOption");
-    const custom = clampTimeOfDay(settings.get("notificationHour"), settings.get("notificationMinute"));
+    const largeText = useAccessibilityTextSize();
+    const permission = useNotificationPermission();
+    // What the phone blocks is not on, whatever the setting says. Unread or unreadable, the settings stand.
+    const blocked = permission === "denied" || permission === "undetermined";
+    const daily = !blocked && settings.get("showNotifications");
+    const subscriptions = !blocked && settings.get("subscriptionReminders");
+    const installments = !blocked && settings.get("installmentReminders");
+    const weekly = !blocked && settings.get("weeklyRecap");
+    const budgets = !blocked && budgetAlerts;
+    const review = !blocked && reviewAlerts;
     const showReviewAlerts = Platform.OS === "ios" && bank.shown && bank.accounts > 0;
     const showBudgetAlerts = Platform.OS === "ios" && cloudAccount;
+    const option = settings.get("notificationOption");
+    const custom = clampTimeOfDay(settings.get("notificationHour"), settings.get("notificationMinute"));
     // Every reminder that arms at this time reads it: daily, weekly, subscriptions and installments.
-    const usesTime = enabled || weeklyEnabled || subscriptionsEnabled || installmentsEnabled;
+    const usesTime = daily || weekly || subscriptions || installments;
+    const time = formatTimeOfDay(reminderTime(option, custom), use24Hour, language);
+    const weekStart = WEEKDAY_OPTIONS.find(({ value }) => value === settings.get("firstWeekday"));
+
+    // The real notices name a charge and its amount. These are samples, so they name neither.
+    const notices: StackNotice[] = [
+        {
+            body: t("settings.notifications.sampleDailyBody"),
+            id: "daily",
+            on: daily,
+            time,
+            title: t("reminder.secondEntry.title"),
+        },
+        {
+            body: t("settings.notifications.sampleSubscriptionBody"),
+            id: "subscriptions",
+            on: subscriptions,
+            time,
+            title: t("settings.notifications.sampleSubscriptionTitle"),
+        },
+        {
+            body: t("settings.notifications.installmentToggle"),
+            id: "installments",
+            on: installments,
+            time,
+            title: t("settings.notifications.sampleInstallmentTitle"),
+        },
+        {
+            body: t("settings.notifications.sampleBudgetBody"),
+            id: "budgets",
+            on: showBudgetAlerts && budgets,
+            title: t("settings.notifications.sampleBudgetTitle"),
+        },
+        {
+            body: t("reminder.recap.body"),
+            id: "weekly",
+            on: weekly,
+            time: weekStart && t(weekStart.label),
+            title: t("reminder.weekly.ready"),
+        },
+        {
+            body: t("settings.notifications.sampleReviewBody"),
+            id: "review",
+            on: showReviewAlerts && review,
+            title: t("settings.notifications.sampleReviewTitle"),
+        },
+    ];
 
     const chooseOption = (next: number) => setNumber({ db, key: "notificationOption", value: next });
 
     const chooseTime = ({ hour, minute }: TimeOfDay) => setTime({ db, hour, minute });
 
+    // The page opens on its settings and the phone answers a moment later. A new key makes that answer the starting
+    // picture instead of a change to animate.
+    const answered = permission === null ? "reading" : "read";
+
     return (
-        <SettingsScreen>
-            <SettingsSection footer={t("settings.notifications.footer")} title={t("settings.notifications.section")}>
+        <AreaPage
+            area="notifications"
+            header={<NoticeHeader key={answered} notices={notices} />}
+            title={t("nav.settings.notifications")}
+        >
+            <SettingsCard title={t("settings.notifications.section")}>
                 <ToggleRow
+                    detail={t("settings.notifications.footer")}
                     icon="Notification03"
                     onValueChange={(next) => setReminders({ db, next, onDenied: showDeniedAlert })}
                     title={t("settings.notifications.toggle")}
-                    value={enabled}
+                    value={daily}
                 />
-            </SettingsSection>
+            </SettingsCard>
 
-            {usesTime ? (
-                <SettingsSection title={t("settings.notifications.whenSection")}>
-                    {OPTIONS.map((choice) => (
-                        <ChoiceRow
-                            detail={
-                                choice.value === REMINDER_CUSTOM
-                                    ? undefined
-                                    : t("settings.notifications.atTime", {
-                                          time: formatTimeOfDay(
-                                              reminderTime(choice.value, custom),
-                                              use24Hour,
-                                              language
-                                          ),
-                                      })
-                            }
-                            key={choice.value}
-                            label={t(choice.label)}
-                            onPress={() => chooseOption(choice.value)}
-                            selected={option === choice.value}
-                        />
-                    ))}
-                    {option === REMINDER_CUSTOM ? <ReminderTimeRow onChange={chooseTime} value={custom} /> : null}
-                </SettingsSection>
-            ) : null}
+            <Fold clip key={answered} open={usesTime} timing={STACK_MOVE}>
+                <SettingsCard title={t("settings.notifications.timeSection")}>
+                    {largeText ? (
+                        OPTIONS.map((choice) => (
+                            <ChoiceRow
+                                detail={
+                                    choice.value === REMINDER_CUSTOM
+                                        ? undefined
+                                        : t("settings.notifications.atTime", {
+                                              time: formatTimeOfDay(
+                                                  reminderTime(choice.value, custom),
+                                                  use24Hour,
+                                                  language
+                                              ),
+                                          })
+                                }
+                                key={choice.value}
+                                label={t(choice.label)}
+                                onPress={() => chooseOption(choice.value)}
+                                selected={option === choice.value}
+                            />
+                        ))
+                    ) : (
+                        <View className="py-2.5">
+                            <SegmentedControl
+                                onChange={chooseOption}
+                                options={OPTIONS.map(({ label, value }) => ({ label: t(label), value }))}
+                                value={option}
+                            />
+                        </View>
+                    )}
+                    <Fold clip open={option === REMINDER_CUSTOM} timing={STACK_MOVE}>
+                        <ReminderTimeRow onChange={chooseTime} value={custom} />
+                    </Fold>
+                </SettingsCard>
+            </Fold>
 
-            <SettingsSection
-                footer={t("settings.notifications.weeklyFooter")}
-                title={t("settings.notifications.weeklySection")}
-            >
+            <SettingsCard title={t("settings.notifications.moneySection")}>
                 <ToggleRow
-                    icon="Calendar03"
-                    onValueChange={(next) => {
-                        setDueReminders({ db, key: "weeklyRecap", next });
-                    }}
-                    title={t("settings.notifications.weeklyToggle")}
-                    value={weeklyEnabled}
-                />
-            </SettingsSection>
-
-            <SettingsSection
-                footer={t("settings.notifications.subscriptionFooter")}
-                title={t("settings.notifications.subscriptionSection")}
-            >
-                <ToggleRow
-                    icon="CalendarClock"
+                    detail={t("settings.notifications.subscriptionFooter")}
+                    icon="Repeat"
                     onValueChange={(next) => {
                         setDueReminders({ db, key: "subscriptionReminders", next });
                     }}
                     title={t("settings.notifications.subscriptionToggle")}
-                    value={subscriptionsEnabled}
+                    value={subscriptions}
                 />
-            </SettingsSection>
-
-            <SettingsSection
-                footer={t("settings.notifications.installmentFooter")}
-                title={t("settings.notifications.installmentSection")}
-            >
                 <ToggleRow
+                    detail={t("settings.notifications.installmentFooter")}
                     icon="CreditCard"
                     onValueChange={(next) => {
                         setDueReminders({ db, key: "installmentReminders", next });
                     }}
                     title={t("settings.notifications.installmentToggle")}
-                    value={installmentsEnabled}
+                    value={installments}
                 />
-            </SettingsSection>
-
-            {showBudgetAlerts ? (
-                <SettingsSection footer={t("settings.notifications.budgetFooter")}>
+                {showBudgetAlerts ? (
                     <ToggleRow
+                        detail={t("settings.notifications.budgetFooter")}
                         icon="ChartBarIncreasing"
                         onValueChange={(next) => {
                             setBudgetAlertsValue(next);
                             setBudgetAlerts({ db, next, onDenied: showDeniedAlert });
                         }}
+                        tint="orange"
                         title={t("settings.notifications.budgetToggle")}
-                        value={budgetAlerts}
+                        value={budgets}
                     />
-                </SettingsSection>
-            ) : null}
+                ) : null}
+            </SettingsCard>
 
-            {showReviewAlerts ? (
-                <SettingsSection footer={t("settings.notifications.reviewFooter")}>
+            <SettingsCard title={t("settings.notifications.summarySection")}>
+                <ToggleRow
+                    detail={t("settings.notifications.weeklyFooter")}
+                    icon="Calendar03"
+                    onValueChange={(next) => {
+                        setDueReminders({ db, key: "weeklyRecap", next });
+                    }}
+                    tint="purple"
+                    title={t("settings.notifications.weeklyToggle")}
+                    value={weekly}
+                />
+                {showReviewAlerts ? (
                     <ToggleRow
+                        detail={t("settings.notifications.reviewFooter")}
                         icon="Bank"
                         onValueChange={(next) => {
                             setReviewAlertsValue(next);
                             setReviewAlerts({ db, next, onDenied: showDeniedAlert });
                         }}
                         title={t("settings.notifications.reviewToggle")}
-                        value={reviewAlerts}
+                        value={review}
                     />
-                </SettingsSection>
-            ) : null}
+                ) : null}
+            </SettingsCard>
 
             <EmailNewsSection />
-        </SettingsScreen>
+        </AreaPage>
+    );
+}
+
+function NoticeHeader({ notices }: { notices: readonly StackNotice[] }) {
+    const t = useTranslation();
+    const count = notices.filter((notice) => notice.on).length;
+    return (
+        <>
+            <Fold open={count > 0} timing={STACK_MOVE}>
+                {/* On its way out the line keeps the last count, not "0". */}
+                <AreaCentered caption={t("settings.notifications.active", { count: Math.max(count, 1) })}>
+                    <View className="self-stretch">
+                        <NoticeStack notices={notices} />
+                    </View>
+                </AreaCentered>
+            </Fold>
+            <Fold open={count === 0} timing={STACK_MOVE}>
+                <View className="pt-3">
+                    <AreaPicture title={t("settings.notifications.activeNone")} />
+                </View>
+            </Fold>
+        </>
     );
 }
 
@@ -238,8 +331,9 @@ function EmailNewsToggle({ choice, email }: { readonly choice: ProductNewsChoice
     });
 
     return (
-        <SettingsSection footer={t("productNews.settings.footer", { email })} title={t("productNews.settings.section")}>
+        <SettingsCard title={t("productNews.settings.section")}>
             <ToggleRow
+                detail={t("productNews.settings.footer", { email })}
                 icon="Mail01"
                 onValueChange={(next) => {
                     setProductNews({
@@ -250,9 +344,10 @@ function EmailNewsToggle({ choice, email }: { readonly choice: ProductNewsChoice
                         notifyFailure({ title: t("onboarding.currency.saveFailed.title") });
                     });
                 }}
+                tint="green"
                 title={t("productNews.settings.row")}
                 value={choice === "yes"}
             />
-        </SettingsSection>
+        </SettingsCard>
     );
 }

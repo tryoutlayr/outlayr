@@ -1,7 +1,6 @@
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
-import { View } from "react-native";
 
-import { Text } from "@/components/text";
+import { RowShell } from "@/components/list/row-shell";
 import { useNow } from "@/data/use-now";
 import type { TimeOfDay } from "@/domain/reminder";
 import { useTranslation } from "@/i18n/context";
@@ -21,8 +20,7 @@ export function ReminderTimeRow({ onChange, value }: ReminderTimeRowProps) {
     pickerValue.setHours(value.hour, value.minute, 0, 0);
 
     return (
-        <View className="border-border flex-row items-center justify-between border-b py-2">
-            <Text className="text-body text-foreground">{t("settings.notifications.time")}</Text>
+        <RowShell title={t("settings.notifications.time")}>
             <DateTimePicker
                 accentColor={colors.tint}
                 display="compact"
@@ -35,6 +33,6 @@ export function ReminderTimeRow({ onChange, value }: ReminderTimeRowProps) {
                 }}
                 value={pickerValue}
             />
-        </View>
+        </RowShell>
     );
 }
