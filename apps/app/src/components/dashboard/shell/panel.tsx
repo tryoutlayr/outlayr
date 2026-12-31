@@ -7,7 +7,7 @@ import { NavigationMenuContent, NavigationMenuLink } from "@/components/ui/navig
 import { cn } from "@/lib/utils";
 
 export const PANEL_ROW =
-    "hover:bg-app-hover focus-visible:ring-app-tint/40 rounded-app-sm flex min-h-9 w-full items-center gap-2.5 px-2.5 py-1.5 text-start outline-none focus-visible:ring-2";
+    "hover:bg-app-highlight rounded-app-sm flex min-h-9 w-full items-center gap-2.5 px-2.5 py-1.5 text-start";
 
 export function Panel({ children, label }: { children: ReactNode; label: string }) {
     return (

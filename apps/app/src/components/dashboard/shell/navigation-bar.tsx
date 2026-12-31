@@ -54,7 +54,7 @@ function ReviewCount({ count }: { count: number }) {
     return (
         <Link
             aria-label={`${review.dot.value} · ${count}`}
-            className={`${COUNT} hover:bg-app-hover focus-visible:ring-app-tint/40 rounded-app-xs -ms-(--bar-gap) me-(--bar-gap) px-1 py-0.5 font-medium outline-none focus-visible:ring-2`}
+            className={`${COUNT} hover:bg-app-highlight rounded-app-xs -ms-(--bar-gap) me-(--bar-gap) px-1 py-0.5 font-medium`}
             search={{ span: "all", type: "review" }}
             to="/transactions"
         >
@@ -69,7 +69,7 @@ function Controls() {
     return (
         <div className="ms-auto flex min-w-0 items-center gap-1 xl:gap-2">
             <Button
-                className="text-muted-foreground hover:text-app-ink max-xl:hover:bg-app-hover gap-2 font-normal max-xl:size-9 max-xl:border-transparent max-xl:bg-transparent max-xl:px-0 xl:w-40 xl:justify-start min-[90rem]:w-48"
+                className="text-muted-foreground hover:text-app-ink max-xl:hover:bg-app-highlight gap-2 font-normal max-xl:size-9 max-xl:border-transparent max-xl:bg-transparent max-xl:px-0 xl:w-40 xl:justify-start min-[90rem]:w-48"
                 onClick={() => setPaletteOpen(true)}
                 variant="outline"
             >
@@ -85,7 +85,10 @@ function Controls() {
                 sideOffset={BELOW.button}
                 render={
                     // The narrow bar spends the house's room on the name, which is what gives way first.
-                    <Button className="text-app-ink min-w-0 shrink justify-start gap-2 px-2 text-start max-xl:gap-1 max-xl:[&>svg:first-child]:hidden" />
+                    <Button
+                        className="text-app-ink min-w-0 shrink justify-start gap-2 px-2 text-start max-xl:gap-1 max-xl:[&>svg:first-child]:hidden"
+                        variant="ghost"
+                    />
                 }
             />
             <NotificationsBell sideOffset={BELOW.button} />

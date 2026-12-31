@@ -52,7 +52,7 @@ export function SyncMark() {
         <Link
             aria-label={mark.label.value}
             className={cn(
-                "hover:bg-app-hover focus-visible:ring-app-tint/40 rounded-app-md text-app-label flex h-9 shrink-0 items-center gap-1.5 px-2 whitespace-nowrap outline-none focus-visible:ring-2",
+                "hover:bg-app-highlight rounded-app-md text-app-label flex h-9 shrink-0 items-center gap-1.5 px-2 whitespace-nowrap",
                 mark.warn && "text-app-warn"
             )}
             title={mark.label.value}

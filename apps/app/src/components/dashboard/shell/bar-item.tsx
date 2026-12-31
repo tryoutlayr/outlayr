@@ -11,8 +11,7 @@ import { cn } from "@/lib/utils";
 
 export type BarSection = "accounts" | "home" | "insights" | "plan" | "tools" | "transactions";
 
-const ITEM =
-    "group/item focus-visible:ring-app-tint/40 rounded-app-md relative flex h-10 cursor-pointer items-center gap-1 px-(--bar-gap) outline-none focus-visible:ring-2 xl:gap-1.5";
+const ITEM = "group/item rounded-app-md relative flex h-10 cursor-pointer items-center gap-1 px-(--bar-gap) xl:gap-1.5";
 
 /** Takes the width of its bold self at all times, so becoming the current one moves nothing beside it. */
 function Label({ children, strong }: { children: string; strong: boolean }) {

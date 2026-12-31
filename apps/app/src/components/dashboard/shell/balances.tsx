@@ -7,7 +7,7 @@ import { viewTransition } from "@/lib/motion";
 import { useAccountRows } from "./account-rows";
 
 const SHOWN = 3;
-const LINK = "hover:text-app-ink focus-visible:outline-app-tint rounded-app-xs outline-none focus-visible:outline-2";
+const LINK = "hover:text-app-ink rounded-app-xs";
 
 /** The first accounts at the top of every desktop page. It keeps its height while the ledger loads. */
 export function Balances() {

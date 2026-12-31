@@ -7,7 +7,6 @@ import {
 } from "@ui-sdk/react/navigation-menu";
 import type { ComponentProps } from "react";
 
-import { GlassBackdrop } from "@/components/ui/glass";
 import { popupEdge } from "@/components/ui/popup-container";
 import { POPUP_MOTION } from "@/components/ui/popup-motion";
 import { createSpring } from "@/lib/spring";
@@ -147,7 +146,7 @@ function NavigationMenuViewport({ className, ...props }: Styled<ComponentProps<t
         <ViewportPart
             align="center"
             className={cn(
-                "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-xl text-app-body border shadow-(--shadow-app-popover) outline-none",
+                "app-shell app-glass ph-no-capture text-app-ink text-app-body outline-none",
                 POPUP_MOTION,
                 className
             )}
@@ -155,9 +154,7 @@ function NavigationMenuViewport({ className, ...props }: Styled<ComponentProps<t
             data-nav-viewport
             ref={followViewport}
             {...props}
-        >
-            <GlassBackdrop />
-        </ViewportPart>
+        />
     );
 }
 
