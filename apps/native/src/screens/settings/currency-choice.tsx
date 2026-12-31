@@ -43,17 +43,18 @@ interface CoinButtonProps {
     onPress: () => void;
     /** Left out by a button that chooses nothing itself. */
     selected?: boolean;
+    /** One coin a line, its name beside it. */
+    stacked: boolean;
     testID: string;
 }
 
-function CoinButton({ accessibilityLabel, children, label, onPress, selected, testID }: CoinButtonProps) {
-    const largeText = useAccessibilityTextSize();
+function CoinButton({ accessibilityLabel, children, label, onPress, selected, stacked, testID }: CoinButtonProps) {
     return (
         <PressScale
             accessibilityLabel={accessibilityLabel}
             accessibilityRole={selected === undefined ? "button" : "radio"}
             accessibilityState={selected === undefined ? undefined : { checked: selected }}
-            className={largeText ? "flex-row items-center gap-3 py-1" : "flex-1 items-center gap-0.5"}
+            className={stacked ? "flex-row items-center gap-3 py-1" : "flex-1 items-center gap-0.5"}
             onPress={onPress}
             testID={testID}
         >
@@ -61,10 +62,10 @@ function CoinButton({ accessibilityLabel, children, label, onPress, selected, te
             <Text
                 className={cn(
                     "font-sans-semibold",
-                    largeText ? "text-body flex-1" : "text-label text-center",
+                    stacked ? "text-body flex-1" : "text-label text-center",
                     selected ? "text-foreground" : "text-muted"
                 )}
-                numberOfLines={largeText ? undefined : 1}
+                numberOfLines={stacked ? undefined : 1}
             >
                 {label}
             </Text>
@@ -103,7 +104,8 @@ export function CurrencyChoice({ favourites, onChange, onMore, value }: Currency
     const haptics = useHaptics();
     const colors = useColors();
     const m3 = useMaterialColors();
-    const largeText = useAccessibilityTextSize();
+    const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
+    const stacked = useAccessibilityTextSize() || width < RING * (COINS + 1);
     // A currency from the full list stays after another coin is tapped, or there would be no tap back to it.
     const [kept, setKept] = useState(value);
     const codes = quickCurrencies(favourites, kept);
@@ -111,7 +113,11 @@ export function CurrencyChoice({ favourites, onChange, onMore, value }: Currency
         setKept(value);
     }
     return (
-        <View accessibilityRole="radiogroup" className={largeText ? "py-2" : "flex-row pt-1.5 pb-2.5"}>
+        <View
+            accessibilityRole="radiogroup"
+            className={stacked ? "py-2" : "flex-row pt-1.5 pb-2.5"}
+            onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+        >
             {codes.map((code) => {
                 const short = SHORT_NAMES.get(code);
                 return (
@@ -126,6 +132,7 @@ export function CurrencyChoice({ favourites, onChange, onMore, value }: Currency
                             }
                         }}
                         selected={code === value}
+                        stacked={stacked}
                         testID={`currency-${code}`}
                     >
                         <RingedCoin code={code} selected={code === value} />
@@ -136,6 +143,7 @@ export function CurrencyChoice({ favourites, onChange, onMore, value }: Currency
                 accessibilityLabel={t("settings.money.moreCurrencies")}
                 label={t("settings.money.more")}
                 onPress={onMore}
+                stacked={stacked}
                 testID="currency-more"
             >
                 <View className="items-center justify-center" style={{ height: RING, width: RING }}>

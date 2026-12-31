@@ -1296,7 +1296,8 @@ export const features = {
             { see: "All currencies" },
             { back: true },
             { press: 'label="Not set"' },
-            { see: "Spend less than I earn" },
+            { press: 'label="Save for something"' },
+            { see: "You'll set a goal and watch it fill." },
         ],
     },
     "settings-currency": {
