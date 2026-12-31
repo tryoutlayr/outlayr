@@ -1,12 +1,12 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { Frame } from "panelui-web/frame";
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useIntlayer } from "react-intlayer";
 
 import { flowMotion } from "@/components/ui/flow-motion";
+import { Frame, FrameHeader, FramePanel, FrameTitle } from "@/components/ui/frame";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -273,52 +273,13 @@ export function Tray({ children }: { children: ReactNode }) {
 // Onboarding and the standalone paywall keep the default Frame presentation.
 export const InSettings = createContext(false);
 
-export function SettingsCard({
-    action,
-    children,
-    footer,
-    footerClassName,
-    title,
-}: {
-    action?: ReactNode;
-    children: ReactNode;
-    footer?: ReactNode;
-    footerClassName?: string;
-    title: ReactNode;
-}) {
-    if (useContext(InSettings)) {
-        return (
-            <section className="app-panel app-row-in min-w-0 p-4 sm:p-5">
-                <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2">
-                    <h2 className="text-app-title min-w-0 font-semibold tracking-[-0.035em] wrap-anywhere">{title}</h2>
-                    {action ? <div className="text-app-muted text-app-label min-w-0">{action}</div> : null}
-                </header>
-                <div className="flex min-w-0 flex-col" ref={flowMotion}>
-                    {children}
-                </div>
-                {footer ? (
-                    <div
-                        className={cn(
-                            "border-app-rule text-app-muted text-app-label mt-1 flex flex-wrap items-center gap-2 border-t pt-3",
-                            footerClassName
-                        )}
-                    >
-                        {footer}
-                    </div>
-                ) : null}
-            </section>
-        );
-    }
+export function SettingsCard({ children, title }: { children: ReactNode; title: ReactNode }) {
     return (
         <Frame className="app-row-in min-w-0">
-            <Frame.Header>
-                <Frame.Title as="h2">{title}</Frame.Title>
-                {action ? <Frame.Action>{action}</Frame.Action> : null}
-            </Frame.Header>
-            <Frame.Panel>{children}</Frame.Panel>
-            {footer ? (
-                <Frame.Footer className={cn("bg-app-group text-sm", footerClassName)}>{footer}</Frame.Footer>
-            ) : null}
+            <FrameHeader>
+                <FrameTitle>{title}</FrameTitle>
+            </FrameHeader>
+            <FramePanel>{children}</FramePanel>
         </Frame>
     );
 }

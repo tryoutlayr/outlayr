@@ -6,8 +6,6 @@ import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
 import type { IconSvgElement } from "@hugeicons/react";
-import { Frame } from "panelui-web/frame";
-import { Kpi } from "panelui-web/kpi";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -16,7 +14,9 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
+import { Frame, FramePanel } from "@/components/ui/frame";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Kpi, KpiFooter, KpiHeader, KpiTitle, KpiValue } from "@/components/ui/kpi";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -73,14 +73,14 @@ function Figure({
 }) {
     return (
         <div className={TILE}>
-            <Kpi className="h-full min-w-0 justify-center gap-0">
-                <Kpi.Header className="gap-2">
+            <Kpi className="h-full min-w-0 justify-center">
+                <KpiHeader>
                     <Glyph className="text-muted-foreground flex-none" icon={icon} size={16} />
-                    <Kpi.Title className="text-app-label">{label}</Kpi.Title>
-                </Kpi.Header>
-                <Kpi.Value className={`dash-figure text-app-figure mt-1 font-semibold ${tone}`}>{value}</Kpi.Value>
+                    <KpiTitle>{label}</KpiTitle>
+                </KpiHeader>
+                <KpiValue className={`dash-figure mt-1 ${tone}`}>{value}</KpiValue>
                 {bar}
-                <Kpi.Footer className="text-app-caption mt-1">{note}</Kpi.Footer>
+                <KpiFooter className="mt-1">{note}</KpiFooter>
             </Kpi>
         </div>
     );
@@ -421,7 +421,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
             </PageBar>
             {fresh ? null : <Band active={active} conflicts={conflicts.length} data={data} />}
             <Frame className="min-w-0" variant="plain">
-                <Frame.Panel className="rounded-app-xl min-w-0">
+                <FramePanel className="min-w-0">
                     {fresh ? null : (
                         <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
                             <RuleTabs counts={counts} setSearch={setSearch} tab={tab} />
@@ -521,7 +521,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                             </div>
                         )}
                     </div>
-                </Frame.Panel>
+                </FramePanel>
             </Frame>
             {first && tab !== "conflicts" ? (
                 <ConflictNotice conflict={first} onReview={() => setSearch({ tab: "conflicts" })} />

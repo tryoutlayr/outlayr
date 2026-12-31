@@ -7,7 +7,6 @@ import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
-import { Frame as UiFrame } from "panelui-web/frame";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -15,6 +14,7 @@ import { useIntlayer } from "react-intlayer";
 import { PhoneButton } from "@/components/dashboard/home/setup";
 import { SuggestDialog } from "@/components/dashboard/settings/about/suggest";
 import { Button } from "@/components/ui/button";
+import { FrameRow, FrameRowButton } from "@/components/ui/frame";
 import { useLedgerSettings } from "@/lib/ledger-settings";
 
 import { Frame, HEADLINE, QUIET, Tile } from "./chrome";
@@ -50,22 +50,22 @@ function Source({
     const chevron = <HugeiconsIcon className="text-muted-foreground" icon={ArrowRight01Icon} size={17} />;
     if (onOpen) {
         return (
-            <UiFrame.Row className={SOURCE} onClick={onOpen}>
+            <FrameRowButton className={SOURCE} onClick={onOpen}>
                 {inside}
                 {chevron}
-            </UiFrame.Row>
+            </FrameRowButton>
         );
     }
     if (waits) {
         return (
-            <UiFrame.Row className={SOURCE} title={phoneHint.value}>
+            <FrameRow className={SOURCE} title={phoneHint.value}>
                 {inside}
                 <span className="sr-only">{phoneHint}</span>
                 {chevron}
-            </UiFrame.Row>
+            </FrameRow>
         );
     }
-    return <UiFrame.Row className={SOURCE}>{inside}</UiFrame.Row>;
+    return <FrameRow className={SOURCE}>{inside}</FrameRow>;
 }
 
 function SourceGroup({ children, label }: { children: ReactNode; label: ReactNode }) {
