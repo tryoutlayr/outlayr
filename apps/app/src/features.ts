@@ -39,7 +39,7 @@ export const features = {
         link: "/",
         proves: "Transactions opens the signed-in ledger from Home through the primary navigation.",
         says: ["tab bar", "top bar", "navigation"],
-        steps: [{ press: 'label="Transactions"' }, { see: "Corner coffee" }],
+        steps: [{ press: 'label="Transactions"' }, { see: "spent this week" }],
     },
     period: {
         link: "/",
