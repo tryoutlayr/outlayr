@@ -122,12 +122,20 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWe
                     >
                         <div className="flex min-w-0 flex-col items-center gap-0.5 @4xl:flex-row @4xl:gap-1.5">
                             <span className="text-app-muted max-w-full truncate">
-                                {!fresh && day === today ? todayLabel : date.weekdayShort(day)}
+                                {!fresh && day === today ? (
+                                    <>
+                                        {/* Beside an amount there is room for the long word only in a wide box. */}
+                                        <span className="@4xl:hidden @6xl:inline">{todayLabel}</span>
+                                        <span className="hidden @4xl:inline @6xl:hidden">{date.weekdayShort(day)}</span>
+                                    </>
+                                ) : (
+                                    date.weekdayShort(day)
+                                )}
                             </span>
                             <span
                                 className={cn(
                                     "max-w-full min-w-0 truncate font-mono font-medium tabular-nums max-sm:text-[10px]",
-                                    !fresh && "@4xl:ms-auto"
+                                    !fresh && "@4xl:ms-auto @4xl:shrink-0"
                                 )}
                                 title={fresh ? date.day(day) : amount(value)}
                             >
