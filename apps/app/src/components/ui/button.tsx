@@ -6,7 +6,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-    "group/button off:text-app-muted aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-(--duration-app-press) ease-(--ease-app-dissolve) select-none disabled:pointer-events-none aria-busy:cursor-progress motion-safe:active:not-aria-[haspopup]:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    "group/button off:text-app-muted aria-invalid:border-destructive relative inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[background-color,color,border-color,box-shadow,scale] duration-(--duration-app-press) ease-(--ease-app-dissolve) select-none disabled:pointer-events-none aria-busy:cursor-progress data-pending:cursor-progress motion-safe:active:not-aria-[haspopup]:not-data-pending:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     {
         variants: {
             variant: {
@@ -39,17 +39,22 @@ const buttonVariants = cva(
 );
 
 type ButtonProps = Omit<ButtonPrimitiveProps, "className"> &
-    VariantProps<typeof buttonVariants> & { className?: string };
+    VariantProps<typeof buttonVariants> & {
+        /**
+         * Work the button waits for, in place of `onClick`: it ignores presses and keeps focus until it settles.
+         * Never a navigation, which stays pending for good when a draft guard cancels it.
+         */
+        action?: () => Promise<void> | undefined;
+        className?: string;
+    };
 
 type Press = NonNullable<ButtonPrimitiveProps["onClick"]>;
 
-// The kit holds a button pending while a promise its handler returned runs, and keeps what the
-// handler throws in its own state. No screen expects the first, and the second would hide the
-// error from the page's error reporting, so the kit gets neither.
-function detached(onClick: Press): Press {
+// The kit keeps what a handler throws in its own state, where the page's error reporting never sees it.
+function reported(press: Press): Press {
     return (event, details) => {
         try {
-            onClick(event, details);
+            return press(event, details);
         } catch (error) {
             reportError(error);
         }
@@ -57,11 +62,22 @@ function detached(onClick: Press): Press {
 }
 
 /** With no `variant` it is the main action, filled. A surface has one. */
-function Button({ className, onClick, size, variant, ...props }: ButtonProps) {
+function Button({ action, className, onClick, size, variant, ...props }: ButtonProps) {
+    let press: Press | undefined;
+    if (action) {
+        press = () => action()?.catch(reportError);
+    } else if (onClick) {
+        // The kit would hold a button for any promise, so an `onClick` hands it none.
+        press = (event, details) => {
+            onClick(event, details);
+        };
+    }
     return (
         <ButtonPrimitive
             className={cn(buttonVariants({ size, variant }), className)}
-            onClick={onClick && detached(onClick)}
+            onClick={press && reported(press)}
+            // The kit says its own word after a second, in English only.
+            pendingAnnouncement=""
             {...props}
         />
     );

@@ -23,12 +23,10 @@ import { Foot, GetHelp, Lead, ListRow, Logo, Numbered, PAGE, Part, Say, SideTitl
 /** Asks for an address, or wakes one that is paused. What comes next shows in `setup`, which is live. */
 export function useTurnOn() {
     const { common } = useIntlayer("dashboard-bank-emails");
-    const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const turnOn = (args: { aiConsent?: number }) => {
-        setBusy(true);
         setProblem(null);
-        void settleJob(
+        return settleJob(
             async () => {
                 const { kind } = await convexClient().mutation(api.bankEmail.turnOn, args);
                 if (kind === "tooMany") {
@@ -37,10 +35,10 @@ export function useTurnOn() {
                     setProblem(common.failed.value);
                 }
             },
-            { done: () => setBusy(false), failed: () => setProblem(common.failed.value) }
+            { failed: () => setProblem(common.failed.value) }
         );
     };
-    return { busy, problem, turnOn };
+    return { problem, turnOn };
 }
 
 export const Problem = ({ children }: { children: string | null }) => (
@@ -132,7 +130,7 @@ export function ProIntro() {
 export function Start() {
     const { start } = useIntlayer("dashboard-bank-emails");
     const [allowed, setAllowed] = useState(false);
-    const { busy, problem, turnOn } = useTurnOn();
+    const { problem, turnOn } = useTurnOn();
     return (
         <Split
             side={
@@ -157,11 +155,7 @@ export function Start() {
             <AiNotice />
             <Problem>{problem}</Problem>
             <Foot start={<GetHelp />}>
-                <Button
-                    aria-busy={busy || undefined}
-                    disabled={!allowed || busy}
-                    onClick={() => turnOn({ aiConsent: AI_CONSENT_VERSION })}
-                >
+                <Button disabled={!allowed} action={() => turnOn({ aiConsent: AI_CONSENT_VERSION })}>
                     {start.show}
                 </Button>
             </Foot>
@@ -177,7 +171,7 @@ const MAKING = {
 
 export function Making({ kind }: { kind: keyof typeof MAKING }) {
     const { common, making } = useIntlayer("dashboard-bank-emails");
-    const { busy, problem, turnOn } = useTurnOn();
+    const { problem, turnOn } = useTurnOn();
     const words = MAKING[kind];
     return (
         <Split>
@@ -192,11 +186,7 @@ export function Making({ kind }: { kind: keyof typeof MAKING }) {
             <Problem key="problem">{problem}</Problem>
             <Foot key="foot" start={kind === "full" ? null : <GetHelp />}>
                 {kind === "full" ? <GetHelp variant="outline" /> : null}
-                {kind === "creating" ? null : (
-                    <Button aria-busy={busy || undefined} disabled={busy} onClick={() => turnOn({})}>
-                        {making.tryAgain}
-                    </Button>
-                )}
+                {kind === "creating" ? null : <Button action={() => turnOn({})}>{making.tryAgain}</Button>}
             </Foot>
         </Split>
     );

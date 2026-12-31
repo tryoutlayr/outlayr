@@ -219,7 +219,7 @@ export function Manage({ setup }: { setup: Setup }) {
 export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) {
     const { ended, manage } = useIntlayer("dashboard-bank-emails");
     const [allowed, setAllowed] = useState(false);
-    const { busy, problem, turnOn } = useTurnOn();
+    const { problem, turnOn } = useTurnOn();
     const asks = reason === "consent";
     const body = { consent: ended.consentBody, proEnded: ended.body, user: ended.userBody }[reason];
     return (
@@ -250,9 +250,8 @@ export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) 
                     </Button>
                 ) : (
                     <Button
-                        aria-busy={busy || undefined}
-                        disabled={busy || (asks && !allowed)}
-                        onClick={() => turnOn(asks ? { aiConsent: AI_CONSENT_VERSION } : {})}
+                        disabled={asks && !allowed}
+                        action={() => turnOn(asks ? { aiConsent: AI_CONSENT_VERSION } : {})}
                     >
                         {ended.resume}
                     </Button>

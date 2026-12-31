@@ -139,7 +139,7 @@ function useAnswer({
         setSaving(true);
         setProblem(null);
         onAnswering(question);
-        void settleJob(
+        return settleJob(
             async () => {
                 const { kind } = await convexClient().mutation(api.emailFiling.answerMove, {
                     answer: reply,
@@ -245,12 +245,7 @@ function Foot({ answer, busy, onSkip }: { answer: Answer; busy: boolean; onSkip:
             <Button className="text-app-ink" disabled={busy || saving} onClick={onSkip} type="button" variant="ghost">
                 {skip}
             </Button>
-            <Button
-                aria-busy={saving || undefined}
-                disabled={busy || saving || !ready}
-                onClick={answer.answer}
-                type="button"
-            >
+            <Button disabled={busy || !ready} action={answer.answer} type="button">
                 {reviewNext}
             </Button>
         </span>
