@@ -1,5 +1,6 @@
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import { useFocusEffect } from "expo-router";
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import { Pressable } from "react-native";
@@ -12,6 +13,14 @@ import { useTranslation } from "@/i18n/context";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
+// One row open at a time, as a native list keeps it.
+let openRow: SwipeableMethods | null = null;
+
+function closeOpenRow() {
+    openRow?.close();
+    openRow = null;
+}
+
 // The swipe closes before `onDelete` runs, so a row that comes back from an undo is not left open.
 export function SwipeToDelete({ children, onDelete }: { children: ReactNode; onDelete: () => void }) {
     const t = useTranslation();
@@ -19,8 +28,10 @@ export function SwipeToDelete({ children, onDelete }: { children: ReactNode; onD
     const inCard = useInCard();
     const swipe = useRef<SwipeableMethods>(null);
 
+    useFocusEffect(() => closeOpenRow);
+
     const remove = () => {
-        swipe.current?.close();
+        closeOpenRow();
         onDelete();
     };
 
@@ -51,6 +62,12 @@ export function SwipeToDelete({ children, onDelete }: { children: ReactNode; onD
         <ReanimatedSwipeable
             {...swipeActivation}
             friction={2}
+            onSwipeableWillOpen={() => {
+                if (openRow !== swipe.current) {
+                    closeOpenRow();
+                    openRow = swipe.current;
+                }
+            }}
             overshootRight={false}
             ref={swipe}
             renderRightActions={renderRightActions}

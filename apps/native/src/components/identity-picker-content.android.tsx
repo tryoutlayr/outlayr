@@ -7,7 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import {
     IDENTITY_TAB_LABEL,
@@ -20,8 +20,7 @@ import type { IdentityPickerContentProps, IdentityTab } from "@/components/ident
 import {
     ColorSwatch,
     emojiGrid,
-    ICON_COLUMNS,
-    iconCellSize,
+    iconGrid,
     SYMBOL_CARD_PADDING,
     SYMBOL_CARD_RADIUS,
     SYMBOL_GAP,
@@ -88,20 +87,20 @@ function glyphRows(
     query: string,
     t: TranslateFn,
     labelFor: (key: string) => string,
-    emojiColumns: number
+    columns: { emoji: number; icon: number }
 ): GridRow[] {
     if (tab === "emoji") {
         return gridRows(
             CATEGORY_EMOJI_GROUPS.map((group) => ({ items: group.emoji, title: t(group.titleKey) })),
-            emojiColumns
+            columns.emoji
         );
     }
     if (query.trim() !== "") {
-        return cardRows("q", iconKeysMatching(query, labelFor), ICON_COLUMNS);
+        return cardRows("q", iconKeysMatching(query, labelFor), columns.icon);
     }
     return gridRows(
         CATEGORY_ICON_GROUPS.map((group) => ({ items: group.keys, title: t(group.titleKey) })),
-        ICON_COLUMNS
+        columns.icon
     );
 }
 
@@ -120,7 +119,7 @@ export function IdentityPickerHost({
     const t = useTranslation();
     const m3 = useMaterialColors();
     const haptics = useHaptics();
-    const iconCell = iconCellSize(width);
+    const iconCells = iconGrid(width, useWindowDimensions().fontScale);
     const emojiCells = emojiGrid(width);
     const [tab, setTab] = useState<IdentityTab>(() => initialIdentityTab(value, tabs));
     const [query, setQuery] = useState("");
@@ -138,8 +137,11 @@ export function IdentityPickerHost({
         onChange(tab === "emoji" ? withEmoji(value, item) : withIcon(value, item));
     };
 
-    const rows = tab === "photo" ? [] : glyphRows(tab, query, t, labelFor, emojiCells.columns);
-    const cell = tab === "emoji" ? emojiCells.cell : iconCell;
+    const rows =
+        tab === "photo"
+            ? []
+            : glyphRows(tab, query, t, labelFor, { emoji: emojiCells.columns, icon: iconCells.columns });
+    const cell = tab === "emoji" ? emojiCells.cell : iconCells.cell;
 
     let panel: ReactNode;
     if (tab === "photo") {

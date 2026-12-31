@@ -2,12 +2,12 @@ import { Platform, Pressable, View } from "react-native";
 
 import { CategoryIcon } from "@/components/category-icon";
 import { Text } from "@/components/text";
+import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { withAlpha } from "@/theme/shade";
 import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
-export const ICON_COLUMNS = 5;
 export const SYMBOL_GAP = 2;
 export const SYMBOL_MARGIN = 16;
 /** Inside a group's card, around its cells. */
@@ -16,6 +16,7 @@ export const SYMBOL_CARD_RADIUS = 20;
 const CELL_RADIUS = 12;
 const EMOJI_SIZE = 26;
 const GLYPH_SIZE = 24;
+const LARGEST_NAME_SCALE = 2;
 
 function cellWidth(width: number, columns: number): number {
     return Math.floor((width - (SYMBOL_MARGIN + SYMBOL_CARD_PADDING) * 2 - SYMBOL_GAP * (columns - 1)) / columns);
@@ -33,8 +34,11 @@ export function emojiGrid(width: number) {
     return { cell: cellWidth(width, columns), columns };
 }
 
-export function iconCellSize(width: number): number {
-    return cellWidth(width, ICON_COLUMNS);
+/** Fewer to a row as the text grows, so the names under the icons still fit. */
+export function iconGrid(width: number, fontScale: number) {
+    const standard = fontScale > LARGEST_STANDARD_FONT_SCALE ? 3 : 5;
+    const columns = fontScale > LARGEST_NAME_SCALE ? 2 : standard;
+    return { cell: cellWidth(width, columns), columns };
 }
 
 interface SymbolCellProps {
@@ -52,6 +56,7 @@ export function SymbolIconCell({
 }: SymbolCellProps & { iconKey: string; label: string }) {
     const colors = useColors();
     const { ground, ink } = useAreaColors("ledger");
+    const singleWord = !label.includes(" ");
     return (
         <Pressable
             accessibilityLabel={label}
@@ -63,16 +68,19 @@ export function SymbolIconCell({
                 backgroundColor: selected ? ground : undefined,
                 borderRadius: CELL_RADIUS,
                 gap: 6,
-                minHeight: size,
+                minHeight: Math.min(size, 72),
                 paddingBottom: 6,
                 paddingTop: 10,
                 width: size,
             }}
         >
             <CategoryIcon color={selected ? ink : colors.foreground} name={iconKey} size={GLYPH_SIZE} type="solid" />
+            {/* A single long word shrinks to fit; on two lines it would break in the middle. */}
             <Text
+                adjustsFontSizeToFit={singleWord}
                 ellipsizeMode="tail"
-                numberOfLines={2}
+                minimumFontScale={0.7}
+                numberOfLines={singleWord ? 1 : 2}
                 style={{
                     color: selected ? ink : colors.muted,
                     fontSize: 11,

@@ -10,11 +10,12 @@ import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
 export interface SuggestedRowProps {
+    color: string;
     onAdd: (preset: SuggestedCategoryPreset) => void;
     preset: SuggestedCategoryPreset;
 }
 
-export function SuggestedRow({ onAdd, preset }: SuggestedRowProps) {
+export function SuggestedRow({ color, onAdd, preset }: SuggestedRowProps) {
     const t = useTranslation();
     const colors = useColors();
     const name = presetLabel(preset.name, t);
@@ -25,7 +26,7 @@ export function SuggestedRow({ onAdd, preset }: SuggestedRowProps) {
             className="active:opacity-60"
             onPress={() => onAdd(preset)}
         >
-            <RowShell leading={<CategoryTile color={preset.color} emoji={null} icon={preset.icon} />} title={name}>
+            <RowShell leading={<CategoryTile color={color} emoji={null} icon={preset.icon} />} title={name}>
                 <HugeiconsIcon color={colors.foreground} icon={PlusSignIcon} size={20} strokeWidth={2} />
             </RowShell>
         </Pressable>

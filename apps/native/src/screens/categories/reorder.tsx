@@ -1,4 +1,4 @@
-import { Platform, View } from "react-native";
+import { Platform } from "react-native";
 
 import { CategoryTile } from "@/components/category-tile";
 import { ReorderList } from "@/components/reorder-list";
@@ -15,8 +15,8 @@ import { useColors } from "@/theme/use-colors";
 
 const NAME_CLASS =
     Platform.OS === "android"
-        ? "font-sans-semibold text-subtitle text-m3-on-surface flex-1"
-        : "font-sans-semibold text-subtitle text-foreground flex-1";
+        ? "font-sans-semibold text-subtitle text-m3-on-surface"
+        : "font-sans-semibold text-subtitle text-foreground";
 
 /** Within its own list only: the write cannot re-parent. */
 export function CategoryReorder({ income }: { income: boolean }) {
@@ -68,10 +68,8 @@ export function CategoryReorder({ income }: { income: boolean }) {
 
 function CategoryName({ category }: { category: Category }) {
     return (
-        <View className="flex-1">
-            <Text className={NAME_CLASS} numberOfLines={1}>
-                {category.name}
-            </Text>
-        </View>
+        <Text className={NAME_CLASS} numberOfLines={1}>
+            {category.name}
+        </Text>
     );
 }

@@ -186,6 +186,7 @@ export function Categories({ income, onIncomeChange }: CategoriesProps) {
                         <SettingsCard title={t("categories.suggestions")}>
                             {suggestions.map((preset) => (
                                 <SuggestedRow
+                                    color={income ? colors.income : preset.color}
                                     key={`${preset.name}:${preset.icon}`}
                                     onAdd={addSuggested}
                                     preset={preset}

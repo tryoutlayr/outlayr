@@ -245,7 +245,9 @@ function ReorderRow({
     const handle = (
         <GestureDetector gesture={pan}>
             <View
-                className={inCard ? "h-12 w-12 items-center justify-center" : "h-14 w-14 items-center justify-center"}
+                className={
+                    inCard ? "-my-1.5 h-12 w-12 items-center justify-center" : "h-14 w-14 items-center justify-center"
+                }
                 hitSlop={4}
             >
                 <HugeiconsIcon

@@ -34,7 +34,7 @@ import { SymbolView } from "expo-symbols";
 import { InputGroup } from "panelui-native/components/input-group";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { PlatformColor, Pressable, View } from "react-native";
+import { PlatformColor, Pressable, useWindowDimensions, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
 import {
@@ -48,8 +48,7 @@ import type { IdentityPickerContentProps, IdentityTab } from "@/components/ident
 import {
     ColorSwatch,
     emojiGrid,
-    ICON_COLUMNS,
-    iconCellSize,
+    iconGrid,
     SYMBOL_CARD_PADDING,
     SYMBOL_CARD_RADIUS,
     SYMBOL_GAP,
@@ -120,7 +119,7 @@ export function IdentityPickerHost({
 }: IdentityPickerContentProps) {
     const { width } = useScreenSize();
     const t = useTranslation();
-    const iconCell = iconCellSize(width);
+    const iconCells = iconGrid(width, useWindowDimensions().fontScale);
     const emojiCells = emojiGrid(width);
     const [tab, setTab] = useState<IdentityTab>(() => initialIdentityTab(value, tabs));
     const [query, setQuery] = useState("");
@@ -190,7 +189,8 @@ export function IdentityPickerHost({
         panel = (
             <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: SYMBOL_MARGIN, top: 4 })]}>
                 <IconRows
-                    cell={iconCell}
+                    cell={iconCells.cell}
+                    columns={iconCells.columns}
                     keys={searchResults}
                     labelFor={labelFor}
                     onSelect={pickIcon}
@@ -205,7 +205,8 @@ export function IdentityPickerHost({
                     <VStack alignment="leading" key={group.titleKey} spacing={0}>
                         <GroupHeader title={t(group.titleKey)} />
                         <IconRows
-                            cell={iconCell}
+                            cell={iconCells.cell}
+                            columns={iconCells.columns}
                             keys={group.keys}
                             labelFor={labelFor}
                             onSelect={pickIcon}
@@ -294,18 +295,20 @@ function IconRows({
     keys,
     selectedIcon,
     cell,
+    columns,
     labelFor,
     onSelect,
 }: {
     keys: readonly string[];
     selectedIcon: string;
     cell: number;
+    columns: number;
     labelFor: (key: string) => string;
     onSelect: (key: string) => void;
 }) {
     return (
         <GlyphCard>
-            {chunkRows(keys, ICON_COLUMNS).map((row, index) => (
+            {chunkRows(keys, columns).map((row, index) => (
                 <HStack alignment="top" key={String(index)} spacing={SYMBOL_GAP}>
                     {row.map((key) => (
                         <RNHostView key={key} matchContents>
