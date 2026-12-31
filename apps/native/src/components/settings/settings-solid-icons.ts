@@ -74,6 +74,7 @@ import Target02Icon from "@hugeicons-pro/core-solid-rounded/Target02Icon";
 import TextFontIcon from "@hugeicons-pro/core-solid-rounded/TextFontIcon";
 import TrashIcon from "@hugeicons-pro/core-solid-rounded/TrashIcon";
 import UserCircleIcon from "@hugeicons-pro/core-solid-rounded/UserCircleIcon";
+import UserGroupIcon from "@hugeicons-pro/core-solid-rounded/UserGroupIcon";
 import VibrateIcon from "@hugeicons-pro/core-solid-rounded/VibrateIcon";
 import Wallet01Icon from "@hugeicons-pro/core-solid-rounded/Wallet01Icon";
 import WandSparklesIcon from "@hugeicons-pro/core-solid-rounded/WandSparklesIcon";
@@ -174,6 +175,7 @@ const SOLID = {
     TextFont: { glyph: TextFontIcon, tint: "blue" },
     Trash: { glyph: TrashIcon, tint: "red" },
     UserCircle: { glyph: UserCircleIcon, tint: "graphite" },
+    UserGroup: { glyph: UserGroupIcon, tint: "purple" },
     Vibrate: { glyph: VibrateIcon, tint: "pink" },
     Wallet01: { glyph: Wallet01Icon, tint: "blue" },
     WandSparkles: { glyph: WandSparklesIcon, tint: "purple" },

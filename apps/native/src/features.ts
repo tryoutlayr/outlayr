@@ -1207,6 +1207,18 @@ export const features = {
         says: ["my plan in settings", "my trial ends", "my payment failed", "pro without an account"],
         steps: [{ see: "Your payment failed" }, { see: "Not on an account" }],
     },
+    "settings-plan-states": {
+        link: "/dev/settings-plan",
+        proves: "The plan on the account page in every state the store can report, a failed payment first.",
+        says: ["my plan", "manage my subscription", "switch to monthly", "my plan was cancelled"],
+        steps: [{ see: "Your payment failed. Update it to keep Pro." }, { see: "Pro · Monthly" }, { see: "Manage" }],
+    },
+    "settings-plan-limits": {
+        link: "/dev/settings-plan?limits=10",
+        proves: "The plan page says the automatic entries are used up and lists every limit of the free plan.",
+        says: ["free plan limits", "no automatic entries left", "compare plans"],
+        steps: [{ see: "You’ve used all 10 automatic entries." }, { see: "Compare plans" }],
+    },
     "account-signed-out": {
         link: "/settings/account",
         proves: "Your account, signed out, says so on the red top and offers signing in with email.",

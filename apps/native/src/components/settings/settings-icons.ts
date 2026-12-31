@@ -74,6 +74,7 @@ import Target02Icon from "@hugeicons-pro/core-stroke-rounded/Target02Icon";
 import TextFontIcon from "@hugeicons-pro/core-stroke-rounded/TextFontIcon";
 import TrashIcon from "@hugeicons-pro/core-stroke-rounded/TrashIcon";
 import UserCircleIcon from "@hugeicons-pro/core-stroke-rounded/UserCircleIcon";
+import UserGroupIcon from "@hugeicons-pro/core-stroke-rounded/UserGroupIcon";
 import VibrateIcon from "@hugeicons-pro/core-stroke-rounded/VibrateIcon";
 import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import WandSparklesIcon from "@hugeicons-pro/core-stroke-rounded/WandSparklesIcon";
@@ -119,6 +120,7 @@ const REGISTRY = {
     Tap01: Tap01Icon,
     TextFont: TextFontIcon,
     UserCircle: UserCircleIcon,
+    UserGroup: UserGroupIcon,
     Wallet01: Wallet01Icon,
     ComputerPhoneSync: ComputerPhoneSyncIcon,
     Moon02: Moon02Icon,

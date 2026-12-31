@@ -1,17 +1,17 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
-import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
-import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
-import { Alert, Platform, Pressable, View } from "react-native";
+import { Alert, Platform } from "react-native";
 
-import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
+import { LinkRow } from "@/components/list/list-row";
+import { SettingsCard } from "@/components/settings/settings-card";
+import type { SettingsIconName } from "@/components/settings/settings-icons";
+import type { IconTint } from "@/components/settings/settings-solid-icons";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { NO_PLANS } from "@/domain/pro-plans";
-import type { ProSetupRow } from "@/domain/pro-setup";
+import type { ProSetupRow, ProSetupStep } from "@/domain/pro-setup";
 import { inSetupWindow } from "@/domain/pro-setup";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
@@ -28,27 +28,57 @@ import {
 import { SILENT } from "@/state/atom-command";
 import { buyPlanCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useColors } from "@/theme/use-colors";
 
-const ROW = "border-border flex-row items-center gap-3 border-b py-3.5";
+/** Sync has its own row on the account page, right below. */
+type ListedStep = Exclude<ProSetupStep, "sync">;
 
-function SetupRow({ onPress, row }: { onPress: () => void; row: ProSetupRow }) {
+type ListedRow = ProSetupRow & { readonly step: ListedStep };
+
+const STEP_ICON = {
+    accounts: { icon: "CreditCard", tint: "teal" },
+    autolog: { icon: "Wallet01", tint: "stone" },
+    bank: { icon: "Landmark", tint: "purple" },
+    profiles: { icon: "UserGroup", tint: "purple" },
+} as const satisfies Record<ListedStep, { icon: SettingsIconName; tint: IconTint }>;
+
+export interface FirstMonthCardProps {
+    onStep: (step: ListedStep) => void;
+    /** `onPress` is undefined once the switch is on its way. */
+    monthly: { detail: string; onPress?: () => void; price?: string } | null;
+    steps: readonly ListedRow[];
+}
+
+export function FirstMonthCard({ monthly, onStep, steps }: FirstMonthCardProps) {
     const t = useTranslation();
-    const colors = useColors();
     return (
-        <Pressable accessibilityRole="button" className={cn(ROW, "active:opacity-60")} onPress={onPress}>
-            <Text className="text-body text-foreground flex-1">{t(PRO_SETUP_TITLE[row.step])}</Text>
-            <Text className="text-muted text-subtitle">{setupValueOf(row, t)}</Text>
-            <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
-        </Pressable>
+        <SettingsCard>
+            {steps.map((row) => (
+                <LinkRow
+                    key={row.step}
+                    {...STEP_ICON[row.step]}
+                    onPress={() => onStep(row.step)}
+                    title={t(PRO_SETUP_TITLE[row.step])}
+                    value={setupValueOf(row, t)}
+                />
+            ))}
+            {monthly === null ? null : (
+                <LinkRow
+                    detail={monthly.detail}
+                    icon="Calendar01"
+                    onPress={monthly.onPress}
+                    tint="green"
+                    title={t("pro.setup.switch")}
+                    value={monthly.price}
+                />
+            )}
+        </SettingsCard>
     );
 }
 
-/** Month one's open steps and the annual-to-monthly switch, inside the plan section. */
+/** Month one's open steps and the annual-to-monthly switch, under the plan. */
 export function ProFirstMonthRows() {
     const t = useTranslation();
     const { language } = useLanguage();
-    const colors = useColors();
     const entitlement = useRevenueCat();
     const { accountId, billingId } = useAuthSession();
     const now = useNow();
@@ -60,7 +90,7 @@ export function ProFirstMonthRows() {
         useAtomValue(paywallPlansAtom({ accountId: billingId, attempt: 0 })),
         () => NO_PLANS
     );
-    const steps = useProSetupSteps(term.banking).filter((row) => !row.done);
+    const steps = useProSetupSteps(term.banking).filter((row): row is ListedRow => !row.done && row.step !== "sync");
     const press = useProSetupStepPress("settings");
     const [busy, setBusy] = useState(false);
     const [switchedOn, setSwitchedOn] = useState<number | null>(null);
@@ -115,40 +145,24 @@ export function ProFirstMonthRows() {
         });
     };
 
-    const visible = steps.length > 0 && inSetupWindow(term.since, now);
-    if (!visible && !switchable) {
+    const listed = inSetupWindow(term.since, now) ? steps : [];
+    if (listed.length === 0 && !switchable) {
         return null;
     }
     const date = formatSentenceDate(new Date(switchedOn ?? renewsOn?.getTime() ?? now), language);
     return (
-        <>
-            {visible ? steps.map((row) => <SetupRow key={row.step} onPress={() => press(row.step)} row={row} />) : null}
-            {switchable ? (
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: busy || switched }}
-                    className={cn(ROW, "active:opacity-60", (busy || switched) && "opacity-50")}
-                    disabled={busy || switched}
-                    onPress={switchToMonthly}
-                >
-                    <View className="flex-1">
-                        <Text className="text-body text-foreground">{t("pro.setup.switch")}</Text>
-                        <Text className="text-muted text-subtitle">
-                            {switched
-                                ? t("pro.setup.switchMonthlyFrom", { date })
-                                : t("pro.setup.switchFrom", { date })}
-                        </Text>
-                    </View>
-                    {monthly === undefined ? null : (
-                        <Text className="text-muted text-subtitle">
-                            {t("pro.setup.switchPrice", { price: monthly.priceString })}
-                        </Text>
-                    )}
-                    {switched ? null : (
-                        <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
-                    )}
-                </Pressable>
-            ) : null}
-        </>
+        <FirstMonthCard
+            monthly={
+                switchable
+                    ? {
+                          detail: t(switched ? "pro.setup.switchMonthlyFrom" : "pro.setup.switchFrom", { date }),
+                          onPress: busy || switched ? undefined : switchToMonthly,
+                          price: monthly && t("pro.setup.switchPrice", { price: monthly.priceString }),
+                      }
+                    : null
+            }
+            onStep={press}
+            steps={listed}
+        />
     );
 }

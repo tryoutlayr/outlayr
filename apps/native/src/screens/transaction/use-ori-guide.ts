@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 
+import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { readGuide } from "@/domain/ori-guide";
 import type { GuideAnswer, GuideContext } from "@/domain/ori-guide";
 import { useBankEntry } from "@/hooks/use-bank-overview";
@@ -15,5 +16,7 @@ const BANK_ALERTS = !ANDROID && TRIGGERS_IN_SHORTCUTS;
 export function useOriGuide(accounts: GuideContext["accounts"]): (guide: Guide) => GuideAnswer | null {
     const banks = useBankEntry().shown;
     const canExchange = useCanExchange();
-    return (guide) => readGuide(guide, { accounts, android: ANDROID, bankAlerts: BANK_ALERTS, banks, canExchange });
+    const pro = useRevenueCat().kind === "pro";
+    return (guide) =>
+        readGuide(guide, { accounts, android: ANDROID, bankAlerts: BANK_ALERTS, banks, canExchange, pro });
 }

@@ -404,12 +404,11 @@ const common = {
             "pt-PT": "Próximos registos",
         }),
         "nav.settings.usage": t({
-            en: "Usage",
-            de: "Nutzung",
-            es: "Uso",
-            fr: "Utilisation",
-            pt: "Uso",
-            "pt-PT": "Utilização",
+            en: "Plan and limits",
+            de: "Plan und Limits",
+            es: "Plan y límites",
+            fr: "Formule et limites",
+            pt: "Plano e limites",
         }),
         "nav.settings.wallet": t({
             en: "Apple Pay",

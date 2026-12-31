@@ -19,6 +19,8 @@ export interface GuideContext {
     /** Whether the menu offers to link a bank, which also renames the row above it. */
     banks: boolean;
     canExchange: boolean;
+    /** Whether they hold Pro, whose card takes the place of the free plan's limits. */
+    pro: boolean;
 }
 
 interface GuideStep {
@@ -263,9 +265,9 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
         ],
         tell: tells("guide.example.payday", "guide.start.payday"),
     }),
-    plan: () => ({
+    plan: ({ pro }) => ({
         open: { href: paywallHref("settings"), place: "settings.panel.plan" },
-        steps: [inAccount, tap("settings.panel.plan"), step("guide.step.plan")],
+        steps: [inAccount, tap(pro ? "settings.proPlan.pro" : "settings.freePlan.cta"), step("guide.step.plan")],
         tell: null,
     }),
     receipt: () => ({
