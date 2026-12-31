@@ -3,7 +3,6 @@ import { budgetStanding } from "@outlayr/money/budget-standing";
 import type { StoredBudget } from "@outlayr/money/budget-standing";
 import { previousPeriodStart } from "@outlayr/money/budget-window";
 import { fromWall, wall } from "@outlayr/money/ledger-zone";
-import type { AreaChartDatum } from "panelui-web/area-chart";
 
 import { endOfDay, partsBetween, round, rowsBetween, startOfDay, total } from "./dashboard-series-ledger";
 import type { Expense, Ledger, LedgerRow, Scope } from "./dashboard-series-ledger";
@@ -19,6 +18,9 @@ export interface SeriesCategory {
     name: string;
     total: number;
 }
+
+/** One step of a series: its day under `date`, then a number under the key of each line. */
+export type SeriesPoint = Record<string, number | string>;
 
 const NEAR_HUE_DEGREES = 30;
 const GRAY_SATURATION = 0.08;
@@ -105,7 +107,7 @@ interface DashboardScope extends Scope {
 
 interface SpendSeries {
     categories: readonly SeriesCategory[];
-    data: readonly AreaChartDatum[];
+    data: readonly SeriesPoint[];
     income: number;
     kept: number;
     keptAt: number;
