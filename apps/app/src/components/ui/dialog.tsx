@@ -28,18 +28,14 @@ import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 import { Dim } from "./dim";
 import { useSurfaceFocus } from "./surface-focus";
+import type { SurfaceProps } from "./surface-focus";
 import "./close-press";
 
-/** A kit part that takes our classes, so its class name and children are plain values. */
-type Part<Component extends React.ElementType> = Omit<React.ComponentProps<Component>, "children" | "className"> & {
-    children?: ReactNode;
-    className?: string;
-};
-
-type ContentProps = Part<typeof DialogContentPart>;
+type ContentProps = SurfaceProps<React.ComponentProps<typeof DialogContentPart>>;
 
 /**
  * `float` is the card every screen grew up with; `inset` is a panel in a band and `plain` one ruled surface.
@@ -61,7 +57,7 @@ function Dialog(props: DialogProps) {
     return <DialogRoot container={popupContainer} {...props} />;
 }
 
-function DialogOverlay({ className, ...props }: Part<typeof DialogBackdrop>) {
+function DialogOverlay({ className, ...props }: Styled<React.ComponentProps<typeof DialogBackdrop>>) {
     return (
         <DialogBackdrop
             className={cn(
@@ -270,18 +266,18 @@ function DialogHeader({
     );
 }
 
-function DialogTitle({ className, ...props }: Part<typeof DialogTitlePart>) {
+function DialogTitle({ className, ...props }: Styled<React.ComponentProps<typeof DialogTitlePart>>) {
     const { variant } = React.use(LookContext);
     return <DialogTitlePart className={cn(TITLES[variant], className)} {...props} />;
 }
 
-function DialogDescription({ className, ...props }: Part<typeof DialogDescriptionPart>) {
+function DialogDescription({ className, ...props }: Styled<React.ComponentProps<typeof DialogDescriptionPart>>) {
     const { variant } = React.use(LookContext);
     return <DialogDescriptionPart className={cn(DESCRIPTIONS[variant], className)} {...props} />;
 }
 
 /** The part that scrolls between a header and a footer that stay put. Its props go to the scrolled content. */
-function DialogBody({ children, className, ...props }: Part<typeof ScrollAreaContent>) {
+function DialogBody({ children, className, ...props }: Styled<React.ComponentProps<typeof ScrollAreaContent>>) {
     const { variant } = React.use(LookContext);
     return (
         <ScrollArea

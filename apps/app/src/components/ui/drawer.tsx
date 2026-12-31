@@ -11,14 +11,10 @@ import * as React from "react";
 import { GlassBackdrop } from "@/components/ui/glass";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 import { useSurfaceFocus } from "./surface-focus";
-
-/** A kit part that takes our classes, so its class name and children are plain values. */
-type Part<Component extends React.ElementType> = Omit<React.ComponentProps<Component>, "children" | "className"> & {
-    children?: React.ReactNode;
-    className?: string;
-};
+import type { SurfaceProps } from "./surface-focus";
 
 const SwipeHandleContext = React.createContext(false);
 
@@ -54,7 +50,7 @@ function DrawerContent({
     initialFocus,
     role,
     ...props
-}: Part<typeof DrawerContentPart>) {
+}: SurfaceProps<React.ComponentProps<typeof DrawerContentPart>>) {
     const showSwipeHandle = React.use(SwipeHandleContext);
     // Focus starts on the drawer, not its first control, which would take Enter and Space.
     const focus = useSurfaceFocus({ fallback: "content", finalFocus, initialFocus });
@@ -95,11 +91,11 @@ function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
     );
 }
 
-function DrawerTitle({ className, ...props }: Part<typeof DrawerTitlePart>) {
+function DrawerTitle({ className, ...props }: Styled<React.ComponentProps<typeof DrawerTitlePart>>) {
     return <DrawerTitlePart className={cn("text-foreground text-base font-medium", className)} {...props} />;
 }
 
-function DrawerDescription({ className, ...props }: Part<typeof DrawerDescriptionPart>) {
+function DrawerDescription({ className, ...props }: Styled<React.ComponentProps<typeof DrawerDescriptionPart>>) {
     return <DrawerDescriptionPart className={cn("text-muted-foreground text-sm text-balance", className)} {...props} />;
 }
 

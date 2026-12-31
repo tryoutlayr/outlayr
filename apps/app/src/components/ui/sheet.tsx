@@ -33,15 +33,11 @@ import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 import { useSurfaceFocus } from "./surface-focus";
+import type { SurfaceProps } from "./surface-focus";
 import "./close-press";
-
-/** A kit part that takes our classes, so its class name and children are plain values. */
-type Part<Component extends React.ElementType> = Omit<React.ComponentProps<Component>, "children" | "className"> & {
-    children?: ReactNode;
-    className?: string;
-};
 
 type DragSide = "bottom" | "right";
 
@@ -99,7 +95,7 @@ const SURFACES: Record<DragSide, string> = {
 };
 
 // The two kits' parts differ in the state they hand a style or render function, so a sheet takes neither.
-type SheetContentProps = Omit<Part<typeof DrawerContentPart>, "render" | "style"> & {
+type SheetContentProps = Omit<SurfaceProps<React.ComponentProps<typeof DrawerContentPart>>, "render" | "style"> & {
     showCloseButton?: boolean;
     showGrabber?: boolean;
     /** The edge of a panel. A dragged sheet takes its side from the root. */
@@ -226,7 +222,7 @@ function SheetHeader({
     );
 }
 
-function SheetTitle({ className, ...props }: Part<typeof DrawerTitle>) {
+function SheetTitle({ className, ...props }: Styled<React.ComponentProps<typeof DrawerTitle>>) {
     const dragged = React.use(SideContext) !== null;
     const Title = dragged ? DrawerTitle : DialogTitle;
     return (
@@ -242,7 +238,7 @@ function SheetTitle({ className, ...props }: Part<typeof DrawerTitle>) {
     );
 }
 
-function SheetDescription({ className, ...props }: Part<typeof DrawerDescription>) {
+function SheetDescription({ className, ...props }: Styled<React.ComponentProps<typeof DrawerDescription>>) {
     const dragged = React.use(SideContext) !== null;
     const Description = dragged ? DrawerDescription : DialogDescription;
     return (
@@ -257,7 +253,7 @@ function SheetDescription({ className, ...props }: Part<typeof DrawerDescription
 }
 
 /** The part that scrolls between a header and a footer that stay put. Its props go to the scrolled content. */
-function SheetBody({ children, className, ...props }: Part<typeof ScrollAreaContent>) {
+function SheetBody({ children, className, ...props }: Styled<React.ComponentProps<typeof ScrollAreaContent>>) {
     return (
         <ScrollArea className="relative flex min-h-0 flex-1 flex-col">
             <ScrollAreaViewport className="min-h-0 flex-1 overscroll-contain outline-none">

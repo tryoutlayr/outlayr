@@ -7,7 +7,7 @@ import {
     AlertDialogTitle as AlertDialogTitlePart,
 } from "@ui-sdk/react/alert-dialog";
 import type { AlertDialogProps } from "@ui-sdk/react/alert-dialog";
-import type { ComponentProps, ElementType, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { GlassBackdrop } from "@/components/ui/glass";
@@ -15,15 +15,11 @@ import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
 import { Dim } from "./dim";
 import { useSurfaceFocus } from "./surface-focus";
-
-/** A kit part that takes our classes, so its class name and children are plain values. */
-type Part<Component extends ElementType> = Omit<ComponentProps<Component>, "children" | "className"> & {
-    children?: ReactNode;
-    className?: string;
-};
+import type { SurfaceProps } from "./surface-focus";
 
 /** In the body, like every dialog: outside the page's forms and the row that opened it. */
 function AlertDialog(props: AlertDialogProps) {
@@ -37,7 +33,7 @@ function AlertDialogContent({
     finalFocus,
     initialFocus,
     ...props
-}: Part<typeof AlertDialogContentPart> & {
+}: SurfaceProps<ComponentProps<typeof AlertDialogContentPart>> & {
     size?: "default" | "sm";
 }) {
     const focus = useSurfaceFocus({ finalFocus, initialFocus });
@@ -80,7 +76,7 @@ function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
     );
 }
 
-function AlertDialogTitle({ className, ...props }: Part<typeof AlertDialogTitlePart>) {
+function AlertDialogTitle({ className, ...props }: Styled<ComponentProps<typeof AlertDialogTitlePart>>) {
     return (
         <AlertDialogTitlePart
             className={cn("text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em]", className)}
@@ -89,7 +85,7 @@ function AlertDialogTitle({ className, ...props }: Part<typeof AlertDialogTitleP
     );
 }
 
-function AlertDialogDescription({ className, ...props }: Part<typeof AlertDialogDescriptionPart>) {
+function AlertDialogDescription({ className, ...props }: Styled<ComponentProps<typeof AlertDialogDescriptionPart>>) {
     return (
         <AlertDialogDescriptionPart
             className={cn(
@@ -109,7 +105,8 @@ function AlertDialogCancel({
     variant = "outline",
     size = "default",
     ...props
-}: Part<typeof AlertDialogClose> & Pick<Extract<ComponentProps<typeof Button>, { look?: "app" }>, "variant" | "size">) {
+}: Styled<ComponentProps<typeof AlertDialogClose>> &
+    Pick<Extract<ComponentProps<typeof Button>, { look?: "app" }>, "variant" | "size">) {
     return <AlertDialogClose render={<Button variant={variant} size={size} />} {...props} />;
 }
 

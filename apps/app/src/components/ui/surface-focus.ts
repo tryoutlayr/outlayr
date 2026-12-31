@@ -1,13 +1,35 @@
 import { useRef, useState } from "react";
-import type { FocusEvent } from "react";
+import type { FocusEvent, ReactNode } from "react";
+
+import type { Styled } from "@/lib/utils";
 
 /** What opened the surface that just went away, for one that takes its place in the same commit. */
 let handover: HTMLElement | null = null;
 
-interface Choice<Initial, Final> {
+/** A list that takes focus only from code hands it to its first control, as the kit would stop on the list itself. */
+function landing(target: HTMLElement | null | undefined) {
+    if (!target || target.tabIndex >= 0) {
+        return target;
+    }
+    const controls = target.querySelectorAll<HTMLElement>(":enabled, a[href], [tabindex]");
+    return (
+        [...controls].find((each) => each.tabIndex >= 0 && each.checkVisibility() && !each.closest("[inert]")) ?? target
+    );
+}
+
+/** Where focus goes on close. Null leaves it to the kit, which remembers the opener. */
+type FinalFocus = () => HTMLElement | null | undefined;
+
+/** The props of a kit part that holds a whole dialog, sheet or drawer, as our wrappers take them. */
+export type SurfaceProps<Props> = Omit<Styled<Props>, "children" | "finalFocus"> & {
+    children?: ReactNode;
+    finalFocus?: FinalFocus;
+};
+
+interface Choice<Initial> {
     /** Where focus starts when the caller leaves it open. The kit's own choice without it. */
     fallback?: Initial;
-    finalFocus: Final | undefined;
+    finalFocus: FinalFocus | undefined;
     initialFocus: Initial | undefined;
 }
 
@@ -16,7 +38,7 @@ interface Choice<Initial, Final> {
  * control. So once focus has landed in a surface the kit is told to leave it. And a dialog that replaces another
  * mounts with focus on the body, so it returns focus to the opener of the one it replaced.
  */
-export function useSurfaceFocus<Initial, Final>({ fallback, finalFocus, initialFocus }: Choice<Initial, Final>) {
+export function useSurfaceFocus<Initial>({ fallback, finalFocus, initialFocus }: Choice<Initial>) {
     const [surface, setSurface] = useState<HTMLElement | null>(null);
     // Where focus first landed, and in which surface, so one that mounts later starts over.
     const [first, setFirst] = useState<{ surface: HTMLElement; target: HTMLElement } | null>(null);
@@ -28,7 +50,7 @@ export function useSurfaceFocus<Initial, Final>({ fallback, finalFocus, initialF
     return {
         part: {
             // Null falls through to the element the kit remembers.
-            finalFocus: finalFocus ?? (() => inherited.current),
+            finalFocus: () => (finalFocus ? landing(finalFocus()) : inherited.current),
             initialFocus: initialFocus ?? (first !== null && first.surface === surface ? again : fallback),
         },
         /** For the element the part renders: the kit merges these with the part's own ref and handlers. */
