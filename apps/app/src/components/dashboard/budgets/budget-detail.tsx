@@ -2,7 +2,7 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -144,11 +144,9 @@ function useBudgetPeers(categoryId: string) {
                 : model.lines.filter((line) => line.status === "over");
         peers = over.map((line) => ({ id: line.categoryId ?? OVERALL, name: nameOfLine(line) }));
     } else {
-        const head = model.overall
-            ? [{ id: OVERALL, name: nameOfLine(model.overall) }]
-            : [{ id: OVERALL, name: copy.allBudgets.value }];
+        const all = headline(model).known ? [{ id: OVERALL, name: copy.allBudgets.value }] : [];
         peers = [
-            ...head,
+            ...(model.overall ? [{ id: OVERALL, name: nameOfLine(model.overall) }] : all),
             ...model.lines.map((line) => ({ id: line.categoryId ?? OVERALL, name: nameOfLine(line) })),
             ...model.open.map((line) => ({
                 id: line.categoryId,
@@ -1110,6 +1108,10 @@ export function DetailPage({ categoryId }: { categoryId: string }) {
             return <OverallLinePage detail={detail} line={detail.line} nav={nav} periodKey={period.key} />;
         }
         const overview = budgetsOverview(ledger, period);
+        if (!headline(overview).known) {
+            // No limit here has a rate, so Budgets has no All budgets to open. Its old `budget` param would lead back.
+            return <Navigate replace search={(prev) => ({ ...prev, budget: undefined })} to="/budgets" />;
+        }
         return <AllBudgetsPage detail={allBudgetsDetail(ledger, period)} nav={nav} overview={overview} />;
     }
     const detail = budgetDetail(ledger, categoryId, period);

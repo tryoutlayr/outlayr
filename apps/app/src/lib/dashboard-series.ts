@@ -1,8 +1,10 @@
+import { effectiveLimit } from "@outlayr/money/budget-rollover";
 import { leavesMoneyOut, spentForCategory, spentForMain } from "@outlayr/money/budget-spent";
 import { budgetStanding } from "@outlayr/money/budget-standing";
 import type { StoredBudget } from "@outlayr/money/budget-standing";
-import { previousPeriodStart } from "@outlayr/money/budget-window";
-import { fromWall, wall } from "@outlayr/money/ledger-zone";
+import { advanceBudgetWindow, BUDGET_TYPE, periodEnd, previousPeriodStart } from "@outlayr/money/budget-window";
+import { fromWall, wall, wallDay } from "@outlayr/money/ledger-zone";
+import { limitIn } from "@outlayr/money/valuation";
 
 import { endOfDay, partsBetween, round, rowsBetween, startOfDay, total } from "./dashboard-series-ledger";
 import type { Expense, Ledger, LedgerRow, Scope } from "./dashboard-series-ledger";
@@ -273,13 +275,7 @@ function anchoredBy(ledger: Ledger, budget: StoredBudget, asOf: number): StoredB
     return { ...budget, startDate: fromWall(start.getTime(), ledger.offsetAt) };
 }
 
-/** The window holding `asOf`; `categoryId` null reads the limit against all spending. */
-export function standingAt(
-    ledger: Ledger,
-    budget: StoredBudget,
-    categoryId: string | null,
-    asOf: number
-): CategoryBudget {
+function readAt(ledger: Ledger, budget: StoredBudget, categoryId: string | null, asOf: number) {
     const clock = {
         currency: ledger.currency,
         now: wall(asOf, ledger.offsetAt(asOf)),
@@ -299,6 +295,17 @@ export function standingAt(
         },
         clock
     );
+    return { clock, filed, leftOut, standing };
+}
+
+/** The window holding `asOf`; `categoryId` null reads the limit against all spending. */
+export function standingAt(
+    ledger: Ledger,
+    budget: StoredBudget,
+    categoryId: string | null,
+    asOf: number
+): CategoryBudget {
+    const { clock, filed, leftOut, standing } = readAt(ledger, budget, categoryId, asOf);
     const byDay = new Map<string, number>();
     for (const { amount, date, day } of filed) {
         if (day >= standing.from && day <= standing.to && date.getTime() <= clock.now.getTime()) {
@@ -338,6 +345,82 @@ export function standingAt(
     };
 }
 
+function windowAt(ledger: Ledger, budget: StoredBudget, asOf: number) {
+    const { startDate, type } = anchoredBy(ledger, budget, asOf);
+    const now = wall(asOf, ledger.offsetAt(asOf));
+    return advanceBudgetWindow(startDate === null ? now : wall(startDate, ledger.offsetAt(startDate)), type, now, true);
+}
+
+/**
+ * Every window from the one holding `firstAt` to the one holding `lastAt`, read as one through `lastAt`. A window's
+ * leftover is already in the next one's carry, so only the carry into the first counts beside the limits.
+ */
+function standingOver(
+    ledger: Ledger,
+    budget: StoredBudget,
+    categoryId: string,
+    firstAt: number,
+    lastAt: number
+): CategoryBudget {
+    const { filed, leftOut, standing } = readAt(ledger, budget, categoryId, firstAt);
+    const last = wall(lastAt, ledger.offsetAt(lastAt));
+    const opening = windowAt(ledger, budget, firstAt).start;
+    const limits: (number | null)[] = [];
+    let start = opening;
+    let end = opening;
+    do {
+        start = end;
+        end = periodEnd(start, budget.type, true);
+        const opened = new Date(fromWall(start.getTime(), ledger.offsetAt));
+        limits.push(limitIn(budget, opened, ledger.currency, ledger.limitRates));
+    } while (end.getTime() <= last.getTime() && end.getTime() > start.getTime());
+    const base = limits.reduce<number>((sum, limit) => sum + (limit ?? 0), 0);
+    const amount = effectiveLimit(base, standing.carryOver);
+    const spent = spentForCategory(filed, categoryId, opening, last);
+    const missing = new Set([
+        ...leftOut,
+        ...filed.filter((row) => leavesMoneyOut([row], categoryId, opening, last)).map((row) => row.id),
+    ]);
+    const priced = !limits.includes(null);
+    return {
+        effectiveLimit: round(ledger, amount),
+        exact: priced && missing.size === 0,
+        from: wallDay(opening),
+        leftOut: [...missing],
+        limit: round(ledger, base),
+        overBudget: priced && spent > amount,
+        ownLimit:
+            priced || budget.amount === 0 || budget.currency === null
+                ? null
+                : { amount: budget.amount, currency: budget.currency },
+        period: standing.period,
+        remaining: priced ? round(ledger, amount - spent) : 0,
+        runOut: null,
+        spent: round(ledger, spent),
+        to: wallDay(new Date(end.getTime() - 1)),
+    };
+}
+
+/**
+ * The first and last instants to read a budget at over a range of `months`. A week belongs to the range it starts in
+ * and is read whole, so its limit and its spending cover the same days and the next range never counts it again. A
+ * range too short for a week to start in reads the one holding its end, as a month does.
+ */
+function spanOver(ledger: Ledger, budget: StoredBudget, range: Period, months: readonly Period[]) {
+    const end = periodInstant(ledger, range);
+    if (budget.type !== BUDGET_TYPE.day && budget.type !== BUDGET_TYPE.week) {
+        return { firstAt: periodInstant(ledger, months[0] ?? range), lastAt: end };
+    }
+    const instantOf = (date: Date) => fromWall(date.getTime(), ledger.offsetAt);
+    const opens = windowAt(ledger, budget, startOfDay(ledger, range.from));
+    const first = wallDay(opens.start) < range.from ? opens.end : opens.start;
+    if (instantOf(first) > end) {
+        return { firstAt: end, lastAt: end };
+    }
+    const closes = instantOf(windowAt(ledger, budget, end).end) - 1;
+    return { firstAt: instantOf(first), lastAt: Math.min(closes, ledger.now) };
+}
+
 const standingOf = (ledger: Ledger, budget: Budget, categoryId: string, period: Period) =>
     standingAt(ledger, budget, categoryId, periodInstant(ledger, period));
 
@@ -346,15 +429,25 @@ export function categoryBudget(ledger: Ledger, categoryId: string, period: Perio
     return budget ? standingOf(ledger, budget, categoryId, period) : null;
 }
 
-export function categoryBudgets(ledger: Ledger, period: Period) {
+function eachBudget(ledger: Ledger, read: (budget: Budget, categoryId: string) => CategoryBudget) {
     const standings = new Map<string, CategoryBudget>();
     for (const budget of budgetsByAge(ledger)) {
         if (budget.categoryId !== null && !standings.has(budget.categoryId)) {
-            standings.set(budget.categoryId, standingOf(ledger, budget, budget.categoryId, period));
+            standings.set(budget.categoryId, read(budget, budget.categoryId));
         }
     }
     return standings;
 }
+
+export const categoryBudgets = (ledger: Ledger, period: Period) =>
+    eachBudget(ledger, (budget, categoryId) => standingOf(ledger, budget, categoryId, period));
+
+/** Each limit over every window of a range that crosses months; `months` are the range's own, cut to it. */
+export const categoryBudgetsOver = (ledger: Ledger, range: Period, months: readonly Period[]) =>
+    eachBudget(ledger, (budget, categoryId) => {
+        const { firstAt, lastAt } = spanOver(ledger, budget, range, months);
+        return standingOver(ledger, budget, categoryId, firstAt, lastAt);
+    });
 
 /** The budgets that run for exactly this month. A window may end on the month's last day or the day after it. */
 export function monthlyBudgets(ledger: Ledger, month: Period) {

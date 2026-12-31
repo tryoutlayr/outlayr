@@ -333,14 +333,19 @@ export function Categories() {
         const line = lines.get(row.localId);
         const budget = budgets.get(row.localId);
         const limits = budget ? limitFigures(budget, ledger.currency) : null;
+        const monthSpent = line?.spent ?? 0;
         return (
             <>
                 <TableCell align="end" className="w-20 pe-2 max-sm:w-16" numeric>
                     {line?.entries ?? 0}
                 </TableCell>
                 <TableCell align="end" className="whitespace-nowrap" numeric>
-                    <span className={child ? "text-app-muted" : undefined}>
-                        {money(line?.spent ?? 0, ledger.currency)}
+                    {/* Spending beside a limit covers the limit's days. Phones hide limits, so keep the month. */}
+                    <span className={cn("max-sm:hidden", child && "text-app-muted")}>
+                        {money(budget?.spent ?? monthSpent, ledger.currency)}
+                    </span>
+                    <span className={cn("sm:hidden", child && "text-app-muted")}>
+                        {money(monthSpent, ledger.currency)}
                     </span>
                 </TableCell>
                 <TableCell align="end" className="max-sm:hidden">

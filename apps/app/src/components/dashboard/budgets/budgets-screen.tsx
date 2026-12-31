@@ -484,7 +484,7 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
     const money = useMoney();
-    const { known, left, limit, over, spent } = headline(model);
+    const { left, limit, over, spent } = headline(model);
     const current = model.phase === "current";
     const { pace } = model;
     const status = statusFor(model.phase, limit, spent, ledger.currency, over);
@@ -508,16 +508,14 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
                 </Link>
             </TableCell>
             <TableCell className="px-2 align-middle">
-                {known ? (
-                    <BudgetMeter
-                        color="var(--color-app-muted)"
-                        left={left}
-                        limit={limit}
-                        name={copy.allBudgets.value}
-                        spent={spent}
-                        todayShare={todayShare}
-                    />
-                ) : null}
+                <BudgetMeter
+                    color="var(--color-app-muted)"
+                    left={left}
+                    limit={limit}
+                    name={copy.allBudgets.value}
+                    spent={spent}
+                    todayShare={todayShare}
+                />
             </TableCell>
             <TableCell align="end" className="dash-figure px-2 align-middle whitespace-nowrap">
                 {money(spent)}
@@ -575,7 +573,7 @@ function CompactAll({
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
     const money = useMoney();
-    const { known, left, limit, over, spent } = headline(model);
+    const { left, limit, over, spent } = headline(model);
     const { pace } = model;
     const status = statusFor(model.phase, limit, spent, ledger.currency, over);
     return (
@@ -611,19 +609,17 @@ function CompactAll({
                 {left < 0 ? null : <>{copy.kpi.left} </>}
                 <LeftAmount left={left} />
             </p>
-            {known ? (
-                <div className="mt-2">
-                    {todayShare === null ? null : <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />}
-                    <BudgetMeter
-                        color="var(--color-app-muted)"
-                        left={left}
-                        limit={limit}
-                        name={copy.allBudgets.value}
-                        spent={spent}
-                        todayShare={todayShare}
-                    />
-                </div>
-            ) : null}
+            <div className="mt-2">
+                {todayShare === null ? null : <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />}
+                <BudgetMeter
+                    color="var(--color-app-muted)"
+                    left={left}
+                    limit={limit}
+                    name={copy.allBudgets.value}
+                    spent={spent}
+                    todayShare={todayShare}
+                />
+            </div>
         </li>
     );
 }
@@ -685,18 +681,19 @@ function Ledger({
     if (showHead && !model.overall && lines.length === 0) {
         return null;
     }
-    const offset = showHead ? 1 : 0;
+    // Without a rate for any limit there is nothing to add up.
+    const withHead = showHead && (model.overall !== null || headline(model).known);
+    const offset = withHead ? 1 : 0;
     const markOf = ({ standing }: BudgetLine) =>
         standing.ownLimit ? null : todayShareOf(standing, ledger.today, model.period);
     const marks = lines.map(markOf);
     let compactHead: ReactNode = null;
     let tableHead: ReactNode = null;
-    if (showHead) {
+    if (withHead) {
         const { overall } = model;
-        const allMark = headline(model).known
-            ? todayShareOf(model.pace?.window ?? model.period, ledger.today, model.period)
-            : null;
-        const mark = overall ? markOf(overall) : allMark;
+        const mark = overall
+            ? markOf(overall)
+            : todayShareOf(model.pace?.window ?? model.period, ledger.today, model.period);
         marks.unshift(mark);
         if (overall) {
             compactHead = <CompactLine index={0} labelled line={overall} model={model} todayShare={mark} />;

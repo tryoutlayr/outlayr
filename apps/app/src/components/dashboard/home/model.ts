@@ -1,7 +1,7 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
 
-import { categoryBudgets, change, spendSeries } from "../../../lib/dashboard-series";
+import { categoryBudgets, categoryBudgetsOver, change, spendSeries } from "../../../lib/dashboard-series";
 import type { CategoryBudget } from "../../../lib/dashboard-series";
 import {
     endOfDay,
@@ -58,46 +58,15 @@ export function monthsOf(ledger: Pick<Ledger, "firstDayOfMonth">, range: Period)
 }
 
 export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string, CategoryBudget> {
-    const months = monthsOf(ledger, range).filter((month) => month.from <= ledger.today);
-    if (months.length <= 1) {
-        return categoryBudgets(ledger, months[0] ?? range);
-    }
-    // One window can hold the end of two months: the later reading has all of its spending.
-    const windows = new Map<string, Map<string, CategoryBudget>>();
-    for (const month of months) {
-        for (const [id, standing] of categoryBudgets(ledger, month)) {
-            windows.set(id, (windows.get(id) ?? new Map<string, CategoryBudget>()).set(standing.from, standing));
-        }
-    }
-    const sums = new Map<string, CategoryBudget>();
-    for (const [id, standings] of windows) {
-        for (const standing of standings.values()) {
-            const sum = sums.get(id);
-            const limit = round(ledger, (sum?.effectiveLimit ?? 0) + standing.effectiveLimit);
-            const spent = round(ledger, (sum?.spent ?? 0) + standing.spent);
-            const exact = standing.exact && (sum?.exact ?? true);
-            const ownLimit = standing.ownLimit ?? sum?.ownLimit ?? null;
-            sums.set(id, {
-                ...standing,
-                effectiveLimit: limit,
-                exact,
-                from: sum?.from ?? standing.from,
-                leftOut: [...(sum?.leftOut ?? []), ...standing.leftOut],
-                limit,
-                overBudget: ownLimit === null && spent > limit && (exact || limit > 0),
-                ownLimit,
-                remaining: round(ledger, limit - spent),
-                runOut: null,
-                spent,
-            });
-        }
-    }
-    return sums;
+    const months = monthsOf(ledger, range);
+    return months.length > 1 && range.from <= ledger.today
+        ? categoryBudgetsOver(ledger, range, months)
+        : categoryBudgets(ledger, months[0] ?? range);
 }
 
 /**
- * Where Today falls on a Home budget's bar. Several months are summed there, and a weekly limit's windows don't add up
- * to one stretch of days, so only a range read as a single month has a marker.
+ * Where Today falls on a Home budget's bar. Over several months the bar holds several windows' limits, so only a range
+ * read as a single month has a marker.
  */
 export function budgetTodayShare(ledger: Ledger, range: Period, standing: CategoryBudget) {
     const started = monthsOf(ledger, range).filter((month) => month.from <= ledger.today);

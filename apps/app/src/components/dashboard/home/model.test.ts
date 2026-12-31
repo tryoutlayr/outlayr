@@ -264,18 +264,61 @@ describe("rangeBudgets", () => {
         expect(food("2026-08-15..2026-09-09")).toMatchObject({ limit: 200, spent: 50 });
     });
 
-    it("counts a week that crosses a month edge once, with what was spent up to the end of the range", () => {
-        const weekly = {
-            ...books,
-            budgets: books.budgets.map((row) => ({
-                ...row,
-                startDate: Date.parse("2026-08-31T00:00:00Z"),
-                type: BUDGET_TYPE.week,
-            })),
-            transactions: [entry(1, "2026-09-29", "food", 20), entry(2, "2026-10-02", "food", 30)],
-        };
-        const read = rangeBudgets(prepareLedger(weekly, NOW), periodOf("2026-09-20..2026-10-03", 1));
-        expect(read.get("food")).toMatchObject({ from: "2026-09-28", limit: 100, remaining: 50, spent: 50 });
+    const weekly = {
+        ...books,
+        budgets: books.budgets.map((row) => ({
+            ...row,
+            startDate: Date.parse("2026-08-31T00:00:00Z"),
+            type: BUDGET_TYPE.week,
+        })),
+    };
+
+    // Home once read only the week holding each month's end: 3 of a quarter's 13.
+    it("counts every week of a quarter once, and a week on its edge whole in the quarter it starts in", () => {
+        const read = prepareLedger(
+            {
+                ...weekly,
+                transactions: [
+                    entry(1, "2026-03-31", "food", 5),
+                    entry(2, "2026-04-02", "food", 7),
+                    entry(3, "2026-05-12", "food", 11),
+                    entry(4, "2026-07-02", "food", 13),
+                    entry(5, "2026-07-08", "food", 17),
+                ],
+            },
+            NOW
+        );
+        const over = (key: string) => rangeBudgets(read, periodOf(key, 1)).get("food");
+        expect(over("2026-03/quarter")).toMatchObject({ from: "2026-01-05", limit: 1300, spent: 12, to: "2026-04-05" });
+        expect(over("2026-06/quarter")).toMatchObject({ from: "2026-04-06", limit: 1300, spent: 24, to: "2026-07-05" });
+        expect(over("2026-09/quarter")).toMatchObject({ from: "2026-07-06", limit: 1300, spent: 17, to: "2026-10-04" });
+    });
+
+    it("counts the running week through today, and the week holding the end of a range none starts in", () => {
+        const read = prepareLedger(weekly, NOW);
+        const over = (key: string) => rangeBudgets(read, periodOf(key, 1)).get("food");
+        expect(over("2026-12/quarter")).toMatchObject({ from: "2026-10-05", limit: 100, spent: 0, to: "2026-10-11" });
+        expect(over("2026-09-30..2026-10-02")).toMatchObject({ from: "2026-09-28", limit: 100, spent: 30 });
+    });
+
+    // Each month's own limit already holds what the month before left, so summing them counted it again.
+    it("carries unspent money into the first month of a range only", () => {
+        const carried = prepareLedger(
+            {
+                ...books,
+                budgets: books.budgets.map((row) => ({
+                    ...row,
+                    dateCreated: Date.parse("2026-07-01T00:00:00Z"),
+                    rollover: true,
+                })),
+            },
+            NOW
+        );
+        const quarter = rangeBudgets(carried, periodOf("2026-10/quarter", 1)).get("food");
+        const running = rangeBudgets(carried, periodOf("2026-10", 1)).get("food");
+        // July's untouched 100, then three months of 100 against 200 spent.
+        expect(quarter).toMatchObject({ effectiveLimit: 400, remaining: 200, spent: 200 });
+        expect(running?.remaining).toBe(200);
     });
 
     it("marks Today on a running month only, since a quarter's summed limit has no single window", () => {
