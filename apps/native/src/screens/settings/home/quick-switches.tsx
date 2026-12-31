@@ -39,7 +39,7 @@ function Face({ icon, label, on, tint }: FaceProps) {
     const largeText = useAccessibilityTextSize();
     const off = Platform.OS === "android" ? m3.outlineVariant : colors.border;
     return (
-        <View className={largeText ? "flex-row items-center gap-3 py-1.5" : "items-center gap-1.5 py-2.5"}>
+        <View className={largeText ? "flex-row items-center gap-3 py-1.5" : "min-w-[68px] items-center gap-1.5 py-2.5"}>
             <Animated.View
                 className="items-center justify-center rounded-full"
                 style={{
@@ -53,11 +53,13 @@ function Face({ icon, label, on, tint }: FaceProps) {
                 <HugeiconsIcon color={on ? "#ffffff" : colors.foreground} icon={solidIcon(icon).glyph} size={20} />
             </Animated.View>
             <Text
+                adjustsFontSizeToFit={!largeText}
                 className={cn(
                     "font-sans-semibold",
                     largeText ? "text-body" : "text-label text-center",
                     on ? "text-foreground" : "text-muted"
                 )}
+                minimumFontScale={0.75}
                 numberOfLines={largeText ? undefined : 1}
             >
                 {label}
@@ -84,9 +86,10 @@ function QuickSwitch({ onChange, testID, ...face }: FaceProps & { onChange: (nex
     );
 }
 
-function Slot({ children }: { children: ReactNode }) {
+/** The theme's menu is as wide as its label, so its slot centers it. */
+function Slot({ center = false, children }: { center?: boolean; children: ReactNode }) {
     const largeText = useAccessibilityTextSize();
-    return <View className={largeText ? undefined : "flex-1"}>{children}</View>;
+    return <View className={largeText ? undefined : cn("flex-1", center && "items-center")}>{children}</View>;
 }
 
 function ThemeSwitch() {
@@ -138,7 +141,7 @@ export function QuickSwitches() {
                     tint="green"
                 />
             </Slot>
-            <Slot>
+            <Slot center>
                 <ThemeSwitch />
             </Slot>
             <Slot>
