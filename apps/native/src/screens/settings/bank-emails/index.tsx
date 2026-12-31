@@ -1,22 +1,32 @@
+import ShoppingCart01Icon from "@hugeicons-pro/core-solid-rounded/ShoppingCart01Icon";
+import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import type { ReactNode } from "react";
+import { Alert, Switch, View } from "react-native";
 import type { AlertButton } from "react-native";
 
 import { AmountsHiddenContext, RowAmount } from "@/components/amount-text";
+import { CompactRowsContext } from "@/components/compact-rows";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { LinkRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaPicture } from "@/components/settings/area-header";
+import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
+import { LogoTile } from "@/components/settings/logo-tile";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { useNow } from "@/data/use-now";
 import { useSyncStatus } from "@/data/use-sync-status";
-import { atDailyLimit, forwardedByHand, hasLanded } from "@/domain/bank-email";
+import { atDailyLimit, forwardedByHand, hasLanded, senderName } from "@/domain/bank-email";
 import type { BankEmailOn } from "@/domain/bank-email";
 import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
+import { formatAmount } from "@/domain/money";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProEntitled } from "@/hooks/use-pro-locked";
@@ -33,21 +43,26 @@ import {
     turnOnBankEmailCommand,
 } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
+import { useColors } from "@/theme/use-colors";
 
 import { inPersonal } from "./gate";
 import { useGuide, useOpenGuide } from "./guide-place";
-import { MailList, useMailItems } from "./mail-list";
+import { banksOf, MailList, useMailItems } from "./mail-list";
 import {
-    BankNameMark,
-    Body,
-    CopyField,
+    banksArt,
+    BankTile,
+    CardText,
+    CenteredLink,
+    CopyCard,
+    CopyRow,
     LoadingStep,
     MAIL_NAMES,
+    MailLogo,
     Note,
+    PageHeading,
     SectionLink,
-    StepHeading,
     StepScreen,
-    TextLink,
+    TopCard,
     useGetHelp,
 } from "./parts";
 import { useBankEmailReview } from "./use-review-items";
@@ -68,9 +83,7 @@ export const BankEmails = inPersonal(({ setup }) => {
         case "error": {
             return (
                 <StepScreen link={help}>
-                    <View className="pt-4">
-                        <InlineFailure message={t("settings.bankEmails.failed")} />
-                    </View>
+                    <InlineFailure message={t("settings.bankEmails.failed")} />
                 </StepScreen>
             );
         }
@@ -78,9 +91,10 @@ export const BankEmails = inPersonal(({ setup }) => {
             return entitled ? (
                 <StepScreen
                     action={{ label: t("settings.sync.navTitle"), onPress: () => router.push("/settings/sync") }}
+                    header={<ExampleTop />}
                     link={help}
                 >
-                    <ProExample />
+                    <ProWords />
                 </StepScreen>
             ) : (
                 <ProIntro />
@@ -94,12 +108,15 @@ export const BankEmails = inPersonal(({ setup }) => {
         }
         case "creating": {
             return (
-                <StepScreen link={help}>
-                    <StepHeading
-                        body={t("settings.bankEmails.creating.body")}
-                        title={t("settings.bankEmails.creating.title")}
-                    />
-                </StepScreen>
+                <StepScreen
+                    header={
+                        <AreaPicture
+                            caption={t("settings.bankEmails.creating.body")}
+                            title={t("settings.bankEmails.creating.title")}
+                        />
+                    }
+                    link={help}
+                />
             );
         }
         case "full":
@@ -120,41 +137,56 @@ export const BankEmails = inPersonal(({ setup }) => {
     }
 });
 
-const EXAMPLE = { amount: 864.2, bank: "Banesco", card: "4816", currency: "VES", reference: "7842916" } as const;
+const EXAMPLE = { amount: 32.5, bank: "Banesco", currency: "USD", shop: "Mercado Central" } as const;
+const SHOP_GREEN = "#3f9c63";
+const CARD_SHADOW = "0 3px 10px rgba(23, 21, 15, 0.12)";
 
-function ProExample() {
-    const t = useTranslation();
-    const amount = (
-        <RowAmount amount={EXAMPLE.amount} code={EXAMPLE.currency} income={false} isFuture={false} showCents />
-    );
-    const card = `••${EXAMPLE.card}`;
+function ExampleCard({ children, className }: { children: ReactNode; className: string }) {
     return (
-        <>
-            <StepHeading title={t("settings.bankEmails.pro.title")} />
-            <SettingsSection title={t("settings.bankEmails.pro.forward")}>
-                <View className="gap-1.5 pt-3">
-                    <View className="flex-row items-center gap-3">
-                        <BankNameMark name={EXAMPLE.bank} />
-                        <Text className="text-foreground text-body font-sans-semibold flex-1">{EXAMPLE.bank}</Text>
-                        {amount}
-                    </View>
-                    <Body>{t("settings.bankEmails.pro.card", { card })}</Body>
-                    <Note>{t("settings.bankEmails.pro.reference", { reference: EXAMPLE.reference })}</Note>
-                </View>
-            </SettingsSection>
-            <SettingsSection title={t("settings.bankEmails.pro.ready")}>
-                <View className="border-border flex-row items-center gap-3 border-b py-3">
-                    <BankNameMark name={EXAMPLE.bank} />
-                    <View className="flex-1 gap-0.5">
-                        <Text className="text-foreground text-body">{t("settings.bankEmails.cardPurchase")}</Text>
-                        <Text className="text-muted text-footnote">{`${EXAMPLE.bank} ${card}`}</Text>
-                    </View>
-                    {amount}
-                </View>
-            </SettingsSection>
-            <Note className="pt-5">{t("settings.bankEmails.pro.only")}</Note>
-        </>
+        <View
+            className={cn("bg-settings-card flex-row items-center gap-2.5 rounded-[18px] px-3 py-2.5", className)}
+            style={{ borderCurve: "continuous", boxShadow: CARD_SHADOW }}
+        >
+            {children}
+        </View>
     );
+}
+
+/** An invented alert, and the entry it turns into. */
+function ExampleTop() {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const { amount, bank, currency, shop } = EXAMPLE;
+    return (
+        <View className="gap-3 pb-1">
+            <ExampleCard className="mr-12">
+                <BankTile name={bank} />
+                <Text className="text-foreground text-caption flex-1">
+                    {t("settings.bankEmails.pro.alert", {
+                        amount: formatAmount(amount, currency, true, language),
+                        shop,
+                    })}
+                </Text>
+            </ExampleCard>
+            <ExampleCard className="ml-8">
+                <LogoTile background={SHOP_GREEN} size={CONNECTION_ROW_LOGO}>
+                    <HugeiconsIcon color="#ffffff" icon={ShoppingCart01Icon} size={18} />
+                </LogoTile>
+                <View className="flex-1">
+                    <Text className="text-foreground text-caption font-sans-bold">{shop}</Text>
+                    <Text className="text-muted text-footnote">{t("settings.bankEmails.pro.ready")}</Text>
+                </View>
+                <CompactRowsContext value>
+                    <RowAmount amount={amount} code={currency} income={false} isFuture={false} showCents />
+                </CompactRowsContext>
+            </ExampleCard>
+        </View>
+    );
+}
+
+function ProWords() {
+    const t = useTranslation();
+    return <PageHeading body={t("settings.bankEmails.pro.only")} title={t("settings.bankEmails.pro.title")} />;
 }
 
 function ProIntro() {
@@ -164,9 +196,10 @@ function ProIntro() {
     return (
         <StepScreen
             action={{ label: t("settings.bankEmails.pro.see"), onPress: () => openPaywall("bank_emails") }}
+            header={<ExampleTop />}
             link={{ label: t("settings.bankEmails.pro.notNow"), onPress: () => router.back() }}
         >
-            <ProExample />
+            <ProWords />
         </StepScreen>
     );
 }
@@ -230,43 +263,56 @@ function TurnOn({ resuming = false }: { resuming?: boolean }) {
                 label: t(resuming ? "settings.bankEmails.resume" : "settings.bankEmails.off.show"),
                 onPress: turnOn,
             }}
+            header={
+                resuming ? (
+                    <AreaPicture
+                        caption={t("settings.bankEmails.consent.body")}
+                        title={t("settings.bankEmails.paused.title")}
+                    />
+                ) : (
+                    <ExampleTop />
+                )
+            }
             link={help}
+            trailing={resuming ? <TurnOffLink /> : undefined}
         >
-            {resuming ? (
-                <StepHeading
-                    body={t("settings.bankEmails.consent.body")}
-                    title={t("settings.bankEmails.paused.title")}
-                />
-            ) : (
-                <StepHeading body={t("settings.bankEmails.off.body")} title={t("settings.bankEmails.off.title")} />
+            {resuming ? null : (
+                <PageHeading body={t("settings.bankEmails.off.body")} title={t("settings.bankEmails.off.title")} />
             )}
-            <SettingsSection title={t("settings.bankEmails.off.before")}>
-                <View className="gap-1.5 pt-3">
-                    <Body>{t("settings.bankEmails.off.only")}</Body>
-                    <Note>{t("settings.bankEmails.off.review")}</Note>
-                </View>
-                <ToggleRow
-                    icon="Sparkles"
-                    onValueChange={setAllowed}
-                    title={t("settings.bankEmails.off.consent")}
-                    titleLines={4}
-                    value={allowed}
-                />
+            <SettingsCard footer={t("settings.bankEmails.off.whoReads")} title={t("settings.bankEmails.off.before")}>
+                <CardText detail={t("settings.bankEmails.off.review")} title={t("settings.bankEmails.off.only")} />
+                <ConsentRow onValueChange={setAllowed} value={allowed} />
                 <SyncRow />
-            </SettingsSection>
-            <Text className="text-muted text-subtitle pt-4 pb-3 leading-[21px]">
-                {t("settings.bankEmails.off.whoReads")}{" "}
-                <Text
-                    accessibilityRole="link"
-                    className="text-tint"
-                    onPress={() => openInAppBrowser(legalUrl("privacy", language, "ai"))}
-                >
-                    {t("aiConsent.privacy")}
-                </Text>
-            </Text>
+            </SettingsCard>
+            <CenteredLink
+                label={t("aiConsent.privacy")}
+                onPress={() => openInAppBrowser(legalUrl("privacy", language, "ai"))}
+                web
+            />
             <InlineFailure message={failure} />
-            {resuming ? <TurnOffFooter /> : null}
         </StepScreen>
+    );
+}
+
+/** `ToggleRow` cuts a title after two lines, and what someone agrees to is always shown whole. */
+function ConsentRow({ onValueChange, value }: { onValueChange: (value: boolean) => void; value: boolean }) {
+    const t = useTranslation();
+    const colors = useColors();
+    const stacked = useAccessibilityTextSize();
+    const words = t("settings.bankEmails.off.consent");
+    return (
+        <View className={cn("border-separator gap-3 border-t py-2.5", !stacked && "flex-row items-center")}>
+            <Text className={cn("text-foreground text-subtitle font-sans-semibold", !stacked && "flex-1")}>
+                {words}
+            </Text>
+            <Switch
+                accessibilityLabel={words}
+                onValueChange={onValueChange}
+                style={{ alignSelf: stacked ? "flex-start" : "center" }}
+                trackColor={{ false: colors.subtle, true: colors.tint }}
+                value={value}
+            />
+        </View>
     );
 }
 
@@ -297,14 +343,17 @@ function NoAddress({ reason }: { reason: "full" | "late" }) {
         return <TurnOn resuming />;
     }
     return (
-        <StepScreen action={{ busy, label: t("common.retry"), onPress: turnOn }} link={help}>
-            <StepHeading
-                body={t(`settings.bankEmails.${reason}.body`)}
-                title={t(`settings.bankEmails.${reason}.title`)}
-            />
-            <View className="pt-4">
-                <InlineFailure message={failure} />
-            </View>
+        <StepScreen
+            action={{ busy, label: t("common.retry"), onPress: turnOn }}
+            header={
+                <AreaPicture
+                    caption={t(`settings.bankEmails.${reason}.body`)}
+                    title={t(`settings.bankEmails.${reason}.title`)}
+                />
+            }
+            link={help}
+        >
+            <InlineFailure message={failure} />
         </StepScreen>
     );
 }
@@ -342,7 +391,8 @@ function TurnedOn({ setup }: { setup: BankEmailOn }) {
     return <Working guide={guide} setup={setup} />;
 }
 
-function AddressSection({ setup }: { setup: BankEmailOn }) {
+/** Asks first: the address in use stops working at once. */
+function useReplaceAddress() {
     const t = useTranslation();
     const haptics = useHaptics();
     const [busy, setBusy] = useState(false);
@@ -379,16 +429,22 @@ function AddressSection({ setup }: { setup: BankEmailOn }) {
                 text: t("settings.bankEmails.change.action"),
             },
         ]);
+    return { ask, busy, failure };
+}
+
+function AddressCard({ footer, setup }: { footer?: string; setup: BankEmailOn }) {
+    const t = useTranslation();
+    const { ask, busy, failure } = useReplaceAddress();
     return (
-        <SettingsSection
-            accessory={<SectionLink disabled={busy} label={t("settings.bankEmails.change.action")} onPress={ask} />}
-            title={t("settings.bankEmails.address")}
-        >
-            <View className="gap-2 pt-3">
-                <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-                <InlineFailure message={failure} />
-            </View>
-        </SettingsSection>
+        <>
+            <CopyCard
+                accessory={<SectionLink disabled={busy} label={t("settings.bankEmails.change.action")} onPress={ask} />}
+                footer={footer}
+                label={t("settings.bankEmails.address")}
+                value={setup.address}
+            />
+            <InlineFailure message={failure} />
+        </>
     );
 }
 
@@ -402,22 +458,28 @@ function Waiting({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEm
                 label: t(guide === null ? "settings.bankEmails.waiting.setUp" : "settings.bankEmails.resumeSetup"),
                 onPress: () =>
                     guide === null ? router.push("/settings/integrations/emails/forwarding") : openGuide(guide),
-                secondary: true,
             }}
+            header={
+                <AreaPicture
+                    caption={t("settings.bankEmails.waiting.body")}
+                    title={t("settings.bankEmails.waiting.title")}
+                />
+            }
             link={useGetHelp()}
+            trailing={<TurnOffLink />}
         >
-            <StepHeading body={t("settings.bankEmails.waiting.body")} title={t("settings.bankEmails.waiting.title")} />
-            <AddressSection setup={setup} />
-            <Note className="pt-2">{t("settings.bankEmails.keepYours")}</Note>
-            <SettingsSection title={t("settings.bankEmails.waiting.first")}>
-                <Body className="pt-3">{t("settings.bankEmails.waiting.leave")}</Body>
-                <TextLink
-                    label={t("settings.bankEmails.nothingArrived")}
-                    onPress={() => router.push("/settings/integrations/emails/trouble")}
+            <AddressCard footer={t("settings.bankEmails.keepYours")} setup={setup} />
+            <SettingsCard>
+                <CardText
+                    detail={t("settings.bankEmails.waiting.leave")}
+                    title={t("settings.bankEmails.waiting.first")}
                 />
                 <SyncRow />
-            </SettingsSection>
-            <TurnOffFooter />
+            </SettingsCard>
+            <CenteredLink
+                label={t("settings.bankEmails.nothingArrived")}
+                onPress={() => router.push("/settings/integrations/emails/trouble")}
+            />
         </StepScreen>
     );
 }
@@ -435,30 +497,27 @@ function FirstLanded() {
                 label: t("settings.bankEmails.landed.setUp"),
                 onPress: () => router.push("/settings/integrations/emails/forwarding"),
             }}
+            header={
+                <AreaPicture
+                    art={banksArt(banksOf(items).slice(0, 1))}
+                    caption={t("settings.bankEmails.landed.body")}
+                    title={t("settings.bankEmails.landed.title")}
+                />
+            }
             link={{ label: t("settings.bankEmails.landed.keep"), onPress: () => keepByHand(db) }}
         >
-            <StepHeading body={t("settings.bankEmails.landed.body")} title={t("settings.bankEmails.landed.title")} />
             {items.length > 0 ? (
-                <SettingsSection
-                    accessory={waiting ? <OpenReview label={t("settings.bankEmails.open")} /> : undefined}
-                    title={t(waiting ? "settings.bankEmails.toReview" : "settings.bankEmails.recent")}
-                >
+                <SettingsCard title={t(waiting ? "settings.bankEmails.toReview" : "settings.bankEmails.recent")}>
                     <MailList db={db} items={items} />
-                </SettingsSection>
+                </SettingsCard>
             ) : null}
-            <SettingsSection title={t("settings.bankEmails.landed.automatic")}>
-                <View className="gap-1.5 pt-3">
-                    <Body>{t("settings.bankEmails.landed.automaticBody")}</Body>
-                    <Note>{t("settings.bankEmails.landed.byHand")}</Note>
-                </View>
-            </SettingsSection>
+            <PageHeading
+                body={t("settings.bankEmails.landed.automaticBody")}
+                title={t("settings.bankEmails.landed.automatic")}
+            />
+            <Note>{t("settings.bankEmails.landed.byHand")}</Note>
         </StepScreen>
     );
-}
-
-function OpenReview({ label }: { label: string }) {
-    const router = useRouter();
-    return <SectionLink label={label} onPress={() => router.push("/settings/integrations/emails/review")} />;
 }
 
 function Working({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEmailOn }) {
@@ -466,67 +525,76 @@ function Working({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEm
     const router = useRouter();
     const db = useDatabase();
     const openGuide = useOpenGuide();
+    const synced = useSyncStatus(db).enabled;
     const items = useMailItems(db);
     const waiting = useBankEmailReview(db).length > 0;
     const banks = [...new Set(useBankEmailSources().map((source) => source.bank))];
+    const { recent } = useBankMail();
+    // Only a message that was filed: a rejected one may only claim to be the bank.
+    const addressOf = (bank: string) =>
+        recent.find((message) => message.sender !== null && hasLanded(message) && senderName(message.sender) === bank)
+            ?.sender ?? undefined;
+    const { ask, busy, failure } = useReplaceAddress();
     return (
-        <SettingsScreen>
-            <AddressSection setup={setup} />
-            {guide === null ? null : (
-                <View className="pt-3">
-                    <LinkRow
-                        detail={
-                            guide.step === 0 || isWatching(guide)
-                                ? undefined
-                                : t("settings.bankEmails.stepOf", {
-                                      step: guide.step,
-                                      total: GUIDE_STEPS[guide.service],
-                                  })
-                        }
-                        icon="Mail01"
-                        onPress={() => openGuide(guide)}
-                        title={t("settings.bankEmails.resumeSetup")}
-                        value={MAIL_NAMES[guide.service]}
-                    />
-                </View>
+        <StepScreen
+            header={
+                <>
+                    <AreaPicture title={t("settings.bankEmails.address")} />
+                    <TopCard>
+                        <CopyRow label={t("settings.bankEmails.address")} value={setup.address} />
+                    </TopCard>
+                </>
+            }
+        >
+            {guide === null && synced ? null : (
+                <SettingsCard>
+                    {guide === null ? null : (
+                        <LinkRow
+                            detail={
+                                guide.step === 0 || isWatching(guide)
+                                    ? undefined
+                                    : t("settings.bankEmails.stepOf", {
+                                          step: guide.step,
+                                          total: GUIDE_STEPS[guide.service],
+                                      })
+                            }
+                            leading={<MailLogo service={guide.service} size={CONNECTION_ROW_LOGO} />}
+                            onPress={() => openGuide(guide)}
+                            title={t("settings.bankEmails.resumeSetup")}
+                            value={MAIL_NAMES[guide.service]}
+                        />
+                    )}
+                    <SyncRow />
+                </SettingsCard>
             )}
-            <SyncRow />
             {banks.length > 0 ? (
-                <SettingsSection title={t("settings.bankEmails.senders")}>
-                    <View className="border-border flex-row flex-wrap gap-x-4 gap-y-2.5 border-b py-3">
-                        {banks.map((bank) => (
-                            <View className="flex-row items-center gap-2" key={bank}>
-                                <BankNameMark name={bank} />
-                                <Text className="text-foreground text-subtitle">{bank}</Text>
-                            </View>
-                        ))}
-                    </View>
-                </SettingsSection>
+                <SettingsCard title={t("settings.bankEmails.senders")}>
+                    {banks.map((bank) => (
+                        <LinkRow detail={addressOf(bank)} key={bank} leading={<BankTile name={bank} />} title={bank} />
+                    ))}
+                </SettingsCard>
             ) : null}
             {items.length > 0 ? (
-                <SettingsSection
-                    accessory={waiting ? <OpenReview label={t("settings.bankEmails.toReview")} /> : undefined}
-                    title={t("settings.bankEmails.recent")}
-                >
+                <SettingsCard title={t("settings.bankEmails.recent")}>
                     <MailList db={db} items={items} />
-                </SettingsSection>
+                </SettingsCard>
             ) : null}
-            <View className="flex-row items-center justify-between gap-4 pt-4">
-                <TextLink
-                    label={t("settings.bankEmails.guide")}
-                    onPress={() => router.push("/settings/integrations/emails/forwarding")}
+            {waiting ? (
+                <CenteredLink
+                    label={t("settings.bankEmails.toReview")}
+                    onPress={() => router.push("/settings/integrations/emails/review")}
                 />
-                <TurnOffLink />
-            </View>
-        </SettingsScreen>
-    );
-}
-
-function TurnOffFooter() {
-    return (
-        <View className="items-start pt-4">
+            ) : null}
+            <SettingsCard>
+                <LinkRow
+                    onPress={() => router.push("/settings/integrations/emails/forwarding")}
+                    title={t("settings.bankEmails.guide")}
+                />
+                <LinkRow noChevron onPress={busy ? undefined : ask} title={t("settings.bankEmails.change.action")} />
+            </SettingsCard>
+            <InlineFailure message={failure} />
             <TurnOffLink />
-        </View>
+        </StepScreen>
     );
 }
 
@@ -554,8 +622,8 @@ function TurnOffLink() {
         text: t(forget ? "settings.bankEmails.turnOff.forget" : "settings.bankEmails.turnOff.confirm"),
     });
     return (
-        <View className="shrink items-end">
-            <TextLink
+        <>
+            <CenteredLink
                 destructive
                 label={t("settings.bankEmails.turnOff.action")}
                 onPress={() =>
@@ -567,7 +635,7 @@ function TurnOffLink() {
                 }
             />
             <InlineFailure message={failure} />
-        </View>
+        </>
     );
 }
 
@@ -580,22 +648,30 @@ function ProEnded() {
     return (
         <StepScreen
             action={{ label: t("settings.bankEmails.ended.renew"), onPress: () => openPaywall("bank_emails") }}
-            link={useGetHelp()}
-        >
-            <StepHeading body={t("settings.bankEmails.ended.body")} title={t("settings.bankEmails.paused.title")} />
-            <SettingsSection title={t("settings.bankEmails.ended.rule")}>
-                <Body className="pt-3">{t("settings.bankEmails.ended.ruleBody")}</Body>
-                <TextLink
-                    label={t("settings.bankEmails.guide")}
-                    onPress={() => router.push("/settings/integrations/emails/forwarding")}
+            header={
+                <AreaPicture
+                    caption={t("settings.bankEmails.ended.body")}
+                    title={t("settings.bankEmails.paused.title")}
                 />
-            </SettingsSection>
+            }
+            link={useGetHelp()}
+            trailing={<TurnOffLink />}
+        >
+            <SettingsCard>
+                <CardText
+                    detail={t("settings.bankEmails.ended.ruleBody")}
+                    title={t("settings.bankEmails.ended.rule")}
+                />
+                <LinkRow
+                    onPress={() => router.push("/settings/integrations/emails/forwarding")}
+                    title={t("settings.bankEmails.guide")}
+                />
+            </SettingsCard>
             {items.length > 0 ? (
-                <SettingsSection title={t("settings.bankEmails.ended.before")}>
+                <SettingsCard title={t("settings.bankEmails.ended.before")}>
                     <MailList db={db} items={items} />
-                </SettingsSection>
+                </SettingsCard>
             ) : null}
-            <TurnOffFooter />
         </StepScreen>
     );
 }
@@ -628,13 +704,16 @@ function PausedByUser() {
                     resume(undefined);
                 },
             }}
+            header={
+                <AreaPicture
+                    caption={t("settings.bankEmails.paused.body")}
+                    title={t("settings.bankEmails.paused.title")}
+                />
+            }
             link={useGetHelp()}
+            trailing={<TurnOffLink />}
         >
-            <StepHeading body={t("settings.bankEmails.paused.body")} title={t("settings.bankEmails.paused.title")} />
-            <View className="pt-4">
-                <InlineFailure message={failure} />
-            </View>
-            <TurnOffFooter />
+            <InlineFailure message={failure} />
         </StepScreen>
     );
 }
@@ -651,14 +730,19 @@ function DailyLimit({ setup }: { setup: BankEmailOn }) {
                 label: t(waiting ? "settings.bankEmails.toReview" : "settings.bankEmails.limit.view"),
                 onPress: () => (waiting ? router.push("/settings/integrations/emails/review") : router.navigate("/")),
             }}
+            header={
+                <AreaPicture
+                    caption={t("settings.bankEmails.limit.body")}
+                    title={t("settings.bankEmails.limit.title")}
+                />
+            }
             link={useGetHelp()}
         >
-            <StepHeading body={t("settings.bankEmails.limit.body")} title={t("settings.bankEmails.limit.title")} />
-            <AddressSection setup={setup} />
+            <AddressCard setup={setup} />
             {items.length > 0 ? (
-                <SettingsSection title={t("settings.bankEmails.recent")}>
+                <SettingsCard title={t("settings.bankEmails.recent")}>
                     <MailList db={db} items={items} />
-                </SettingsSection>
+                </SettingsCard>
             ) : null}
         </StepScreen>
     );

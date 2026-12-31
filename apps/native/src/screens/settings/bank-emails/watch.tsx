@@ -1,12 +1,12 @@
 import { Redirect, useRouter } from "expo-router";
-import { View } from "react-native";
 
 import { AmountsHiddenContext } from "@/components/amount-text";
-import { SettingsSection } from "@/components/list/list-row";
-import { Text } from "@/components/text";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaPicture } from "@/components/settings/area-header";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import { firstAutomatic } from "@/domain/bank-email";
+import { firstAutomatic, senderName } from "@/domain/bank-email";
 import type { BankEmailMessage, BankEmailOn } from "@/domain/bank-email";
 import { isWatching, RECOGNIZED_BANKS } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
@@ -15,8 +15,8 @@ import { useTranslation } from "@/i18n/context";
 
 import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
-import { MailItemRow, reviewStart, useMailItems } from "./mail-list";
-import { BankNameMark, CopyField, Note, StepHeading, StepScreen } from "./parts";
+import { MailList, reviewStart, useMailItems } from "./mail-list";
+import { banksArt, BankTile, CopyCard, Note, StepScreen } from "./parts";
 
 const HOME = "/settings/integrations/emails";
 
@@ -44,39 +44,34 @@ function Watching({ guide, setup }: { guide: BankEmailGuide; setup: BankEmailOn 
     return (
         <StepScreen
             action={{ label: t("common.done"), onPress: () => router.dismissTo(HOME) }}
+            header={
+                <AreaPicture
+                    art={banksArt(banks.map((bank) => bank.name))}
+                    caption={t("settings.bankEmails.watching.body")}
+                    title={t("settings.bankEmails.watching.title")}
+                />
+            }
             link={{
                 label: t("settings.bankEmails.nothingArrived"),
                 onPress: () => router.push("/settings/integrations/emails/trouble"),
             }}
+            title={t("settings.bankEmails.nav.forwarding")}
         >
-            <StepHeading
-                body={t("settings.bankEmails.watching.body")}
-                title={t("settings.bankEmails.watching.title")}
-            />
             {banks.length > 0 ? (
-                <SettingsSection title={t("settings.bankEmails.watching.for")}>
+                <SettingsCard title={t("settings.bankEmails.watching.for")}>
                     {banks.map((bank) => (
-                        <View className="border-border flex-row items-center gap-3 border-b py-3" key={bank.name}>
-                            <BankNameMark name={bank.name} />
-                            <Text className="text-foreground text-body flex-1">{bank.name}</Text>
-                        </View>
+                        <LinkRow
+                            detail={bank.domains.filter((domain) => guide.senders.includes(domain)).join(", ")}
+                            key={bank.name}
+                            leading={<BankTile name={bank.name} />}
+                            title={bank.name}
+                        />
                     ))}
-                </SettingsSection>
+                </SettingsCard>
             ) : null}
-            <Address setup={setup} />
-            <Note className="pt-4">{t("settings.bankEmails.watching.saved")}</Note>
+            <Note>{t("settings.bankEmails.watching.saved")}</Note>
+            <CopyCard label={t("settings.bankEmails.address")} value={setup.address} />
         </StepScreen>
-    );
-}
-
-function Address({ setup }: { setup: BankEmailOn }) {
-    const t = useTranslation();
-    return (
-        <SettingsSection title={t("settings.bankEmails.address")}>
-            <View className="pt-3">
-                <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-            </View>
-        </SettingsSection>
     );
 }
 
@@ -108,21 +103,27 @@ function Works({ finish, first, setup }: { finish: () => void; first: BankEmailM
                           onPress: () => leave(review),
                       }
             }
+            header={
+                <AreaPicture
+                    art={banksArt(first.sender === null ? [] : [senderName(first.sender)])}
+                    caption={t(
+                        review === null ? "settings.bankEmails.works.arrived" : "settings.bankEmails.works.body"
+                    )}
+                    title={t("settings.bankEmails.works.title")}
+                />
+            }
             link={review === null ? undefined : manage}
+            title={t("settings.bankEmails.nav.forwarding")}
         >
-            <StepHeading
-                body={t(review === null ? "settings.bankEmails.works.arrived" : "settings.bankEmails.works.body")}
-                title={t("settings.bankEmails.works.title")}
-            />
             {item === undefined ? null : (
-                <SettingsSection
+                <SettingsCard
                     title={t(review === null ? "settings.bankEmails.recent" : "settings.bankEmails.toReview")}
                 >
-                    <MailItemRow db={db} item={item} />
-                </SettingsSection>
+                    <MailList db={db} items={[item]} />
+                </SettingsCard>
             )}
-            <Address setup={setup} />
-            <Note className="pt-4">{t("settings.bankEmails.works.note")}</Note>
+            <Note>{t("settings.bankEmails.works.note")}</Note>
+            <CopyCard label={t("settings.bankEmails.address")} value={setup.address} />
         </StepScreen>
     );
 }

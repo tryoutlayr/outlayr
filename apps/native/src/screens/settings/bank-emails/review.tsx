@@ -1,18 +1,19 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
-import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import { AccountTile } from "@/components/account-tile";
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { SettingsSection } from "@/components/list/list-row";
+import { ChoiceRow, LinkRow } from "@/components/list/list-row";
 import { RowShell } from "@/components/list/row-shell";
+import { AreaPicture } from "@/components/settings/area-header";
+import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
@@ -31,6 +32,7 @@ import type { BankEmailReviewItem, BankEmailSource } from "@/domain/bank-email-r
 import { parseAmountText } from "@/domain/calculator";
 import { formatAmount, maskedAmount, minorUnitsFor } from "@/domain/money";
 import { syncedWhen } from "@/domain/review-queue";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEmailSources } from "@/hooks/use-bank-emails";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useWhen } from "@/lib/lifecycle";
@@ -42,10 +44,16 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
 import { inPersonal } from "./gate";
-import { entryTitle } from "./mail-list";
-import { BankNameMark, LoadingStep, Note, StepScreen } from "./parts";
+import { entryTitle, kindTitle } from "./mail-list";
+import { BankTile, LoadingStep, StepScreen } from "./parts";
+import { ReviewInbox } from "./review-inbox";
 import { ReviewToolbar } from "./review-toolbar";
 import { useBankEmailReview } from "./use-review-items";
+
+/** The bank at the right of the coloured top. */
+const ENTRY_LOGO = 40;
+/** The corner of an account's tile, which matches a bank's at the same size. */
+const PICK_RADIUS = 8;
 
 interface StepperProps {
     /** "2 of 4". */
@@ -54,18 +62,23 @@ interface StepperProps {
     onSkip: () => void;
 }
 
+/** A link names the email it opens. Without one, every email that waits is listed first. */
 export const BankEmailReviewer = inPersonal(() => {
+    const { start } = useLocalSearchParams<{ start?: string }>();
+    return start === undefined ? <ReviewInbox /> : <Stepper start={start} />;
+});
+
+function Stepper({ start }: { start: string }) {
     const db = useDatabase();
     const t = useTranslation();
     const router = useRouter();
     const focused = useIsFocused();
-    const { start } = useLocalSearchParams<{ start?: string }>();
     const { pendingId, requestDelete } = useDeferredDelete("row");
     const sources = useBankEmailSources();
     const items = useBankEmailReview(db);
     const [handled, setHandled] = useState<readonly string[]>([]);
     // The index is where to land when the item in view leaves from under us, saved in its editor for example.
-    const [place, setPlace] = useState({ index: 0, key: start ?? "" });
+    const [place, setPlace] = useState({ index: 0, key: start });
     const [shown, setShown] = useState(false);
 
     const open = items.filter(
@@ -130,7 +143,7 @@ export const BankEmailReviewer = inPersonal(() => {
             )}
         </>
     );
-});
+}
 
 function useMoney() {
     const { language } = useLanguage();
@@ -139,68 +152,51 @@ function useMoney() {
         hidden ? maskedAmount(code) : formatAmount(Math.abs(amount), code, true, language);
 }
 
-function Heading({
-    amount,
-    bank,
-    count,
-    detail,
-    title,
-}: Record<"amount" | "bank" | "count" | "detail" | "title", string>) {
-    return (
-        <View className="gap-3 pt-4">
-            <View className="flex-row items-center gap-3">
-                <BankNameMark name={bank} size={28} />
-                <View className="min-w-0 flex-1 gap-0.5">
-                    <Text className="text-foreground text-body font-sans-bold" numberOfLines={1}>
-                        {title}
-                    </Text>
-                    <Text className="text-muted text-footnote" numberOfLines={1}>
-                        {detail}
-                    </Text>
-                </View>
-                <Text className="text-foreground font-mono text-[13px]">{count}</Text>
-            </View>
-            <Text
-                adjustsFontSizeToFit
-                className="font-sans-bold text-foreground text-[28px] tracking-tight tabular-nums"
-                numberOfLines={1}
-            >
-                {amount}
-            </Text>
-        </View>
-    );
+interface EntryTopProps {
+    bank: string;
+    detail: string;
+    title: string;
+}
+
+/** What the email told of, and when. The figure is on the card below, beside its shop. */
+function EntryTop({ bank, detail, title }: EntryTopProps) {
+    return <AreaPicture art={<BankTile name={bank} size={ENTRY_LOGO} />} caption={detail} title={title} />;
 }
 
 function Fact({
     detail,
-    mono = false,
     onPress,
     prompt = false,
+    selectable = false,
     title,
     value,
 }: {
     detail?: string;
-    mono?: boolean;
     onPress?: () => void;
     /** The value names something to add, not something known. */
     prompt?: boolean;
+    selectable?: boolean;
     title: string;
     value: string;
 }) {
     const colors = useColors();
+    const largeText = useAccessibilityTextSize();
+    const words = (
+        <Text
+            className={cn(
+                "text-caption",
+                !largeText && "max-w-[65%] shrink text-right",
+                prompt ? "text-tint font-sans-semibold" : "text-muted"
+            )}
+            numberOfLines={largeText ? undefined : 2}
+            selectable={selectable}
+        >
+            {value}
+        </Text>
+    );
     const row = (
-        <RowShell detail={detail} title={title}>
-            <Text
-                className={cn(
-                    "max-w-[65%] shrink text-right",
-                    mono ? "text-muted font-mono text-[14px]" : "text-body",
-                    prompt ? "text-tint font-sans-semibold" : !mono && "text-foreground"
-                )}
-                numberOfLines={2}
-                selectable={mono}
-            >
-                {value}
-            </Text>
+        <RowShell below={largeText ? words : undefined} detail={detail} title={title}>
+            {largeText ? null : words}
             {prompt && onPress !== undefined ? (
                 <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
             ) : null}
@@ -215,49 +211,18 @@ function Fact({
     );
 }
 
-function Pick({
-    leading,
-    onPress,
-    selected,
-    title,
-}: {
-    leading?: ReactNode;
-    onPress: () => void;
-    selected: boolean;
-    title: string;
-}) {
-    const colors = useColors();
-    return (
-        <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            className="active:opacity-60"
-            onPress={onPress}
-        >
-            <RowShell leading={leading} title={title}>
-                <HugeiconsIcon
-                    color={selected ? colors.tint : colors.subtle}
-                    icon={selected ? Tick02Icon : ArrowRight01Icon}
-                    size={selected ? 20 : 16}
-                    strokeWidth={2.2}
-                />
-            </RowShell>
-        </Pressable>
-    );
-}
-
 /** Stands without a source row, which only a connected phone has. */
 function EmailOrigin({ bank, trust }: { bank: string; trust: BankEmailSource["trust"] | null }) {
     const t = useTranslation();
     const byHand = trust === "unverified";
     return (
-        <SettingsSection title={t(byHand ? "settings.bankEmails.byHand" : "settings.bankEmails.review.fromEmail")}>
-            <RowShell
-                detail={byHand ? t("settings.bankEmails.review.senderUnverified") : undefined}
-                leading={<BankNameMark name={bank} />}
+        <SettingsCard title={t("settings.bankEmails.review.fromEmail")}>
+            <LinkRow
+                detail={byHand ? t("settings.bankEmails.byHand") : undefined}
                 title={bank}
+                value={byHand ? t("settings.bankEmails.review.senderUnverified") : undefined}
             />
-        </SettingsSection>
+        </SettingsCard>
     );
 }
 
@@ -306,16 +271,26 @@ function EntryStep({ row, source, stepper }: { row: ReviewRow; source: BankEmail
                     confirm({ db, ids: [row.id] });
                 },
             }}
+            header={
+                <EntryTop
+                    bank={source.bank}
+                    detail={whenText(row.date.getTime())}
+                    title={kindTitle(t, row, source.card)}
+                />
+            }
             link={{ label: t("settings.bankEmails.review.skip"), onPress: stepper.onSkip }}
+            title={stepper.count}
         >
-            <Heading
-                amount={`${row.income ? "+" : "−"}${money(row.amount, row.currency ?? currency)}`}
-                bank={source.bank}
-                count={stepper.count}
-                detail={whenText(row.date.getTime())}
-                title={entryTitle(t, row, source.card)}
-            />
-            <SettingsSection title={t(row.income ? "common.income" : "common.expense")}>
+            <SettingsCard>
+                <LinkRow
+                    detail={source.bank}
+                    leading={<BankTile name={source.bank} />}
+                    title={entryTitle(t, row, source.card)}
+                    value={`${row.income ? "+" : "−"}${money(row.amount, row.currency ?? currency)}`}
+                    valueTone="strong"
+                />
+            </SettingsCard>
+            <SettingsCard title={t(row.income ? "common.income" : "common.expense")}>
                 {source.card && !row.income ? (
                     <Fact
                         detail={isUnnamed(row) ? t("transaction.field.notesPlaceholder") : undefined}
@@ -340,9 +315,9 @@ function EntryStep({ row, source, stepper }: { row: ReviewRow; source: BankEmail
                     value={t(source.card ? "settings.bankEmails.review.card" : "settings.bankEmails.review.transfer")}
                 />
                 {source.reference === null ? null : (
-                    <Fact mono title={t("settings.bankEmails.review.reference")} value={source.reference} />
+                    <Fact selectable title={t("settings.bankEmails.review.reference")} value={source.reference} />
                 )}
-            </SettingsSection>
+            </SettingsCard>
             <EmailOrigin bank={source.bank} trust={source.trust} />
             <InlineFailure message={failed ? t("log.review.confirmFailed") : null} />
         </StepScreen>
@@ -375,12 +350,12 @@ function AccountPicks({
     return (
         <>
             {accounts.map((account) => (
-                <Pick
+                <ChoiceRow
                     key={account.id}
-                    leading={<AccountTile account={account} radius={5} size={20} />}
+                    label={account.name}
+                    leading={<AccountTile account={account} radius={PICK_RADIUS} size={CONNECTION_ROW_LOGO} />}
                     onPress={() => onPick(account)}
                     selected={account.id === selected}
-                    title={account.name}
                 />
             ))}
         </>
@@ -409,12 +384,15 @@ function AskedAmount({
     const typed = formatAmount(amount, code, true, language);
     return (
         <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)}>
-            <SettingsSection
+            <SettingsCard
+                footer={
+                    amount === 0
+                        ? t("settings.bankEmails.review.missing", { bank, currency: code })
+                        : t("settings.bankEmails.review.entered", { amount: typed, name: of })
+                }
                 title={t(
                     left ? "settings.bankEmails.review.howMuchLeft" : "settings.bankEmails.review.howMuchReached",
-                    {
-                        name: of,
-                    }
+                    { name: of }
                 )}
             >
                 <Fact
@@ -423,12 +401,7 @@ function AskedAmount({
                     title={code}
                     value={amount === 0 ? t("settings.bankEmails.review.enterAmount") : typed}
                 />
-                <Note className="pt-2">
-                    {amount === 0
-                        ? t("settings.bankEmails.review.missing", { bank, currency: code })
-                        : t("settings.bankEmails.review.entered", { amount: typed, name: of })}
-                </Note>
-            </SettingsSection>
+            </SettingsCard>
         </Animated.View>
     );
 }
@@ -514,10 +487,10 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
     };
 
     const paidRow = (
-        <Pick
+        <ChoiceRow
+            label={t(paidTitle(incoming, bolivares))}
             onPress={() => choose({ kind: "notMove" })}
             selected={pick?.kind === "notMove"}
-            title={t(paidTitle(incoming, bolivares))}
         />
     );
     const others = accountsFor(accounts, sides.other.currency, ownId);
@@ -525,6 +498,7 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
         <AccountPicks accounts={others} onPick={(other) => choose({ kind: "move", other })} selected={otherId} />
     );
     const when = whenText(question.date);
+    const named = row === null || isUnnamed(row) ? question.bank : row.note;
     return (
         <>
             <StepScreen
@@ -534,32 +508,46 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
                     label: t("settings.bankEmails.review.confirm"),
                     onPress: submit,
                 }}
+                header={
+                    <EntryTop
+                        bank={question.bank}
+                        detail={own === null ? when : `${own.name} · ${when}`}
+                        title={t(questionTitle(incoming, bolivares))}
+                    />
+                }
                 link={{ label: t("settings.bankEmails.review.skip"), onPress: stepper.onSkip }}
+                title={stepper.count}
             >
-                <Heading
-                    amount={known.amount === null || known.currency === null ? "" : money(known.amount, known.currency)}
-                    bank={question.bank}
-                    count={stepper.count}
-                    detail={own === null ? when : `${own.name} · ${when}`}
-                    title={row === null ? t(questionTitle(incoming, bolivares)) : entryTitle(t, row, false)}
-                />
+                <SettingsCard>
+                    <LinkRow
+                        detail={named === question.bank ? undefined : question.bank}
+                        leading={<BankTile name={question.bank} />}
+                        title={named}
+                        value={
+                            known.amount === null || known.currency === null
+                                ? undefined
+                                : money(known.amount, known.currency)
+                        }
+                        valueTone="strong"
+                    />
+                </SettingsCard>
                 {sides.own.accountId === null ? (
-                    <SettingsSection title={t("settings.bankEmails.review.which", { bank: question.bank })}>
+                    <SettingsCard title={t("settings.bankEmails.review.which", { bank: question.bank })}>
                         <AccountPicks
                             accounts={accountsFor(accounts, sides.own.currency, otherId)}
                             onPick={chooseOwn}
                             selected={ownId}
                         />
-                    </SettingsSection>
+                    </SettingsCard>
                 ) : null}
                 {bolivares ? (
-                    <SettingsSection title={t("settings.bankEmails.review.whoReceived")}>
+                    <SettingsCard title={t("settings.bankEmails.review.whoReceived")}>
                         {otherRows}
                         {paidRow}
-                    </SettingsSection>
+                    </SettingsCard>
                 ) : (
                     <>
-                        <SettingsSection
+                        <SettingsCard
                             title={t(
                                 incoming
                                     ? "settings.bankEmails.review.wasIncome"
@@ -567,9 +555,9 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
                             )}
                         >
                             {paidRow}
-                        </SettingsSection>
+                        </SettingsCard>
                         {others.length === 0 ? null : (
-                            <SettingsSection
+                            <SettingsCard
                                 title={t(
                                     incoming
                                         ? "settings.bankEmails.review.movedIn"
@@ -577,7 +565,7 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
                                 )}
                             >
                                 {otherRows}
-                            </SettingsSection>
+                            </SettingsCard>
                         )}
                     </>
                 )}
