@@ -48,7 +48,7 @@ const settingsIntegrations = {
             pt: "Conectado",
         }),
         "settings.hub.lastUsed": t({
-            en: "Last used {when}",
+            en: "Last used: {when}",
             de: "Zuletzt genutzt: {when}",
             es: "Último uso: {when}",
             fr: "Dernière utilisation : {when}",
