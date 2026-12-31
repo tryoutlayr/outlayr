@@ -83,6 +83,7 @@ const WHITE = "#ffffff";
 /** The list is the guard: a new call site fails until its fill joins {@link WHITE_TEXT_FILLS}. */
 const WHITE_TEXT_SITES = [
     "components/currency-picker-row.tsx",
+    "components/swipe-to-delete.tsx",
     "screens/budgets/components/budget-row.tsx",
     "screens/log/components/swipeable-transaction-row.tsx",
     "screens/ori-chats/chat-row.tsx",
