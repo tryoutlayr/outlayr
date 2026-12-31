@@ -12,6 +12,7 @@ import { GlassBackdrop } from "@/components/ui/glass";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
 
+import { returnRefusedSwipe } from "./refused-swipe";
 import { useSurfaceFocus } from "./surface-focus";
 
 /** A kit part that takes our classes, so its class name and children are plain values. */
@@ -26,10 +27,15 @@ const SwipeHandleContext = React.createContext(false);
 const PHYSICS = { response: 0.18 };
 
 /** In the body, like every dialog: outside the page's forms and the row that opened it. */
-function Drawer({ showSwipeHandle = false, ...props }: DrawerProps & { showSwipeHandle?: boolean }) {
+function Drawer({ onOpenChange, showSwipeHandle = false, ...props }: DrawerProps & { showSwipeHandle?: boolean }) {
     return (
         <SwipeHandleContext value={showSwipeHandle}>
-            <DrawerRoot container={popupContainer} physics={PHYSICS} {...props} />
+            <DrawerRoot
+                container={popupContainer}
+                onOpenChange={returnRefusedSwipe(onOpenChange)}
+                physics={PHYSICS}
+                {...props}
+            />
         </SwipeHandleContext>
     );
 }

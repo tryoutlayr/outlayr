@@ -178,7 +178,7 @@ export function DrawerShell({
                 initialFocus={initialFocus}
             >
                 <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
-                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-left">
+                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-center">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <DrawerTitle className="text-app-title text-app-ink text-left leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] whitespace-normal">
                                 {title}

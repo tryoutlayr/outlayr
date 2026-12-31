@@ -34,6 +34,7 @@ import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupContainer } from "@/components/ui/popup-container";
 import { cn } from "@/lib/utils";
 
+import { returnRefusedSwipe } from "./refused-swipe";
 import { useSurfaceFocus } from "./surface-focus";
 import "./close-press";
 
@@ -69,7 +70,12 @@ function Sheet(props: SheetProps) {
     }
     return (
         <SideContext value={props.side}>
-            <DrawerRoot container={popupContainer} physics={PHYSICS} {...props} />
+            <DrawerRoot
+                container={popupContainer}
+                physics={PHYSICS}
+                {...props}
+                onOpenChange={returnRefusedSwipe(props.onOpenChange)}
+            />
         </SideContext>
     );
 }
