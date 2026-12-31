@@ -10,9 +10,10 @@ import {
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Platform, Pressable, Share, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, Share, TextInput as NativeTextInput, View } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -48,15 +49,29 @@ export function InviteFriends() {
 
 function InvitePage({ children }: { children?: ReactNode }) {
     const t = useTranslation();
+    const scroller = useRef<ScrollViewInstance>(null);
     return (
-        <AreaPage
-            area="account"
-            header={<AreaPicture art={<AccountOri size="medium" />} title={t("referrals.headline")} />}
-            keyboardShouldPersistTaps="handled"
-            title={t("referrals.title")}
-        >
-            {children}
-        </AreaPage>
+        <KeyboardAvoidingView behavior="padding" className="flex-1">
+            <View
+                className="flex-1"
+                // The code form ends the page, where the keyboard covers it if the text runs long.
+                onLayout={() => {
+                    if (NativeTextInput.State.currentlyFocusedInput()) {
+                        scroller.current?.scrollToEnd();
+                    }
+                }}
+            >
+                <AreaPage
+                    area="account"
+                    header={<AreaPicture art={<AccountOri size="medium" />} title={t("referrals.headline")} />}
+                    keyboardShouldPersistTaps="handled"
+                    scrollRef={scroller}
+                    title={t("referrals.title")}
+                >
+                    {children}
+                </AreaPage>
+            </View>
+        </KeyboardAvoidingView>
     );
 }
 
@@ -223,8 +238,9 @@ function CodeForm() {
             autoCapitalize="characters"
             autoCorrect={false}
             autoFocus
+            // Subtitle's size without its line height, which drops the text below the label on iOS.
             className={cn(
-                "font-sans-semibold text-subtitle text-foreground min-h-11 p-0",
+                "font-sans-semibold text-foreground min-h-11 p-0 text-[15px]",
                 largeText ? "w-full" : "flex-1 text-right"
             )}
             onChangeText={(text) => {
