@@ -367,7 +367,7 @@ function LineRow({
                     />
                 </TableCell>
             )}
-            <TableCell className="relative z-10 pe-1 text-end align-middle">
+            <TableCell className="relative z-10 pe-1.5 text-end align-middle">
                 <LimitRowMenu line={line} name={name} />
             </TableCell>
         </TableRow>
@@ -546,7 +546,7 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
                     <StatusText status={status} />
                 </TableCell>
             )}
-            <TableCell className="relative z-10 pe-1 text-end align-middle">
+            <TableCell className="relative z-10 pe-1.5 text-end align-middle">
                 <AllRowMenu />
             </TableCell>
         </TableRow>
@@ -662,7 +662,7 @@ function ColumnHeads({ current, todayShare }: { current: boolean; todayShare: nu
                         {copy.columns.status}
                     </TableHead>
                 )}
-                <TableHead className={`${HEAD_CELL} pe-1`} />
+                <TableHead className={`${HEAD_CELL} pe-1.5`} />
             </TableRow>
         </TableHeader>
     );
