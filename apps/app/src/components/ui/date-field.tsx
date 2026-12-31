@@ -637,7 +637,7 @@ export function DateField(props: DateFieldProps) {
                     <div className="order-1 flex w-68 flex-none flex-col sm:order-2">
                         <div className="px-3 pt-2.5">
                             <label
-                                className="rounded-app-sm border-app-rule outline-app-focus h-app-control-sm flex items-center gap-2 border px-2.5 outline-2 outline-offset-1"
+                                className="rounded-app-sm border-app-rule has-focus:outline-app-focus h-app-control-sm flex items-center gap-2 border px-2.5 outline-offset-1 has-focus:outline-2"
                                 data-slot="date-typed-box"
                                 htmlFor={typedId}
                             >

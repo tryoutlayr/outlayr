@@ -134,9 +134,9 @@
 .app-glass:where(
     .app-glass-sheet,
     .app-glass *,
-    :is(.app-glass:not(.app-glass-tip), [data-slot="dialog-viewport"], [data-slot="drawer-content"])[data-open]
+    :is(.app-glass:not(.app-glass-tip), [data-slot="dialog-viewport"], [data-slot="drawer-viewport"])[data-open]
         ~ :not(.app-glass-tip),
-    body:has(> :is(.app-glass-panel, [data-slot="dialog-viewport"], [data-slot="drawer-content"])[data-open])
+    body:has(> :is(.app-glass-panel, [data-slot="dialog-viewport"], [data-slot="drawer-viewport"])[data-open])
         [data-slot="toast"]
 ) {
     background: var(--glass-wash), var(--glass-base);

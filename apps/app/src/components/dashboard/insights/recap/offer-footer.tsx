@@ -84,6 +84,7 @@ export function RecapOfferFooter({ month }: { month: Period }) {
                         aria-busy={busy}
                         disabled={offer === null || busy || checkout.recovery.blocked}
                         onClick={buy}
+                        variant="secondary"
                     >
                         {copy.cta}
                     </Button>
