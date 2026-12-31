@@ -280,7 +280,7 @@ function BankGroup({
     );
 }
 
-function useCatchAllLabel() {
+export function useCatchAllLabel() {
     const { catchAll } = useIntlayer("dashboard-banks");
     return (institution: BankInstitution) => {
         if (!institution.catchAll) {
@@ -611,11 +611,11 @@ export function useBankFiling(): FileHandler {
     };
 }
 
-export function useBankLink(accounts: readonly LinkedBankAccount[]) {
+export function useBankLink(accounts: readonly LinkedBankAccount[], first: Step | null = null) {
     const copy = useIntlayer("dashboard-banks");
     const { locale } = useLocale();
     const labelOf = useCatchAllLabel();
-    const [step, setStep] = useState<Step | null>(null);
+    const [step, setStep] = useState(first);
     const [busy, setBusy] = useState(false);
 
     const settle = (outcome: BankLinkOutcome, institution: BankInstitution, request: LinkRequest) => {
@@ -747,6 +747,14 @@ export function BankLinkDialogs({
             recovery={step.recovery}
         />
     );
+}
+
+/** Links a bank picked outside this screen, from the consent on. */
+export function BankConsent({ institution }: { institution: BankInstitution }) {
+    const { data } = useQuery(bankOverviewQuery);
+    const accounts = data?.accounts ?? [];
+    const link = useBankLink(accounts, { institution, kind: "consent", request: { query: "", repair: null } });
+    return <BankLinkDialogs accounts={accounts} link={link} onFile={useBankFiling()} />;
 }
 
 function BankPlaceholder() {

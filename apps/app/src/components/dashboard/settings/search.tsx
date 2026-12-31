@@ -1,6 +1,6 @@
 "use client";
 
-import { useEventListener, useOnChange, useTimers } from "@outlayr/shared/lifecycle";
+import { useEventListener, useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -171,11 +171,12 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
     };
 
     const processTarget = () => {
-        const request = takeSettingTarget();
-        if (request !== null) {
-            timers.frame(() => focusTarget(request));
-        }
+        timers.frame(() => focusTarget(takeSettingTarget()));
     };
+    // The app's palette asks for a setting before this screen is there.
+    useOnMount(() => {
+        processTarget();
+    });
     useOnChange([href], () => {
         processTarget();
         return undefined;
