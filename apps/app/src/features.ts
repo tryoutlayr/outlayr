@@ -118,6 +118,18 @@ export const features = {
         says: ["this statement's due date", "the bank moved my due date", "card payment date for one month"],
         steps: [{ press: 'text="Visa Platinum"' }, { press: 'text="Edit account"' }, { see: "This statement due" }],
     },
+    "card-days": {
+        link: "/accounts",
+        proves: "A statement day no month has is refused with the days the field takes.",
+        says: ["statement closing day", "payment due day", "when my card closes"],
+        steps: [
+            { press: 'text="Add account"' },
+            { press: 'text="Card or loan"' },
+            { press: 'text="Statement closes"' },
+            { type: "45" },
+            { see: "Enter a day from 1 to 31." },
+        ],
+    },
     currency: {
         link: "/settings/currency",
         proves: "Currency opens on the hydrated account list, including accounts with the same sort order.",
@@ -227,6 +239,23 @@ export const features = {
             { see: "Payment details" },
             { press: 'text="Details"' },
             { see: "Category" },
+        ],
+    },
+    "recurring-custom": {
+        link: "/recurring",
+        proves: "A custom repeat takes a typed number of months and shows it back in the form.",
+        says: ["every two months", "custom repeat", "a bill every few weeks"],
+        steps: [
+            // Its list has no monthly row, so the form's own "Monthly" is the only one on screen.
+            { press: 'text="Paused"' },
+            { press: 'text="Add recurring"' },
+            { press: 'text="Monthly"' },
+            { press: 'text="Custom"' },
+            { press: 'text="Every"' },
+            // The tap on the label selects the 1 on a phone and leaves it on a desktop, so this is 5 or 15.
+            { type: "5" },
+            { press: 'text="Done"' },
+            { see: "5 months" },
         ],
     },
     import: {

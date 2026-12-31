@@ -12,7 +12,7 @@ import { merchantKey } from "@outlayr/money/merchant-key";
 import { roundMoney } from "@outlayr/money/round";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { CapStatus } from "@/components/dashboard/paywall/cap-copy";
@@ -24,7 +24,7 @@ import { DateField } from "@/components/ui/date-field";
 import { DialogFrame } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { NumberField, useNumberDraft } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProLocked } from "@/lib/account-state";
@@ -46,7 +46,7 @@ import { MoneyGroup } from "./money-group";
 type Account = LedgerBooks["accounts"][number];
 
 const DEFAULT_ICON: Record<AccountType, string> = { bank: "Bank", card: "CreditCard", cash: "Wallet01" };
-const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1));
+const LAST_DAY = 31;
 const DEFAULT_STATEMENT = 28;
 const DEFAULT_PAYMENT = 20;
 
@@ -155,33 +155,23 @@ function AccountSaveAction({
     );
 }
 
-function DayField({ label, onChange, value }: { label: ReactNode; onChange: (day: number) => void; value: number }) {
-    const { flows } = useIntlayer("dashboard-accounts");
-    const id = useId();
+function DayField({
+    label,
+    onChange,
+    onDraft,
+    value,
+}: Pick<ComponentProps<typeof NumberField>, "label" | "onDraft" | "value"> & { onChange: (day: number) => void }) {
+    const { dayRange } = useIntlayer("fields");
     return (
-        <Field className="gap-1.5">
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <Select
-                items={DAYS.map((day) => ({ label: flows.day({ day }).value, value: day }))}
-                onValueChange={(next) => {
-                    if (next !== null) {
-                        onChange(Number(next));
-                    }
-                }}
-                value={String(value)}
-            >
-                <SelectTrigger id={id}>
-                    <SelectValue className="font-mono tabular-nums" />
-                </SelectTrigger>
-                <SelectContent>
-                    {DAYS.map((day) => (
-                        <SelectItem key={day} value={day}>
-                            {flows.day({ day })}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-        </Field>
+        <NumberField
+            error={dayRange({ max: LAST_DAY, min: 1 })}
+            label={label}
+            max={LAST_DAY}
+            min={1}
+            onDraft={onDraft}
+            onValue={onChange}
+            value={value}
+        />
     );
 }
 
@@ -362,6 +352,8 @@ export function AccountForm({
         formCapOf(caps, draft, before) ?? (currencyBlocked(draft) ? ("currencies" as const) : null);
     const balanceDraft = useAmountDraft();
     const limitDraft = useAmountDraft();
+    const statementDraft = useNumberDraft();
+    const paymentDraft = useNumberDraft();
     const [amountTried, setAmountTried] = useState(false);
     const [currencyNotice, setCurrencyNotice] = useState(false);
 
@@ -370,6 +362,10 @@ export function AccountForm({
         onSubmit: ({ value }) => {
             if (balanceDraft.held.current || limitDraft.held.current) {
                 setAmountTried(true);
+                return;
+            }
+            // The fields leave with the card type, and take an unfinished day with them.
+            if (value.liability && (statementDraft.held() || paymentDraft.held())) {
                 return;
             }
             const magnitude = Math.abs(value.balance ?? 0);
@@ -631,6 +627,7 @@ export function AccountForm({
                                     <DayField
                                         label={flows.statementCloses}
                                         onChange={field.handleChange}
+                                        onDraft={statementDraft.report}
                                         value={field.state.value}
                                     />
                                 )}
@@ -640,6 +637,7 @@ export function AccountForm({
                                     <DayField
                                         label={flows.paymentDue}
                                         onChange={field.handleChange}
+                                        onDraft={paymentDraft.report}
                                         value={field.state.value}
                                     />
                                 )}

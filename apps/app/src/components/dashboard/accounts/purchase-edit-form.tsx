@@ -196,8 +196,7 @@ function LoadedForm({
     const totalMissing = total === null || total <= 0;
 
     const save = () => {
-        countField.commit();
-        if (priceDraft.pending || total === null || schedule === null) {
+        if (countField.draft.held() || priceDraft.pending || total === null || schedule === null) {
             return;
         }
         const current = committer.current();
@@ -283,20 +282,17 @@ function LoadedForm({
                     tags={tags}
                 />
                 <InstallmentsControl
-                    draft={countField.draft}
+                    count={countField}
                     label={purchase.count}
-                    onBlur={countField.commit}
-                    onChangeDraft={countField.setDraft}
                     onOther={() => setOther(true)}
                     onPreset={(value) => {
-                        countField.preset(value);
+                        countField.setValue(value);
                         setOther(false);
                     }}
                     other={other}
                     otherLabel={purchase.other}
                     otherValue={OTHER_COUNT}
                     prompt={numberOfInstallments}
-                    value={countField.value}
                 />
                 <PurchaseTiming
                     dueLabel={edit.nextDue}

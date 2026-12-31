@@ -1,4 +1,4 @@
-import { t } from "intlayer";
+import { insert, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const fields = {
@@ -80,6 +80,30 @@ const fields = {
             ja: "日付",
             ko: "날짜",
         }),
+        dayRange: insert(
+            t({
+                en: "Enter a day from {{min}} to {{max}}.",
+                de: "Gib einen Tag von {{min}} bis {{max}} ein.",
+                es: "Escribe un día del {{min}} al {{max}}.",
+                fr: "Saisissez un jour de {{min}} à {{max}}.",
+                pt: "Digite um dia de {{min}} a {{max}}.",
+                it: "Inserisci un giorno da {{min}} a {{max}}.",
+                nl: "Vul een dag in van {{min}} tot {{max}}.",
+                ja: "{{min}}から{{max}}までの日を入力してください。",
+                ko: "{{min}}에서 {{max}} 사이의 날짜를 입력하세요.",
+            })
+        ),
+        decrease: t({
+            en: "Decrease",
+            de: "Verringern",
+            es: "Disminuir",
+            fr: "Diminuer",
+            pt: "Diminuir",
+            it: "Diminuisci",
+            nl: "Verlagen",
+            ja: "減らす",
+            ko: "줄이기",
+        }),
         endOf: t({
             en: "end of",
             de: "Ende",
@@ -101,6 +125,17 @@ const fields = {
             nl: "TT.MM.JJJJ",
             ja: "YYYY/MM/DD",
             ko: "YYYY/MM/DD",
+        }),
+        increase: t({
+            en: "Increase",
+            de: "Erhöhen",
+            es: "Aumentar",
+            fr: "Augmenter",
+            pt: "Aumentar",
+            it: "Aumenta",
+            nl: "Verhogen",
+            ja: "増やす",
+            ko: "늘리기",
         }),
         inWord: t({
             en: "in",
@@ -179,6 +214,19 @@ const fields = {
             ja: "今",
             ko: "지금",
         }),
+        numberRange: insert(
+            t({
+                en: "Enter a number from {{min}} to {{max}}.",
+                de: "Gib eine Zahl von {{min}} bis {{max}} ein.",
+                es: "Escribe un número del {{min}} al {{max}}.",
+                fr: "Saisissez un nombre de {{min}} à {{max}}.",
+                pt: "Digite um número de {{min}} a {{max}}.",
+                it: "Inserisci un numero da {{min}} a {{max}}.",
+                nl: "Vul een getal in van {{min}} tot {{max}}.",
+                ja: "{{min}}から{{max}}までの数を入力してください。",
+                ko: "{{min}}에서 {{max}} 사이의 숫자를 입력하세요.",
+            })
+        ),
         of: t({
             en: "of",
             de: "von",
