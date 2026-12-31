@@ -1,7 +1,7 @@
 import * as Cause from "effect/Cause";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
-import { useContext } from "react";
+import { useContext, useRef } from "react";
 import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -24,12 +24,14 @@ import { SILENT } from "@/state/atom-command";
 import { pickCardAccountCommand } from "@/state/lifecycle-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
+import { cardParam } from "./card-param";
+
 const SHEET_BOTTOM = 28;
 const ANDROID = Platform.OS === "android";
 
 /** The account one card, or one bank app, files its purchases into. */
 export function CardAccountSheet() {
-    const { card = "" } = useLocalSearchParams<{ card?: string }>();
+    const params = useLocalSearchParams<{ card?: string }>();
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -44,8 +46,15 @@ export function CardAccountSheet() {
     );
     const banks = useBankAccounts(db);
     const accounts = pickerOrder(banks, useMeta(db, "accountsByHand"));
-    const { account, asks } = cardStatus(card, useMeta(db, "walletCards"), banks);
+    const cards = useMeta(db, "walletCards");
+    const card = cards.find(({ text }) => cardParam(text) === params.card)?.text ?? "";
+    const { account, asks } = cardStatus(card, cards, banks);
+    const picked = useRef(false);
     const pick = (accountId: string | null) => {
+        if (picked.current) {
+            return;
+        }
+        picked.current = true;
         pickCardAccount({ accountId, db, text: card });
         router.back();
     };

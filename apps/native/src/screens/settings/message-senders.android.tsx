@@ -53,7 +53,7 @@ export function MessageSenders() {
         <AreaPage
             area="automation"
             header={
-                <AreaCentered caption={t("settings.wallet.sendersOnOf", { on: on.length, total: texts.length })}>
+                <AreaCentered caption={t("settings.wallet.sendersOnOf", { count: texts.length, on: on.length })}>
                     <ConnectedLogos
                         logos={(on.length > 0 ? on : texts)
                             .slice(0, 2)

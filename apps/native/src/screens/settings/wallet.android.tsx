@@ -1,4 +1,3 @@
-import { merchantKey } from "@outlayr/money/merchant-key";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
@@ -17,7 +16,6 @@ import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { posthog } from "@/lib/posthog";
 import { purchaseListener } from "@/lib/purchase-listener";
-import type { PurchaseSender } from "@/lib/purchase-listener";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
 import type { ListenerState } from "@/lib/use-purchase-listener";
 import type { Wallet as IosWallet } from "@/screens/settings/wallet";
@@ -26,20 +24,18 @@ import { SourceRow } from "./source-row";
 import { LastEntry } from "./wallet-parts";
 
 const LOGO = 44;
-const WALLET = "com.google.android.apps.walletnfcrel";
 
 function openSettings() {
     purchaseListener?.openSettings();
 }
 
-/** Google Wallet and one bank: the app that is on, else a bank's glyph. */
-function SourceLogos({ apps }: { apps: readonly PurchaseSender[] }) {
-    const bank = apps.find((app) => app.on && app.packageName !== WALLET);
+/** No bank's own logo: fetching one would tell the logo server which bank app is on. */
+function SourceLogos() {
     return (
         <ConnectedLogos
             logos={[
                 { id: "wallet", logo: <ConnectionLogo id="googleWallet" size={LOGO} /> },
-                { id: "bank", logo: <BankLogo institution={merchantKey(bank?.label ?? "")} size={LOGO} /> },
+                { id: "bank", logo: <BankLogo institution="" size={LOGO} /> },
             ]}
         />
     );
@@ -164,7 +160,7 @@ export const Wallet: typeof IosWallet = () => {
             area="automation"
             header={
                 <AreaCentered caption={sourcesCaption(listener, t)}>
-                    <SourceLogos apps={listener.enabled ? apps : []} />
+                    <SourceLogos />
                 </AreaCentered>
             }
             title={t("nav.settings.wallet")}

@@ -12,6 +12,7 @@ import { cardStatus } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
+import { cardParam } from "./card-param";
 import { dayInWords } from "./connections";
 
 /** Which account each card files into. A row opens the sheet that changes it. */
@@ -47,7 +48,7 @@ export function WalletCards({ db }: { db: Database }) {
                             }
                             onPress={() =>
                                 router.push({
-                                    params: { card: card.text },
+                                    params: { card: cardParam(card.text) },
                                     pathname: "/settings/integrations/card",
                                 })
                             }

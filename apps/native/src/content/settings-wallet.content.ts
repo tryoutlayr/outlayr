@@ -731,12 +731,19 @@ const settingsWallet = {
             fr: "{count} expéditeurs",
             pt: "{count} remetentes",
         }),
-        "settings.wallet.sendersOnOf": t({
-            en: "{on} of {total} senders",
-            de: "{on} von {total} Absendern",
-            es: "{on} de {total} remitentes",
-            fr: "{on} expéditeurs sur {total}",
-            pt: "{on} de {total} remetentes",
+        "settings.wallet.sendersOnOf_one": t({
+            en: "{on} of {count} sender",
+            de: "{on} von {count} Absender",
+            es: "{on} de {count} remitente",
+            fr: "{on} sur {count} expéditeur",
+            pt: "{on} de {count} remetente",
+        }),
+        "settings.wallet.sendersOnOf_other": t({
+            en: "{on} of {count} senders",
+            de: "{on} von {count} Absendern",
+            es: "{on} de {count} remitentes",
+            fr: "{on} sur {count} expéditeurs",
+            pt: "{on} de {count} remetentes",
         }),
         "settings.wallet.setupSection": t({
             en: "Setup",
