@@ -405,6 +405,13 @@ describe("ledger committer", () => {
         expect(storedRows()).toHaveLength(0);
     });
 
+    it("tells the server whose change it is, so a new sign-in on the same page cannot take it", async () => {
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        await ledgerCommitter(await openTab(push), "owner").commit([entry("a")]).settled;
+
+        expect(vi.mocked(push).mock.calls.map(([, { accountId }]) => accountId)).toStrictEqual(["owner"]);
+    });
+
     it("makes a second resume wait for the replay the first one has on its way", async () => {
         const closed = await openTab(unanswered);
         ledgerCommitter(closed, "owner").commit([entry("a")]);

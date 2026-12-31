@@ -214,10 +214,15 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         const send = async () => {
             let pushedSeq = 0;
             try {
-                await pushRows(db, rows, (_count, seq, lost) => {
-                    pushedSeq = seq;
-                    superseded = lost;
-                });
+                await pushRows(
+                    db,
+                    rows,
+                    (_count, seq, lost) => {
+                        pushedSeq = seq;
+                        superseded = lost;
+                    },
+                    userId === undefined ? {} : { accountId: userId }
+                );
             } catch (error) {
                 // Batches the server accepted before the failure must be in the ledger before the optimistic rows
                 // roll back, or a caller reading the ledger (Undo) misses rows that did land.
