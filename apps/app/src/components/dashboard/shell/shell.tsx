@@ -23,7 +23,6 @@ import { ProfileSwitcher } from "@/components/dashboard/profile/switcher";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { accentCss } from "@/lib/accent";
 import { useProfileMirror } from "@/lib/account-state";
 import { LedgerSettingsContext, useLedgerSettings } from "@/lib/ledger-settings";
@@ -106,7 +105,7 @@ function WorkspaceBar() {
                 <Kbd className="text-muted-foreground border-0 bg-transparent px-0 pointer-coarse:hidden">⌘K</Kbd>
             </Button>
             <div className="flex min-w-0 items-center justify-end gap-2">
-                <ProfileSwitcher />
+                <ProfileSwitcher align="end" />
                 <span aria-hidden="true" className="bg-app-edge mx-1 h-4 w-px shrink-0" />
                 <NotificationsBell />
             </div>
@@ -153,71 +152,67 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
     useProfileMirror();
     if (bare) {
         return (
-            <TooltipProvider>
-                <LedgerSettingsContext value={settings}>
-                    <style>{accentCss(settings.accent)}</style>
-                    {settings.animatedCharts ? null : <style>{STATIC_CHARTS}</style>}
-                    <div className="app-shell ph-no-capture min-h-dvh text-sm">
-                        <StatusBars placement="bare" />
-                        <FlowRoot>{children}</FlowRoot>
-                    </div>
-                </LedgerSettingsContext>
-            </TooltipProvider>
-        );
-    }
-    return (
-        <TooltipProvider>
             <LedgerSettingsContext value={settings}>
                 <style>{accentCss(settings.accent)}</style>
                 {settings.animatedCharts ? null : <style>{STATIC_CHARTS}</style>}
-                {/* Below 1280px the rail folds to icons so tables keep their columns.
-                    Unfolding there lasts the visit and leaves the saved wide-screen choice alone. */}
-                <SidebarProvider
-                    className="app-shell ph-no-capture bg-app-page h-dvh min-h-0"
-                    onOpenChange={(next) => {
-                        if (roomy) {
-                            setCollapsed(!next);
-                            rememberSidebarCollapsed(!next);
-                            return;
-                        }
-                        setUnfolded(next);
-                    }}
-                    open={roomy ? !collapsed : unfolded}
-                >
-                    <a
-                        className="bg-foreground text-background focus:rounded-app-lg fixed top-3 left-3 z-50 -translate-y-24 px-3 py-2 text-sm font-semibold focus:translate-y-0"
-                        href="#main"
-                    >
-                        {skip}
-                    </a>
-                    <SidebarMemory saved={savedCollapsed ?? null} setCollapsed={setCollapsed} />
-                    <FlowRoot>
-                        <DashboardSidebar />
-                        <SidebarInset className="bg-app-page flex min-h-0 min-w-0 flex-1 flex-col">
-                            <div className="hidden shrink-0 lg:block">
-                                <WorkspaceBar />
-                            </div>
-                            <div
-                                className="group/main relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto overscroll-contain outline-none"
-                                data-scroll-restoration-id="dashboard-content"
-                                id="main"
-                                ref={forwardScrollKeys}
-                                tabIndex={-1}
-                            >
-                                <MobileBar />
-                                <StatusBars placement="shell" />
-                                <ShellReady value>
-                                    {/* A page and its skeleton read the same lazy text, so a first visit suspends both.
-                                        Without this boundary the sidebar and the tab bar vanish with them. */}
-                                    <Suspense fallback={null}>{children}</Suspense>
-                                </ShellReady>
-                            </div>
-                            <PhoneTabs />
-                        </SidebarInset>
-                    </FlowRoot>
-                </SidebarProvider>
+                <div className="app-shell ph-no-capture min-h-dvh text-sm">
+                    <StatusBars placement="bare" />
+                    <FlowRoot>{children}</FlowRoot>
+                </div>
             </LedgerSettingsContext>
-        </TooltipProvider>
+        );
+    }
+    return (
+        <LedgerSettingsContext value={settings}>
+            <style>{accentCss(settings.accent)}</style>
+            {settings.animatedCharts ? null : <style>{STATIC_CHARTS}</style>}
+            {/* Below 1280px the rail folds to icons so tables keep their columns.
+                Unfolding there lasts the visit and leaves the saved wide-screen choice alone. */}
+            <SidebarProvider
+                className="app-shell ph-no-capture bg-app-page h-dvh min-h-0"
+                onOpenChange={(next) => {
+                    if (roomy) {
+                        setCollapsed(!next);
+                        rememberSidebarCollapsed(!next);
+                        return;
+                    }
+                    setUnfolded(next);
+                }}
+                open={roomy ? !collapsed : unfolded}
+            >
+                <a
+                    className="bg-foreground text-background focus:rounded-app-lg fixed top-3 left-3 z-50 -translate-y-24 px-3 py-2 text-sm font-semibold focus:translate-y-0"
+                    href="#main"
+                >
+                    {skip}
+                </a>
+                <SidebarMemory saved={savedCollapsed ?? null} setCollapsed={setCollapsed} />
+                <FlowRoot>
+                    <DashboardSidebar />
+                    <SidebarInset className="bg-app-page flex min-h-0 min-w-0 flex-1 flex-col">
+                        <div className="hidden shrink-0 lg:block">
+                            <WorkspaceBar />
+                        </div>
+                        <div
+                            className="group/main relative min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto overscroll-contain outline-none"
+                            data-scroll-restoration-id="dashboard-content"
+                            id="main"
+                            ref={forwardScrollKeys}
+                            tabIndex={-1}
+                        >
+                            <MobileBar />
+                            <StatusBars placement="shell" />
+                            <ShellReady value>
+                                {/* A page and its skeleton read the same lazy text, so a first visit suspends both.
+                                    Without this boundary the sidebar and the tab bar vanish with them. */}
+                                <Suspense fallback={null}>{children}</Suspense>
+                            </ShellReady>
+                        </div>
+                        <PhoneTabs />
+                    </SidebarInset>
+                </FlowRoot>
+            </SidebarProvider>
+        </LedgerSettingsContext>
     );
 }
 

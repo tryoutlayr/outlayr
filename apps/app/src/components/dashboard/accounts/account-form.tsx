@@ -11,7 +11,7 @@ import { isInstallmentAppAccount, resolveInstitutionDomain } from "@outlayr/mone
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { roundMoney } from "@outlayr/money/round";
 import { useForm, useStore } from "@tanstack/react-form";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -359,7 +359,7 @@ export function AccountForm({
     const { locale } = useLocale();
     const id = useId();
     const nameId = `${id}-name`;
-    const nameGroupRef = useRef<HTMLDivElement>(null);
+    const [nameGroup, setNameGroup] = useState<HTMLDivElement | null>(null);
     const startBalance = account ? heldBalance(ledger, account.localId) : 0;
     const start = startValues(account, startType, startBalance, ledger.currency);
     const locked = useProLocked();
@@ -531,14 +531,14 @@ export function AccountForm({
                                 <FieldLabel htmlFor={nameId}>{flows.name}</FieldLabel>
                                 <InputGroup
                                     className={cn(error && "has-[[data-slot][aria-invalid=true]]:ring-3")}
-                                    ref={nameGroupRef}
+                                    ref={setNameGroup}
                                 >
                                     <InputGroupAddon
                                         align="inline-start"
                                         className="border-app-rule cursor-default gap-0 border-r pr-1 pl-1.5"
                                     >
                                         <IdentityPicker
-                                            anchorRef={nameGroupRef}
+                                            anchor={nameGroup}
                                             handPicked={identityByHand}
                                             identity={shownIdentity}
                                             initials={initials}

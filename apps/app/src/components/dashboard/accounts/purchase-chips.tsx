@@ -162,7 +162,7 @@ export function CategoryChip({ onPick, value }: { onPick: (id: string | null) =>
     const chosen = ledger.books.categories.find((row) => row.localId === value);
     return (
         <Select
-            items={categories.map((row) => ({ label: row.name, value: row.localId }))}
+            items={categories.map((row) => ({ label: row.name ?? "", value: row.localId }))}
             onValueChange={(next) => {
                 if (next !== null) {
                     onPick(next);

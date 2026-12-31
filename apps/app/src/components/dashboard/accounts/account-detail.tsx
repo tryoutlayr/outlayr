@@ -475,7 +475,7 @@ function EntryMenu({
                 render={
                     <Button
                         aria-label={actions.more({ name }).value}
-                        className="text-muted-foreground relative z-10 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                        className="text-muted-foreground relative z-10 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-open:opacity-100 pointer-coarse:opacity-100"
                         size="icon-sm"
                         variant="ghost"
                     />

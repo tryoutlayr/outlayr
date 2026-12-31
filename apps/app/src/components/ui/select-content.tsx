@@ -1,70 +1,47 @@
-import { Select as BaseSelect } from "@base-ui/react/select";
+import { SelectContent as SelectPopup, SelectList } from "@ui-sdk/react/select";
 import { createContext, useContext } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { GlassBackdrop } from "@/components/ui/glass";
+import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 export const SpaciousSelect = createContext(false);
 
-type SelectContentProps = ComponentProps<typeof BaseSelect.Popup> &
-    Pick<
-        ComponentProps<typeof BaseSelect.Positioner>,
-        "align" | "alignItemWithTrigger" | "alignOffset" | "collisionPadding" | "side" | "sideOffset"
-    > & {
-        container?: ComponentProps<typeof BaseSelect.Portal>["container"];
-    };
-
 /** The list opens below the trigger on the float surface, never over it. */
 export function SelectContent({
     className,
-    align = "start",
-    alignItemWithTrigger = false,
-    alignOffset = 0,
     children,
-    container,
     collisionPadding,
-    side = "bottom",
     sideOffset,
     ...props
-}: SelectContentProps) {
+}: Omit<ComponentProps<typeof SelectPopup>, "children"> & { children?: ReactNode }) {
     const spacious = useContext(SpaciousSelect);
     return (
-        <BaseSelect.Portal container={container}>
-            <BaseSelect.Positioner
-                align={align}
-                alignItemWithTrigger={alignItemWithTrigger}
-                alignOffset={alignOffset}
-                className={cn("z-60 outline-none", spacious && "isolate")}
-                collisionPadding={collisionPadding ?? (spacious ? 16 : undefined)}
-                side={side}
-                sideOffset={sideOffset ?? (spacious ? 5 : 6)}
+        <SelectPopup
+            className={cn(
+                spacious
+                    ? "app-shell ph-no-capture bg-app-float text-app-body text-app-ink border-app-rule rounded-app-md max-h-(--room-height) w-(--anchor-width) min-w-40 overflow-hidden border p-[5px] shadow-(--shadow-app-popover) outline-hidden transition-none"
+                    : "app-shell app-list ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink max-h-(--room-height) max-w-[min(20rem,var(--room-width))] min-w-[min(var(--anchor-width),var(--room-width))] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) transition-none outline-none",
+                className
+            )}
+            collisionPadding={collisionPadding ?? (spacious ? 16 : popupEdge)}
+            container={popupContainer}
+            sideOffset={sideOffset ?? (spacious ? 5 : 6)}
+            {...props}
+        >
+            <GlassBackdrop />
+            <SelectList
+                ref={highlightList}
+                className={
+                    spacious
+                        ? "max-h-[calc(var(--room-height)-12px)] scroll-py-1 overflow-y-auto overscroll-contain"
+                        : "max-h-[min(18rem,var(--room-height))] scroll-py-1 overflow-y-auto p-1"
+                }
             >
-                <BaseSelect.Popup
-                    className={cn(
-                        spacious
-                            ? "app-shell ph-no-capture bg-app-float text-app-body text-app-ink border-app-rule rounded-app-md relative max-h-(--available-height) w-(--anchor-width) min-w-40 overflow-hidden border p-[5px] shadow-(--shadow-app-popover) outline-hidden transition-none"
-                            : "app-shell app-list ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink relative max-h-(--available-height) max-w-[min(20rem,var(--available-width))] min-w-[min(var(--anchor-width),var(--available-width))] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) transition-none outline-none",
-                        className
-                    )}
-                    data-slot="select-content"
-                    {...props}
-                >
-                    <GlassBackdrop />
-                    <BaseSelect.List
-                        ref={highlightList}
-                        data-slot="select-list"
-                        className={
-                            spacious
-                                ? "max-h-[calc(var(--available-height)-12px)] scroll-py-1 overflow-y-auto overscroll-contain"
-                                : "max-h-(--available-height) scroll-py-1 overflow-y-auto p-1"
-                        }
-                    >
-                        {children}
-                    </BaseSelect.List>
-                </BaseSelect.Popup>
-            </BaseSelect.Positioner>
-        </BaseSelect.Portal>
+                {children}
+            </SelectList>
+        </SelectPopup>
     );
 }

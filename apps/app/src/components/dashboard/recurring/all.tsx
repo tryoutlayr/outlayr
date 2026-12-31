@@ -79,7 +79,7 @@ function FilterSelect({
     const items = allLabel === undefined ? options : [{ label: allLabel, value: ALL }, ...options];
     return (
         <Select
-            items={items}
+            items={[...items]}
             onValueChange={(next) => {
                 if (next !== null) {
                     onPick(next === ALL ? null : next);
@@ -90,7 +90,7 @@ function FilterSelect({
             <SelectTrigger aria-label={label} className="w-full" id={id}>
                 <SelectValue />
             </SelectTrigger>
-            <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
+            <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--room-width))]">
                 {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                         {item.label}
@@ -290,7 +290,7 @@ export function AllTable({
                         <SelectTrigger aria-label={copy.all.sortBy.value} className="w-full" id={`${id}-sort`}>
                             <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
+                        <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--room-width))]">
                             {sortItems.map((item) => (
                                 <SelectItem key={item.value} value={item.value}>
                                     {item.label}

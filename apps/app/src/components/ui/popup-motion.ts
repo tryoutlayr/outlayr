@@ -4,7 +4,7 @@ import "./popup-motion.css";
 
 export const POPUP_MOTION = "app-popup-motion origin-(--transform-origin)";
 
-const ACTIVE = '[data-highlighted], [cmdk-item][aria-selected="true"], [data-slot="menu-sub-trigger"][data-popup-open]';
+const ACTIVE = '[data-highlighted], [cmdk-item][aria-selected="true"], [data-slot="menu-trigger"][data-open]';
 const BUTTON = ':is(button[data-cursor], [data-buttons="all"] button):enabled';
 /** Focus outranks a resting pointer, because Enter presses it. Then the selected row, if the list has one. */
 const CHOICES = [`${BUTTON}:focus-visible`, `${BUTTON}:hover`, `${BUTTON}:focus`, 'button[data-cursor="on"]:enabled'];
@@ -158,7 +158,7 @@ export function highlightList(list: HTMLElement | null) {
     changes.observe(list, {
         subtree: true,
         childList: true,
-        attributeFilter: ["data-highlighted", "data-popup-open", "aria-selected", "data-cursor", "hidden"],
+        attributeFilter: ["data-highlighted", "data-open", "aria-selected", "data-cursor", "hidden"],
     });
     const sizes = new ResizeObserver(sync);
     sizes.observe(list);

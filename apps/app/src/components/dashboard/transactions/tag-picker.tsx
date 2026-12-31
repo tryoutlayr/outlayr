@@ -1,15 +1,23 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Menu } from "panelui-web/menu";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Chip } from "@/components/ui/chip";
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxItem,
+    ComboboxList,
+    ComboboxSearch,
+    ComboboxTrigger,
+} from "@/components/ui/combobox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { MenuContent } from "@/components/ui/menu-content";
+import { POPUP_MOTION } from "@/components/ui/popup-motion";
 import type { CommitRow, LedgerCommit } from "@/lib/ledger-committer";
 import type { Tag } from "@/lib/ledger-db";
 import { useLedgerBooks, useTagBooks } from "@/lib/ledger-db";
@@ -24,14 +32,17 @@ import {
     tagUseCounts,
     toggledTag,
 } from "@/lib/rule-writes";
+import { cn } from "@/lib/utils";
 
 import { entryNotices } from "./use-delete";
 
 const ADD =
     "rounded-app-sm text-muted-foreground hover:bg-app-hover focus-visible:ring-ring/30 inline-flex size-6 shrink-0 items-center justify-center outline-none focus-visible:ring-3";
 const COUNT = "text-muted-foreground text-app-label ms-auto ps-3 font-mono tabular-nums";
-const ACTIVE = "bg-accent";
-export const IME_KEY_CODE = 229;
+const ROW = "min-h-app-control text-app-label gap-3 py-2 pr-2 wrap-anywhere whitespace-normal";
+// The row that offers the typed name. Tag ids are UUIDs, so it can share their list.
+const CREATE = "create";
+const typedName = (needle: string) => needle.replace(/^#+/u, "").trim().replaceAll(/\s+/gu, " ");
 
 const holds = new Set<{ commit: LedgerCommit; keys: ReadonlySet<string> }>();
 
@@ -178,158 +189,117 @@ export function TagMenu({
 }: TagMenuProps) {
     const { bulk, inline } = useIntlayer("dashboard-ledger");
     const [needle, setNeedle] = useState("");
-    const [cursor, setCursor] = useState(0);
-    const list = useRef<HTMLDivElement>(null);
-    const selectedIds = new Set(selected.map((tag) => tag.localId));
-    const typed = needle.replace(/^#+/u, "").trim().replaceAll(/\s+/gu, " ");
+    const selectedIds = selected.map((tag) => tag.localId);
+    const typed = typedName(needle);
     const tooLong = typed.length > TAG_NAME_LIMIT;
     const name = normalizeTagName(typed);
     const needleKey = name.toLocaleLowerCase();
-    const shown = tags.filter((tag) => tag.name.toLocaleLowerCase().includes(needleKey));
     const fresh = name !== "" && !tooLong && !tags.some((tag) => tag.name.toLocaleLowerCase() === needleKey);
-    const last = shown.length + (fresh ? 1 : 0) - 1;
-    const active = Math.min(cursor, Math.max(last, 0));
-    const cleared = () => {
-        setNeedle("");
-        if (needle !== "") {
-            setCursor(0);
-        }
-    };
-    const pickTag = (tag: PickedTag) => {
-        cleared();
-        onToggle(tag);
-    };
-    const pickFresh = () => {
-        cleared();
-        onCreate(name);
-    };
-    const pick = () => {
-        if (tooLong) {
-            return;
-        }
-        const tag = shown[active];
-        if (tag) {
-            pickTag(tag);
-        } else if (fresh) {
-            pickFresh();
-        }
-    };
     return (
-        <Menu
+        <Combobox
+            autoHighlight="always"
             defaultOpen={defaultOpen}
+            filter={(item, query) =>
+                item.value === CREATE ||
+                item.label.toLocaleLowerCase().includes(normalizeTagName(typedName(query)).toLocaleLowerCase())
+            }
+            loop={false}
             modal={false}
+            multiple
             onOpenChange={(open, details) => {
                 if (open) {
                     return;
                 }
                 if (details.reason === "escape-key") {
-                    if (onEscape) {
-                        onEscape();
-                    } else {
-                        onDismiss?.();
-                    }
+                    (onEscape ?? onDismiss)?.();
                     return;
                 }
-                if (details.reason === "outside-press" || details.reason === "focus-out") {
-                    const { event } = details;
-                    const target =
-                        details.reason === "focus-out" && event instanceof FocusEvent
-                            ? event.relatedTarget
-                            : event.target;
-                    if (target instanceof Node && inside?.(target)) {
-                        details.cancel();
-                        return;
-                    }
+                let target: EventTarget | null = null;
+                if (details.reason === "focus-out" && details.event instanceof FocusEvent) {
+                    target = details.event.relatedTarget;
+                } else if (details.reason === "outside-press") {
+                    target = details.event?.target ?? null;
+                }
+                if (target instanceof Node && inside?.(target)) {
+                    details.cancel();
+                    return;
                 }
                 onDismiss?.();
             }}
+            onQueryChange={setNeedle}
+            onValueChange={(next) => {
+                if (next.includes(CREATE)) {
+                    onCreate(name);
+                    return;
+                }
+                const tag = tags.find((each) => next.includes(each.localId) !== selectedIds.includes(each.localId));
+                if (tag) {
+                    onToggle(tag);
+                }
+            }}
+            query={needle}
+            value={selectedIds}
         >
-            <Menu.Trigger
+            <ComboboxTrigger
                 aria-label={triggerLabel ?? bulk.addTag.value}
-                className={trigger === undefined ? ADD : triggerClassName}
+                bare
+                className={cn("app-holds-page", trigger === undefined ? ADD : triggerClassName)}
             >
                 {trigger ?? <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />}
-            </Menu.Trigger>
-            <MenuContent align="start" className="w-64 max-w-[var(--available-width)] p-2" side="bottom" sideOffset={4}>
-                <InputGroup size="sm" variant="panel">
-                    <InputGroupAddon>
-                        <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
-                    </InputGroupAddon>
-                    <InputGroupInput
-                        aria-label={bulk.searchTags.value}
-                        autoFocus
-                        onChange={(event) => {
-                            setNeedle(event.target.value);
-                            setCursor(0);
-                        }}
-                        onKeyDown={(event) => {
-                            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === IME_KEY_CODE) {
-                                return;
-                            }
-                            if (event.key === "Enter") {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                pick();
-                            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                if (last >= 0) {
-                                    const next = Math.min(
-                                        Math.max(active + (event.key === "ArrowDown" ? 1 : -1), 0),
-                                        last
-                                    );
-                                    setCursor(next);
-                                    list.current
-                                        ?.querySelector(`[data-tag-index="${next}"]`)
-                                        ?.scrollIntoView({ block: "nearest" });
-                                }
-                            } else if (event.key !== "Escape") {
-                                event.stopPropagation();
-                            }
-                        }}
-                        placeholder={bulk.searchTags.value}
-                        value={needle}
-                    />
-                </InputGroup>
-                {tooLong ? (
-                    <p className="text-destructive text-app-label px-1 pt-1.5">
-                        {inline.tagTooLong({ limit: String(TAG_NAME_LIMIT) })}
-                    </p>
-                ) : null}
-                <div className="mt-1 max-h-60 overflow-y-auto" ref={list}>
-                    {shown.map((tag, index) => (
-                        <Menu.CheckboxItem
-                            checked={selectedIds.has(tag.localId)}
-                            className={index === active ? ACTIVE : undefined}
-                            closeOnClick={false}
-                            data-tag-index={index}
+            </ComboboxTrigger>
+            <ComboboxContent
+                align="start"
+                className={cn(POPUP_MOTION, "w-64 min-w-48 overflow-auto p-2")}
+                side="bottom"
+                sideOffset={4}
+            >
+                {/* Its own box, so the popup's rules for a field of its own leave this one as it is. */}
+                <div>
+                    <InputGroup size="sm" variant="panel">
+                        <InputGroupAddon>
+                            <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
+                        </InputGroupAddon>
+                        <ComboboxSearch
+                            aria-label={bulk.searchTags.value}
+                            autoFocus
+                            placeholder={bulk.searchTags.value}
+                            render={<InputGroupInput />}
+                        />
+                    </InputGroup>
+                    {tooLong ? (
+                        <p className="text-destructive text-app-label px-1 pt-1.5">
+                            {inline.tagTooLong({ limit: String(TAG_NAME_LIMIT) })}
+                        </p>
+                    ) : null}
+                </div>
+                <ComboboxList className="mt-1 max-h-60 [scrollbar-width:auto] has-[[data-slot=combobox-item]:not([hidden])]:p-0">
+                    {tags.map((tag) => (
+                        <ComboboxItem
+                            className={cn(
+                                ROW,
+                                "pl-9 [&>[data-slot=combobox-item-indicator]]:right-auto [&>[data-slot=combobox-item-indicator]]:left-2"
+                            )}
                             key={tag.localId}
-                            onCheckedChange={() => pickTag(tag)}
-                            onFocus={() => setCursor(index)}
-                            onMouseEnter={() => setCursor(index)}
+                            label={tag.name}
+                            value={tag.localId}
                         >
                             <span className="text-muted-foreground font-mono">#</span>
                             <span className="min-w-0 wrap-anywhere whitespace-normal">{tag.name}</span>
                             <span className={COUNT}>{counts.get(tag.localId) ?? 0}</span>
-                        </Menu.CheckboxItem>
+                        </ComboboxItem>
                     ))}
                     {fresh ? (
-                        <Menu.Item
-                            className={shown.length === active ? ACTIVE : undefined}
-                            closeOnClick={false}
-                            data-tag-index={shown.length}
-                            onClick={pickFresh}
-                            onFocus={() => setCursor(shown.length)}
-                            onMouseEnter={() => setCursor(shown.length)}
-                        >
+                        <ComboboxItem className={cn(ROW, "pl-2")} label={name} value={CREATE}>
                             {inline.createNamed({ name })}
-                        </Menu.Item>
+                        </ComboboxItem>
                     ) : null}
-                    {shown.length === 0 && !fresh && !tooLong ? (
-                        <p className="text-muted-foreground text-app-label px-1 py-2">{inline.noTagsFound}</p>
-                    ) : null}
-                </div>
-            </MenuContent>
-        </Menu>
+                </ComboboxList>
+                {tooLong ? null : (
+                    <ComboboxEmpty className="text-muted-foreground text-app-label justify-start px-1 text-left">
+                        {inline.noTagsFound}
+                    </ComboboxEmpty>
+                )}
+            </ComboboxContent>
+        </Combobox>
     );
 }

@@ -18,9 +18,9 @@ import type { PickOption } from "./entry-form-parts";
 
 const NO_ACCOUNT = "none";
 const TOKEN =
-    "group rounded-app-sm text-app-body text-app-ink data-popup-open:text-app-tint inline-flex max-w-full min-w-0 items-center gap-1.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
+    "group rounded-app-sm text-app-body text-app-ink data-open:text-app-tint inline-flex max-w-full min-w-0 items-center gap-1.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
 const UNDERLINE =
-    "min-w-0 underline decoration-app-ghost decoration-1 underline-offset-4 group-data-popup-open:text-app-tint group-data-popup-open:decoration-app-tint hover:decoration-app-tint";
+    "min-w-0 underline decoration-app-ghost decoration-1 underline-offset-4 group-data-open:text-app-tint group-data-open:decoration-app-tint hover:decoration-app-tint";
 
 interface PickerProps {
     autoOpen?: boolean;

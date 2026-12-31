@@ -20,7 +20,7 @@ import { useCategoryOptions } from "../transactions/entry-form-parts";
 
 const NO_ACCOUNT = "none";
 const TRIGGER =
-    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-popup-open:border-app-strong aria-invalid:border-app-warn h-app-control w-full min-w-0 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
+    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-open:border-app-strong aria-invalid:border-app-warn h-app-control w-full min-w-0 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
 
 interface SearchItem {
     icon?: ReactNode;
@@ -53,25 +53,22 @@ function SearchPick({
     const selected = items.find((item) => item.value === value) ?? null;
     return (
         <Combobox
-            autoHighlight
-            filter={(option, next) => pickMatches(option, next)}
-            inputValue={query}
-            isItemEqualToValue={(item, choice) => item.value === choice.value}
-            items={items}
-            itemToStringLabel={(item) => item.label}
-            itemToStringValue={(item) => item.value}
-            onInputValueChange={setQuery}
+            autoHighlight="selected"
+            filter={pickMatches}
+            items={[...items]}
             onOpenChange={(open) => {
-                if (!open) {
+                if (open) {
                     setQuery("");
                 }
             }}
+            onQueryChange={setQuery}
             onValueChange={(next) => {
                 if (next) {
-                    onPick(next.value);
+                    onPick(next);
                 }
             }}
-            value={selected}
+            query={query}
+            value={value}
         >
             <ComboboxTrigger
                 aria-invalid={invalid || undefined}
@@ -83,13 +80,13 @@ function SearchPick({
             </ComboboxTrigger>
             <ComboboxContent
                 align="start"
-                className="flex w-[max(var(--anchor-width),15rem)] max-w-[min(22rem,var(--available-width))] flex-col"
+                className="flex w-[max(var(--anchor-width),15rem)] max-w-[min(22rem,var(--room-width))] flex-col"
             >
-                <ComboboxInput aria-label={searchLabel} placeholder={searchLabel} showTrigger={false} />
+                <ComboboxInput autoFocus aria-label={searchLabel} placeholder={searchLabel} showTrigger={false} />
                 <ComboboxEmpty>{emptyLabel(query.trim())}</ComboboxEmpty>
                 <ComboboxList>
-                    {(item: SearchItem) => (
-                        <ComboboxItem key={item.value} value={item} className="min-h-app-control-sm">
+                    {items.map((item) => (
+                        <ComboboxItem key={item.value} value={item.value} className="min-h-app-control-sm">
                             {item.icon}
                             <span className="min-w-0 wrap-anywhere whitespace-normal">
                                 {item.label}
@@ -98,7 +95,7 @@ function SearchPick({
                                 ) : null}
                             </span>
                         </ComboboxItem>
-                    )}
+                    ))}
                 </ComboboxList>
             </ComboboxContent>
         </Combobox>

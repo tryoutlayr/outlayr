@@ -14,8 +14,8 @@ const buttonVariants = cva(
                 secondary:
                     "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--color-secondary)_80%,transparent)]",
                 outline:
-                    "border-border bg-background hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
-                ghost: "hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
+                    "border-border bg-background hover:bg-muted hover:text-foreground data-open:bg-muted data-open:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
+                ghost: "hover:bg-muted hover:text-foreground data-open:bg-muted data-open:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
                 destructive: "bg-app-danger hover:bg-app-danger/90 text-white",
                 link: "text-primary underline-offset-4 hover:underline",
             },

@@ -46,7 +46,7 @@ function CurrencyControl({
         return (
             <Pick
                 align="end"
-                className="text-app-ink bg-app-fill data-popup-open:bg-app-fill data-popup-open:text-app-ink hover:bg-app-fill text-app-body ms-0 me-0 h-9 min-w-0 shrink-0 gap-1.5 rounded-full border-0 px-3 py-0 font-semibold shadow-none"
+                className="text-app-ink bg-app-fill data-open:bg-app-fill data-open:text-app-ink hover:bg-app-fill text-app-body ms-0 me-0 h-9 min-w-0 shrink-0 gap-1.5 rounded-full border-0 px-3 py-0 font-semibold shadow-none"
                 countUnit="currency"
                 fallbackLabel={code}
                 labelledBy={labelId}

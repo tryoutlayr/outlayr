@@ -273,7 +273,7 @@ export function Sidebar() {
                         <SidebarMenuItem>
                             <ProfileSwitcher
                                 render={
-                                    <SidebarMenuButton className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground gap-2 px-2" />
+                                    <SidebarMenuButton className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground gap-2 px-2" />
                                 }
                             />
                         </SidebarMenuItem>

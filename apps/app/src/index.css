@@ -250,7 +250,9 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     pointer-events: none;
 }
 
-.app-shell:has([aria-haspopup="menu"][data-popup-open]) [data-scroll-restoration-id="dashboard-content"] {
+/* The tag list was a menu, and holds the page still as one does. */
+.app-shell:has(:is([aria-haspopup="menu"], .app-holds-page)[data-open])
+    [data-scroll-restoration-id="dashboard-content"] {
     overflow-y: hidden;
 }
 
@@ -361,10 +363,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     --tw-ring-color: color-mix(in srgb, var(--color-app-tint) 13%, transparent);
 }
 
-/* Outside the layer: panelui's Menu, Select and Popover utilities would otherwise win over the frame's parts. */
-.app-menu,
-.app-list,
-[data-slot="popover"] {
+/* Outside the layer, so a list keeps this frame whatever classes a screen passes it. */
+.app-list {
     border-radius: var(--radius-app-lg);
     background-color: var(--color-app-float);
     border-color: var(--color-app-strong);
@@ -372,132 +372,8 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     transition: none;
 }
 
-.app-menu
-    :is(
-        [data-slot="menu-item"],
-        [data-slot="menu-checkbox-item"],
-        [data-slot="menu-radio-item"],
-        [data-slot="menu-sub-trigger"]
-    ) {
-    gap: 12px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    min-height: var(--spacing-app-control);
-    padding-block: 8px;
-    border-radius: var(--radius-app-sm);
-    font-size: var(--text-app-label);
-    line-height: var(--text-app-label--line-height);
-}
-
-.app-menu
-    :is(
-        [data-slot="menu-item"],
-        [data-slot="menu-checkbox-item"],
-        [data-slot="menu-radio-item"],
-        [data-slot="menu-sub-trigger"]
-    ):is([data-highlighted], [data-popup-open]) {
-    background-color: var(--color-app-highlight);
-    color: var(--color-app-ink);
-}
-
-.app-menu
-    :is(
-        [data-slot="menu-item"],
-        [data-slot="menu-checkbox-item"],
-        [data-slot="menu-radio-item"],
-        [data-slot="menu-sub-trigger"]
-    )[data-disabled] {
-    opacity: 1;
-    align-items: flex-start;
-    padding-block: 6px;
-    color: var(--color-app-muted);
-}
-
-.app-menu
-    :is(
-        [data-slot="menu-item"],
-        [data-slot="menu-checkbox-item"],
-        [data-slot="menu-radio-item"],
-        [data-slot="menu-sub-trigger"]
-    )[data-disabled]
-    > svg:first-child {
-    margin-top: 2px;
-    opacity: 0.6;
-}
-
-.app-menu :is([data-slot="menu-checkbox-item"], [data-slot="menu-radio-item"]) > span:last-child {
-    order: -1;
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin-inline-start: 0;
-    padding: 0;
-    color: var(--color-app-tint);
-}
-
-.app-menu :is([data-slot="menu-checkbox-item"], [data-slot="menu-radio-item"])[data-checked] > svg:first-child {
-    display: none;
-}
-
-.app-menu [data-slot="menu-item"].text-destructive,
-.app-menu [data-slot="menu-item"].text-destructive > svg:first-child,
-.app-menu [data-slot="menu-item"].text-destructive [data-slot="menu-shortcut"] {
-    color: var(--color-app-spend);
-}
-
-.app-menu [data-slot="menu-item"].text-destructive[data-highlighted] {
-    background-color: var(--color-app-highlight-spend);
-}
-
-.app-menu [data-slot="menu-shortcut"] {
-    margin-inline-start: auto;
-    padding-inline-start: 8px;
-    font-family: var(--font-mono);
-    font-size: var(--text-app-caption);
-    line-height: var(--text-app-caption--line-height);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0;
-    color: var(--color-app-muted);
-}
-
-.app-menu [data-slot="menu-sub-trigger"] > span:last-child {
-    gap: 0;
-    margin-inline-start: auto;
-    padding-inline-start: 8px;
-}
-
-.app-menu [data-slot="menu-sub-trigger"] > span:last-child > svg {
-    width: 16px;
-    height: 16px;
-    margin-inline-start: -2px;
-    color: var(--color-app-muted);
-}
-
-.app-menu [data-slot="menu-description"] {
-    font-size: var(--text-app-caption);
-    line-height: var(--text-app-caption--line-height);
-    color: var(--color-app-muted);
-}
-
-.app-menu [data-slot="menu-group-label"] {
-    padding: 8px 8px 4px;
-    font-size: var(--text-app-caption);
-    line-height: var(--text-app-caption--line-height);
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--color-app-muted);
-}
-
-.app-menu [data-slot="menu-separator"],
-.app-list [data-slot="select-separator"] {
-    height: 1px;
-    margin: 4px -4px;
-    background-color: var(--color-app-rule);
-}
-
-.app-pick-trigger[data-popup-open],
-.app-shell [data-slot="select-trigger"][data-popup-open] {
+.app-pick-trigger[data-open],
+.app-shell [data-slot="select-trigger"][data-open] {
     border-color: var(--color-app-strong);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-app-tint) 22%, transparent);
 }
@@ -523,22 +399,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 .app-list [data-slot="select-item"][data-disabled] {
     opacity: 1;
     color: var(--color-app-muted);
-}
-
-.app-list [data-slot="select-item"] > span:last-child {
-    color: var(--color-app-tint);
-}
-
-.app-list [data-slot="select-group-label"] {
-    height: auto;
-    min-height: 28px;
-    padding: 8px 8px 0;
-    font-size: var(--text-app-caption);
-    line-height: var(--text-app-caption--line-height);
-    font-weight: 500;
-    color: var(--color-app-ink);
-    white-space: normal;
-    overflow-wrap: anywhere;
 }
 
 .app-notice-row.app-row-in {
@@ -596,11 +456,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 /* Styled cards are off, so keep the collapsed stack from showing the toasts behind the front one. */
 [data-sonner-toast][data-expanded="false"][data-front="false"] > * {
     opacity: 0;
-}
-
-.app-list[data-slot="select-content"] > div {
-    max-height: min(18rem, var(--available-height));
-    overflow-y: auto;
 }
 
 .app-tip {

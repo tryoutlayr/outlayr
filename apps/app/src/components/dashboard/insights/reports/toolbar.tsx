@@ -35,9 +35,9 @@ const MEASURE_ORDER = ["spending", "income", "net", "count", "average"] as const
 
 const CHEVRON = <Glyph className="text-muted-foreground shrink-0" icon={ArrowDown01Icon} size={14} />;
 const TRIGGER =
-    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-8 max-w-full min-w-0 justify-end gap-1.5 rounded-app-xs px-2 py-0 font-normal whitespace-normal";
+    "text-app-body text-app-ink hover:bg-app-hover data-open:bg-app-hover h-8 max-w-full min-w-0 justify-end gap-1.5 rounded-app-xs px-2 py-0 font-normal whitespace-normal";
 const SELECT_TRIGGER =
-    "border-transparent bg-transparent shadow-none hover:bg-app-hover data-popup-open:bg-app-hover h-8 max-w-full min-w-0 gap-1.5 rounded-app-xs border-0 px-2 py-0 text-app-body font-normal text-app-ink focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8 [&>span]:min-w-0 [&>span]:truncate";
+    "border-transparent bg-transparent shadow-none hover:bg-app-hover data-open:bg-app-hover h-8 max-w-full min-w-0 gap-1.5 rounded-app-xs border-0 px-2 py-0 text-app-body font-normal text-app-ink focus-visible:ring-2 focus-visible:ring-ring/40 data-[size=default]:h-8 [&>span]:min-w-0 [&>span]:truncate";
 const MENU_ITEM =
     "text-app-label text-app-ink hover:bg-app-highlight focus-visible:bg-app-highlight h-8 w-full justify-start gap-2 rounded-app-sm px-2 py-1.5 font-normal whitespace-normal";
 

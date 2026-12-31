@@ -1,43 +1,105 @@
-import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import {
+    Combobox as ComboboxRoot,
+    ComboboxClear as ComboboxClearPart,
+    ComboboxContent as ComboboxPopup,
+    ComboboxEmpty as ComboboxEmptyPart,
+    ComboboxInput as ComboboxInputPart,
+    ComboboxItem as ComboboxItemPart,
+    ComboboxItemIndicator,
+    ComboboxList as ComboboxListPart,
+    ComboboxTrigger as ComboboxTriggerPart,
+} from "@ui-sdk/react/combobox";
+import type { ComboboxOpenChangeReason, ComboboxProps } from "@ui-sdk/react/combobox";
+import { createContext, useContext, useRef, useState } from "react";
+import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 
 import { GlassBackdrop } from "@/components/ui/glass";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
-const Combobox = ComboboxPrimitive.Root;
+type Button = HTMLButtonElement | null;
+const ComboboxButton = createContext<[Button, Dispatch<SetStateAction<Button>>] | null>(null);
+// The list is done with. Focus or a press that went elsewhere keeps what it took.
+const DONE = new Set<ComboboxOpenChangeReason>(["close-press", "escape-key", "item-press", "trigger-press"]);
+// The kit's own count is English only, and nothing was read out before it.
+const silent = () => null;
 
-function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
+/**
+ * The field sits in the popup, so the kit leaves three jobs to us: hang the popup from the button, hand it focus back,
+ * and let Tab move on from it, as the kit's select does. The field itself is the last thing in the page.
+ */
+function Combobox<Value = string, Multiple extends boolean | undefined = false>(props: ComboboxProps<Value, Multiple>) {
+    const button = useState<Button>(null);
+    const done = useRef(false);
     return (
-        <ComboboxPrimitive.Trigger
-            data-slot="combobox-trigger"
-            className={cn("[&_svg:not([class*='size-'])]:size-4", className)}
-            {...props}
-        >
-            {children}
-            <HugeiconsIcon
-                icon={ArrowDown01Icon}
-                strokeWidth={2}
-                className="text-app-muted pointer-events-none size-4"
+        <ComboboxButton.Provider value={button}>
+            <ComboboxRoot<Value, Multiple>
+                announcement={silent}
+                {...props}
+                onOpenChange={(open, details) => {
+                    // What ignoreWindowBlur does. The compiler refuses to pass it a handler that writes a ref.
+                    if (details.reason === "window-blur") {
+                        details.cancel();
+                        return;
+                    }
+                    props.onOpenChange?.(open, details);
+                    const closed = !open && !details.canceled;
+                    done.current = closed && DONE.has(details.reason);
+                    if (closed && details.reason === "focus-out" && details.event instanceof KeyboardEvent) {
+                        button[0]?.focus({ preventScroll: true });
+                    }
+                }}
+                onOpenChangeComplete={(open) => {
+                    if (!open && done.current) {
+                        button[0]?.focus();
+                    }
+                    props.onOpenChangeComplete?.(open);
+                }}
             />
-        </ComboboxPrimitive.Trigger>
+        </ComboboxButton.Provider>
     );
 }
 
-function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
+function ComboboxTrigger({
+    bare = false,
+    className,
+    children,
+    ...props
+}: Omit<ComponentProps<typeof ComboboxTriggerPart>, "children" | "ref"> & {
+    /** No arrow: the caller draws the whole button. */
+    bare?: boolean;
+    children?: ReactNode;
+}) {
+    const setButton = useContext(ComboboxButton)?.[1];
     return (
-        <ComboboxPrimitive.Clear
-            data-slot="combobox-clear"
-            render={<InputGroupButton variant="ghost" size="icon-xs" />}
-            className={className}
+        <ComboboxTriggerPart
+            className={cn(!bare && "[&_svg:not([class*='size-'])]:size-4", className)}
+            ref={setButton}
             {...props}
         >
+            {children}
+            {bare ? null : (
+                <HugeiconsIcon
+                    icon={ArrowDown01Icon}
+                    strokeWidth={2}
+                    className="text-app-muted pointer-events-none size-4"
+                />
+            )}
+        </ComboboxTriggerPart>
+    );
+}
+
+function ComboboxClear(props: Omit<ComponentProps<typeof ComboboxClearPart>, "children" | "render">) {
+    return (
+        <ComboboxClearPart render={<InputGroupButton variant="ghost" size="icon-xs" />} {...props}>
             <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="pointer-events-none" />
-        </ComboboxPrimitive.Clear>
+        </ComboboxClearPart>
     );
 }
 
@@ -48,13 +110,15 @@ function ComboboxInput({
     showTrigger = true,
     showClear = false,
     ...props
-}: ComboboxPrimitive.Input.Props & {
+}: Omit<ComponentProps<typeof ComboboxInputPart>, "children" | "className" | "render"> & {
+    children?: ReactNode;
+    className?: string;
     showTrigger?: boolean;
     showClear?: boolean;
 }) {
     return (
         <InputGroup className={cn("w-auto", className)}>
-            <ComboboxPrimitive.Input render={<InputGroupInput disabled={disabled} />} {...props} />
+            <ComboboxInputPart render={<InputGroupInput disabled={disabled} />} {...props} />
             <InputGroupAddon align="inline-end">
                 {showTrigger && (
                     <InputGroupButton
@@ -74,51 +138,38 @@ function ComboboxInput({
 }
 
 function ComboboxContent({
-    className,
-    side = "bottom",
-    sideOffset = 6,
-    align = "start",
-    alignOffset = 0,
     anchor,
+    className,
+    sideOffset = 6,
     children,
     ...props
-}: ComboboxPrimitive.Popup.Props &
-    Pick<ComboboxPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset" | "anchor">) {
+}: Omit<ComponentProps<typeof ComboboxPopup>, "children"> & { children?: ReactNode }) {
+    const button = useContext(ComboboxButton)?.[0];
     return (
-        <ComboboxPrimitive.Portal>
-            <ComboboxPrimitive.Positioner
-                side={side}
-                sideOffset={sideOffset}
-                align={align}
-                alignOffset={alignOffset}
-                anchor={anchor}
-                className="isolate z-50 outline-none"
-            >
-                <ComboboxPrimitive.Popup
-                    ref={popupMotion}
-                    data-slot="combobox-content"
-                    data-chips={!!anchor}
-                    className={cn(
-                        "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body group/combobox-content *:data-[slot=input-group]:border-app-rule *:data-[slot=input-group]:bg-app-input relative max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-[calc(var(--anchor-width)+1.75rem)] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) outline-hidden transition-none data-[chips=true]:min-w-(--anchor-width) *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:shadow-none",
-                        className
-                    )}
-                    {...props}
-                >
-                    <GlassBackdrop />
-                    {children}
-                </ComboboxPrimitive.Popup>
-            </ComboboxPrimitive.Positioner>
-        </ComboboxPrimitive.Portal>
+        <ComboboxPopup
+            ref={popupMotion}
+            anchor={anchor ?? button}
+            className={cn(
+                "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body *:data-[slot=input-group]:border-app-rule *:data-[slot=input-group]:bg-app-input max-h-(--room-height) w-(--anchor-width) max-w-(--room-width) min-w-[calc(var(--anchor-width)+1.75rem)] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) outline-hidden transition-none *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0 *:data-[slot=input-group]:shadow-none",
+                className
+            )}
+            collisionPadding={popupEdge}
+            container={popupContainer}
+            sideOffset={sideOffset}
+            {...props}
+        >
+            <GlassBackdrop />
+            {children}
+        </ComboboxPopup>
     );
 }
 
-function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
+function ComboboxList({ className, ...props }: ComponentProps<typeof ComboboxListPart>) {
     return (
-        <ComboboxPrimitive.List
+        <ComboboxListPart
             ref={highlightList}
-            data-slot="combobox-list"
             className={cn(
-                "max-h-[min(18rem,var(--available-height))] min-h-0 scroll-py-1 [scrollbar-width:none] overflow-y-auto overscroll-contain p-1 data-empty:p-0",
+                "max-h-[min(18rem,var(--room-height))] min-h-0 scroll-py-1 [scrollbar-width:none] overflow-y-auto overscroll-contain has-[[data-slot=combobox-item]:not([hidden])]:p-1",
                 className
             )}
             {...props}
@@ -126,10 +177,13 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
     );
 }
 
-function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.Props) {
+function ComboboxItem<Value = string>({
+    className,
+    children,
+    ...props
+}: Omit<ComponentProps<typeof ComboboxItemPart<Value>>, "children"> & { children?: ReactNode }) {
     return (
-        <ComboboxPrimitive.Item
-            data-slot="combobox-item"
+        <ComboboxItemPart
             className={cn(
                 "text-app-body data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-sm relative flex w-full cursor-default items-center gap-2 py-1 pr-8 pl-1.5 text-left outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
@@ -137,23 +191,18 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
             {...props}
         >
             {children}
-            <ComboboxPrimitive.ItemIndicator
-                render={
-                    <span className="text-app-tint pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
-                }
-            >
+            <ComboboxItemIndicator className="text-app-tint pointer-events-none absolute right-2 flex size-4 items-center justify-center">
                 <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="pointer-events-none" />
-            </ComboboxPrimitive.ItemIndicator>
-        </ComboboxPrimitive.Item>
+            </ComboboxItemIndicator>
+        </ComboboxItemPart>
     );
 }
 
-function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
+function ComboboxEmpty({ className, ...props }: ComponentProps<typeof ComboboxEmptyPart>) {
     return (
-        <ComboboxPrimitive.Empty
-            data-slot="combobox-empty"
+        <ComboboxEmptyPart
             className={cn(
-                "text-app-body text-app-muted hidden w-full justify-center py-2 text-center group-data-empty/combobox-content:flex",
+                "text-app-body text-app-muted hidden w-full justify-center py-2 text-center data-empty:flex",
                 className
             )}
             {...props}
@@ -161,6 +210,8 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
     );
 }
 
+/** The kit's input alone, for a field a screen frames itself. */
+export { ComboboxInput as ComboboxSearch } from "@ui-sdk/react/combobox";
 export {
     Combobox,
     ComboboxClear,

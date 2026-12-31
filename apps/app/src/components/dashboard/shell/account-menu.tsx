@@ -20,6 +20,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
+    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -142,11 +143,10 @@ function DarkModeItem() {
     const { account } = useIntlayer("dashboard");
     const dark = useDark();
     return (
-        <DropdownMenuItem
-            aria-checked={dark}
-            closeOnClick={false}
-            onClick={() => chooseTheme(dark ? "light" : "dark")}
-            role="menuitemcheckbox"
+        <DropdownMenuCheckboxItem
+            checked={dark}
+            onCheckedChange={(next) => chooseTheme(next ? "dark" : "light")}
+            value="dark"
         >
             {account.darkMode}
             <Switch
@@ -157,7 +157,7 @@ function DarkModeItem() {
                 style={MENU_SWITCH}
                 tabIndex={-1}
             />
-        </DropdownMenuItem>
+        </DropdownMenuCheckboxItem>
     );
 }
 
@@ -275,7 +275,7 @@ export function UserMenu() {
                         ref={card}
                         render={
                             <SidebarMenuButton
-                                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground gap-2.5 px-1.5"
+                                className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground gap-2.5 px-1.5"
                                 size="lg"
                             />
                         }

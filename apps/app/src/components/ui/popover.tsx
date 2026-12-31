@@ -1,66 +1,41 @@
-import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { PopoverContent as PopoverPopup, PopoverTitle as PopoverHeading } from "@ui-sdk/react/popover";
+import type * as React from "react";
 
 import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { popupMotion, POPUP_MOTION } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
-export type PopoverAnchor = PopoverPrimitive.Positioner.Props["anchor"];
-
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-    return <PopoverPrimitive.Root data-slot="popover" {...props} />;
-}
-
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-    return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
-}
+export type PopoverAnchor = React.ComponentProps<typeof PopoverPopup>["anchor"];
 
 function PopoverContent({
     className,
-    align = "center",
-    alignOffset = 0,
-    side = "bottom",
-    sideOffset = 4,
-    anchor,
-    collisionPadding,
     instant = false,
     children,
     ...props
-}: PopoverPrimitive.Popup.Props & { instant?: boolean } & Pick<
-        PopoverPrimitive.Positioner.Props,
-        "align" | "alignOffset" | "side" | "sideOffset" | "anchor" | "collisionPadding"
-    >) {
+}: Omit<React.ComponentProps<typeof PopoverPopup>, "children"> & { children?: React.ReactNode; instant?: boolean }) {
     return (
-        <PopoverPrimitive.Portal>
-            <PopoverPrimitive.Positioner
-                align={align}
-                alignOffset={alignOffset}
-                anchor={anchor}
-                collisionPadding={collisionPadding}
-                side={side}
-                sideOffset={sideOffset}
-                className="isolate z-50"
-            >
-                <PopoverPrimitive.Popup
-                    ref={popupMotion}
-                    data-slot="popover-content"
-                    className={cn(
-                        "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body relative z-50 flex max-h-(--available-height) w-72 origin-(--transform-origin) flex-col gap-2.5 border p-2.5 shadow-(--shadow-app-popover) outline-hidden",
-                        !instant && POPUP_MOTION,
-                        className
-                    )}
-                    {...props}
-                >
-                    <GlassBackdrop />
-                    <OverlayHotkeys>{children}</OverlayHotkeys>
-                </PopoverPrimitive.Popup>
-            </PopoverPrimitive.Positioner>
-        </PopoverPrimitive.Portal>
+        <PopoverPopup
+            ref={popupMotion}
+            collisionPadding={popupEdge}
+            container={popupContainer}
+            className={cn(
+                "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body flex max-h-(--room-height) w-72 origin-(--transform-origin) flex-col gap-2.5 border p-2.5 shadow-(--shadow-app-popover) outline-hidden",
+                !instant && POPUP_MOTION,
+                className
+            )}
+            {...props}
+        >
+            <GlassBackdrop />
+            <OverlayHotkeys>{children}</OverlayHotkeys>
+        </PopoverPopup>
     );
 }
 
-function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
-    return <PopoverPrimitive.Title data-slot="popover-title" className={cn("font-medium", className)} {...props} />;
+function PopoverTitle({ className, ...props }: React.ComponentProps<typeof PopoverHeading>) {
+    return <PopoverHeading className={cn("font-medium", className)} {...props} />;
 }
 
-export { Popover, PopoverContent, PopoverTitle, PopoverTrigger };
+export { Popover, PopoverTrigger } from "@ui-sdk/react/popover";
+export { PopoverContent, PopoverTitle };

@@ -1,4 +1,3 @@
-import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
@@ -15,6 +14,9 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,7 +26,6 @@ import { cn } from "@/lib/utils";
 
 import type { MerchantView } from "./merchant-groups";
 import type { MerchantSortKey } from "./merchant-groups-model";
-import { SORTS } from "./options";
 import type { Sort } from "./options";
 import type { PageQuery, SearchPatch } from "./search";
 
@@ -33,12 +34,10 @@ const SORT_GROUPS: readonly (readonly Sort[])[] = [
     ["largest", "smallest"],
     ["merchant", "category"],
 ];
-const SORT_ROW =
-    "group/dropdown-menu-item data-highlighted:bg-app-highlight data-highlighted:text-app-ink rounded-app-sm text-app-label relative flex min-h-8.5 cursor-default items-center gap-3 px-2 py-1.5 outline-hidden select-none";
 const SORT_TRIGGER =
-    "text-app-label text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover rounded-app-sm focus-visible:ring-app-tint inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-2 font-normal whitespace-nowrap outline-none focus-visible:ring-2";
+    "text-app-label text-app-ink hover:bg-app-hover data-open:bg-app-hover rounded-app-sm focus-visible:ring-app-tint inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 border-0 bg-transparent px-2 font-normal whitespace-nowrap outline-none focus-visible:ring-2";
 const FILTER_BUTTON =
-    "text-app-label text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover rounded-app-sm inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 font-normal whitespace-nowrap";
+    "text-app-label text-app-ink hover:bg-app-hover data-open:bg-app-hover rounded-app-sm inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 font-normal whitespace-nowrap";
 
 interface ListToolbarProps {
     activeFilters: number;
@@ -73,29 +72,21 @@ function SortMenu({ byMerchant, query, setSearch }: Pick<ListToolbarProps, "byMe
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48" sideOffset={6}>
                 {byMerchant === null ? (
-                    <MenuPrimitive.RadioGroup
-                        onValueChange={(value: string) => {
-                            const next = SORTS.find((each) => each === value);
-                            if (next) {
-                                setSearch({ sort: next === "newest" ? null : next });
-                            }
-                        }}
+                    <DropdownMenuRadioGroup
+                        onValueChange={(next) => setSearch({ sort: next === "newest" ? null : next })}
                         value={query.sort}
                     >
                         {SORT_GROUPS.map((group, index) => (
                             <div key={group[0]}>
-                                {index > 0 ? <div className="bg-border -mx-1 my-1 h-px" /> : null}
+                                {index > 0 ? <DropdownMenuSeparator /> : null}
                                 {group.map((each) => (
-                                    <MenuPrimitive.RadioItem className={SORT_ROW} closeOnClick key={each} value={each}>
+                                    <DropdownMenuRadioItem closeOnSelect key={each} value={each}>
                                         {words[each]}
-                                        <MenuPrimitive.RadioItemIndicator className="text-app-tint ms-auto flex items-center">
-                                            <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} />
-                                        </MenuPrimitive.RadioItemIndicator>
-                                    </MenuPrimitive.RadioItem>
+                                    </DropdownMenuRadioItem>
                                 ))}
                             </div>
                         ))}
-                    </MenuPrimitive.RadioGroup>
+                    </DropdownMenuRadioGroup>
                 ) : (
                     <>
                         {merchantKeys.map(([key, copy]) => (
@@ -236,7 +227,7 @@ export function ListToolbar({
                     />
                 </PopoverTrigger>
                 <PopoverContent
-                    align="start"
+                    align="end"
                     className="w-[min(22rem,calc(100vw-2rem))] p-3"
                     collisionPadding={16}
                     sideOffset={6}

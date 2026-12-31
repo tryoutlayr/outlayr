@@ -1,6 +1,6 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRef } from "react";
+import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
@@ -26,11 +26,11 @@ export function HomeHeader({ quiet, setup }: { quiet: boolean; setup: SetupState
     const { add } = useIntlayer("dashboard");
     const { pace } = useIntlayer("dashboard-home");
     const { open } = useAccountFlows();
-    const row = useRef<HTMLDivElement>(null);
+    const [row, setRow] = useState<HTMLDivElement | null>(null);
     const showAccounts = setup === null && openAccounts(ledger.books).length > 1;
     return (
         <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" ref={row}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" ref={setRow}>
                 <h1 className="text-app-compact hidden font-semibold @4xl:block">{pace.title}</h1>
                 <div className="flex w-full min-w-0 items-center justify-between gap-3 @4xl:ms-auto @4xl:w-auto">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 @4xl:flex-none">
