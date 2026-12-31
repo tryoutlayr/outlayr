@@ -12,8 +12,8 @@ export interface CurrencyAmountRead {
 }
 
 /**
- * One keystroke in an amount field, read at the currency's precision. Null holds the key back,
- * as the panelui CurrencyInput did for a third decimal or a broken thousands group.
+ * One keystroke in an amount field, read at the currency's precision. Null holds the key back:
+ * a third decimal, or a broken thousands group.
  */
 export function readCurrencyAmount(text: string, code: string, locale: string): CurrencyAmountRead | null {
     const read = readTyped(text, decimalsFor(code), locale);

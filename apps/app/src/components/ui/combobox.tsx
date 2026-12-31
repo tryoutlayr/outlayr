@@ -1,11 +1,9 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { isComposing } from "@ui-sdk/core";
 import {
     Combobox as ComboboxRoot,
-    ComboboxClear as ComboboxClearPart,
     ComboboxContent as ComboboxPopup,
     ComboboxEmpty as ComboboxEmptyPart,
     ComboboxInput as ComboboxInputPart,
@@ -109,26 +107,16 @@ function ComboboxTrigger({
     );
 }
 
-function ComboboxClear(props: Omit<ComponentProps<typeof ComboboxClearPart>, "children" | "render">) {
-    return (
-        <ComboboxClearPart render={<InputGroupButton variant="ghost" size="icon-xs" />} {...props}>
-            <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="pointer-events-none" />
-        </ComboboxClearPart>
-    );
-}
-
 function ComboboxInput({
     className,
     children,
     disabled = false,
     showTrigger = true,
-    showClear = false,
     ...props
 }: Omit<ComponentProps<typeof ComboboxInputPart>, "children" | "className" | "render"> & {
     children?: ReactNode;
     className?: string;
     showTrigger?: boolean;
-    showClear?: boolean;
 }) {
     const controls = useContext(ComboboxControls);
     const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -150,11 +138,10 @@ function ComboboxInput({
                         variant="ghost"
                         render={<ComboboxTrigger />}
                         data-slot="input-group-button"
-                        className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+                        className="data-pressed:bg-transparent"
                         disabled={disabled}
                     />
                 )}
-                {showClear && <ComboboxClear disabled={disabled} />}
             </InputGroupAddon>
             {children}
         </InputGroup>
@@ -237,13 +224,4 @@ function ComboboxEmpty({ className, ...props }: ComponentProps<typeof ComboboxEm
 
 /** The kit's input alone, for a field a screen frames itself. */
 export { ComboboxInput as ComboboxSearch } from "@ui-sdk/react/combobox";
-export {
-    Combobox,
-    ComboboxClear,
-    ComboboxContent,
-    ComboboxEmpty,
-    ComboboxInput,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxTrigger,
-};
+export { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger };
