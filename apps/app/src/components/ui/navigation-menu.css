@@ -15,20 +15,24 @@
     overflow-y: auto;
 }
 
-[data-nav-panel][data-motion] {
+/* The kit marks only the last two panels with `data-motion`. One still leaving when a third opens has just its ending. */
+[data-nav-panel]:is([data-motion], [data-ending-style]) {
     transition: opacity 120ms var(--ease-app-dissolve);
 }
 
-[data-nav-panel][data-motion]:is([data-starting-style], [data-ending-style]) {
+[data-nav-panel][data-motion][data-starting-style],
+[data-nav-panel][data-ending-style] {
     opacity: 0;
 }
 
+/* The next panel starts to show two frames later, so this one waits for it instead of leaving the box empty. */
 [data-nav-panel][data-ending-style] {
+    transition-delay: 40ms;
     pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    [data-nav-panel][data-motion] {
+    [data-nav-panel]:is([data-motion], [data-ending-style]) {
         transition: none;
     }
 }
