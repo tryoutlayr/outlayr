@@ -1,6 +1,6 @@
 import { carryWindows } from "@outlayr/money/budget-rollover";
 import { advanceBudgetWindow } from "@outlayr/money/budget-window";
-import { fromWall, utcDayStart, wall } from "@outlayr/money/ledger-zone";
+import { fromWall, utcDayStart, wall, wallStart } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 
 interface BudgetWindowRow {
@@ -25,7 +25,7 @@ export function budgetReadFrom(
     ];
     for (const row of rows) {
         const window = advanceBudgetWindow(
-            row.startDate === null ? wallNow : wall(row.startDate, offsetAt(row.startDate)),
+            row.startDate === null ? wallNow : wallStart(row.startDate, offsetAt),
             row.type,
             wallNow,
             true

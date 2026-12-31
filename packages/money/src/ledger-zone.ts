@@ -173,6 +173,13 @@ export function dayStart(wallMidnightMs: number, offsetAt: OffsetAt) {
     return valid.length > 0 ? Math.min(...valid) : before;
 }
 
+/** Wall time of a window's start. A day whose midnight is skipped opens at 01:00, which still reads as its midnight. */
+export function wallStart(instant: number, offsetAt: OffsetAt) {
+    const local = wall(instant, offsetAt(instant));
+    const midnight = utcDayStart(local.getTime());
+    return dayStart(midnight, offsetAt) === instant ? new Date(midnight) : local;
+}
+
 export function utcOffsetOf(calendarDay: number, hintMs?: number, month?: number): number {
     const sinceUtcMidnight = ((calendarDay % DAY_MS) + DAY_MS) % DAY_MS;
     const west = 0 - sinceUtcMidnight;
