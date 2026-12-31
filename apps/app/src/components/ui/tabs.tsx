@@ -1,20 +1,28 @@
 "use client";
 
-import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
+import { TabsIndicator, TabsList as TabsListPart, TabsPanel, Tabs as TabsRoot, TabsTab } from "@ui-sdk/react/tabs";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
-import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { selectionRef } from "@/lib/selection";
 import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
+import type { Styled } from "@/lib/utils";
 
-import { GlassTabLens } from "./glass";
+import { GlassTabLens, GlassTabRest } from "./glass";
 
-function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
+function Tabs<Value extends string>({
+    // Arrows only move focus and Enter selects, because a tab here can swap a whole list or write the URL.
+    activation = "manual",
+    className,
+    orientation = "horizontal",
+    ...props
+}: Styled<ComponentProps<typeof TabsRoot<Value>>>) {
     return (
-        <TabsPrimitive.Root
-            data-slot="tabs"
+        <TabsRoot
+            activation={activation}
             orientation={orientation}
             className={cn("group/tabs flex min-w-0 gap-2 data-horizontal:flex-col", className)}
             {...props}
@@ -42,6 +50,9 @@ const tabsListVariants = cva(
     }
 );
 
+type Marker = Pick<ComponentProps<typeof TabsList>, "indicatorClassName" | "variant">;
+const MarkerContext = createContext<Marker>({});
+
 function TabsList({
     children,
     className,
@@ -49,49 +60,73 @@ function TabsList({
     variant = "default",
     size = "default",
     ...props
-}: TabsPrimitive.List.Props &
+}: Styled<Omit<ComponentProps<typeof TabsListPart>, "children">> &
     VariantProps<typeof tabsListVariants> & {
+        children?: ReactNode;
         /** Styles the travelling active background (or underline, for `line`), not the tab itself. */
         indicatorClassName?: string;
         size?: "default" | "input";
     }) {
     return (
-        <TabsPrimitive.List
+        <TabsListPart
             ref={selectionRef}
-            data-slot="tabs-list"
             data-variant={variant}
             data-size={size}
             className={cn(tabsListVariants({ variant, size }), className)}
             {...props}
         >
-            {children}
+            {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches this value, and useMemo is banned here. */}
+            <MarkerContext.Provider value={{ indicatorClassName, variant }}>{children}</MarkerContext.Provider>
             {variant === "line" ? (
-                <TabsPrimitive.Indicator
-                    data-slot="tabs-indicator"
+                // The kit shows and hides this mark. `observeSelection` places it on whole pixels, so 2px stay sharp.
+                <TabsIndicator
                     data-underline=""
                     className={cn(
-                        "bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)-2px)]",
+                        "bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5 not-data-visible:hidden",
                         indicatorClassName
                     )}
-                    renderBeforeHydration
                 />
             ) : (
                 <GlassTabLens className={indicatorClassName} />
             )}
-        </TabsPrimitive.List>
+        </TabsListPart>
     );
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
-    return (
-        <TabsPrimitive.Tab
-            data-slot="tabs-trigger"
+/** The server cannot measure, so until the marker is placed the selected tab wears its exact resting look. */
+function MarkerAtRest() {
+    const { indicatorClassName, variant } = useContext(MarkerContext);
+    return variant === "line" ? (
+        <span
+            aria-hidden="true"
+            // Layout alone places it, because a transform or a clip blurs 2px. It wears the tab's own borders: the top
+            // one stands the bar (`after`) on the tab's outer edge, and `before` covers the border at the end.
             className={cn(
-                "text-app-muted not-data-active:hover:text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/25 focus-visible:outline-app-tint data-active:text-app-on-selected group-data-[variant=line]/tabs-list:data-active:text-app-ink rounded-app-xs text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                "bg-app-ink pointer-events-none absolute end-0 top-full box-content h-0 w-full [border-inline-width:inherit] [border-top-width:inherit] border-transparent bg-clip-content group-data-measured/tabs-list:hidden before:absolute before:start-full before:bottom-0 before:h-0.5 before:[border-inline-width:inherit] before:border-transparent before:bg-inherit after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-inherit",
+                indicatorClassName
+            )}
+        />
+    ) : (
+        <GlassTabRest className={indicatorClassName} />
+    );
+}
+
+function TabsTrigger({ children, className, ...props }: Styled<ComponentProps<typeof TabsTab>>) {
+    return (
+        <TabsTab
+            className={cn(
+                "text-app-muted not-data-selected:hover:text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/25 focus-visible:outline-app-tint data-selected:text-app-on-selected group-data-[variant=line]/tabs-list:data-selected:text-app-ink rounded-app-xs text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:ring-inset has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
             {...props}
-        />
+        >
+            {(state) => (
+                <>
+                    {state.selected ? <MarkerAtRest /> : null}
+                    {children}
+                </>
+            )}
+        </TabsTab>
     );
 }
 
@@ -134,13 +169,12 @@ function TabsPanels({ children }: { children: ReactNode }) {
     );
 }
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+function TabsContent({ className, ...props }: Styled<ComponentProps<typeof TabsPanel>>) {
     return (
-        <TabsPrimitive.Panel
-            data-slot="tabs-content"
+        <TabsPanel
             // The first panel paints at once; only a swap dissolves.
-            render={(panel, { tabActivationDirection }) => (
-                <div {...panel} data-motion={tabActivationDirection === "none" ? undefined : "dissolve"} />
+            render={(panel) => (
+                <div {...panel} data-motion={panel["data-activation-direction"] === "none" ? undefined : "dissolve"} />
             )}
             className={cn("flex-1 text-sm outline-none data-ending-style:hidden", className)}
             {...props}

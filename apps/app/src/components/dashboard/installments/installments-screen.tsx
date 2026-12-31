@@ -54,7 +54,7 @@ const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NOOP: SetInstallmentsSearch = () => undefined;
 const EMPTY_SEARCH: InstallmentsSearch = {};
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
+    "text-app-label text-muted-foreground data-selected:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 
 function useModel() {
     const { ledger } = useDashboard();

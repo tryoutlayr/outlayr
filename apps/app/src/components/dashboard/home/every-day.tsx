@@ -11,7 +11,6 @@ import { GlassLens } from "@/components/ui/glass";
 import { useChartMotion } from "@/lib/chart-motion";
 import { lastMonthIn } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { repaintGlass } from "@/lib/glass/load";
 import { money as moneyIn } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
@@ -124,7 +123,6 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
         }
         lens.style.display = reveal ? "block" : "none";
         lens.style.transform = `translate(${x - MARKER_SIZE / 2}px, ${y - MARKER_SIZE / 2}px) scale(${(reveal * size.current) / MARKER_SIZE})`;
-        repaintGlass(lens);
         const left = clamp(x - tip.offsetWidth / 2, 0, grid.clientWidth - tip.offsetWidth);
         tip.style.visibility = reveal ? "visible" : "hidden";
         tip.style.opacity = String(reveal);
@@ -218,7 +216,6 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
                 />
                 <div
                     className="pointer-events-none invisible absolute top-0 left-0 z-30 mt-1.5 w-56 max-w-full"
-                    data-glass-skip=""
                     ref={card}
                 >
                     {pointedCell ? <DayCard amount={pointedCell.amount} day={pointedCell.day} /> : null}

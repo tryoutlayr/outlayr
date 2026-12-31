@@ -1,9 +1,8 @@
-import { Tabs } from "@base-ui/react/tabs";
 import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { TabsIndicator } from "@ui-sdk/react/tabs";
 import { useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, RefObject } from "react";
 
-import { observeGlass, repaintGlass } from "@/lib/glass/load";
 import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
@@ -16,17 +15,16 @@ interface Box {
     height: number;
 }
 
-function position(element: HTMLElement, box: Box, speed = 0) {
+function position(element: HTMLElement, box: Box) {
     element.style.translate = `${box.x}px ${box.y}px`;
     element.style.width = `${box.width}px`;
     element.style.height = `${box.height}px`;
-    repaintGlass(element, speed);
 }
 
 function travel(element: HTMLElement, box: Box, zoom: boolean) {
     element.style.display = "";
     position(element, box);
-    return createSpring(box, zoom ? "track" : "settle", (frame, speed) => position(element, frame, speed));
+    return createSpring(box, zoom ? "track" : "settle", (frame) => position(element, frame));
 }
 
 export interface GlassMotion {
@@ -38,7 +36,6 @@ interface LensProps extends Box {
     motionRef?: RefObject<GlassMotion | null>;
     animated?: boolean;
     ref?: RefObject<HTMLSpanElement | null>;
-    revision?: string | number;
     className?: string;
     kind?: "selection" | "zoom";
 }
@@ -53,7 +50,6 @@ function Lens({
     className,
     style,
     ref,
-    revision,
     motionRef,
 }: LensProps & { style?: CSSProperties }) {
     const own = useRef<HTMLSpanElement>(null);
@@ -70,10 +66,6 @@ function Lens({
                 spring.current.stop();
                 spring.current = null;
                 node.style.display = "none";
-                // The canvas still holds its last frame, and the next draw marks it ready again. The read commits
-                // the hidden state, or a lens that returns in the same task would fade out from that frame.
-                delete node.dataset.glassReady;
-                node.getBoundingClientRect();
             }
             return;
         }
@@ -101,28 +93,14 @@ function Lens({
         };
     });
     useOnUnmount(() => spring.current?.stop());
-    useLayoutMirror([revision], () => {
-        if (element.current) {
-            repaintGlass(element.current);
-        }
-    });
-    useLayoutMirror([animated], () => {
-        if (animated && element.current) {
-            return observeGlass(element.current);
-        }
-    });
     return (
         <span
             aria-hidden="true"
             className={cn(kind === "zoom" ? "rounded-full" : "rounded-app-sm", className)}
             data-glass={kind}
-            data-glass-revision={revision}
-            data-glass-skip=""
             ref={element}
             style={style}
-        >
-            <canvas />
-        </span>
+        />
     );
 }
 
@@ -132,34 +110,66 @@ export function GlassLens(props: LensProps & { animated: boolean }) {
     return <Lens {...props} style={initial} />;
 }
 
+const SIDES = ["left", "top", "width", "height"] as const;
+
+/** The kit writes the selected tab's box as CSS variables on its indicator, never as state. The spring reads them. */
+function followIndicator(indicator: HTMLElement, lens: RefObject<GlassMotion | null>) {
+    const list = indicator.parentElement;
+    const side = (name: (typeof SIDES)[number]) =>
+        Number.parseFloat(indicator.style.getPropertyValue(`--active-tab-${name}`)) || 0;
+    const follow = () => {
+        const box = { x: side("left"), y: side("top"), width: side("width"), height: side("height") };
+        lens.current?.to(box);
+        if (list && box.width && box.height) {
+            // From here the selected tab drops the pill it wore for the server, in `GlassTabRest`.
+            list.dataset.measured = "";
+        }
+    };
+    const written = new MutationObserver(follow);
+    written.observe(indicator, { attributeFilter: ["style"] });
+    // The kit skips a hidden list and leaves its old box there. Without it, the pill starts in place on the way back.
+    const hidden = new ResizeObserver(() => {
+        if (!list?.offsetWidth) {
+            for (const name of SIDES) {
+                indicator.style.removeProperty(`--active-tab-${name}`);
+            }
+        }
+    });
+    if (list) {
+        hidden.observe(list);
+    }
+    follow();
+    return () => {
+        written.disconnect();
+        hidden.disconnect();
+    };
+}
+
+/** The travelling pill of a tab list. It goes straight inside a positioned, isolated `TabsList` of the kit. */
 export function GlassTabLens({ className }: { className?: string }) {
+    const lens = useRef<GlassMotion>(null);
+    // Kept across renders: React runs a ref's cleanup whenever the function changes.
+    const [follow] = useState(
+        () => (indicator: HTMLSpanElement | null) => (indicator ? followIndicator(indicator, lens) : undefined)
+    );
     return (
-        <Tabs.Indicator
-            data-slot="tabs-indicator"
-            className="pointer-events-none absolute inset-0"
-            renderBeforeHydration
-            render={(props, { activeTabPosition, activeTabSize }) => (
-                <span {...props} data-glass-skip="">
-                    <Lens
-                        className={className}
-                        kind="selection"
-                        x={activeTabPosition?.left ?? 0}
-                        y={activeTabPosition?.top ?? 0}
-                        width={activeTabSize?.width ?? 0}
-                        height={activeTabSize?.height ?? 0}
-                    />
-                </span>
-            )}
-        />
+        <TabsIndicator className="pointer-events-none absolute inset-0 not-data-visible:hidden" ref={follow}>
+            <Lens className={className} kind="selection" motionRef={lens} x={0} y={0} width={0} height={0} />
+        </TabsIndicator>
+    );
+}
+
+/** The server cannot measure, so the selected tab wears this pill, in the lens's classes, until the lens is there. */
+export function GlassTabRest({ className }: { className?: string }) {
+    return (
+        <span aria-hidden="true" data-glass-rest="">
+            <span className={cn("rounded-app-sm", className)} data-glass="selection" />
+        </span>
     );
 }
 
 export function GlassBackdrop() {
-    return (
-        <span aria-hidden="true" data-glass="surface" data-glass-skip="" ref={observeGlass}>
-            <canvas />
-        </span>
-    );
+    return <span aria-hidden="true" data-glass="surface" />;
 }
 
 export function GlassSurface({ className, children, ...props }: ComponentProps<"div">) {

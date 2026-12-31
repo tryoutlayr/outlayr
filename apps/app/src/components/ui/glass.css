@@ -3,12 +3,9 @@
     position: absolute;
     top: 0;
     left: 0;
-    isolation: isolate;
-    box-shadow: var(--shadow-app-segment);
-    color: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
 }
 
-/* Keep the backing opaque as an overlay borrows this view's slot. */
+/* The fill is `color`, painted through `currentColor`, because a popup picks its own by setting `color` on the surface. */
 [data-glass="surface"],
 [data-glass="selection"] {
     background-color: currentColor;
@@ -24,27 +21,42 @@
 
 [data-glass="selection"] {
     z-index: -1;
-    width: var(--active-tab-width);
-    height: var(--active-tab-height);
-    translate: var(--active-tab-left) var(--active-tab-top);
-    transition: box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
+    color: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
+    box-shadow: var(--shadow-app-segment);
+}
+
+/* The pill a selected tab wears until its lens is measured: the tab's border box, by layout alone. Both boxes are as
+   large as the tab's padding box and wear the tab's borders. The outer one ends where the tab's padding does, so the
+   pill inside it starts one border out. */
+[data-glass-rest],
+[data-glass-rest] > [data-glass] {
+    box-sizing: content-box;
+    width: 100%;
+    height: 100%;
+    border: 0 solid transparent;
+    border-width: inherit;
+}
+
+[data-glass-rest] {
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+}
+
+[data-measured] > * > [data-glass-rest] {
+    display: none;
 }
 
 [data-glass="zoom"] {
-    color: var(--color-app-group);
     box-shadow: 0 5px 16px var(--color-app-shadow-far);
-}
-
-[data-glass]::before,
-[data-glass] > canvas {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    transition: opacity var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 [data-glass]::before {
     content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
     box-shadow: inset 0 0 0 1px var(--color-app-edge);
 }
 
@@ -52,69 +64,6 @@
     box-shadow: inset 0 0 0 2px var(--color-app-tint);
 }
 
-/* A hidden canvas would otherwise add its intrinsic 300×150 box to the scrollable overflow. */
-[data-glass] > canvas {
-    width: 100%;
-    height: 100%;
-}
-
-[data-glass] > canvas,
-[data-glass][data-glass-ready]::before {
-    opacity: 0;
-}
-
-/* The light bevel: a warm rim and a thin band inside it, over a middle that keeps the page's own colour. */
-:root:not([data-theme="dark"]) [data-glass]::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow:
-        inset 0 0 0 1px var(--color-app-edge),
-        inset 0 0 7px var(--color-app-shadow-near);
-    opacity: 0;
-    transition: opacity var(--duration-app-press) var(--ease-app-dissolve);
-}
-
-:root:not([data-theme="dark"]) [data-glass][data-glass-ready]::after {
-    opacity: 1;
-}
-
-/* A selection's bevel swells past the pill, so it exists only while the canvas does. */
-:root:not([data-theme="dark"]) [data-glass="selection"]::after {
-    inset: calc(var(--glass-swell, 0px) * -1);
-    border-radius: var(--glass-radius);
-    transition: none;
-}
-
-:root:not([data-theme="dark"]) [data-glass="selection"]:not([data-glass-ready][data-glass-lifted])::after {
-    content: none;
-}
-
-:root:not([data-theme="dark"]) [data-glass="selection"][data-glass-ready][data-glass-lifted]::after {
-    opacity: var(--glass-lift);
-}
-
-[data-glass][data-glass-ready] > canvas {
-    opacity: 1;
-}
-
-/* A resting selection is the CSS pill alone, so no glass frame can outlive the trip that drew it. */
 [data-glass="selection"]::before {
     content: none;
-}
-
-[data-glass="selection"]:not([data-glass-lifted]) > canvas {
-    opacity: 0;
-    transition: none;
-}
-
-/* The moving canvas replaces only the ink it covers. At rest, the original labels sit above it. */
-[data-glass="selection"][data-glass-ready][data-glass-lifted] {
-    z-index: 2;
-    box-shadow: 0 5px 16px var(--color-app-shadow-far);
-}
-
-[data-glass-lifted] > canvas {
-    transition: none;
 }

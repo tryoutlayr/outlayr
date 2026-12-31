@@ -48,7 +48,7 @@ import { BUDGET_TABS, OPEN_PREFIX, OVERALL, tabOf } from "./search";
 import type { BudgetTab, BudgetsSearch, SetBudgetsSearch } from "./search";
 
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
+    "text-app-label text-muted-foreground data-selected:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 const HEAD_ROW = "border-app-rule h-9";
 const HEAD_CELL = "text-muted-foreground text-app-label h-9 px-0 font-medium";

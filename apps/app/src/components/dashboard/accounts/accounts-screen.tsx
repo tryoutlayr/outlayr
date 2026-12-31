@@ -67,7 +67,7 @@ import type { AccountsSearch, AccountsTab } from "./search";
 
 const PHONE_BOOKS = 4;
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
+    "text-app-label text-muted-foreground data-selected:text-app-ink hover:text-app-ink h-11 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 
 type BookLayout = "plain" | "sections" | "two" | "three";

@@ -78,7 +78,7 @@ type Dialogs =
 const now = () => Date.now();
 
 const TAB_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
+    "text-app-label text-muted-foreground data-selected:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
 const TAB_COUNT = "text-muted-foreground text-app-caption font-mono font-normal tabular-nums";
 
 const unique = (schedules: readonly Schedule[]) => [...new Map(schedules.map((each) => [each.id, each])).values()];

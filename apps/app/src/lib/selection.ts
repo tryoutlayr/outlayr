@@ -14,22 +14,29 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
     const selector =
         ':scope > [role="tab"][aria-selected="true"], :scope > a[aria-current="page"], :scope > [role="radio"][data-checked], :scope > [data-slot="toggle"][data-pressed]';
     let written = list.scrollLeft;
+    // Where the list was when a person last saw it. The kit shows a newly chosen tab at once, before this hears of it.
+    let painted = written;
+    function paint() {
+        painted = list.scrollLeft;
+    }
+    list.addEventListener("scroll", paint, { passive: true });
     const scroll = createSpring({ left: written }, "settle", ({ left }) => {
-        // Someone else scrolled: a finger, a wheel, or Base UI revealing the focused tab. That wins.
+        // Someone else scrolled: a finger, a wheel, or a focused tab coming into view. That wins.
         if (Math.abs(list.scrollLeft - written) > 1) {
             scroll.stop();
             return;
         }
         list.scrollLeft = left;
         written = list.scrollLeft;
+        painted = written;
     });
     let shown: HTMLElement | undefined;
     let room = 0;
     let underline: HTMLElement | null = null;
     let line: ReturnType<typeof createSpring<"x" | "y" | "width">> | undefined;
     function update() {
-        // A scroller clips the lifted glass above and below, so a list scrolls only once a label overflows. The items
-        // decide, because the travelling glass adds to scrollWidth, and offsets round by up to a pixel.
+        // A scroller clips what a pill draws above and below it, so a list scrolls only once a label overflows. The
+        // items decide, because the travelling pill adds to scrollWidth, and offsets round by up to a pixel.
         const fitted = list.dataset.fits !== undefined;
         const fits = [...list.querySelectorAll<HTMLElement>(ITEMS)].every(
             (each) => each.offsetLeft + Math.max(each.offsetWidth, each.scrollWidth) <= list.clientWidth + 1
@@ -38,6 +45,9 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         const item = list.querySelector<HTMLElement>(selector);
         if (!item?.offsetWidth) {
             select?.(null);
+            // Nothing to travel from: the mark starts in place with the next choice, or when the strip shows again.
+            line?.stop();
+            line = undefined;
             return;
         }
         const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = item;
@@ -45,7 +55,6 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         const mark = list.querySelector<HTMLElement>(":scope > [data-underline]");
         if (mark) {
             const next = { x, y: y + height - 2, width };
-            // Base UI mounts a new indicator after a list had no selection.
             if (line && mark === underline) {
                 line.to(next);
             } else {
@@ -62,6 +71,10 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         // A label that resizes must not undo a person's scroll. Only a new choice, a new width or a first overflow
         // glides.
         if (!fits && (item !== shown || fitted || list.clientWidth !== room)) {
+            if (shown && item !== shown) {
+                // The glide to a new choice starts from what was painted, so it travels rather than lands.
+                list.scrollLeft = painted;
+            }
             const end = Math.max(list.scrollLeft, x + width + 4 - list.clientWidth);
             const left = Math.max(0, Math.min(list.scrollWidth - list.clientWidth, x - 4, end));
             if (!shown || written !== list.scrollLeft) {
@@ -99,6 +112,7 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
     return () => {
         changes.disconnect();
         resize.disconnect();
+        list.removeEventListener("scroll", paint);
         scroll.stop();
         line?.stop();
         delete list.dataset.fits;

@@ -1290,7 +1290,7 @@ export function DataSettings() {
                 >
                     {DATA_TABS.map((name) => (
                         <TabsTrigger
-                            className="text-app-label text-app-muted data-active:text-app-ink hover:text-app-ink h-10 w-auto flex-none rounded-none border-0 bg-transparent px-0 font-medium shadow-none"
+                            className="text-app-label text-app-muted data-selected:text-app-ink hover:text-app-ink h-10 w-auto flex-none rounded-none border-0 bg-transparent px-0 font-medium shadow-none"
                             data-setting-field={`data.${name}`}
                             key={name}
                             value={name}

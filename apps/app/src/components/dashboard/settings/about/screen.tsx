@@ -236,7 +236,14 @@ export function AboutSettings() {
     return (
         <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
             <SectionHead action={tab === "about" ? <SuggestButton /> : undefined} title={copy.about} />
-            <Tabs onValueChange={(next) => open(next)} value={tab}>
+            <Tabs
+                onValueChange={(next) => {
+                    if (next !== null) {
+                        open(next);
+                    }
+                }}
+                value={tab}
+            >
                 <TabsList
                     aria-label={copy.about.value}
                     className="border-app-rule w-full justify-start border-b p-0 group-data-horizontal/tabs:h-10"

@@ -65,7 +65,7 @@ export function usePaceMorph({
     lines,
 }: {
     animated: boolean;
-    drawLens: (curve: PaceCurve, moving: boolean) => void;
+    drawLens: (curve: PaceCurve) => void;
     geometry: PaceGeometry;
     lines: Lines;
 }) {
@@ -101,7 +101,7 @@ export function usePaceMorph({
             const x = group.querySelector("line")?.x1.baseVal.value;
             carryCallout(group, moving && x !== undefined ? curve.yAt(x) : undefined);
         }
-        drawLens(curve, moving);
+        drawLens(curve);
     });
     const land = useLatest(() => {
         trip.current?.spring.stop();
@@ -136,7 +136,7 @@ export function usePaceMorph({
                 const target = trip.current?.goal ?? goal;
                 const near = Object.entries(target).every(([key, y]) => Math.abs((now[key] ?? y) - y) < LANDED);
                 if (near && speed < LANDED_SPEED) {
-                    // The last quarter pixel takes as long as the trip, and the glass waits for the line to stop.
+                    // The last quarter pixel takes as long as the trip.
                     land.current();
                 } else {
                     draw.current(linesAt(days, now), true);

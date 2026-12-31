@@ -1,8 +1,6 @@
-import { useLatest, useLayoutMirror, useTimers } from "@outlayr/shared/lifecycle";
+import { useLatest, useLayoutMirror } from "@outlayr/shared/lifecycle";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-
-import { repaintGlass, restGlass } from "@/lib/glass/load";
 
 import { useChartAnimated, useChartSpring } from "./chart-motion";
 import { GlassLens } from "./glass";
@@ -21,9 +19,6 @@ interface Point {
 
 /** How far the lens reaches from the marker. The big one needs the wide gutters a page has from 640 pixels up. */
 export const lensReach = (width: number) => (width < 608 ? 34 : 43);
-
-/** A new picture of the plot loads as an image. Until then the glass still holds the old line. */
-const PICTURE_DELAY = 80;
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, Math.max(0, max)));
 
@@ -53,15 +48,15 @@ interface ChartProbeProps {
     active: boolean;
     children?: ReactNode;
     color: string;
-    /** Draws the magnifying lens. Names all the chart draws besides its line, so new labels get a new picture. */
-    lens?: string;
+    /** Draws the lens round the marker. */
+    lens?: boolean;
     /** False shows the marks and puts the lens away, for a point that stays pinned with nobody reading it. */
     magnify?: boolean;
     plot: Plot;
     /** The point of the live line at `x`. */
     pointAt: (x: number) => Point;
     /** Set to a function that puts the marks back on the line. Call it when the line moves under them. */
-    redrawRef?: RefObject<((line: string, moving: boolean) => void) | null>;
+    redrawRef?: RefObject<(() => void) | null>;
     width: number;
     x: number;
 }
@@ -92,9 +87,7 @@ export function ChartProbe({
     const tip = useRef<HTMLDivElement>(null);
     const position = useRef({ lens: 0, reveal: 0, turn: 0, x });
     const quarter = useRef(0);
-    const picture = useRef({ count: 0, line: "" });
-    const pictured = useTimers();
-    const size = lens === undefined ? 0 : 2 * lensReach(width);
+    const size = lens ? 2 * lensReach(width) : 0;
     const reach = magnify ? size / 2 : 0;
     const gap = reach + 12;
     const draw = useLatest(() => {
@@ -119,11 +112,8 @@ export function ChartProbe({
         }
         if (glass.current) {
             glass.current.style.translate = `${point.x - size / 2}px ${point.y - size / 2}px`;
-            // Full size while hidden keeps the glass compiled and its picture of the chart ready for the next hover.
-            glass.current.style.scale = open ? `${open}` : "";
+            glass.current.style.scale = `${open}`;
             glass.current.style.visibility = open ? "visible" : "hidden";
-            restGlass(glass.current, !open);
-            repaintGlass(glass.current);
         }
         if (tip.current) {
             const { offsetHeight, offsetWidth } = tip.current;
@@ -181,39 +171,11 @@ export function ChartProbe({
                 active && !position.current.reveal ? { lens: 0, reveal: 0, turn: quarter.current * 100, x } : null,
         }
     );
-    const takePicture = (line: string) => {
-        if (glass.current) {
-            // Counted, because a line can land on the shape of an earlier picture.
-            picture.current = { count: picture.current.count + 1, line };
-            glass.current.dataset.glassRevision = String(picture.current.count);
-            repaintGlass(glass.current);
-        }
-    };
-    useLayoutMirror([lens], () => {
-        takePicture(picture.current.line);
-    });
     useLayoutMirror([redrawRef], () => {
         if (!redrawRef) {
             return;
         }
-        redrawRef.current = (line, moving) => {
-            const node = glass.current;
-            if (node) {
-                pictured.clear();
-                if (moving) {
-                    // The glass shows a cached picture, so a line on its way shows through the bare rim instead.
-                    node.dataset.morphing = "";
-                } else {
-                    if (picture.current.line !== line || node.dataset.morphing !== undefined) {
-                        takePicture(line);
-                    }
-                    pictured.after(PICTURE_DELAY, () => {
-                        delete node.dataset.morphing;
-                    });
-                }
-            }
-            draw.current();
-        };
+        redrawRef.current = () => draw.current();
         return () => {
             redrawRef.current = null;
         };
@@ -223,15 +185,13 @@ export function ChartProbe({
             <span
                 aria-hidden
                 className="border-app-rule pointer-events-none invisible absolute top-0 left-0 border-l border-dashed"
-                data-glass-skip=""
                 ref={guide}
                 style={{ height: plot.height }}
             />
-            {lens === undefined ? null : (
+            {lens ? (
                 <GlassLens
                     animated={animated}
-                    // The rim stands in for the glass until it has loaded.
-                    className="invisible before:shadow-[inset_0_0_0_1px_var(--color-app-edge)]! data-morphing:before:opacity-100! data-morphing:after:opacity-0! data-morphing:[&>canvas]:opacity-0!"
+                    className="invisible before:shadow-[inset_0_0_0_1px_var(--color-app-edge)]!"
                     height={size}
                     key={size}
                     ref={glass}
@@ -239,20 +199,15 @@ export function ChartProbe({
                     x={0}
                     y={0}
                 />
-            )}
+            ) : null}
             <span
                 aria-hidden
                 className="border-app-bg pointer-events-none invisible absolute -top-1.25 -left-1.25 size-2.5 rounded-full border-2"
-                data-glass-skip=""
                 ref={marker}
                 style={{ background: shown.color }}
             />
             {shown.children ? (
-                <div
-                    className="pointer-events-none invisible absolute top-0 left-0 w-max max-w-full"
-                    data-glass-skip=""
-                    ref={tip}
-                >
+                <div className="pointer-events-none invisible absolute top-0 left-0 w-max max-w-full" ref={tip}>
                     {shown.children}
                 </div>
             ) : null}

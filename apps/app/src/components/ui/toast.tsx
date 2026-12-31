@@ -45,16 +45,6 @@ const renderToast: ToastRegionProps["children"] = (_toast, { index }) => {
     );
 };
 
-/**
- * A Base UI modal hides the rest of the page from screen readers, live regions excepted. This region is not
- * one, so the attribute comes off again, until the last Base UI modal has left the app.
- */
-function keepReadable(region: HTMLElement) {
-    const observer = new MutationObserver(() => region.removeAttribute("aria-hidden"));
-    observer.observe(region, { attributeFilter: ["aria-hidden"], attributes: true });
-    return () => observer.disconnect();
-}
-
 /** Mounted once at the root: shows what `toast()` opens, in the top layer, above every dialog and sheet. */
 export function Toaster() {
     return (
@@ -69,7 +59,6 @@ export function Toaster() {
                 maxVisible: Infinity,
                 // A toast keeps counting down while another window has focus, as it always has.
                 pauseOnWindowBlur: false,
-                ref: keepReadable,
                 shortcut: "alt+t",
             }}
         />

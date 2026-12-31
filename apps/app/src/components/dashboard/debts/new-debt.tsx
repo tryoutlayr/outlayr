@@ -1047,20 +1047,29 @@ function buildReadback({
 function ModesTabs({ onChange, value }: { onChange: (next: string) => void; value: Mode }) {
     const { modes, title } = useIntlayer("dashboard-debts-new");
     return (
-        <Tabs aria-label={title.value} className="shrink-0 gap-0" onValueChange={onChange} value={value}>
+        <Tabs
+            aria-label={title.value}
+            className="shrink-0 gap-0"
+            onValueChange={(next) => {
+                if (next !== null) {
+                    onChange(next);
+                }
+            }}
+            value={value}
+        >
             <TabsList
                 className="border-app-rule w-full gap-0 rounded-none border-b bg-transparent p-0 group-data-horizontal/tabs:h-[42px]"
                 indicatorClassName="bg-app-tint"
                 variant="line"
             >
                 <TabsTrigger
-                    className="text-app-muted data-active:text-app-ink hover:text-app-ink text-app-body h-[42px] flex-1 rounded-none px-0 font-medium"
+                    className="text-app-muted data-selected:text-app-ink hover:text-app-ink text-app-body h-[42px] flex-1 rounded-none px-0 font-medium"
                     value="money"
                 >
                     {modes.money}
                 </TabsTrigger>
                 <TabsTrigger
-                    className="text-app-muted data-active:text-app-ink hover:text-app-ink text-app-body h-[42px] flex-1 rounded-none px-0 font-medium"
+                    className="text-app-muted data-selected:text-app-ink hover:text-app-ink text-app-body h-[42px] flex-1 rounded-none px-0 font-medium"
                     value="credit"
                 >
                     {modes.credit}

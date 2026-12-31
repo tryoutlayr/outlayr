@@ -397,11 +397,9 @@ export function PacePlot({
                 </g>
             </svg>
             {lastX === undefined || lastY === undefined ? null : (
-                // Out of the lens's picture, which would magnify it next to the marker. The glass covers it instead.
                 <svg
                     aria-hidden
                     className="pointer-events-none absolute inset-0 size-full"
-                    data-glass-skip=""
                     preserveAspectRatio="none"
                     viewBox={`0 0 ${width} ${height}`}
                 >
@@ -421,7 +419,6 @@ export function PacePlot({
             <svg
                 aria-hidden
                 className={cn("pointer-events-none absolute inset-0 size-full", unmeasured)}
-                data-glass-skip=""
                 preserveAspectRatio="none"
                 ref={morph.labels}
                 viewBox={`0 0 ${width} ${height}`}

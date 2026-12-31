@@ -2,7 +2,6 @@ const frequencies = { track: 44, settle: 30, glide: 21 };
 export type SpringPreset = keyof typeof frequencies;
 
 type Tick = (seconds: number, immediate?: boolean) => boolean;
-type Clock = (tick: Tick) => () => void;
 
 const active = new Set<Tick>();
 let cancel: (() => void) | undefined;
@@ -18,17 +17,6 @@ function frames(tick: Tick) {
     }
     let id = requestAnimationFrame(next);
     return () => cancelAnimationFrame(id);
-}
-
-let clock: Clock = frames;
-
-// The renderer steps motion before measuring the glass. A separate RAF would sample the preceding frame.
-export function setSpringClock(driver: Clock) {
-    clock = driver;
-    if (cancel) {
-        cancel();
-        cancel = clock(advance);
-    }
 }
 
 function advance(seconds: number) {
@@ -106,7 +94,7 @@ export function createSpring<Key extends string>(
         }
         target = next;
         active.add(tick);
-        cancel ??= clock(advance);
+        cancel ??= frames(advance);
     }
 
     return { jump, stop, to };

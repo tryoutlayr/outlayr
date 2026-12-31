@@ -81,8 +81,6 @@ function ChartContainer({
                 data-chart={chartId}
                 className={cn(
                     "rounded-app-sm has-[.recharts-surface:focus-visible]:outline-app-tint relative isolate flex justify-center has-[.recharts-surface:focus-visible]:outline-2 has-[.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
-                    // Recharts wraps the plot in a box of no size, and the lens leaves empty boxes out.
-                    "[&_.recharts-responsive-container>div]:size-full!",
                     className
                 )}
                 {...props}
@@ -106,13 +104,13 @@ function ChartCurve({ order, points, ...props }: RechartsPrimitive.CurveProps & 
     const ref = React.useRef<SVGPathElement>(null);
     const redraw = React.useContext(RedrawContext);
     const trips = React.useContext(TripsContext);
-    const onDraw = (line: string, moving: boolean) => {
+    const onDraw = (line: string) => {
         // Recharts draws the points in a layer of their own, away from their line.
         const dots = ref.current?.ownerSVGElement?.querySelectorAll(`[data-chart-point="${order}"]`);
         if (dots?.length) {
             placeDots(dots, outlineOf(line).points);
         }
-        redraw?.current?.(line, moving);
+        redraw?.current?.();
     };
     usePathMotion(ref, trips[order], { onDraw, points });
     return (
@@ -198,7 +196,7 @@ export function ChartCursor({
     active: boolean;
     children?: React.ReactNode;
     color: string;
-    lens?: string;
+    lens?: boolean;
 }) {
     const host = React.useContext(HostContext);
     const redraw = React.useContext(RedrawContext);
@@ -247,10 +245,10 @@ export function ChartCursor({
 interface ChartTooltipProps extends Omit<ChartTooltipContentProps, "active" | "color" | "label" | "payload"> {
     /** The marker's. Each row of the tooltip keeps the colour of its own line. */
     color: string;
-    lens?: string;
+    lens?: boolean;
 }
 
-function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: string; marker: string }) {
+function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: boolean; marker: string }) {
     return (
         <ChartCursor active={content.active === true && !!content.payload?.length} color={marker} lens={lens}>
             <ChartTooltipContent {...content} />

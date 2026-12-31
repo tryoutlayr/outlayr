@@ -205,16 +205,15 @@ export function ViewTabs({
 }: ViewTabsProps) {
     const { page, views: copy } = useIntlayer("dashboard-ledger");
     const names = useTabNames();
-    const select = (value: string) => {
-        const builtIn = TABS.find((each) => each === value);
-        if (builtIn) {
-            onTab(builtIn);
+    const select = (value: Tab | null) => {
+        if (value !== null) {
+            onTab(value);
         }
     };
     return (
         <div className="flex min-w-0 items-center gap-2 md:flex-1 xl:gap-3">
             <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex xl:gap-2">
-                <Tabs className="h-9 min-w-0 flex-1 gap-0" onValueChange={select} value={view === null ? tab : ""}>
+                <Tabs className="h-9 min-w-0 flex-1 gap-0" onValueChange={select} value={view === null ? tab : null}>
                     <TabsList aria-label={page.title.value} className={TAB_LIST} indicatorClassName="rounded-full">
                         {TABS.map((each) => (
                             <TabsTrigger className={TRIGGER} key={each} value={each}>
@@ -255,7 +254,7 @@ export function ViewTabs({
                 <Tabs
                     className="h-9 min-w-0 flex-1 gap-0"
                     onValueChange={select}
-                    value={view === null && COMPACT_TABS.includes(tab) ? tab : ""}
+                    value={view === null && COMPACT_TABS.includes(tab) ? tab : null}
                 >
                     <TabsList aria-label={page.title.value} className={TAB_LIST} indicatorClassName="rounded-full">
                         {COMPACT_TABS.map((each) => (
