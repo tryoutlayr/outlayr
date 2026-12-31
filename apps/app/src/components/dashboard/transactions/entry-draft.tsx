@@ -7,7 +7,7 @@ import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange, useOnMount, useTimers, useWhen } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Sheet } from "panelui-web/sheet";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
@@ -89,6 +89,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     const { detail, form, newDraft, record } = useIntlayer("dashboard-transactions");
     const discard = useIntlayer("dashboard-review-desk");
     const categoryName = useCategoryName();
+    const repeatId = useId();
     const repeatNames = useRepeatNames();
     const addEntry = useAddEntry("form");
     const wide = useWide();
@@ -438,10 +439,13 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 </div>
             )}
             <div className={ROW}>
-                <span className="text-muted-foreground text-app-label min-w-20">{form.repeat}</span>
+                <span className="text-muted-foreground text-app-label min-w-20" id={repeatId}>
+                    {form.repeat}
+                </span>
                 <div className="flex min-w-0 flex-1 justify-end">
                     <Pick
                         className="w-auto"
+                        labelledBy={repeatId}
                         onPick={(next) => {
                             const recurringType = Number(next);
                             if (!Number.isNaN(recurringType)) {

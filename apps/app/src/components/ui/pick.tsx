@@ -22,6 +22,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { GlassBackdrop } from "@/components/ui/glass";
+import { isComposing, pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { SelectContent } from "@/components/ui/select-content";
@@ -292,9 +293,8 @@ export function Pick({
         ref: triggerRef,
     };
     const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        // Safari ends a composition before its Enter arrives, and only the key code still tells them apart.
-        const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-        if (event.key === "Enter" && !composing && create && empty) {
+        pickOnSpace(event);
+        if (event.key === "Enter" && !isComposing(event) && create && empty) {
             event.preventDefault();
             create();
         }
@@ -408,7 +408,7 @@ export function Pick({
                             </button>
                         </div>
                     ) : null}
-                    <SelectList ref={highlightList} className={LIST}>
+                    <SelectList ref={highlightList} className={LIST} onPointerLeave={(event) => restHighlight(event)}>
                         {rows}
                     </SelectList>
                     <div className={FOOTER}>

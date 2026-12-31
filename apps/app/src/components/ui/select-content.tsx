@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { GlassBackdrop } from "@/components/ui/glass";
+import { restHighlight } from "@/components/ui/list-highlight";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export function SelectContent({
         >
             <GlassBackdrop />
             <SelectList
+                onPointerLeave={(event) => restHighlight(event)}
                 ref={highlightList}
                 className={
                     spacious

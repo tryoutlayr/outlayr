@@ -12,6 +12,7 @@ import {
     ComboboxItemIndicator,
     ComboboxList as ComboboxListPart,
     ComboboxTrigger as ComboboxTriggerPart,
+    createComboboxController,
 } from "@ui-sdk/react/combobox";
 import type { ComboboxOpenChangeReason, ComboboxProps } from "@ui-sdk/react/combobox";
 import { createContext, useContext, useRef, useState } from "react";
@@ -19,12 +20,14 @@ import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react"
 
 import { GlassBackdrop } from "@/components/ui/glass";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { pickOnSpace, restHighlight } from "@/components/ui/list-highlight";
 import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 type Button = HTMLButtonElement | null;
 const ComboboxButton = createContext<[Button, Dispatch<SetStateAction<Button>>] | null>(null);
+const ClearHighlight = createContext<(() => void) | undefined>(undefined);
 // The list is done with. Focus or a press that went elsewhere keeps what it took.
 const DONE = new Set<ComboboxOpenChangeReason>(["close-press", "escape-key", "item-press", "trigger-press"]);
 // The kit's own count is English only, and nothing was read out before it.
@@ -37,31 +40,38 @@ const silent = () => null;
 function Combobox<Value = string, Multiple extends boolean | undefined = false>(props: ComboboxProps<Value, Multiple>) {
     const button = useState<Button>(null);
     const done = useRef(false);
+    const [controller] = useState(() => props.controller ?? createComboboxController<Value, Multiple>());
+    const [clearHighlight] = useState(() => () => {
+        controller.highlight(null);
+    });
     return (
         <ComboboxButton.Provider value={button}>
-            <ComboboxRoot<Value, Multiple>
-                announcement={silent}
-                {...props}
-                onOpenChange={(open, details) => {
-                    // What ignoreWindowBlur does. The compiler refuses to pass it a handler that writes a ref.
-                    if (details.reason === "window-blur") {
-                        details.cancel();
-                        return;
-                    }
-                    props.onOpenChange?.(open, details);
-                    const closed = !open && !details.canceled;
-                    done.current = closed && DONE.has(details.reason);
-                    if (closed && details.reason === "focus-out" && details.event instanceof KeyboardEvent) {
-                        button[0]?.focus({ preventScroll: true });
-                    }
-                }}
-                onOpenChangeComplete={(open) => {
-                    if (!open && done.current) {
-                        button[0]?.focus();
-                    }
-                    props.onOpenChangeComplete?.(open);
-                }}
-            />
+            <ClearHighlight.Provider value={clearHighlight}>
+                <ComboboxRoot<Value, Multiple>
+                    announcement={silent}
+                    {...props}
+                    controller={controller}
+                    onOpenChange={(open, details) => {
+                        // What ignoreWindowBlur does. The compiler refuses to pass it a handler that writes a ref.
+                        if (details.reason === "window-blur") {
+                            details.cancel();
+                            return;
+                        }
+                        props.onOpenChange?.(open, details);
+                        const closed = !open && !details.canceled;
+                        done.current = closed && DONE.has(details.reason);
+                        if (closed && details.reason === "focus-out" && details.event instanceof KeyboardEvent) {
+                            button[0]?.focus({ preventScroll: true });
+                        }
+                    }}
+                    onOpenChangeComplete={(open) => {
+                        if (!open && done.current) {
+                            button[0]?.focus();
+                        }
+                        props.onOpenChangeComplete?.(open);
+                    }}
+                />
+            </ClearHighlight.Provider>
         </ComboboxButton.Provider>
     );
 }
@@ -118,7 +128,7 @@ function ComboboxInput({
 }) {
     return (
         <InputGroup className={cn("w-auto", className)}>
-            <ComboboxInputPart render={<InputGroupInput disabled={disabled} />} {...props} />
+            <ComboboxInputPart onKeyDown={pickOnSpace} render={<InputGroupInput disabled={disabled} />} {...props} />
             <InputGroupAddon align="inline-end">
                 {showTrigger && (
                     <InputGroupButton
@@ -165,9 +175,11 @@ function ComboboxContent({
 }
 
 function ComboboxList({ className, ...props }: ComponentProps<typeof ComboboxListPart>) {
+    const clearHighlight = useContext(ClearHighlight);
     return (
         <ComboboxListPart
             ref={highlightList}
+            onPointerLeave={(event) => restHighlight(event, clearHighlight)}
             className={cn(
                 "max-h-[min(18rem,var(--room-height))] min-h-0 scroll-py-1 [scrollbar-width:none] overflow-y-auto overscroll-contain has-[[data-slot=combobox-item]:not([hidden])]:p-1",
                 className
