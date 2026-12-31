@@ -16,8 +16,8 @@ import type { Styled } from "@/lib/utils";
 
 type Look = "app" | "panel";
 
-/** The look a field gives its label, description and error: "panel" is the design canvas's field. */
-const FieldLook = createContext<Look>("app");
+/** The look a field gives its label, description and error ("panel" is the design canvas's field), null outside one. */
+const FieldLook = createContext<Look | null>(null);
 
 function FieldGroup({ className, ...props }: Styled<ComponentProps<typeof FieldGroupPrimitive>>) {
     return (
@@ -69,7 +69,7 @@ function Field({
 }
 
 function FieldLabel({ className, ...props }: Styled<ComponentProps<typeof FieldLabelPrimitive>>) {
-    const look = useContext(FieldLook);
+    const look = useContext(FieldLook) ?? "app";
     return (
         <FieldLabelPrimitive
             className={cn(
@@ -118,6 +118,8 @@ function FieldError({
                 className
             )}
             match={match}
+            // The kit announces an error only inside a field. A form's own error has to announce itself.
+            role={look ? undefined : "alert"}
             {...props}
         >
             {children}
