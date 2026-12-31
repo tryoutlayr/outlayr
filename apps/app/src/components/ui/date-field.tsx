@@ -17,7 +17,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SingleCalendar } from "@/components/ui/calendar";
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
 import { GlassBackdrop } from "@/components/ui/glass";
-import { popupContainer } from "@/components/ui/popup-container";
+import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { clockOf, daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -27,7 +27,7 @@ import type { DayLexicon, DayPreset, DayTimeParse, Lean } from "@/lib/typed-day"
 import { OverlayHotkeys } from "./overlay-hotkeys";
 
 const POPUP =
-    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
+    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
     "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-open:border-app-tint data-open:ring-3 data-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
 const QUIET =
@@ -470,7 +470,8 @@ export function DateField(props: DateFieldProps) {
         }
         if (event.key === "ArrowDown") {
             event.preventDefault();
-            calendar.focus();
+            // Back to the chosen day, not to the last one browsed, while its month is the one shown.
+            calendar.focus(value !== null && value.startsWith(month) ? value : undefined);
             return;
         }
         if (event.key !== "Enter") {
@@ -572,7 +573,7 @@ export function DateField(props: DateFieldProps) {
             <PopoverContent
                 align="start"
                 className={POPUP}
-                collisionPadding={5}
+                collisionPadding={popupEdge}
                 container={popupContainer}
                 initialFocus="none"
                 ref={trackPopup}

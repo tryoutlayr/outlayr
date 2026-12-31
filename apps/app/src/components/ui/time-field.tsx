@@ -20,7 +20,7 @@ import { useLocale } from "react-intlayer";
 
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
 import { GlassBackdrop } from "@/components/ui/glass";
-import { popupContainer } from "@/components/ui/popup-container";
+import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { clockOf } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -30,9 +30,6 @@ import type { DayLexicon } from "@/lib/typed-day";
 const NOW = "now";
 const STEP = 15;
 const SLOTS = (24 * 60) / STEP;
-const EDGE = 5;
-// The list is never narrower than the 12rem its class asks for.
-const LIST_REM = 12;
 const BOX =
     "@container flex h-app-control w-full items-center gap-2 rounded-app-sm border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:border-app-tint focus-within:ring-3 focus-within:ring-app-tint/22";
 
@@ -50,18 +47,6 @@ interface TimeFieldProps {
     value: number | null;
     variant?: "default" | "clock";
     zone?: string;
-}
-
-// The kit slides a list that would cross the window edge back in, which on a phone leaves it away from a narrow
-// time box (92px in an entry's date popover). Hanging it from the box's other edge keeps the two together.
-function alignOf(anchor: HTMLElement | null) {
-    if (anchor === null) {
-        return "start";
-    }
-    const root = document.documentElement;
-    const box = anchor.getBoundingClientRect();
-    const width = Math.max(box.width, LIST_REM * Number.parseFloat(getComputedStyle(root).fontSize));
-    return box.left + width > root.clientWidth - EDGE && box.right - width >= EDGE ? "end" : "start";
 }
 
 function clockFace(
@@ -204,7 +189,6 @@ export function TimeField({
         };
     });
     const typedOpen = useRef(false);
-    const [align, setAlign] = useState<ReturnType<typeof alignOf>>("start");
     const format = (minute: number | null) => (minute === null ? "" : clockTime(clockOf(minute)));
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState<{ invalid: boolean; query: string | null; typing: boolean }>(() => ({
@@ -319,7 +303,6 @@ export function TimeField({
                 return;
             }
             typedOpen.current = details.reason === "input-change";
-            setAlign(alignOf(input.current));
             setOpen(true);
             setNowMinute(now?.() ?? null);
             if (!typedOpen.current) {
@@ -328,8 +311,7 @@ export function TimeField({
             return;
         }
         // Leaving the field commits the draft; picking an item or Escape already settled it.
-        const leaving =
-            details.reason === "focus-out" || details.reason === "outside-press" || details.reason === "window-blur";
+        const leaving = details.reason === "focus-out" || details.reason === "outside-press";
         if (leaving && commitTyped() === "rejected") {
             // Unreadable text stays in the box, with its error, until it is fixed or Escaped. Only the list goes.
             setOpen(false);
@@ -337,7 +319,25 @@ export function TimeField({
         }
         rest();
     };
+    const pickSlot = (slot: string) => {
+        if (slot === NOW) {
+            pickNow();
+            return;
+        }
+        const [hours = 0, minutes = 0] = slot.split(":").map(Number);
+        pick(hours * 60 + minutes);
+    };
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === " " && open && query === "") {
+            // No time starts with a space, so in an empty box it picks the highlighted slot, as Enter does.
+            event.preventDefault();
+            const slot = combobox.getHighlighted();
+            if (slot !== null) {
+                pickSlot(slot);
+                rest();
+            }
+            return;
+        }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             // Arrows only move through the list; the typed draft is still the value.
             if (!open && value !== null) {
@@ -392,7 +392,7 @@ export function TimeField({
                 controller={combobox}
                 disabled={disabled}
                 filter={false}
-                onOpenChange={change}
+                onOpenChange={(next, details) => ignoreWindowBlur(change)(next, details)}
                 onQueryChange={(next, details) => {
                     if (details.reason !== "input-change") {
                         // A close asks for the selected label back. The draft decides the text, so the ask is refused.
@@ -420,11 +420,8 @@ export function TimeField({
                     if (next === NOW) {
                         // Now is a command and never the value, so the kit hears that its ask was refused.
                         details.cancel();
-                        pickNow();
-                        return;
                     }
-                    const [hours = 0, minutes = 0] = next.split(":").map(Number);
-                    pick(hours * 60 + minutes);
+                    pickSlot(next);
                 }}
                 open={open}
                 query={query}
@@ -467,14 +464,23 @@ export function TimeField({
                     </div>
                 )}
                 <ComboboxContent
-                    align={align}
-                    className="app-shell ph-no-capture bg-app-bg border-app-rule rounded-app-lg flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col overflow-visible border p-1 shadow-(--shadow-app-popover)"
-                    collisionPadding={EDGE}
+                    align="start"
+                    className="app-shell ph-no-capture bg-app-bg border-app-rule rounded-app-lg flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col border p-1 shadow-(--shadow-app-popover)"
+                    collisionPadding={popupEdge}
                     container={popupContainer}
                     sideOffset={4}
                 >
                     <GlassBackdrop />
-                    <ComboboxList className="min-h-0 flex-1 overflow-y-auto overscroll-contain" ref={trackList}>
+                    <ComboboxList
+                        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+                        onPointerLeave={(event) => {
+                            // The kit keeps the last slot crossed, and Enter would save it over the typed time.
+                            if (event.pointerType !== "touch") {
+                                combobox.highlight(null);
+                            }
+                        }}
+                        ref={trackList}
+                    >
                         {slots.map((item) => {
                             const text = item === NOW ? format(nowMinute) : clockTime(item);
                             return (
