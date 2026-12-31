@@ -64,6 +64,7 @@ export function useFixtureChats(state: ChatsFixture): OriChats {
         chats: waiting ? undefined : chats.slice(0, shown),
         failed: state === "failed",
         loadMore: () => setShown((count) => count + PAGE_SIZE),
+        loadingMore: false,
         more: shown < chats.length,
         offline: state === "offline" || state === "offline-list",
         remove: (threadId) =>

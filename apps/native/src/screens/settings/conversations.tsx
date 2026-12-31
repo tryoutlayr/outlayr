@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import type { NativeScrollEvent } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { Ori } from "@/components/ori";
@@ -15,7 +15,9 @@ import { ORI_FROM_CHATS } from "@/domain/ori-open";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useOriChats } from "@/hooks/use-ori-chats";
 import type { OriChat, OriChats } from "@/hooks/use-ori-chats";
+import { useScreenReader } from "@/hooks/use-screen-reader";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { useWhen } from "@/lib/lifecycle";
 import { ChatRow } from "@/screens/ori-chats/chat-row";
 import { chatDays } from "@/screens/ori-chats/day-rows";
 import { isChatsFixture, useFixtureChats } from "@/screens/ori-chats/fixture";
@@ -43,31 +45,32 @@ function SavedConversations() {
 
 function ConversationsPage(props: OriChats) {
     const t = useTranslation();
-    const { chats, loadMore } = props;
+    const { chats, loadingMore, loadMore, more } = props;
     const { height } = useWindowDimensions();
-
-    const onScroll = ({ contentOffset, contentSize, layoutMeasurement }: NativeScrollEvent) => {
-        if (contentSize.height - contentOffset.y - layoutMeasurement.height < NEAR_END) {
-            loadMore();
-        }
+    const seen = useRef({ bottom: height, list: 0 });
+    const [nearEnd, setNearEnd] = useState(false);
+    const measure = (change: Partial<typeof seen.current>) => {
+        seen.current = { ...seen.current, ...change };
+        setNearEnd(seen.current.list - seen.current.bottom < NEAR_END);
     };
+
+    // An erase still on its way to the server can hide a whole page, which moves nothing on the screen.
+    useWhen(more && !loadingMore && (nearEnd || chats?.length === 0), () => {
+        loadMore();
+        return undefined;
+    });
 
     return (
         <AreaPage
             area="automation"
             header={<Header {...props} />}
-            onScroll={({ nativeEvent }) => onScroll(nativeEvent)}
+            onScroll={({ nativeEvent: { contentOffset, layoutMeasurement } }) =>
+                measure({ bottom: contentOffset.y + layoutMeasurement.height })
+            }
             title={t("oriChats.title")}
         >
             {chats === undefined || chats.length === 0 ? null : (
-                // A page too short to scroll never reports one.
-                <View
-                    onLayout={({ nativeEvent }) => {
-                        if (nativeEvent.layout.height < height) {
-                            loadMore();
-                        }
-                    }}
-                >
+                <View onLayout={({ nativeEvent }) => measure({ list: nativeEvent.layout.height })}>
                     <Days {...props} chats={chats} />
                 </View>
             )}
@@ -77,17 +80,20 @@ function ConversationsPage(props: OriChats) {
 
 function Header({ chats, failed, more, offline }: OriChats) {
     const t = useTranslation();
-    const slow = useLongWait(chats === undefined && !failed && !offline);
+    const screenReader = useScreenReader();
     const count = chats?.length ?? 0;
+    const empty = chats !== undefined && count === 0 && !more;
+    const slow = useLongWait(count === 0 && !empty && !failed && !offline);
     let words: { caption?: string; title: string } | null = slow ? { title: t("oriChats.loading") } : null;
     if (count > 0) {
         words = {
-            caption: t("oriChats.swipeHint"),
+            // A left swipe moves a screen reader to the item before.
+            caption: t(screenReader ? "oriChats.actionsHint" : "oriChats.swipeHint"),
             title: t("oriChats.count", { count, shown: `${count}${more ? "+" : ""}` }),
         };
     } else if (failed) {
         words = { caption: t("oriChats.page.failed.body"), title: t("oriChats.page.failed.title") };
-    } else if (chats !== undefined) {
+    } else if (empty) {
         words = { caption: t("oriChats.empty.body"), title: t("oriChats.empty.title") };
     } else if (offline) {
         words = { caption: t("oriChats.page.offline.body"), title: t("oriChats.page.offline.title") };

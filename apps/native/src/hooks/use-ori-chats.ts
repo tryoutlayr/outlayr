@@ -27,6 +27,7 @@ export interface OriChats {
     readonly failed: boolean;
     /** Asks for the next page, if there is one and none is on its way. */
     readonly loadMore: () => void;
+    readonly loadingMore: boolean;
     /** There are chats past the ones in `chats`. */
     readonly more: boolean;
     readonly offline: boolean;
@@ -40,11 +41,13 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
     const { billingId } = useAuthSession();
     const isErased = useErasedChats(billingId);
     const remove = useMutation(api.oriChats.remove);
-    const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
+    const { canLoadMore, data, isLoading, loadMore, status } = usePaginatedQuery_experimental({
         args: authenticated ? { ...(!everywhere && { profileId: activeProfileId() ?? null }) } : "skip",
         initialNumItems: PAGE_SIZE,
         query: api.oriChats.list,
     });
+    // The query says it can't load more while a page is on its way.
+    const loadingMore = data !== undefined && isLoading;
     return {
         chats: data?.filter((chat) => !isErased(chat)),
         failed: status === "error",
@@ -53,7 +56,8 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
                 loadMore(PAGE_SIZE);
             }
         },
-        more: canLoadMore,
+        loadingMore,
+        more: canLoadMore || loadingMore,
         offline,
         remove: async (threadId) => {
             await remove({ threadId });
@@ -68,6 +72,7 @@ const NO_CHATS: OriChats = {
     chats: [],
     failed: false,
     loadMore: () => undefined,
+    loadingMore: false,
     more: false,
     offline: false,
     remove: () => Promise.resolve(),
