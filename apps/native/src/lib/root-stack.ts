@@ -323,6 +323,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "identityPicker", name: "transactions/identity" },
             { chrome: "pushed", name: "dev/refile-days" },
             { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
+            { chrome: "titled", name: "dev/settings-home", titleKey: "settings.screenTitle" },
             { chrome: "titled", name: "dev/settings-pieces", titleKey: "settings.screenTitle" },
             { chrome: "headless", name: "dev/sheets" },
             { chrome: "bareModal", name: "dev/dictate" },

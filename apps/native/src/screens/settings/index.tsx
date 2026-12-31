@@ -1,19 +1,18 @@
 import { useRouter } from "expo-router";
 import type { Href } from "expo-router";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { AccountPanel } from "@/components/settings/account-panel";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaTilePair } from "@/components/settings/area-tile";
 import { InviteFriendsRow } from "@/components/settings/invite-row";
 import { PaneRowContext } from "@/components/settings/row-focus";
-import type { SettingsIconName } from "@/components/settings/settings-icons";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
 import { Text } from "@/components/text";
-import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { useProductNews } from "@/lib/product-news";
@@ -22,60 +21,90 @@ import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
 import { AppearanceSettings } from "@/screens/settings/appearance";
 import { DataSettings } from "@/screens/settings/data";
 import { HelpSettings } from "@/screens/settings/help";
+import { AutomationTile } from "@/screens/settings/home/automation-tile";
+import { ProfileRow } from "@/screens/settings/home/profile-row";
+import { QuickSwitches } from "@/screens/settings/home/quick-switches";
+import {
+    AppearanceTile,
+    DataTile,
+    LedgerTile,
+    MoneyTile,
+    NotificationsTile,
+    PrivacyTile,
+} from "@/screens/settings/home/tiles";
 import { Integrations } from "@/screens/settings/integrations";
 import { LogSettings } from "@/screens/settings/log";
 import { MoneySettings } from "@/screens/settings/money";
 import { Notifications } from "@/screens/settings/notifications";
 import { PrivacySettings } from "@/screens/settings/privacy";
+import { useColors } from "@/theme/use-colors";
 import { useTourAutoStart } from "@/tour/use-tour-auto-start";
 import { useTourScrollReveal } from "@/tour/use-tour-scroll-reveal";
 import { useTourTarget } from "@/tour/use-tour-target";
 
 import type { SettingsSearchEntry } from "./search-index";
-import { matchingSettings, SETTINGS_SEARCH_ENTRIES, settingsSearchHref } from "./search-index";
+import { matchingSettings, settingsSearchHref, settingsToBrowse, settingsTrail } from "./search-index";
 
-/** The areas, in the order the list draws them. A wide screen opens one beside the list. */
-const AREAS = [
-    { Component: LogSettings, icon: "Landmark", page: "/settings/log", title: "settings.section.ledger" },
-    { Component: MoneySettings, icon: "Coins01", page: "/settings/money", title: "settings.section.money" },
-    {
-        Component: Integrations,
-        icon: "Plug",
-        page: "/settings/integrations",
-        title: "settings.row.integrations",
-    },
-    {
-        Component: AppearanceSettings,
-        icon: "SwatchBook",
-        page: "/settings/appearance",
-        title: "settings.section.appearance",
-    },
-    {
-        Component: Notifications,
-        icon: "Bell",
-        page: "/settings/notifications",
-        title: "settings.row.notifications",
-    },
-    { Component: PrivacySettings, icon: "ScanFace", page: "/settings/privacy", title: "settings.section.privacy" },
-    { Component: DataSettings, icon: "FileInput", page: "/settings/data", title: "settings.section.data" },
-    { Component: HelpSettings, icon: "Lifebuoy", page: "/settings/help", title: "settings.section.help" },
-] as const satisfies readonly {
-    Component: ComponentType;
-    icon: SettingsIconName;
-    page: Href;
-    title: TranslationKey;
-}[];
+const TILE_RADIUS = 20;
 
-type AreaHref = (typeof AREAS)[number]["page"];
+/** The pages a wide screen opens beside the home, in the home's own order. */
+const AREAS = {
+    "/settings/log": LogSettings,
+    "/settings/money": MoneySettings,
+    "/settings/integrations": Integrations,
+    "/settings/appearance": AppearanceSettings,
+    "/settings/notifications": Notifications,
+    "/settings/privacy": PrivacySettings,
+    "/settings/data": DataSettings,
+    "/settings/help": HelpSettings,
+} as const satisfies Partial<Record<Extract<Href, string>, ComponentType>>;
 
-const AREA_PAGES: readonly AreaHref[] = AREAS.map((area) => area.page);
+type AreaHref = keyof typeof AREAS;
 
-const isAreaPage = (href: Href): href is AreaHref => AREA_PAGES.some((page) => page === href);
+// SAFETY: `Object.keys` widens to string[]; these are that object's own keys.
+const AREA_PAGES = Object.keys(AREAS) as AreaHref[];
 
-const TOUR_PAGE: AreaHref = "/settings/integrations";
+const asAreaPage = (href: Href | string | null) => AREA_PAGES.find((page) => page === href);
 
 // `display: none` keeps the list mounted (and its scroll offset) without taking layout space.
 const HIDDEN = { display: "none" } as const;
+
+function Group({ children, title }: { children: ReactNode; title: string }) {
+    return (
+        <View className="gap-2.5">
+            <Text
+                accessibilityRole="header"
+                className="text-footnote font-sans-semibold text-muted -mb-0.5 px-1 pt-3.5"
+            >
+                {title}
+            </Text>
+            {children}
+        </View>
+    );
+}
+
+/** The ring around the tile whose page is beside the home. A phone opens pages over it, so nothing stays picked. */
+function Pick({ children, selected }: { children: ReactNode; selected: boolean | null }) {
+    const colors = useColors();
+    if (selected === null) {
+        return children;
+    }
+    return (
+        <View
+            className="flex-1 rounded-[24px] border-2 p-0.5"
+            style={{ borderColor: selected ? colors.foreground : "transparent", borderCurve: "continuous" }}
+        >
+            {children}
+        </View>
+    );
+}
+
+function EntryRow({ entry, onPress }: { entry: SettingsSearchEntry; onPress: (entry: SettingsSearchEntry) => void }) {
+    const t = useTranslation();
+    return (
+        <LinkRow detail={settingsTrail(t, entry) || undefined} onPress={() => onPress(entry)} title={t(entry.title)} />
+    );
+}
 
 export function Settings() {
     const router = useRouter();
@@ -88,28 +117,30 @@ export function Settings() {
     const hasSession = useAuthSession().billingId !== null;
 
     const { onScroll, reveal, scrollRef } = useTourScrollReveal();
-    const integrations = useTourTarget("settings.integrations", 0, reveal);
+    const automation = useTourTarget("settings.integrations", TILE_RADIUS, reveal);
     useTourAutoStart("settings", true);
 
-    const selected = wide ? selectedOrFirst(pane.page, AREA_PAGES) : null;
-    const Detail = selected === null ? undefined : AREAS.find((area) => area.page === selected)?.Component;
+    const selected = wide ? asAreaPage(selectedOrFirst(pane.page, AREA_PAGES)) : undefined;
+    const Detail = selected === undefined ? undefined : AREAS[selected];
     const select = (page: string, row?: string) => setPane(({ visit }) => ({ page, row, visit: visit + 1 }));
-    const open = (page: AreaHref) => {
-        if (wide) {
-            select(page);
-            return;
-        }
-        router.push(page);
-    };
+
+    const tile = (page: AreaHref) => ({
+        accessibilityState: { selected: selected === page },
+        onPress: () => (wide ? select(page) : router.push(page)),
+        testID: `tile-${page.slice("/settings/".length)}`,
+    });
+    const picked = (page: AreaHref) => (wide ? selected === page : null);
 
     const searchRef = useRef<SearchBarCommands>(null);
     const [query, setQuery] = useState("");
+    const [searchOpen, setSearchOpen] = useState(false);
 
-    const openResult = (entry: SettingsSearchEntry) => {
-        const { page } = entry.target;
-        if (wide && isAreaPage(page)) {
+    const openEntry = (entry: SettingsSearchEntry) => {
+        const page = asAreaPage(entry.target.page);
+        if (wide && page !== undefined) {
             searchRef.current?.cancelSearch();
             setQuery("");
+            setSearchOpen(false);
             select(page, "row" in entry.target ? entry.id : undefined);
             return;
         }
@@ -117,85 +148,110 @@ export function Settings() {
     };
 
     const trimmedQuery = query.trim();
-    const searching = trimmedQuery.length > 0;
-    const matchedEntries = matchingSettings(t, trimmedQuery, hasSession).filter(
-        (entry) => entry.id !== "notificationsProductNews" || productNews.kind === "ready"
-    );
-    const sectionOrder = new Map<TranslationKey, number>();
-    for (const [index, entry] of SETTINGS_SEARCH_ENTRIES.entries()) {
-        if (!sectionOrder.has(entry.section)) {
-            sectionOrder.set(entry.section, index);
-        }
-    }
-    const groups = new Map<TranslationKey, SettingsSearchEntry[]>();
-    for (const entry of matchedEntries) {
-        const rows = groups.get(entry.section);
-        if (rows === undefined) {
-            groups.set(entry.section, [entry]);
-        } else {
-            rows.push(entry);
-        }
-    }
-    const sections = [...groups.entries()].sort(([a], [b]) => (sectionOrder.get(a) ?? 0) - (sectionOrder.get(b) ?? 0));
+    const searching = searchOpen || trimmedQuery.length > 0;
+    const isReachable = (entry: SettingsSearchEntry) =>
+        entry.id !== "notificationsProductNews" || productNews.kind === "ready";
+    const matches = matchingSettings(t, trimmedQuery, hasSession).filter(isReachable);
 
-    const searchBar = (
-        <SettingsSearchBar
-            onChangeText={setQuery}
-            onClear={() => setQuery("")}
-            placeholder={t("nav.search")}
-            ref={searchRef}
-        />
+    const browse = (
+        <SettingsScreen gutter={16} keyboardShouldPersistTaps="handled">
+            {settingsToBrowse(hasSession).map(({ entries, title }) => (
+                <SettingsCard key={title} title={t(title)}>
+                    {entries.filter(isReachable).map((entry) => (
+                        <EntryRow entry={entry} key={entry.id} onPress={openEntry} />
+                    ))}
+                </SettingsCard>
+            ))}
+        </SettingsScreen>
     );
 
     const results = (
-        <SettingsScreen keyboardShouldPersistTaps="handled">
-            {matchedEntries.length === 0 ? (
-                <Text className="text-muted text-subtitle pt-8 text-center">
+        <SettingsScreen gutter={16} keyboardShouldPersistTaps="handled">
+            {matches.length === 0 ? (
+                <Text accessibilityLiveRegion="polite" className="text-muted text-subtitle px-1 pt-3">
                     {t("settings.search.empty", { query: trimmedQuery })}
                 </Text>
             ) : (
-                sections.map(([section, rows]) => (
-                    <SettingsSection key={section} title={t(section)}>
-                        {rows.map((entry) => {
-                            const trail = entry.trail?.map((key) => t(key)).join(" › ");
-                            return (
-                                <LinkRow
-                                    detail={trail === "" ? undefined : trail}
-                                    icon={entry.icon}
-                                    key={entry.id}
-                                    onPress={() => openResult(entry)}
-                                    title={t(entry.title)}
-                                />
-                            );
-                        })}
-                    </SettingsSection>
-                ))
+                <View className="pt-2.5">
+                    <SettingsCard>
+                        {matches.map((entry) => (
+                            <EntryRow entry={entry} key={entry.id} onPress={openEntry} />
+                        ))}
+                    </SettingsCard>
+                </View>
             )}
         </SettingsScreen>
     );
 
-    const list = (
-        <SettingsScreen onScroll={onScroll} scrollRef={scrollRef}>
-            <AccountPanel />
-            <InviteFriendsRow />
-            <SettingsSection>
-                {AREAS.map(({ icon, page, title }) => (
-                    <View collapsable={false} key={page} ref={page === TOUR_PAGE ? integrations : undefined}>
-                        <LinkRow icon={icon} onPress={() => open(page)} selected={selected === page} title={t(title)} />
-                    </View>
-                ))}
-            </SettingsSection>
+    const home = (
+        <SettingsScreen gutter={16} onScroll={onScroll} scrollRef={scrollRef}>
+            <ProfileRow />
+            <QuickSwitches />
+            <Group title={t("settings.home.group.money")}>
+                <Pick selected={picked("/settings/log")}>
+                    <LedgerTile {...tile("/settings/log")} />
+                </Pick>
+                <AreaTilePair>
+                    <Pick selected={picked("/settings/money")}>
+                        <MoneyTile {...tile("/settings/money")} />
+                    </Pick>
+                    <Pick selected={picked("/settings/integrations")}>
+                        <View className="flex-1" collapsable={false} ref={automation}>
+                            <AutomationTile {...tile("/settings/integrations")} />
+                        </View>
+                    </Pick>
+                </AreaTilePair>
+            </Group>
+            <Group title={t("settings.home.group.yours")}>
+                <AreaTilePair>
+                    <Pick selected={picked("/settings/appearance")}>
+                        <AppearanceTile {...tile("/settings/appearance")} />
+                    </Pick>
+                    <Pick selected={picked("/settings/notifications")}>
+                        <NotificationsTile {...tile("/settings/notifications")} />
+                    </Pick>
+                </AreaTilePair>
+            </Group>
+            <Group title={t("settings.home.group.calm")}>
+                <AreaTilePair>
+                    <Pick selected={picked("/settings/privacy")}>
+                        <PrivacyTile {...tile("/settings/privacy")} />
+                    </Pick>
+                    <Pick selected={picked("/settings/data")}>
+                        <DataTile {...tile("/settings/data")} />
+                    </Pick>
+                </AreaTilePair>
+            </Group>
+            <View className="pt-3">
+                <SettingsCard>
+                    <LinkRow
+                        icon="HelpCircle"
+                        onPress={tile("/settings/help").onPress}
+                        selected={selected === "/settings/help"}
+                        title={t("settings.section.help")}
+                    />
+                    <InviteFriendsRow />
+                </SettingsCard>
+            </View>
         </SettingsScreen>
     );
 
     const body = (
         <>
-            {searchBar}
+            <SettingsSearchBar
+                onChangeText={setQuery}
+                onClear={() => setQuery("")}
+                onOpenChange={setSearchOpen}
+                placeholder={t("nav.search")}
+                ref={searchRef}
+                waitsInHeader
+            />
             {/* Kept mounted so its scroll offset and onScroll survive a search, but out of the way. */}
             <View className="flex-1" style={searching ? HIDDEN : undefined}>
-                {list}
+                {home}
             </View>
-            {searching ? results : null}
+            {trimmedQuery.length > 0 ? results : null}
+            {searching && trimmedQuery.length === 0 ? browse : null}
         </>
     );
 
@@ -210,7 +266,7 @@ export function Settings() {
                 </PaneRowContext>
             }
             list={body}
-            selection={{ select, selectedId: selected }}
+            selection={{ select, selectedId: selected ?? null }}
         />
     );
 }

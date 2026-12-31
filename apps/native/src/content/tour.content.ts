@@ -72,12 +72,12 @@ const tour = {
             "pt-PT": "Seguinte",
         }),
         "tour.settings": t({
-            en: "Set up Integrations and purchases log themselves.",
-            de: "Richte Integrationen ein, dann erfassen sich Käufe von selbst.",
-            es: "Configura Integraciones y tus compras se registran solas.",
-            fr: "Configurez les intégrations et vos achats s'enregistrent seuls.",
-            pt: "Configure as Integrações e suas compras se registram sozinhas.",
-            "pt-PT": "Configure as Integrações e as suas compras registam-se sozinhas.",
+            en: "Set up Automation and AI, and purchases log themselves.",
+            de: "Richte Automatisierung und KI ein, dann erfassen sich Käufe von selbst.",
+            es: "Configura Automatización e IA y tus compras se registran solas.",
+            fr: "Configurez Automatisation et IA, et vos achats s'enregistrent seuls.",
+            pt: "Configure Automação e IA, e suas compras se registram sozinhas.",
+            "pt-PT": "Configure Automatização e IA, e as suas compras registam-se sozinhas.",
         }),
         "tour.skip": t({
             en: "Skip",

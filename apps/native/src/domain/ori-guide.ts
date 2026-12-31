@@ -88,9 +88,9 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
         tell: tells("guide.example.account", "guide.start.account", true),
     }),
     autolog: ({ bankAlerts }) => ({
-        open: { href: "/settings/integrations", place: "settings.row.integrations" },
+        open: { href: "/settings/integrations", place: "settings.home.automation" },
         steps: [
-            inSettings("settings.row.integrations"),
+            inSettings("settings.home.automation"),
             bankAlerts
                 ? step("guide.step.autologPick", {
                       bank: "settings.wallet.bankSection",

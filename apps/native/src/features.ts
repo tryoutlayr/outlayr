@@ -1189,6 +1189,23 @@ export const features = {
             { see: "Security and privacy" },
         ],
     },
+    "settings-home": {
+        link: "/settings",
+        proves: "Settings opens on the profile, the quick switches and the tiles, and a tile opens its page.",
+        says: ["open settings", "the settings screen", "hide the cents quickly", "quick switches in settings"],
+        steps: [
+            { see: "You're not signed in" },
+            { press: 'id="quick-cents"' },
+            { press: 'id="tile-money"' },
+            { see: "Show cents" },
+        ],
+    },
+    "settings-profile-states": {
+        link: "/dev/settings-home",
+        proves: "The profile row of Settings, in every state of the account and its plan.",
+        says: ["my plan in settings", "my trial ends", "my payment failed", "pro without an account"],
+        steps: [{ see: "Your payment failed" }, { see: "Not on an account" }],
+    },
     "settings-appearance": {
         link: "/settings/appearance",
         proves: "Appearance opens on the theme, the accent and the chart switch.",
@@ -1215,7 +1232,7 @@ export const features = {
             { press: 'label="Done"' },
             { press: 'label="Runway"' },
             { press: 'label="Open Settings"' },
-            { see: "Set up Integrations and purchases log themselves." },
+            { see: "Set up Automation and AI, and purchases log themselves." },
             { press: 'label="Got it"' },
         ],
     },

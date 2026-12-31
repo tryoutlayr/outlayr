@@ -59,6 +59,13 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/sync" },
     },
     {
+        id: "ledgerArea",
+        title: "settings.section.ledger",
+        icon: "Wallet01",
+        section: "settings.section.ledger",
+        target: { page: "/settings/log" },
+    },
+    {
         id: "incomeTracking",
         title: "settings.row.incomeTracking",
         icon: "Banknote",
@@ -161,6 +168,13 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/upcoming" },
     },
     {
+        id: "moneyArea",
+        title: "settings.section.money",
+        icon: "Coins01",
+        section: "settings.section.money",
+        target: { page: "/settings/money" },
+    },
+    {
         id: "currency",
         title: "settings.row.currency",
         icon: "Coins01",
@@ -193,9 +207,9 @@ export const SETTINGS_SEARCH_INDEX = [
     },
     {
         id: "integrations",
-        title: "settings.row.integrations",
+        title: "settings.home.automation",
         icon: "Plug",
-        section: "settings.row.integrations",
+        section: "settings.home.automation",
         keywords: "settings.search.keywords.integrations",
         target: { page: "/settings/integrations" },
     },
@@ -203,7 +217,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "smartFill",
         title: "settings.smartFill.title",
         icon: "WandSparkles",
-        section: "settings.row.integrations",
+        section: "settings.home.automation",
         keywords: "settings.search.keywords.smartFill",
         target: { page: "/settings/integrations", row: true },
     },
@@ -211,7 +225,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "oriChats",
         title: "settings.row.oriChats",
         icon: "BubbleChat",
-        section: "settings.row.integrations",
+        section: "settings.home.automation",
         keywords: "settings.search.keywords.sendToAi",
         target: { page: ORI_CHATS_FROM_SETTINGS },
         needsSession: true,
@@ -310,6 +324,13 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/notifications" },
     },
     {
+        id: "privacyArea",
+        title: "settings.section.privacy",
+        icon: "Shield01",
+        section: "settings.section.privacy",
+        target: { page: "/settings/privacy" },
+    },
+    {
         id: "authentication",
         title: "settings.row.authentication",
         icon: "ScanFace",
@@ -340,6 +361,13 @@ export const SETTINGS_SEARCH_INDEX = [
         section: "settings.section.privacy",
         keywords: "settings.search.keywords.sendToAi",
         target: { page: "/settings/privacy", row: true },
+    },
+    {
+        id: "dataArea",
+        title: "settings.section.data",
+        icon: "Cloud",
+        section: "settings.section.data",
+        target: { page: "/settings/data" },
     },
     {
         id: "import",
@@ -380,6 +408,13 @@ export const SETTINGS_SEARCH_INDEX = [
         section: "settings.section.data",
         keywords: "settings.search.keywords.erase",
         target: { page: "/settings/erase" },
+    },
+    {
+        id: "helpArea",
+        title: "settings.section.help",
+        icon: "HelpCircle",
+        section: "settings.section.help",
+        target: { page: "/settings/help" },
     },
     {
         id: "featureLab",
@@ -541,17 +576,56 @@ export function settingsSearchEntry(id: string): SettingsSearchEntry | undefined
     return SETTINGS_SEARCH_ENTRIES.find((entry) => entry.id === id);
 }
 
-export function settingsSearchHref({ id, target }: SettingsSearchEntry): Href {
+export function settingsSearchHref({ id, target }: Pick<SettingsSearchEntryFields, "id" | "target">): Href {
     return "row" in target ? { params: { focus: id }, pathname: target.page } : target.page;
+}
+
+function offeredSettings(hasSession: boolean): SettingsSearchEntry[] {
+    return SETTINGS_SEARCH_ENTRIES.filter(
+        (entry) => entry.available !== false && (hasSession || entry.needsSession !== true)
+    );
+}
+
+type EntryId = SettingsSearchEntry["id"];
+
+const PAGE_GROUPS: readonly { ids: ReadonlySet<EntryId>; title: TranslationKey }[] = [
+    {
+        ids: new Set(["ledgerArea", "categories", "timeFrames", "upcoming", "moneyArea", "integrations"]),
+        title: "settings.home.group.money",
+    },
+    { ids: new Set(["colorScheme", "notifications"]), title: "settings.home.group.yours" },
+    { ids: new Set(["privacyArea", "dataArea", "helpArea"]), title: "settings.home.group.calm" },
+];
+
+const GROUPED: ReadonlySet<EntryId> = new Set(PAGE_GROUPS.flatMap((group) => [...group.ids]));
+
+export interface SettingsGroup {
+    entries: readonly SettingsSearchEntry[];
+    title: TranslationKey;
+}
+
+/** What search offers before anything is typed: the pages as Settings groups them, then every single option. */
+export function settingsToBrowse(hasSession: boolean): readonly SettingsGroup[] {
+    const offered = offeredSettings(hasSession);
+    return [
+        ...PAGE_GROUPS.map(({ ids, title }): SettingsGroup => ({
+            entries: offered.filter((entry) => ids.has(entry.id)),
+            title,
+        })),
+        { entries: offered.filter((entry) => !GROUPED.has(entry.id)), title: "settings.home.group.options" },
+    ];
+}
+
+/** Where a result lives. Empty for a page of its own, which its title already names. */
+export function settingsTrail(t: TranslateFn, { section, title, trail = [] }: SettingsSearchEntry): string {
+    return section === title ? "" : [section, ...trail].map((key) => t(key)).join(" › ");
 }
 
 export function matchingSettings(t: TranslateFn, query: string, hasSession: boolean): SettingsSearchEntry[] {
     if (!query.trim()) {
         return [];
     }
-    const searchable = SETTINGS_SEARCH_ENTRIES.filter(
-        (entry) => entry.available !== false && (hasSession || entry.needsSession !== true)
-    ).map((entry) => ({
+    const searchable = offeredSettings(hasSession).map((entry) => ({
         context: [
             ...(entry.trail ?? []).map((key) => t(key)),
             t(entry.section),

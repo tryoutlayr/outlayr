@@ -51,6 +51,7 @@ type SettingsAccountPanel = typeof import("@/content/settings-account-panel.cont
 type SettingsControls = typeof import("@/content/settings-controls.content").default;
 type SettingsData = typeof import("@/content/settings-data.content").default;
 type SettingsFeatureLab = typeof import("@/content/settings-feature-lab.content").default;
+type SettingsHome = typeof import("@/content/settings-home.content").default;
 type SettingsIntegrations = typeof import("@/content/settings-integrations.content").default;
 type SettingsMercadoPago = typeof import("@/content/settings-mercado-pago.content").default;
 type SettingsNotifications = typeof import("@/content/settings-notifications.content").default;
@@ -171,6 +172,7 @@ type Content =
     | SettingsControls["content"]
     | SettingsData["content"]
     | SettingsFeatureLab["content"]
+    | SettingsHome["content"]
     | SettingsIntegrations["content"]
     | SettingsMercadoPago["content"]
     | SettingsNotifications["content"]

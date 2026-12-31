@@ -3,13 +3,6 @@ import type { Dictionary } from "intlayer";
 
 const settingsAccountPanel = {
     content: {
-        "settings.panel.goPro": t({
-            en: "Go Pro",
-            de: "Pro holen",
-            es: "Hazte Pro",
-            fr: "Passer à Pro",
-            pt: "Seja Pro",
-        }),
         "settings.panel.notOnAccount": t({
             en: "Not on an account",
             de: "Mit keinem Konto verknüpft",
@@ -24,22 +17,6 @@ const settingsAccountPanel = {
             es: "Plan",
             fr: "Formule",
             pt: "Plano",
-        }),
-        "settings.panel.signedInApple": t({
-            en: "Signed in with Apple",
-            de: "Mit Apple angemeldet",
-            es: "Sesión iniciada con Apple",
-            fr: "Connecté avec Apple",
-            pt: "Conectado com Apple",
-            "pt-PT": "Sessão iniciada com Apple",
-        }),
-        "settings.panel.signedInGoogle": t({
-            en: "Signed in with Google",
-            de: "Mit Google angemeldet",
-            es: "Sesión iniciada con Google",
-            fr: "Connecté avec Google",
-            pt: "Conectado com Google",
-            "pt-PT": "Sessão iniciada com Google",
         }),
         "settings.panel.signedOutDetail": t({
             en: "Ledger lives on this phone",

@@ -654,13 +654,6 @@ const settings = {
             pt: "Usa as datas de vencimento em orçamentos e estatísticas.",
             "pt-PT": "Usa as datas de vencimento em orçamentos e estatísticas.",
         }),
-        "settings.row.integrations": t({
-            en: "Integrations",
-            de: "Integrationen",
-            es: "Integraciones",
-            fr: "Intégrations",
-            pt: "Integrações",
-        }),
         "settings.row.language": t({
             en: "Language",
             de: "Sprache",
