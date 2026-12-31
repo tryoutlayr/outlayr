@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { AccessibilityRole, AccessibilityState } from "react-native";
 
+import { CardRowText } from "@/components/list/card-row-text";
 import { useInCard } from "@/components/list/card-rows";
 import { IconTile } from "@/components/settings/icon-tile";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
@@ -124,27 +125,28 @@ export function ListItemText({
 }: ListItemTextProps) {
     const lines = supporting.filter((line): line is string => Boolean(line));
     const inCard = useInCard();
+    const titleColor = destructive ? "text-m3-error" : "text-m3-on-surface";
     return (
         <View>
-            <Text
-                className={cn(
-                    inCard ? "text-subtitle font-sans-semibold" : "text-body leading-6",
-                    destructive ? "text-m3-error" : "text-m3-on-surface"
-                )}
-            >
-                {title}
-            </Text>
-            {lines.map((line, index) => (
-                <Text
-                    className={cn(
-                        inCard ? "text-footnote" : "text-caption leading-5",
-                        attention && index === 0 ? "text-m3-error" : "text-m3-on-surface-variant"
-                    )}
-                    key={index}
-                >
-                    {line}
-                </Text>
-            ))}
+            {inCard ? (
+                <CardRowText className={cn("text-subtitle font-sans-semibold", titleColor)} lineHeight={21} size={15}>
+                    {title}
+                </CardRowText>
+            ) : (
+                <Text className={cn("text-body leading-6", titleColor)}>{title}</Text>
+            )}
+            {lines.map((line, index) => {
+                const color = attention && index === 0 ? "text-m3-error" : "text-m3-on-surface-variant";
+                return inCard ? (
+                    <CardRowText className={cn("text-footnote", color)} key={index} lineHeight={18} size={13}>
+                        {line}
+                    </CardRowText>
+                ) : (
+                    <Text className={cn("text-caption leading-5", color)} key={index}>
+                        {line}
+                    </Text>
+                );
+            })}
         </View>
     );
 }

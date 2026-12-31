@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import type { TextProps } from "react-native";
 
+import { CardRowText } from "@/components/list/card-row-text";
 import { useInCard } from "@/components/list/card-rows";
 import { IconTile } from "@/components/settings/icon-tile";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
@@ -59,14 +60,22 @@ function CardRowShell({
     const line = divider && "border-separator border-t";
     const text = (
         <>
-            <Text
+            <CardRowText
                 className={cn("text-subtitle font-sans-semibold", destructive ? "text-danger" : "text-foreground")}
+                lineHeight={21}
                 numberOfLines={largeText ? undefined : 2}
+                size={15}
             >
                 {title}
-            </Text>
+            </CardRowText>
             {detail ? (
-                <Text className={cn("text-footnote", attention ? "text-danger" : "text-muted")}>{detail}</Text>
+                <CardRowText
+                    className={cn("text-footnote", attention ? "text-danger" : "text-muted")}
+                    lineHeight={18}
+                    size={13}
+                >
+                    {detail}
+                </CardRowText>
             ) : null}
         </>
     );
