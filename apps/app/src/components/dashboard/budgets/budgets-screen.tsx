@@ -145,7 +145,7 @@ function Hero({ model }: { model: BudgetsOverview }) {
     const { whole } = useWholeMoney(ledger.currency);
     const { pace, phase, period } = model;
     const window = pace?.window ?? period;
-    const { left, limit, over, spent } = headline(model);
+    const { known, left, limit, over, spent } = headline(model);
     let label: ReactNode = copy.month.leftToSpend;
     let value = money(left);
     let tone = "";
@@ -202,6 +202,10 @@ function Hero({ model }: { model: BudgetsOverview }) {
             {copy.month.setOverall}
         </Button>
     );
+    // Without a rate there is no figure to show and nothing to chart.
+    if (!known) {
+        return <section className="border-app-rule border-b py-2">{action}</section>;
+    }
     return (
         <section className="border-app-rule grid min-w-0 gap-5 border-b pb-5 @[54rem]:grid-cols-[minmax(0,36%)_minmax(0,1fr)] @[54rem]:items-center @[54rem]:gap-7">
             <div className="min-w-0">
