@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withDelay, withTiming } from "react-native-reanimated";
 
 import { OutlayrMark } from "@/components/outlayr-mark";
 import { Text } from "@/components/text";
@@ -8,6 +8,10 @@ import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-
 const CURVE = Easing.bezier(0.3, 0.9, 0.3, 1);
 export const STACK_MOVE = { duration: 380, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
 const STACK_FADE = { duration: 300, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
+/** The next notice speaks once the one in front has gone, so their words never cross. */
+const WORDS_WAIT = 130;
+const WORDS_IN = { duration: 180, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
+const WORDS_OUT = { duration: 80, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
 
 /** Each notice behind the front one sits this much lower and smaller, and the fourth is out of sight. */
 const STEP_Y = 13;
@@ -46,7 +50,10 @@ function NoticeCard({ depth, notice }: { depth: number; notice: StackNotice }) {
         transform: [{ translateY: withTiming(y, STACK_MOVE) }, { scale: withTiming(scale, STACK_MOVE) }],
     }));
     // Only the edge of a notice shows behind another, and half a line of text there reads as a mistake.
-    const wordsStyle = useAnimatedStyle(() => ({ opacity: withTiming(depth > 0 ? 0 : 1, STACK_FADE) }));
+    const wordsStyle = useAnimatedStyle(() => ({
+        opacity:
+            depth > 0 ? withTiming(0, WORDS_OUT) : withDelay(WORDS_WAIT, withTiming(1, WORDS_IN), ReduceMotion.System),
+    }));
     const time = notice.time ? (
         <Text className="text-footnote text-muted" maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}>
             {notice.time}

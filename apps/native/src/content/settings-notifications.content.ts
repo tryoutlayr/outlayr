@@ -65,12 +65,11 @@ const settingsNotifications = {
             pt: "As notificações estão desativadas",
         }),
         "settings.notifications.evening": t({
-            en: "Every evening",
-            de: "Jeden Abend",
+            en: "Evenings",
+            de: "Abends",
             es: "Cada noche",
-            fr: "Chaque soir",
-            pt: "Toda noite",
-            "pt-PT": "Todas as noites",
+            fr: "Le soir",
+            pt: "À noite",
         }),
         "settings.notifications.footer": t({
             en: "Only on days with nothing logged. From this device, never a server.",
@@ -98,12 +97,11 @@ const settingsNotifications = {
             "pt-PT": "Prestações, cartões e dívidas",
         }),
         "settings.notifications.morning": t({
-            en: "Every morning",
-            de: "Jeden Morgen",
+            en: "Mornings",
+            de: "Morgens",
             es: "Cada mañana",
-            fr: "Chaque matin",
-            pt: "Toda manhã",
-            "pt-PT": "Todas as manhãs",
+            fr: "Le matin",
+            pt: "De manhã",
         }),
         "settings.notifications.atTime": t({
             en: "At {time}",
