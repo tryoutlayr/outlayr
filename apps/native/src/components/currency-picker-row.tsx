@@ -21,7 +21,8 @@ import type { SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import type { CurrencyCode } from "@/domain/currency-picker-rows";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
+import { currencyName } from "@/i18n/currency-name";
 import { useOnChange } from "@/lib/lifecycle";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useHaptics } from "@/lib/use-haptics";
@@ -168,7 +169,7 @@ function CurrencyRowFace({
     selected: boolean;
     tickEnters: boolean;
 }) {
-    const meta = CURRENCY_META[code];
+    const { language } = useLanguage();
 
     return (
         <>
@@ -179,14 +180,12 @@ function CurrencyRowFace({
                     minimumFontScale={0.7}
                     numberOfLines={1}
                 >
-                    {meta.symbol}
+                    {CURRENCY_META[code].symbol}
                 </Text>
             </View>
             <View className="flex-1">
-                <Text className="text-body text-foreground">{code}</Text>
-                <Text className="text-footnote text-muted" numberOfLines={1}>
-                    {meta.name}
-                </Text>
+                <Text className="text-body text-foreground">{currencyName(code, language)}</Text>
+                <Text className="text-footnote text-muted">{code}</Text>
             </View>
             <View className="w-5 items-center">
                 {selected ? (
@@ -250,7 +249,7 @@ export function CurrencyRow({
     const [renewed, setRenewed] = useState(0);
     const shows = `${code} ${query}`;
     const [shown, setShown] = useState(shows);
-    const { name, symbol } = CURRENCY_META[code];
+    const { language } = useLanguage();
 
     // Drawn anew, a row drops the press, swipe or menu it was in the middle of. Here and not in an effect, so none of
     // them ever sees the next currency.
@@ -367,7 +366,9 @@ export function CurrencyRow({
                 title={refuses ? t("settings.currency.favouritesFullBody") : undefined}
             >
                 <Pressable
-                    accessibilityLabel={[...new Set([symbol, code, name])].join(", ")}
+                    accessibilityLabel={[
+                        ...new Set([currencyName(code, language), code, CURRENCY_META[code].symbol]),
+                    ].join(", ")}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     className={cn(ROW_SURFACE, last ? undefined : ROW_RULE, "active:opacity-60")}

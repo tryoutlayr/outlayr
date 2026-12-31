@@ -9,6 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { currencyPickerRows } from "@/domain/currency-picker-rows";
 import type { CurrencyCode, CurrencyPickerRow } from "@/domain/currency-picker-rows";
+import { useLanguage } from "@/i18n/context";
 import { useLatest, useMirror, useOnChange, useTimers } from "@/lib/lifecycle";
 import { EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 
@@ -65,12 +66,13 @@ export function CurrencyPickerList({
     style,
     contentContainerStyle,
 }: CurrencyPickerListProps) {
+    const { language } = useLanguage();
     // Drawing a search takes longer than the gap between two quick letters. Deferred, the letters in between are
     // dropped, not drawn one after the other behind the typing.
     const query = useDeferredValue(typed);
-    const rows: readonly CurrencyPickerRow[] = currencyPickerRows(favourites, query);
-    // The list is rebuilt for these two inputs; a primitive key keeps the landing watcher off the array's identity.
-    const rowsKey = JSON.stringify([favourites, query]);
+    const rows: readonly CurrencyPickerRow[] = currencyPickerRows(favourites, query, language);
+    // The list is rebuilt for these inputs; a primitive key keeps the landing watcher off the array's identity.
+    const rowsKey = JSON.stringify([favourites, query, language]);
 
     // A row keeps the handlers it was drawn with, and a form's change with what is typed in it.
     const select = useLatest(onSelect);
