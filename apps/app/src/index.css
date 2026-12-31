@@ -341,14 +341,6 @@ html:has(.app-sheet-phone) body::after {
     border-color: color-mix(in srgb, var(--color-app-tint) 35%, var(--color-app-bg));
 }
 
-.app-shell :is([data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *)) {
-    background-color: var(--color-app-input);
-}
-
-.app-shell :is([data-slot="input-group"], [data-slot="input"]).h-9 {
-    height: 38px;
-}
-
 /* Outside the layer, so a list keeps this frame whatever classes a screen passes it. */
 .app-list {
     transition: none;
@@ -979,23 +971,6 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 
 :root[data-keyboard] .app-sheet-phone > .app-sheet {
     flex: 1 1 0%;
-}
-
-/* Invalid fields warn in amber, never red: red belongs to money. Unlayered so it beats @layer utilities. */
-.app-shell [aria-invalid="true"] {
-    border-color: var(--color-app-warn);
-    --tw-ring-color: color-mix(in oklab, var(--color-app-warn) 20%, transparent);
-}
-
-.app-shell [data-slot="input-group"]:has([aria-invalid="true"]),
-.app-shell [data-slot="date-typed-box"]:has([aria-invalid="true"]) {
-    border-color: var(--color-app-warn);
-    --tw-ring-color: color-mix(in oklab, var(--color-app-warn) 20%, transparent);
-}
-
-.app-shell [data-slot="field"][data-invalid] > [data-slot="field-label"],
-.app-shell [data-slot="field-error"] {
-    color: var(--color-app-warn);
 }
 
 .app-shell [data-slot="field-error"] {

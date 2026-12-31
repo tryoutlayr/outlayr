@@ -28,7 +28,7 @@ import { OverlayHotkeys } from "./overlay-hotkeys";
 const POPUP =
     "app-shell app-glass relative ph-no-capture transition-none flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
-    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-md border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong data-open:outline-2 data-open:outline-offset-1 data-open:outline-app-focus disabled:pointer-events-none disabled:border-app-disabled disabled:text-app-muted disabled:border-dashed disabled:shadow-none";
+    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-md border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong aria-invalid:border-destructive data-open:outline-2 data-open:outline-offset-1 data-open:outline-app-focus disabled:pointer-events-none disabled:border-app-disabled disabled:text-app-muted disabled:border-dashed disabled:shadow-none";
 const QUIET =
     "inline-flex h-7 w-auto items-center gap-1.5 rounded-app-sm px-2 text-app-label font-normal hover:bg-app-hover disabled:text-app-muted";
 
@@ -637,7 +637,7 @@ export function DateField(props: DateFieldProps) {
                     <div className="order-1 flex w-68 flex-none flex-col sm:order-2">
                         <div className="px-3 pt-2.5">
                             <label
-                                className="rounded-app-sm border-app-rule has-focus:outline-app-focus h-app-control-sm flex items-center gap-2 border px-2.5 outline-offset-1 has-focus:outline-2"
+                                className="rounded-app-sm border-app-rule has-focus:outline-app-focus has-aria-invalid:border-destructive h-app-control-sm flex items-center gap-2 border px-2.5 outline-offset-1 has-focus:outline-2"
                                 data-slot="date-typed-box"
                                 htmlFor={typedId}
                             >
@@ -667,7 +667,7 @@ export function DateField(props: DateFieldProps) {
                                     value={typed}
                                 />
                                 <span
-                                    className={`text-app-micro min-w-0 truncate ${focusReason === null ? "text-app-muted" : "text-app-warn"}`}
+                                    className={`text-app-micro min-w-0 truncate ${focusReason === null ? "text-app-muted" : "text-destructive"}`}
                                     id={`${typedId}-hint`}
                                 >
                                     {preview ?? words.hint}
