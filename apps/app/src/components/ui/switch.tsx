@@ -23,7 +23,7 @@ const ROOT =
     "group/switch relative inline-flex h-(--switch-h) w-(--switch-w) shrink-0 cursor-pointer items-center rounded-full border-0 bg-app-fill p-0.5 ring-1 ring-app-ghost ring-inset transition-colors duration-(--duration-app-press) ease-(--ease-app-dissolve) data-checked:bg-app-tint data-disabled:cursor-not-allowed data-disabled:opacity-45 disabled:opacity-45 dark:ring-app-muted";
 
 const THUMB =
-    "relative block size-[calc(var(--switch-h)-4px)] rounded-full bg-app-float shadow-(--shadow-app-segment) transition-transform duration-(--duration-app-press) ease-(--ease-app-dissolve) data-checked:translate-x-[calc(var(--switch-w)-var(--switch-h))] rtl:data-checked:-translate-x-[calc(var(--switch-w)-var(--switch-h))]";
+    "relative block size-[calc(var(--switch-h)-4px)] rounded-full bg-app-float shadow-(--shadow-app-segment) transition-[translate,background-color] duration-(--duration-app-press) ease-(--ease-app-dissolve) data-checked:translate-x-[calc(var(--switch-w)-var(--switch-h))] dark:not-data-checked:bg-app-muted rtl:data-checked:-translate-x-[calc(var(--switch-w)-var(--switch-h))]";
 
 export function Switch({ className, label, pending = false, size = "sm", style, ...props }: SwitchProps) {
     const [height, width] = SIZE[size];
