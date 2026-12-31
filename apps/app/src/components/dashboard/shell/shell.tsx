@@ -25,7 +25,7 @@ function forwardScrollKeys(content: HTMLDivElement | null) {
         if (
             !event.defaultPrevented &&
             SCROLL_KEYS.has(event.key) &&
-            document.activeElement?.matches("body, [data-app-bar] a")
+            document.activeElement?.matches("body, [data-app-bar] a:not([data-nav-panel] a)")
         ) {
             content?.focus({ preventScroll: true });
         }
