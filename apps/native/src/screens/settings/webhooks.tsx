@@ -145,8 +145,7 @@ export function PlanPrompts() {
 }
 
 export function WebhookSections({ canManage, status }: { canManage: boolean; status: WebhookStatusView }) {
-    const router = useRouter();
-    const session = useWebhookSession();
+    const { openAdd, openAddress, session } = useWebhookSession();
     const [now, setNow] = useState(Date.now);
     const timers = useTimers();
 
@@ -162,15 +161,6 @@ export function WebhookSections({ canManage, status }: { canManage: boolean; sta
         return timers.after(TICK_MS, tick);
     });
 
-    const params = { session: session.id };
-    const add = () => {
-        if (!session.busy) {
-            router.push({ params, pathname: "/settings/integrations/webhooks/add" });
-        }
-    };
-    const openAddress = (id: string) =>
-        router.push({ params: { ...params, id }, pathname: "/settings/integrations/webhooks/address" });
-
     return (
         <>
             {canManage ? null : <PlanPrompts />}
@@ -178,7 +168,13 @@ export function WebhookSections({ canManage, status }: { canManage: boolean; sta
                 <Receive canManage={canManage} inbound={status.inbound} now={now} session={session} />
             ) : null}
             {status.endpoints.length > 0 || canManage ? (
-                <Send canManage={canManage} endpoints={status.endpoints} now={now} onAdd={add} onOpen={openAddress} />
+                <Send
+                    canManage={canManage}
+                    endpoints={status.endpoints}
+                    now={now}
+                    onAdd={openAdd}
+                    onOpen={openAddress}
+                />
             ) : null}
         </>
     );

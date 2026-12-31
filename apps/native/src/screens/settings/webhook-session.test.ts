@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { secretPlace } from "./webhook-session";
 
 vi.mock("expo-router", () => ({}));
+vi.mock("expo-router/react-navigation", () => ({}));
 
 const PAGE = { key: "page", name: "settings/integrations/webhooks/index" };
 const ADD = { key: "add", name: "settings/integrations/webhooks/add" };

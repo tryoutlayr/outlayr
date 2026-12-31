@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRoute, useRouter } from "expo-router";
+import { StackActions } from "expo-router/react-navigation";
 import { useState } from "react";
 
 import { useOnMount } from "@/lib/lifecycle";
@@ -8,10 +9,10 @@ export interface ShownSecret {
     value: string;
 }
 
-const SHEETS: ReadonlySet<string> = new Set([
-    "settings/integrations/webhooks/add",
-    "settings/integrations/webhooks/address",
-]);
+const ADD = "settings/integrations/webhooks/add";
+const ADDRESS = "settings/integrations/webhooks/address";
+const SECRET = "settings/integrations/webhooks/secret";
+const SHEETS: ReadonlySet<string> = new Set([ADD, ADDRESS]);
 
 const sessions = new Map<string, WebhookSession>();
 let lastId = 0;
@@ -24,7 +25,8 @@ class WebhookSession {
     readonly id = String((lastId += 1));
     private minting = false;
     private onSecret: (() => void) | null = null;
-    private presented = false;
+    /** The route of the sheet that shows the secret. */
+    private shownBy: string | null = null;
     private value: ShownSecret | null = null;
 
     /** False while another secret is on its way or on screen: a second save would replace it before it is copied. */
@@ -38,7 +40,7 @@ class WebhookSession {
 
     end() {
         this.minting = false;
-        this.presented = false;
+        this.shownBy = null;
         this.value = null;
     }
 
@@ -46,17 +48,14 @@ class WebhookSession {
         return this.minting;
     }
 
-    get secret() {
-        return this.value;
+    /** The secret, for the one route that shows it. */
+    secretFor(route: string) {
+        return this.shownBy === null || this.shownBy === route ? this.value : null;
     }
 
-    /** Whether a secret still waits for its sheet. */
-    get waiting() {
-        return this.value !== null && !this.presented;
-    }
-
-    markPresented() {
-        this.presented = true;
+    /** Only from a sheet on screen: one that closed before it was drawn leaves the secret for the next. */
+    claim(route: string) {
+        this.shownBy ??= route;
     }
 
     show(secret: ShownSecret) {
@@ -66,7 +65,7 @@ class WebhookSession {
 
     /** Nothing once the page is gone: its secret goes with it. */
     present() {
-        if (this.waiting) {
+        if (this.value !== null && this.shownBy === null) {
             this.onSecret?.();
         }
     }
@@ -98,26 +97,61 @@ export function secretPlace({ index, routes }: StackState, pageKey: string): "pu
     return ownSheet ? "replace" : "wait";
 }
 
-export function useWebhookSession(): WebhookSession {
+/**
+ * The page's own session and the ways to open its sheets. They go straight to the stack, because the router queues its
+ * calls and runs them against whatever is on top by then.
+ */
+export function useWebhookSession() {
     const navigation = useNavigation();
-    const router = useRouter();
     const { key } = useRoute();
     const [session] = useState(() => new WebhookSession());
+    const params = { session: session.id };
 
     useOnMount(() =>
         session.open(() => {
             const state = navigation.getState();
             const place = state === undefined ? "wait" : secretPlace(state, key);
-            if (place === "wait") {
+            if (state === undefined || place === "wait") {
                 return;
             }
-            session.markPresented();
-            router[place]({ params: { session: session.id }, pathname: "/settings/integrations/webhooks/secret" });
+            navigation.dispatch({
+                ...StackActions[place](SECRET, params),
+                source: state.routes[state.index]?.key,
+                target: state.key,
+            });
         })
     );
     useFocusEffect(() => session.present());
 
-    return session;
+    // A second tap finds the first one's sheet on top.
+    const openSheet = (name: string, extra?: { id: string }) => {
+        const state = navigation.getState();
+        if (state?.routes[state.index]?.key === key) {
+            navigation.dispatch({ ...StackActions.push(name, { ...params, ...extra }), target: state.key });
+        }
+    };
+
+    return {
+        openAdd: () => {
+            if (!session.busy) {
+                openSheet(ADD);
+            }
+        },
+        openAddress: (id: string) => openSheet(ADDRESS, { id }),
+        session,
+    };
+}
+
+/** Closes this sheet and never what a link opened over it. */
+export function useCloseSheet() {
+    const navigation = useNavigation();
+    const { key } = useRoute();
+    return () => {
+        const state = navigation.getState();
+        if (state !== undefined) {
+            navigation.dispatch({ ...StackActions.pop(), source: key, target: state.key });
+        }
+    };
 }
 
 /** The session of the page that opened this sheet. Without one the page takes the sheet's place. */

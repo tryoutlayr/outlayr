@@ -1,4 +1,4 @@
-import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams, useRoute } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -33,7 +33,7 @@ import { useColors } from "@/theme/use-colors";
 
 import { useCanManageWebhooks } from "./use-can-manage-webhooks";
 import { WebhookAction } from "./webhook-action";
-import { useSheetSession } from "./webhook-session";
+import { useCloseSheet, useSheetSession } from "./webhook-session";
 import type { ShownSecret, WebhookSession } from "./webhook-session";
 
 const ANDROID = Platform.OS === "android";
@@ -110,8 +110,18 @@ function SecretSheet({ onClose, secret }: { onClose: () => void; secret: ShownSe
 
 export function WebhookSecretSheet() {
     const session = useSheetSession();
+    const close = useCloseSheet();
+    const { key } = useRoute();
     // Kept, because closing the sheet clears the session's before the sheet has left the screen.
-    const [secret] = useState(session?.secret ?? null);
+    const [secret] = useState(() => session?.secretFor(key) ?? null);
+    useOnMount(() => {
+        if (session !== null && secret === null) {
+            close();
+        } else {
+            session?.claim(key);
+        }
+        return undefined;
+    });
     return session === null || secret === null ? null : <SecretSheet onClose={() => session.end()} secret={secret} />;
 }
 
@@ -123,6 +133,7 @@ export function AddWebhookSheet() {
 function AddForm({ session }: { session: WebhookSession }) {
     const t = useTranslation();
     const colors = useColors();
+    const canManage = useCanManageWebhooks();
     const open = useOpen();
     const [url, setUrl] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -167,7 +178,7 @@ function AddForm({ session }: { session: WebhookSession }) {
     });
 
     const submit = () => {
-        if (!session.begin()) {
+        if (!canManage || !session.begin()) {
             return;
         }
         setError(null);
@@ -207,7 +218,7 @@ function AddForm({ session }: { session: WebhookSession }) {
                 <SettingsAction
                     busy={slow}
                     busyLabel={t("settings.webhooks.add.busy")}
-                    disabled={busy || url.trim() === ""}
+                    disabled={busy || !canManage || url.trim() === ""}
                     label={t("settings.webhooks.add")}
                     onPress={submit}
                 />
@@ -224,7 +235,7 @@ export function WebhookAddressSheet() {
 function Address({ session }: { session: WebhookSession }) {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const t = useTranslation();
-    const router = useRouter();
+    const close = useCloseSheet();
     const focused = useIsFocused();
     const status = useWebhookStatus();
     const endpoints = status.kind === "ready" ? status.status.endpoints : null;
@@ -234,9 +245,8 @@ function Address({ session }: { session: WebhookSession }) {
     if (found !== undefined && found !== kept) {
         setKept(found);
     }
-    // Only from the top: going back would otherwise close whatever a link opened over this sheet.
     useWhen(focused && endpoints !== null && found === undefined, () => {
-        router.back();
+        close();
         return undefined;
     });
 
@@ -251,8 +261,7 @@ function Address({ session }: { session: WebhookSession }) {
 
 function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; session: WebhookSession }) {
     const t = useTranslation();
-    const router = useRouter();
-    const navigation = useNavigation();
+    const close = useCloseSheet();
     const canManage = useCanManageWebhooks();
     const open = useOpen();
     const [busy, setBusy] = useState(false);
@@ -275,11 +284,11 @@ function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; sess
         onFailure: fail,
         onSettled,
         onSuccess: (sent) => {
-            if (!sent) {
-                refuse(t("settings.webhooks.testSoon"));
-            } else if (navigation.isFocused()) {
+            if (sent) {
                 // Its row on the page says how the test went.
-                router.back();
+                close();
+            } else {
+                refuse(t("settings.webhooks.testSoon"));
             }
         },
     });

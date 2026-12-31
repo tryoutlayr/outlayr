@@ -75,7 +75,7 @@ export default function WebhooksFixture() {
 
 function Staged() {
     const { show } = useLocalSearchParams<{ show?: string }>();
-    const session = useWebhookSession();
+    const { session } = useWebhookSession();
     const now = useNow();
     useOnMount(() => {
         if (isSecret(show) && session.begin()) {
