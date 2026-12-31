@@ -13,11 +13,12 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { lockEnforceableAtom } from "@/lib/app-lock-enforceable";
 import { subscribeAppState } from "@/lib/app-state";
-import { useMirror } from "@/lib/lifecycle";
+import { useLayoutMirror, useMirror } from "@/lib/lifecycle";
 import { useRelock } from "@/lib/use-relock";
 import { SILENT } from "@/state/atom-command";
 import { requestUnlockCommand } from "@/state/cloud-commands";
 import { useAtomAction } from "@/state/use-atom-action";
+import { allowScreenFade } from "@/theme/screen-fade";
 import { useColors } from "@/theme/use-colors";
 
 const LockOpenContext = createContext(true);
@@ -78,6 +79,11 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     };
 
     const gate = lockGate(enabled, unlocked, enforceable);
+
+    // A theme change that waited out the background can photograph the ledger before the shield commits.
+    useLayoutMirror([gate], () => {
+        allowScreenFade(gate === "open");
+    });
 
     // One automatic prompt per shut gate: re-prompting would reopen a sheet the user just dismissed.
     const prompted = useRef(false);

@@ -34,6 +34,7 @@ class ScreenFadeModule : Module() {
   private val main = Handler(Looper.getMainLooper())
   private var cover: Cover? = null
   private var inFront = true
+  private var holds = 0
 
   /** Set while a copy is under way: gives it up, so it can never land after the app left the screen. */
   private var abandonCapture: (() -> Unit)? = null
@@ -49,6 +50,10 @@ class ScreenFadeModule : Module() {
       release(promise)
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("discard") {
+      discard()
+    }.runOnQueue(Queues.MAIN)
+
     OnActivityEntersForeground {
       inFront = true
     }
@@ -56,8 +61,7 @@ class ScreenFadeModule : Module() {
     // Before the app lock can come up under the picture.
     OnActivityEntersBackground {
       inFront = false
-      drop()
-      abandonCapture?.invoke()
+      discard()
     }
 
     OnDestroy {
@@ -66,6 +70,8 @@ class ScreenFadeModule : Module() {
   }
 
   private fun hold(promise: Promise) {
+    holds += 1
+    abandonCapture?.invoke()
     val window = appContext.currentActivity?.window
     val root = window?.peekDecorView() as? ViewGroup
     if (root == null || !root.isLaidOut || !inFront || reducesMotion(root.context)) {
@@ -134,10 +140,12 @@ class ScreenFadeModule : Module() {
       promise.resolve()
       return
     }
+    // A later hold may keep this same cover for its own change, and must not have it fade under this release.
+    val turn = holds
     // Compose draws the new colors up to two frames after its props change.
     shown.root.postOnAnimation {
       shown.root.postOnAnimation {
-        if (cover === shown) {
+        if (cover === shown && turn == holds) {
           fade(shown)
         }
         promise.resolve()
@@ -167,6 +175,11 @@ class ScreenFadeModule : Module() {
       })
       start()
     }
+  }
+
+  private fun discard() {
+    drop()
+    abandonCapture?.invoke()
   }
 
   private fun drop() {

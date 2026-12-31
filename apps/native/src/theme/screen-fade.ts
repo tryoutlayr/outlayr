@@ -7,6 +7,8 @@ interface ScreenFadeModule {
     /** Covers the window with a picture of itself. False when nothing is up: Reduce Motion, or no window in front. */
     hold: () => Promise<boolean>;
     release: () => Promise<void>;
+    /** Missing from the first dev builds with this module. */
+    discard?: () => Promise<void>;
 }
 
 // Absent in a build older than this module: the change then lands at once.
@@ -17,6 +19,7 @@ const HALFWAY_MS = 60;
 
 let waiting: (() => void)[] = [];
 let latest = 0;
+let fadeAllowed = true;
 let oldScreenShows = false;
 const listeners = new Set<() => void>();
 
@@ -76,6 +79,14 @@ async function fadeScreen(screen: ScreenFadeModule, write: () => void, committed
     }, HALFWAY_MS);
 }
 
+/** While false no picture is taken and one already up goes at once: the app lock must not be drawn over. */
+export function allowScreenFade(allowed: boolean): void {
+    fadeAllowed = allowed;
+    if (!allowed) {
+        void native?.discard?.();
+    }
+}
+
 /** `value`, held back until the fade is halfway: for the system bars, which draw over the picture. */
 export function useAfterFadeTurns<Value>(value: Value): Value {
     const held = useSyncExternalStore(subscribe, () => oldScreenShows);
@@ -116,7 +127,7 @@ export function useFadedWrite<Value>(value: Value, write: (value: Value) => void
     useLayoutMirror([value], () => {
         const changed = written.current !== null && !Object.is(written.current.value, value);
         written.current = { value };
-        if (changed && native !== null) {
+        if (changed && fadeAllowed && native !== null) {
             void fadeScreen(native, () => write(value), committed);
         } else {
             write(value);

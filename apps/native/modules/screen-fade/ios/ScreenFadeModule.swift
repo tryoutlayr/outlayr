@@ -22,6 +22,11 @@ public class ScreenFadeModule: Module {
     }
     .runOnQueue(.main)
 
+    AsyncFunction("discard") {
+      self.drop()
+    }
+    .runOnQueue(.main)
+
     OnCreate {
       // Before the app switcher takes its card, and before the app lock can come up under the picture.
       self.resigning = NotificationCenter.default.addObserver(
