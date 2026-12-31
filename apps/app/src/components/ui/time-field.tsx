@@ -19,6 +19,7 @@ import { flushSync } from "react-dom";
 import { useLocale } from "react-intlayer";
 
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
+import { isIOS } from "@/components/ui/ios";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList } from "@/components/ui/popup-motion";
 import { clockOf } from "@/lib/ledger";
@@ -182,15 +183,18 @@ export function TimeField({
         let height = 0;
         // The first tap opens the list and the keyboard, which then takes room and would cut the marked time off.
         const room = new ResizeObserver(() => {
-            const shrunk = node !== null && node.clientHeight < height;
+            const marked = node?.querySelector("[data-highlighted]");
+            const before = height;
             height = node?.clientHeight ?? 0;
-            const marked = shrunk ? node.querySelector("[data-highlighted]") : null;
             if (node && marked) {
-                const cut = marked.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom;
-                node.scrollTop += Math.max(0, cut);
+                const end = marked.getBoundingClientRect().bottom - node.getBoundingClientRect().top;
+                // One that was out of view already was scrolled there.
+                if (end > height && end <= before) {
+                    node.scrollTop += end - height;
+                }
             }
         });
-        if (node) {
+        if (node && isIOS) {
             room.observe(node);
         }
         return () => {
@@ -481,7 +485,7 @@ export function TimeField({
                 )}
                 <ComboboxContent
                     align="start"
-                    className="app-shell app-glass ph-no-capture flex max-h-[min(18rem,var(--room-height))] w-[max(var(--anchor-width),12rem)] flex-col p-1"
+                    className="app-shell app-glass ph-no-capture flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col p-1 supports-[-webkit-touch-callout:none]:max-h-[min(18rem,var(--room-height))]"
                     collisionPadding={popupEdge}
                     container={popupContainer}
                     sideOffset={4}
