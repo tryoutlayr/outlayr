@@ -70,6 +70,12 @@ export default function SettingsPiecesFixture() {
     const [on, setOn] = useState(true);
     const [segment, setSegment] = useState(0);
     const [choice, setChoice] = useState("claude");
+    const logos = MARKS.map(([id, label]) => ({
+        id,
+        label: long && id === "codex" ? "Banknachrichten" : label,
+        logo: <Mark id={id} size={40} />,
+        onPress: noop,
+    }));
 
     return (
         <AreaPage
@@ -160,26 +166,10 @@ export default function SettingsPiecesFixture() {
                 ))}
             </SettingsCard>
             <SettingsCard title="Logo grid">
-                <LogoGrid
-                    columns={long ? 3 : 4}
-                    items={MARKS.map(([id, label]) => ({
-                        id,
-                        label,
-                        logo: <Mark id={id} size={40} />,
-                        onPress: noop,
-                    }))}
-                />
+                <LogoGrid items={logos} />
             </SettingsCard>
             <SettingsCard title="Logo rail">
-                <LogoGrid
-                    items={MARKS.map(([id, label]) => ({
-                        id,
-                        label,
-                        logo: <Mark id={id} size={40} />,
-                        onPress: noop,
-                    }))}
-                    layout="rail"
-                />
+                <LogoGrid items={logos} layout="rail" />
             </SettingsCard>
             <SettingsCard title="Steps">
                 <StepList steps={["Open Settings on your iPhone", "Tap Apple Pay, then Outlayr", "Turn it on"]} />
