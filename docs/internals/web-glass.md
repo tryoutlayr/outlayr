@@ -1,13 +1,23 @@
 # Glass and motion on the web
 
-Import from `@/components/ui/glass`. Base UI owns focus, keyboard, selection and open state. Keep the glass mounted across target changes.
+Import from `@/components/ui/glass`. The control owns focus, keyboard, selection and open state. Keep the glass mounted across target changes: the spring that moves it lives in it.
 
-- `GlassSurface` is a positioned, isolated div for a floating bar. For an existing popup, make the popup positioned, isolated and transparent, and put `<GlassBackdrop />` first inside it. Keep the popup's radius. Its portal, scroll area, `data-open` and `data-ending-style` stay on the original elements. The backdrop follows the popup through exit.
-- `<TabsList glass>` uses `GlassTabLens` in place of the default indicator. In a raw Base UI list, put one `<GlassTabLens />` inside a positioned, isolated list. The indicator uses Base UI's prehydration measurements. Put the labels and the lens under the same positioned, isolated parent. Keep labels in normal stacking order. The canvas covers them during travel, then drops behind the original text at rest.
-- A resting selection is the CSS pill alone. The canvas shows only while it travels, and never inside a popup scaled by more than a pixel. As it leaves it clears, lifts and swells by 5 px a side, past the edge of its track, and it settles back after it lands. A track that clips or scrolls limits the swell to its own padding, so leave its `overflow` visible or give it 5 px. A clipping ancestor still cuts the pill. Never animate the pill's colour, shadow or size yourself.
-- `GlassLens` takes `x`, `y`, `width`, `height` in CSS pixels from the positioned parent's top left, `animated`, optional `className` and `kind` (`zoom` by default, `selection` for a moving highlight). On charts pass `animated={useChartMotion().animationDuration !== 0}`. False keeps CSS and jumps to the target. Keep the plot and lens under the same positioned, isolated parent. Mark foreground readouts `data-glass-skip` to exclude them from the snapshot.
+The material is CSS only, and all of it is in `glass.css`: the fill, rim and shadow of a `surface` (behind a popup or a bar), of a `selection` (the pill behind a chosen item) and of a `zoom` lens (a ring round a chart marker, with no fill). Restyle it there. The fill is the element's `color`, painted through `currentColor`, so a popup picks its own by setting `color` on its surface, as `popup-motion.css` does.
 
-For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.to(box)` or `.jump(box)` in handlers. To share one spring across a chart, pass a span ref to `GlassLens`, keep the initial box props stable, write the transform in the spring callback and call `repaintGlass(node, speed)` from `@/lib/glass/load`. The callback's second argument is the speed that lifts a travelling selection and lets it settle. Pick one owner for each transform.
+- `GlassSurface` is a positioned, isolated div for a floating bar. For an existing popup, make the popup positioned, isolated and transparent, and put `<GlassBackdrop />` first inside it. Keep the popup's radius, which the surface inherits. Its portal, scroll area, `data-open` and `data-ending-style` stay on the original elements. The backdrop follows the popup through exit.
+- `TabsList` draws `GlassTabLens` behind the chosen tab, or a bar under it with `variant="line"`. Style either with `indicatorClassName`. The list is positioned and isolated and the labels keep their normal stacking order, so the pill sits under them.
+- `GlassLens` takes `x`, `y`, `width`, `height` in CSS pixels from the positioned parent's top left, `animated`, optional `className` and `kind` (`zoom` by default, `selection` for a moving highlight). On charts pass `animated={useChartMotion().animationDuration !== 0}`. False jumps to the target. Keep the plot and lens under the same positioned, isolated parent.
+
+For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.to(box)` or `.jump(box)` in handlers. To share one spring across a chart, pass a span ref to `GlassLens`, keep the initial box props stable and write the transform in the spring callback. Pick one owner for each transform.
+
+## The tab marker follows the kit
+
+- UI SDK measures the chosen tab and writes its box on the indicator's inline style, as `--active-tab-left`, `-top`, `-width` and `-height`, with `data-visible` beside them. It reports that nowhere else: no state, no callback. `GlassTabLens` watches the style with a `MutationObserver` and hands each box to the spring. Do not place the pill from those variables in CSS as well: they jump and the spring travels.
+- With nothing chosen the kit removes the variables. The pill goes at once and comes back in place with the next choice.
+- The kit measures only in the browser, so the server's page has no marker to show. Until the list has `data-measured` the chosen tab draws its own, `GlassTabRest` or the bar in `tabs.tsx`. `GlassTabLens` sets the attribute for a pill and `observeSelection` for a bar. The two markers must cover the same box, or every load twitches.
+- The tab's own marker is placed by layout alone. A transform or a `clip-path` is not snapped to whole pixels: a 2 px bar on a tab at a fractional height spread over three rows. It reaches the tab's border box by taking the tab's border widths (`border-width: inherit`), because some tabs have a border and some have none.
+- The kit scrolls a newly chosen tab into view at once, and no option turns that off. `observeSelection` puts the list back where it was last painted and glides from there. Without that the pill travels while its strip jumps.
+- The kit skips a list that `checkVisibility()` calls hidden and measures it when it shows, so one of a `hidden md:flex` pair gets its pill then. It also leaves the old box on a list that hides. `GlassTabLens` clears it, or the pill would come back on the old tab and travel to the new one.
 
 ## Two clocks cost a frame
 
@@ -44,30 +54,10 @@ For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.t
 - A new kind of overlay sets `--app-bottom-bar` to `0px`, as `navigation.css` does for sheets, or its pinned footer floats above nothing.
 - `.app-shell` paints a background. On a wrapper around a floating surface it shows as a square behind the glass.
 - The page colour is `--color-app-page`. `--color-app-bg` is whiter in light mode and shows as a flash on anything drawn over the page.
-- `[data-glass]` sets `box-shadow`, so `ring-*` does nothing on it. Use `outline`.
+- `glass.css` is in no cascade layer, so it wins over every utility. `[data-glass]` sets `box-shadow`, so `ring-*` and `shadow-*` do nothing on it. Use `outline`, or mark the utility important.
 - `isolate` on a wrapper keeps a card's `z-index` inside that wrapper.
-- If you hide the canvas yourself, hide the light rim (`::after`) too. Hide a zoom lens with `visibility` at full size: `display: none` loses its glass view.
+- A typed route transition gives `#main` a picture of its own, painted over everything left in the root picture. What floats over the page needs a `view-transition-name` too, as the phone tab bar has. Its rules must outlive it, or on a page without the bar its old picture still fades.
 
-## What the lens sees
+## No canvas
 
-The snapshot serialises an inline SVG as a separate image. It inlines computed fill and stroke, but a gradient stop loses inherited CSS variables. Set `style={{ color: "var(--color-app-trace)" }}` on the root SVG and `stopColor="currentColor"` on each stop. Keep the gradient definition in that SVG. The snapshot caches by SVG element, colour, theme and size. Pass a new string or number as the lens's `revision` when the path changes at the same size. This refreshes the cached SVG without replacing the lens. Use a canvas for continuously changing pixels. Shadows, pseudo-elements and filters are unreliable snapshot inputs.
-
-One inline SVG is one image, so `data-glass-skip` on something inside it does nothing. What the lens must leave out needs an SVG of its own. SVG text loses its classes: give it an inline font family and size with fallbacks. Recharts wraps the plot in a box without a size, which the snapshot skips.
-
-In light mode the engine's `reflection` and `inner` shading stay at 0 and saturation at 1. That shading keeps the blue in white while it takes out red and green, so a warm page turns grey under the lens. `glass.css` draws the light rim and bevel from our tokens above the canvas instead. A lens shows the page through a clear middle, over the nearest opaque background among its ancestors. A floating surface keeps its own near-solid tint, so what is behind it shows only faintly. Never add a fill to make glass stand out in light: the rim, the shadow below and the bend do that.
-
-## Budget and fallback
-
-The [pinned renderer](../../apps/app/vendor/liquid-glass/README.md) loads once after paint during idle time. A single WebGL2 context serves four visible views. Glass inside a Base UI portal gets priority, newest first. The observer still counts a lens under `visibility: hidden` as visible, so call `restGlass(node, true)` from `@/lib/glass/load` while it is hidden and `restGlass(node, false)` as it shows. It then stays drawn only in a slot nothing on screen wants. `data-open` is no test for an overlay, because an open accordion has it too. Other views keep their CSS geometry until a slot opens. In a synthetic inner scroll on Chromium SwiftShader at 4× CPU slowdown, four floating surfaces took 10 ms median in frame callbacks and eight took 18.4 ms, before browser paint. Scroll capture matters because the shell scrolls inside `#main`.
-
-Missing WebGL2, context loss, blocked storage, reduced motion or reduced transparency leave the CSS surface in place. A surviving `outlayr:glass-compiling` marker in the tab's `sessionStorage` skips one load after a crash. Never import the engine statically from a route.
-
-## Windows and desktop Linux stay on CSS
-
-`glassFreezes` in `@/lib/glass/load` keeps the renderer from loading on both. A user agent that names Android says Linux too and keeps its glass. An Android tablet whose Chrome asks for desktop sites sends a desktop Linux user agent, so it gets the CSS surface.
-
-- Windows: Chrome and Edge froze linking the shaders on Windows 10 ([upstream #182](https://github.com/bilalgursen/liquid-glass/issues/182)).
-- Linux: Chrome compiles the shaders in its GPU process, which draws for every tab and window. In headed Chrome 158 on Mesa's software driver through ANGLE's OpenGL backend, with an empty shader cache, opening the first glass left every window of the browser without a frame for 3 s, 2 s, 21 s and 6 s of the next 36 s, with no further input. The page's main thread was blocked for the first 2 to 3 s of that and free for the rest. A reload hides it, because Mesa keeps compiled shaders on disk. New accounts met it on the currency picker in onboarding, their first glass.
-- Headless Chrome 158 on a machine without a GPU draws WebGL with SwiftShader through ANGLE's Vulkan backend and offers no `KHR_parallel_shader_compile`. The engine then builds its largest program, and each copy out of the WebGL canvas blocked the main thread: 2 s for the first frame, 0.2 to 0.4 s for each one after.
-
-Turn a platform back on only after timing a first glass on real hardware with an empty shader cache. On Linux, start Chrome with `MESA_SHADER_CACHE_DIR` set to a new folder. Watch the gap between animation frames, in a second window too, not long tasks: most of the stall leaves the main thread free. To test locally, set `localStorage["outlayr:glass-force"] = "1"` and reload. Remove that key afterwards. Headless Chrome on Linux counts as desktop Linux, so a proof screenshot taken there shows the CSS surface.
+Until Dec 30, 2026 a WebGL engine drew the glass (#1595), everywhere but Windows and desktop Linux. Linking its shaders froze Chrome and Edge on Windows 10. On Linux a first glass with an empty shader cache left every window of the browser without a frame for up to 21 s. Everyone now gets the one CSS material. Before any canvas or shader comes back, time a first paint on real hardware with an empty shader cache and watch the gap between animation frames, in a second window too: most of that stall left the main thread free.

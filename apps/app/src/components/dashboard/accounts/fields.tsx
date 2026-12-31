@@ -14,7 +14,7 @@ export function Row({ children, label }: { children: ReactNode; label: ReactNode
     );
 }
 
-// Base UI's trap only places focus when the dialog opens, and the check dialog swaps this field in later.
+// A dialog places focus only when it opens, and the check dialog swaps this field in later.
 export const focusNode = (node: HTMLInputElement | null) => {
     node?.focus();
     node?.select();

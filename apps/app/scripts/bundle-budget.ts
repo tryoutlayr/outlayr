@@ -82,22 +82,6 @@ const gzipBytes = (file: string) => {
 const kb = (bytes: number) => Math.round(bytes / 102.4) / 10;
 const totalKb = (files: Iterable<string>) => kb([...files].reduce((sum, file) => sum + gzipBytes(file), 0));
 
-// The shader must be deferred on every route, even when it fits under that route's size limit.
-// A uniform survives minification and chunk renames, unlike the renderer's module name.
-const initial = closure();
-for (const route of Object.values(routes)) {
-    for (const src of route.preloads ?? []) {
-        if (src.endsWith(".js")) {
-            visit(asChunk(src), initial);
-        }
-    }
-}
-for (const file of initial) {
-    if (readFileSync(join(ASSETS, file), "utf-8").includes("uFrostPass")) {
-        throw new Error(`Liquid glass is in an initial route preload (${file}). Keep it behind the idle import.`);
-    }
-}
-
 const entry = closure();
 console.log(`Entry ${entrySrc}, largest chunks:`);
 for (const chunk of [...entry].toSorted((a, b) => gzipBytes(b) - gzipBytes(a)).slice(0, 8)) {

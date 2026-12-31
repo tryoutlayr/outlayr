@@ -39,6 +39,13 @@ const MORE = tabs.length - 1;
 const INSET = 4;
 /** The bar's height at the default text size, for the server's page. The measured height then overrides it inline. */
 const ROOM = ":root{--phone-tabs:calc(62px + max(14px, env(safe-area-inset-bottom)))}";
+/**
+ * A route transition lifts the page out of the root picture and draws it on top. The bar needs a picture of its own
+ * to stay above it, and only the live one, so the pill travels rather than cross-fades. Always rendered: a page
+ * without the bar would drop the rules while its old picture still fades.
+ */
+const ABOVE_PAGE =
+    "[data-phone-tabs]{view-transition-name:phone-tabs}::view-transition-old(phone-tabs){display:none}::view-transition-new(phone-tabs){animation:none}";
 /** How far above or below the bar a drag may end and still pick a tab. */
 const REACH = 32;
 
@@ -268,5 +275,10 @@ export function PhoneTabs() {
     const shown = usePhoneTabs();
     const section = useLocation({ select: sectionOf });
     const index = tabs.findIndex(({ to }) => to === section);
-    return shown ? <TabBar section={index === -1 ? MORE : index} /> : null;
+    return (
+        <>
+            <style>{ABOVE_PAGE}</style>
+            {shown ? <TabBar section={index === -1 ? MORE : index} /> : null}
+        </>
+    );
 }

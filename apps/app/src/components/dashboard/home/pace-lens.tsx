@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, RefObject, TouchEvent } from "react";
 
 import { GlassLens } from "@/components/ui/glass";
-import { repaintGlass, restGlass } from "@/lib/glass/load";
 import { createSpring } from "@/lib/spring";
 
 import type { PacePoint } from "./pace";
@@ -16,8 +15,6 @@ const SETTLE_DELAY = 110;
 /** A resting hand trembles. The lens leaves a day only once the pointer means it. */
 const STILL = 4;
 const TOUCH_SLOP = 6;
-/** The new picture of the chart loads as an image. Until then the glass still holds the old line. */
-const PICTURE_DELAY = 80;
 
 export interface PaceReading {
     day: string;
@@ -63,9 +60,7 @@ export function usePaceLens({
     const card = useRef<HTMLDivElement>(null);
     const spoken = useRef<HTMLDivElement>(null);
     const timers = useTimers();
-    const pictured = useTimers();
     const line = useRef(curve);
-    const snapshot = useRef(0);
     const reading = useRef<number | null>(null);
     const aim = useRef(0);
     const measured = useRef(geometry.width);
@@ -105,11 +100,8 @@ export function usePaceLens({
         for (const node of [glass, dot.current, card.current]) {
             node.style.visibility = reveal ? "visible" : "hidden";
         }
-        restGlass(glass, !reveal);
         // A hidden lens may stand off the line, for example before its first use.
         if (y === undefined || !reveal) {
-            // Full size while hidden keeps the glass compiled and its picture of the chart ready for the next hover.
-            glass.style.transform = "";
             reading.current = null;
             return;
         }
@@ -128,7 +120,6 @@ export function usePaceLens({
         card.current.style.opacity = String(reveal);
         dot.current.style.transform = `translate(${x}px, ${y}px) scale(${reveal})`;
         glass.style.transform = `translate(${x - diameter / 2}px, ${y - diameter / 2}px) scale(${reveal})`;
-        repaintGlass(glass);
     });
     // Slower than the pointer's spring, so the card is seen crossing to the other side.
     const turned = useLatest((next: Placement) => {
@@ -335,23 +326,8 @@ export function usePaceLens({
     });
 
     return {
-        drawLens: (next: PaceCurve, moving: boolean) => {
+        drawLens: (next: PaceCurve) => {
             line.current = next;
-            const glass = lens.current;
-            if (glass) {
-                pictured.clear();
-                if (moving) {
-                    // The glass shows a cached picture of the chart, so a moving line shows through the plain lens.
-                    glass.dataset.morphing = "";
-                } else {
-                    snapshot.current += 1;
-                    glass.dataset.glassRevision = String(snapshot.current);
-                    repaintGlass(glass);
-                    pictured.after(PICTURE_DELAY, () => {
-                        delete glass.dataset.morphing;
-                    });
-                }
-            }
             motion.redraw();
         },
         handlers: {
@@ -413,7 +389,7 @@ export function PaceLens({
         <>
             <GlassLens
                 animated={animated}
-                className="invisible data-morphing:before:opacity-100! data-morphing:after:opacity-0! data-morphing:[&>canvas]:opacity-0!"
+                className="invisible"
                 height={diameter}
                 ref={lens}
                 width={diameter}
@@ -422,13 +398,11 @@ export function PaceLens({
             />
             <div
                 className="bg-app-trace border-app-bg pointer-events-none invisible absolute top-[-5.5px] left-[-5.5px] size-[11px] rounded-full border-2"
-                data-glass-skip=""
                 ref={dot}
             />
             <div
                 aria-hidden
                 className="border-app-edge bg-app-float text-app-ink text-app-caption rounded-app-lg pointer-events-none invisible absolute top-0 left-0 z-10 border px-2.5 py-2 leading-relaxed shadow-(--shadow-app-popover)"
-                data-glass-skip=""
                 ref={card}
                 style={{ width: cardWidth }}
             >
@@ -436,7 +410,7 @@ export function PaceLens({
                 <Figures tone="bg-app-trace" />
                 {compare ? <Figures tone="bg-app-ghost" /> : null}
             </div>
-            <div aria-live="polite" className="sr-only" data-glass-skip="" ref={spoken} />
+            <div aria-live="polite" className="sr-only" ref={spoken} />
         </>
     );
 }

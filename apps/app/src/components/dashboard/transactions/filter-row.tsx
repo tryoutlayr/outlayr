@@ -290,8 +290,6 @@ function CategoryRow() {
 
 type AmountMode = "between" | "over" | "under";
 
-const modeOf = (value: string): AmountMode => (value === "over" || value === "between" ? value : "under");
-
 function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: SearchPatch) => void }) {
     const { ledger } = useDashboard();
     const { filters: words } = useIntlayer("dashboard-ledger");
@@ -365,7 +363,14 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                             }
                         }}
                     >
-                        <Tabs onValueChange={(value: string) => setMode(modeOf(value))} value={mode}>
+                        <Tabs
+                            onValueChange={(value) => {
+                                if (value !== null) {
+                                    setMode(value);
+                                }
+                            }}
+                            value={mode}
+                        >
                             <TabsList className="bg-app-rail w-full gap-0.5 group-data-horizontal/tabs:h-auto">
                                 <TabsTrigger className="text-app-label h-7 flex-1 px-2.5" value="under">
                                     {words.under}

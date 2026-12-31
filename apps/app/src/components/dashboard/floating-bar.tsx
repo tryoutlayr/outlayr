@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { GlassSurface } from "@/components/ui/glass";
-import { repaintGlass } from "@/lib/glass/load";
 import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
@@ -47,18 +46,11 @@ function follow(item: HTMLElement, start: number) {
 }
 
 function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onExit: () => void) {
-    const glass = surface.querySelector<HTMLElement>("[data-glass]");
-    const repaint = () => {
-        if (glass) {
-            repaintGlass(glass);
-        }
-    };
     let exiting = false;
     let height = node.offsetHeight;
     const lift = createSpring({ at: 0 }, "glide", ({ at }) => {
         node.style.translate = `0 ${(1 - at) * (height + 20)}px`;
         node.style.opacity = String(at);
-        repaint();
         if (exiting && at === 0) {
             onExit();
         }
@@ -66,7 +58,6 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     lift.jump({ at: 0 });
     const stretch = createSpring({ width: node.offsetWidth }, "glide", ({ width }) => {
         surface.style.width = `${width}px`;
-        repaint();
     });
     const items = new Map<HTMLElement, ReturnType<typeof follow>>();
     // The pill's own wrapper is as wide as the pill, so only the window can squeeze it.
@@ -103,8 +94,6 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
                 items.set(item, follow(item, x));
             }
         }
-        // The height follows layout at once, and the glass has to be drawn again for it.
-        repaint();
     };
     const observer = new ResizeObserver(fit);
     observer.observe(node);

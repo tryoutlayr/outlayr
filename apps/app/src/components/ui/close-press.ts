@@ -3,8 +3,8 @@ const DOUBLE_PRESS_MS = 500;
 
 const SURFACE = '[role="dialog"], [role="alertdialog"]';
 const CONTROL = 'button, a[href], input[type="submit"], [role="button"], [role="menuitem"]';
-/** Every overlay is its own element in the top layer, or a Base UI portal until that kit is gone. */
-const LAYER = "[popover], [data-base-ui-portal]";
+/** Every overlay is its own element in the top layer. */
+const LAYER = "[popover]";
 /** What catches a press beside a dialog: its backdrop, or the viewport some dialogs sit in. */
 const SCRIM = '[popover][role="presentation"], [popover][data-slot$="-viewport"]';
 /** How far a double click's second press may drift from the first, in CSS pixels. */

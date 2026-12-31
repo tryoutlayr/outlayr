@@ -258,14 +258,14 @@ export function RunningNetChart({
     const area = useRef<SVGPathElement>(null);
     const dots = useRef<SVGGElement>(null);
     const drawn = useRef(linePath);
-    const redraw = useRef<((line: string, moving: boolean) => void) | null>(null);
-    const followLine = (line: string, moving: boolean) => {
+    const redraw = useRef<(() => void) | null>(null);
+    const followLine = (line: string) => {
         drawn.current = line;
         area.current?.setAttribute("d", fillPathOf(line));
         if (dots.current !== null) {
             placeDots(dots.current.children, dayPointsOf(line));
         }
-        redraw.current?.(line, moving);
+        redraw.current?.();
     };
     const selectedValid = selectedDay !== null && flow.days.some((day) => day.day === selectedDay) ? selectedDay : null;
     const activeDay = hoverDay ?? cursorDay ?? selectedValid;
@@ -366,10 +366,6 @@ export function RunningNetChart({
                 : `${entriesLabel(activePoint.entries.length)} ${formatSigned(-activePoint.spent)}`;
     }
     const lastDay = flow.days.at(-1) ?? null;
-    const pictureKey = [
-        ...flow.days.map((day) => `${day.day} ${valueOf(day, incomeTracking)} ${categoryColor(day.topCategoryId)}`),
-        lastDay ? formatAmount(valueOf(lastDay, incomeTracking)) : "",
-    ].join(",");
     const { days } = flow;
     const activeIndex =
         activeDay === null
@@ -530,7 +526,6 @@ export function RunningNetChart({
                         </text>
                     )}
                 </svg>
-                {/* Outside the drawing, because the lens keeps showing the picture it took of it. */}
                 {markers.map(({ day, x, label, labelX, read, fits }) => {
                     const named = fits && activeDay === null;
                     const active = activeDay === day.day;
@@ -546,7 +541,6 @@ export function RunningNetChart({
                                 <span
                                     aria-hidden
                                     className="text-app-ink pointer-events-none absolute left-0 font-mono leading-none font-medium whitespace-nowrap"
-                                    data-glass-skip=""
                                     key={amount.key}
                                     style={{
                                         fontSize: LABEL_FONT,
@@ -562,7 +556,6 @@ export function RunningNetChart({
                             <span
                                 aria-hidden
                                 className="bg-app-income pointer-events-none absolute -left-[3.5px] size-[7px] rounded-full"
-                                data-glass-skip=""
                                 style={{
                                     opacity: named ? 0 : 1,
                                     top: plotTop - 11.5,
@@ -581,7 +574,7 @@ export function RunningNetChart({
                                 ? categoryColor(activePoint.topCategoryId)
                                 : "var(--color-app-muted)"
                         }
-                        lens={pictureKey}
+                        lens
                         magnify={activeDay !== selectedValid || hoverDay !== null}
                         plot={{ height: plotBottom - plotTop, width: plotRight - plotLeft, x: plotLeft, y: plotTop }}
                         pointAt={(x) =>

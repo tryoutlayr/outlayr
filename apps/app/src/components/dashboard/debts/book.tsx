@@ -188,7 +188,7 @@ export function NewDebtButton() {
 }
 
 const TAB_TRIGGER =
-    "text-muted-foreground data-active:text-app-ink hover:text-app-ink text-app-label h-full flex-1 gap-1.5 rounded-none px-0 font-medium";
+    "text-muted-foreground data-selected:text-app-ink hover:text-app-ink text-app-label h-full flex-1 gap-1.5 rounded-none px-0 font-medium";
 const TAB_COUNT = "dash-figure text-muted-foreground text-app-caption font-normal tabular-nums";
 
 export function BookControls({

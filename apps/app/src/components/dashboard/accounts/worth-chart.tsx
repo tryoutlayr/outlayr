@@ -40,7 +40,6 @@ export function useMonthShort() {
 }
 
 function WorthTick(props: XAxisTickContentProps) {
-    // The lens draws its picture of the chart without the page's classes or variables.
     return <EdgeTick {...props} style={{ fontSize: "var(--text-app-caption, 12px)" }} />;
 }
 
@@ -159,7 +158,7 @@ export function WorthChart({
                             const datum = item.payload as WorthDatum | undefined;
                             return datum ? date.full(datum.day) : undefined;
                         }}
-                        lens={lens ? data.map((datum) => `${datum.day} ${datum.value}`).join(",") + shownIn : undefined}
+                        lens={lens}
                         valueFormatter={(value) => money(Number(value), shownIn)}
                     />
                     <Line
