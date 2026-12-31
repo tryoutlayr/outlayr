@@ -264,7 +264,7 @@ function GroupLabel({
         <button
             aria-controls={controls}
             aria-expanded={expanded}
-            className="focus-visible:ring-ring flex min-w-0 items-center gap-1.5 rounded-sm text-left hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="flex min-w-0 items-center gap-1.5 rounded-sm text-left hover:underline"
             onClick={onToggle}
             type="button"
         >
@@ -404,7 +404,7 @@ function YearChartRow({ months, selection }: { months: readonly MonthProjection[
                         aria-label={selection.labels[index]}
                         aria-pressed={index === selection.index}
                         onClick={() => selection.select(index)}
-                        className="not-aria-pressed:hover:bg-app-highlight focus-visible:ring-app-tint relative focus-visible:ring-2 focus-visible:outline-none"
+                        className="not-aria-pressed:hover:bg-app-highlight relative"
                         key={index}
                         style={{ height: CHART_HEIGHT }}
                     >
@@ -608,7 +608,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                                 <TooltipTrigger
                                     render={
                                         <Link
-                                            className="dash-figure focus-visible:ring-ring rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                                            className="dash-figure rounded-sm hover:underline"
                                             params={{ month: periodKeyOfMonth(month.key) }}
                                             search={(prev) => prev}
                                             to="/budgets/plan/$month"
@@ -618,10 +618,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                                 >
                                     {names.short(month.key)}
                                 </TooltipTrigger>
-                                <TooltipContent
-                                    className="bg-app-group text-app-ink border-app-rule rounded-app-lg [&>svg]:bg-app-group! [&>svg]:fill-app-group! w-auto max-w-none border p-3 shadow-(--shadow-app-popover)"
-                                    sideOffset={6}
-                                >
+                                <TooltipContent card className="max-w-none p-3" sideOffset={6}>
                                     <MonthTooltipBody month={month} />
                                 </TooltipContent>
                             </Tooltip>

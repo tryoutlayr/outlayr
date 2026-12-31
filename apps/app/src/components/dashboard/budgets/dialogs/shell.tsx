@@ -112,7 +112,7 @@ export function DialogShell({
         >
             <DialogContent
                 className={cn(
-                    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog)",
+                    "ph-no-capture flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0",
                     WIDTHS[size]
                 )}
                 initialFocus={initialFocus}
@@ -173,10 +173,7 @@ export function DrawerShell({
             open={open}
             showSwipeHandle
         >
-            <DrawerContent
-                className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh]"
-                initialFocus={initialFocus}
-            >
+            <DrawerContent className="ph-no-capture max-h-[90dvh]" initialFocus={initialFocus}>
                 <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
                     <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-center">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -265,7 +262,7 @@ export function DeleteShell({
             }}
             open={rest.open}
         >
-            <AlertDialogContent className="bg-app-group border-app-rule rounded-app-2xl w-[448px] max-w-[calc(100%-2rem)]">
+            <AlertDialogContent className="w-[448px] max-w-[calc(100%-2rem)]">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="text-app-title leading-6 font-semibold tracking-[-0.01em]">
                         {rest.title}

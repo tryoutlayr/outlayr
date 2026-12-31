@@ -330,7 +330,7 @@ export function CommandPalette() {
     const active = selection !== null && options.includes(selection) ? selection : (options[0] ?? null);
     return (
         <CommandDialog
-            className="app-shell ph-no-capture top-[min(8.5rem,12dvh)] max-h-[84dvh] overflow-y-auto"
+            className="top-[min(8.5rem,12dvh)] max-h-[84dvh] overflow-y-auto"
             description={copy.placeholder.value}
             onOpenChange={(next) => {
                 if (!next) {

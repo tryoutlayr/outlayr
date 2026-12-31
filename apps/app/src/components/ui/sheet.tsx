@@ -78,7 +78,8 @@ const PANEL =
 
 const PANEL_SIDES = {
     left: "left-0 rounded-l-none border-y-0 border-l-0 data-ending-style:translate-x-[-2.5rem] data-starting-style:translate-x-[-2.5rem]",
-    right: "right-0 rounded-r-none border-y-0 border-r-0 data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
+    // Clear of the screen on every side.
+    right: "inset-y-3 right-3 h-auto data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
 };
 
 // The kit measures how far a sheet travels from this element, so the gaps around the sheet are its padding.
@@ -173,7 +174,7 @@ function SheetContent({
                     {showCloseButton ? (
                         <DrawerClose
                             aria-label={close.value}
-                            className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute end-4 top-4 z-10 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 active:scale-95 motion-reduce:transition-none"
+                            className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground absolute end-4 top-4 z-10 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 after:absolute after:-inset-1.5 active:scale-95 motion-reduce:transition-none"
                         >
                             <svg
                                 aria-hidden="true"

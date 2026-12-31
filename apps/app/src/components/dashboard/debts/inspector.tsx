@@ -445,10 +445,7 @@ export function DebtInspector({
     if (phone) {
         return (
             <Drawer onOpenChange={(open) => (open ? undefined : onClose())} open={row !== null} showSwipeHandle>
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh]"
-                    finalFocus={() => openerOf(id)}
-                >
+                <DrawerContent className="ph-no-capture max-h-[92dvh]" finalFocus={() => openerOf(id)}>
                     <DrawerTitle className="sr-only">{shown.account.account.name}</DrawerTitle>
                     {panel}
                 </DrawerContent>
@@ -458,7 +455,7 @@ export function DebtInspector({
     return (
         <Sheet onOpenChange={(open) => (open ? undefined : onClose())} open={row !== null}>
             <SheetContent
-                className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-xl top-3! right-3! bottom-auto! left-auto! h-auto! max-h-[calc(100dvh-1.5rem)]! w-[392px]! max-w-[calc(100vw-1.5rem)]! gap-0 border p-0 shadow-(--shadow-app-sheet) transition-[opacity,translate] duration-(--duration-app-slide) ease-(--ease-app-slide) data-ending-style:duration-(--duration-app-press)"
+                className="ph-no-capture bottom-auto max-h-[calc(100dvh-1.5rem)] w-[392px] max-w-[calc(100vw-1.5rem)] gap-0 p-0 transition-[opacity,translate] duration-(--duration-app-slide) ease-(--ease-app-slide) data-ending-style:duration-(--duration-app-press)"
                 finalFocus={() => openerOf(id)}
                 side="right"
             >

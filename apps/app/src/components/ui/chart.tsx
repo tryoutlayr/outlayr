@@ -80,7 +80,7 @@ function ChartContainer({
                 data-slot="chart"
                 data-chart={chartId}
                 className={cn(
-                    "rounded-app-sm has-[.recharts-surface:focus-visible]:outline-app-tint relative isolate flex justify-center has-[.recharts-surface:focus-visible]:outline-2 has-[.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
+                    "rounded-app-sm has-[.recharts-surface:focus-visible]:outline-app-focus relative isolate flex justify-center has-[.recharts-surface:focus-visible]:outline-2 has-[.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
                     className
                 )}
                 {...props}
@@ -318,12 +318,7 @@ function ChartTooltipContent({
     const nestLabel = payload.length === 1 && indicator !== "dot";
 
     return (
-        <div
-            className={cn(
-                "border-app-strong bg-app-float text-app-ink rounded-app-lg grid min-w-32 items-start gap-1.5 border px-2.5 py-1.5 shadow-(--shadow-app-popover)",
-                className
-            )}
-        >
+        <div className={cn("app-glass rounded-app-lg grid min-w-32 items-start gap-1.5 px-2.5 py-1.5", className)}>
             {nestLabel ? null : tooltipLabel}
             <div className="grid gap-1.5">
                 {payload

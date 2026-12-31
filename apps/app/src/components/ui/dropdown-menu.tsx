@@ -87,7 +87,7 @@ function DropdownMenuRadioItem({
     return (
         <MenuRadioItem className={cn(ITEM, className)} {...props}>
             {children}
-            <MenuItemIndicator className="text-app-tint ms-auto flex items-center">
+            <MenuItemIndicator className="ms-auto flex items-center">
                 <HugeiconsIcon className="size-3.5" icon={Tick02Icon} strokeWidth={2} />
             </MenuItemIndicator>
         </MenuRadioItem>

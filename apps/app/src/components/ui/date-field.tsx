@@ -28,9 +28,9 @@ import { OverlayHotkeys } from "./overlay-hotkeys";
 const POPUP =
     "app-shell app-glass relative ph-no-capture transition-none flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
-    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-open:border-app-tint data-open:ring-3 data-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
+    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong data-open:border-app-tint data-open:ring-3 data-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
 const QUIET =
-    "inline-flex h-7 w-auto items-center gap-1.5 rounded-app-sm px-2 text-app-label font-normal hover:bg-app-hover focus-visible:ring-3 focus-visible:ring-app-tint/22 disabled:opacity-50";
+    "inline-flex h-7 w-auto items-center gap-1.5 rounded-app-sm px-2 text-app-label font-normal hover:bg-app-hover disabled:opacity-50";
 
 interface DateFieldBase {
     ariaLabel?: string;
@@ -591,7 +591,7 @@ export function DateField(props: DateFieldProps) {
                                 let railEnd: ReactNode = null;
                                 if (picked) {
                                     railEnd = (
-                                        <span className="text-app-tint ms-auto flex-none">
+                                        <span className="ms-auto flex-none">
                                             <HugeiconsIcon icon={Tick02Icon} size={14} />
                                         </span>
                                     );

@@ -30,7 +30,7 @@ const NOW = "now";
 const STEP = 15;
 const SLOTS = (24 * 60) / STEP;
 const BOX =
-    "@container flex h-app-control w-full items-center gap-2 rounded-app-sm border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:border-app-tint focus-within:ring-3 focus-within:ring-app-tint/22";
+    "@container flex h-app-control w-full items-center gap-2 rounded-app-sm border border-app-rule bg-app-input px-3 shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-app-focus";
 
 interface TimeFieldProps {
     disabled?: boolean;
@@ -497,7 +497,7 @@ export function TimeField({
                                     {item === NOW ? (
                                         <span className="text-app-muted text-app-label">{text}</span>
                                     ) : null}
-                                    <ComboboxItemIndicator className="text-app-tint flex-none">
+                                    <ComboboxItemIndicator className="flex-none">
                                         <HugeiconsIcon icon={Tick02Icon} size={14} />
                                     </ComboboxItemIndicator>
                                 </ComboboxItem>

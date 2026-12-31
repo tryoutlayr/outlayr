@@ -147,10 +147,7 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, recap }: Sh
 
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open>
-            <DialogContent
-                className="rounded-app-xl max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-md"
-                showCloseButton
-            >
+            <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-md" showCloseButton>
                 <DialogHeader className="pe-8 pb-4">
                     <DialogTitle className="text-app-title leading-6 font-semibold">
                         {copy.dialog.title({ month: monthShort }).value}

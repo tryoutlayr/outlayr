@@ -18,10 +18,10 @@ import { cn } from "@/lib/utils";
 import { usePhoneDialog } from "./budgets/dialogs/shell";
 
 const DESKTOP =
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule rounded-app-2xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-dialog) [--spacing-app-control:36px]";
+    "ph-no-capture flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 [--spacing-app-control:36px]";
 
 const TABBED = cn(
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container fixed top-[68px] left-1/2 z-50 flex max-h-[calc(100dvh-5.5rem)] w-[636px] max-w-[calc(100%-2rem)] -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden rounded-[18px] border p-0 shadow-(--shadow-app-dialog) sm:max-w-[636px]",
+    "ph-no-capture @container fixed top-[68px] left-1/2 flex max-h-[calc(100dvh-5.5rem)] w-[636px] max-w-[calc(100%-2rem)] -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[636px]",
     "transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-reduce:transition-none"
 );
 
@@ -205,8 +205,8 @@ export function ResponsiveDialog({
                     role={resolvedRole}
                     className={
                         tabbed
-                            ? "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container rounded-t-[18px] border-0 [--spacing-app-control:44px]"
-                            : "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[side=bottom]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
+                            ? "ph-no-capture @container [--spacing-app-control:44px]"
+                            : "ph-no-capture max-h-[90dvh] [--spacing-app-control:44px]"
                     }
                     style={
                         tabbed ? { height: "calc(100dvh - 5.25rem)", maxHeight: "calc(100dvh - 5.25rem)" } : undefined

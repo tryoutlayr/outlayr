@@ -86,7 +86,7 @@
 
 /* A day under the pointer stays quieter than the chosen one. */
 [data-travel][data-columns="7"]::before {
-    border-radius: 50%;
+    border-radius: var(--radius-app-sm);
     background: var(--color-app-highlight);
     box-shadow: none;
 }
@@ -111,6 +111,18 @@
     inset-inline-start: clamp(0%, (var(--range-from) - var(--day)) * 100%, 100%);
     inset-inline-end: clamp(0%, (1 + var(--day) - var(--range-to)) * 100%, 100%);
     background: var(--color-app-count);
+}
+
+/* The system drops fills and shadows, so the row says it with an outline. */
+@media (forced-colors: active) {
+    [data-travel][data-mark]::before {
+        display: none;
+    }
+
+    .app-glass [data-highlighted] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

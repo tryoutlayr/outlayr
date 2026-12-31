@@ -252,10 +252,7 @@ export function GoalPanel({
     if (phone) {
         return (
             <Drawer onOpenChange={(open) => (open ? undefined : onClose())} open={row !== null} showSwipeHandle>
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh] data-[side=bottom]:border-t-0"
-                    finalFocus={() => openerOf(shown.id)}
-                >
+                <DrawerContent className="ph-no-capture max-h-[92dvh]" finalFocus={() => openerOf(shown.id)}>
                     <DrawerTitle className="sr-only">{shown.name}</DrawerTitle>
                     {panel}
                 </DrawerContent>
@@ -265,7 +262,7 @@ export function GoalPanel({
     return (
         <Sheet onOpenChange={(open) => (open ? undefined : onClose())} open={row !== null}>
             <SheetContent
-                className="app-shell ph-no-capture border-border bg-app-bg text-app-ink rounded-app-lg inset-y-3 right-3 h-auto w-[min(438px,calc(100vw-2rem))] max-w-none gap-0 border p-0 shadow-(--shadow-app-sheet) duration-(--duration-app-slide)"
+                className="ph-no-capture w-[min(438px,calc(100vw-2rem))] max-w-none gap-0 p-0 duration-(--duration-app-slide)"
                 finalFocus={() => openerOf(shown.id)}
                 initialFocus={() => surface.current}
                 side="right"

@@ -18,7 +18,7 @@ import type { DialogContentProps, DialogOpenChange } from "@/components/ui/dialo
 import { cn } from "@/lib/utils";
 
 export const CLOSE_BUTTON =
-    "text-app-muted hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full outline-none transition-colors focus-visible:ring-3";
+    "text-app-muted hover:bg-app-hover hover:text-app-ink absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full transition-colors";
 
 /** Settings dialogs use one flat footer: ghost cancel and a compact action, at one label size. */
 export function SettingsDialogFooter({ children, className }: { children: ReactNode; className?: string }) {
@@ -80,7 +80,7 @@ export function SettingsDialogFrame({
             <DialogOverlay className="data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit)" />
             <DialogContent
                 className={cn(
-                    "text-app-ink bg-app-group border-app-rule rounded-app-2xl fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-(--shadow-app-dialog) outline-hidden transition-[opacity,translate,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:translate-y-2 data-ending-style:scale-[.97] data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-2 data-starting-style:scale-[.97] data-starting-style:opacity-0 motion-reduce:transition-none",
+                    "app-glass app-glass-panel fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden transition-[opacity,translate,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:translate-y-2 data-ending-style:scale-[.97] data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-2 data-starting-style:scale-[.97] data-starting-style:opacity-0 motion-reduce:transition-none",
                     className
                 )}
                 finalFocus={finalFocus}

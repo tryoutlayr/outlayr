@@ -17,10 +17,9 @@ import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
 const DESKTOP_DIALOG =
-    "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[460px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden border p-0 shadow-(--shadow-app-popover) outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-[460px]";
+    "ph-no-capture text-app-body fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[460px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden p-0 transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-[460px]";
 
-const PHONE_DRAWER =
-    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule max-h-[85dvh] pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=bottom]:rounded-t-app-lg data-[side=bottom]:border-t-0";
+const PHONE_DRAWER = "ph-no-capture max-h-[85dvh] pb-[max(1rem,env(safe-area-inset-bottom))]";
 
 const CLOSE = "text-muted-foreground hover:text-app-ink flex-none";
 

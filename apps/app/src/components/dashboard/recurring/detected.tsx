@@ -310,10 +310,7 @@ export function CandidatePanel({
     if (phone) {
         return (
             <Drawer onOpenChange={(open) => (open ? undefined : onClose())} open={candidate !== null} showSwipeHandle>
-                <DrawerContent
-                    className="app-shell ph-no-capture bg-app-bg text-app-ink rounded-t-app-2xl data-[side=bottom]:rounded-t-app-2xl max-h-[92dvh] data-[side=bottom]:border-t-0"
-                    finalFocus={() => returnFocus(shown.key)}
-                >
+                <DrawerContent className="ph-no-capture max-h-[92dvh]" finalFocus={() => returnFocus(shown.key)}>
                     <CandidateReview {...content} active={candidate !== null} mode="drawer" />
                 </DrawerContent>
             </Drawer>
@@ -325,7 +322,7 @@ export function CandidatePanel({
     return (
         <Sheet onOpenChange={(open) => (open ? undefined : onClose())} open={candidate !== null}>
             <SheetContent
-                className="app-shell ph-no-capture border-app-rule bg-app-bg text-app-ink rounded-app-lg inset-y-3 right-3 h-auto w-[min(440px,calc(100vw-2rem))] max-w-none gap-0 border p-0 shadow-(--shadow-app-sheet) duration-(--duration-app-slide)"
+                className="ph-no-capture w-[min(440px,calc(100vw-2rem))] max-w-none gap-0 p-0 duration-(--duration-app-slide)"
                 finalFocus={() => returnFocus(shown.key)}
                 side="right"
             >

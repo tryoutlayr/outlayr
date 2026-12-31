@@ -7,6 +7,7 @@ export function AppConsentBanner() {
     const labels = useIntlayer("consent");
     return (
         <ConsentBanner
+            className="app-glass text-app-ink"
             labels={labels}
             privacyLink={
                 <SiteLink

@@ -94,7 +94,7 @@
     --color-app-trace: #fa805b;
     --color-app-spend: #fa816c;
     --color-app-kept: #b6a4ff;
-    --color-app-paper: #1c1b13;
+    --color-app-paper: #25241c;
     --color-app-soft: #d2d1cb;
     --color-app-delete: #ffcbc0;
     --color-app-focus: color-mix(in oklab, var(--color-app-tint) 33%, #fff);

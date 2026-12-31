@@ -31,12 +31,12 @@ function Tabs<Value extends string>({
 }
 
 const tabsListVariants = cva(
-    "group/tabs-list text-muted-foreground rounded-app-sm relative isolate inline-flex w-fit max-w-full min-w-0 [scrollbar-width:none] items-center justify-center-safe p-[3px] data-horizontal:not-data-fits:overflow-x-auto data-vertical:h-fit data-vertical:flex-col data-[variant=line]:rounded-none",
+    "group/tabs-list rounded-app-md relative isolate inline-flex w-fit max-w-full min-w-0 [scrollbar-width:none] items-center justify-center-safe p-[3px] data-horizontal:not-data-fits:overflow-x-auto data-vertical:h-fit data-vertical:flex-col",
     {
         variants: {
             variant: {
-                default: "bg-app-fill",
-                line: "gap-1 bg-transparent",
+                default: "app-track",
+                line: "gap-1",
             },
             size: {
                 default: "group-data-horizontal/tabs:h-8",
@@ -115,7 +115,7 @@ function TabsTrigger({ children, className, ...props }: Styled<ComponentProps<ty
     return (
         <TabsTab
             className={cn(
-                "text-app-muted not-data-selected:hover:text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/25 focus-visible:outline-app-tint data-selected:text-app-on-selected group-data-[variant=line]/tabs-list:data-selected:text-app-ink rounded-app-xs text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:ring-inset has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                "text-app-ink group-data-[variant=line]/tabs-list:not-data-selected:text-app-muted group-data-[variant=line]/tabs-list:not-data-selected:hover:text-app-ink rounded-app-sm text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:-outline-offset-2 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
             {...props}

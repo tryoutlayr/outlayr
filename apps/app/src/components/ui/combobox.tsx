@@ -216,7 +216,7 @@ function ComboboxItem<Value = string>({
             {...props}
         >
             {children}
-            <ComboboxItemIndicator className="text-app-tint pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+            <ComboboxItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
                 <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="pointer-events-none" />
             </ComboboxItemIndicator>
         </ComboboxItemPart>

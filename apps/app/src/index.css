@@ -108,9 +108,10 @@
         color: var(--color-white);
     }
 
+    /* The one focus ring. A control flush with a clipped edge only moves it inside. */
     :focus-visible {
-        outline: 2px solid var(--color-tint);
-        outline-offset: 3px;
+        outline: 2px solid var(--color-app-focus);
+        outline-offset: 1px;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -137,7 +138,7 @@
     --color-muted-foreground: var(--color-app-muted);
     --color-destructive: var(--color-app-spend);
     --color-input: var(--color-app-edge);
-    --color-ring: var(--color-app-tint);
+    --color-ring: var(--color-app-focus);
     --color-success: var(--color-app-income);
     --color-info: var(--color-app-info);
     --color-warning: var(--color-app-warning-fill);
@@ -156,7 +157,7 @@
     --color-sidebar-accent: #292823;
     --color-sidebar-accent-foreground: #fafaf9;
     --color-sidebar-border: #393832;
-    --color-sidebar-ring: var(--color-app-tint);
+    --color-sidebar-ring: var(--color-app-focus);
 }
 
 /* Over-limit and negative amounts: crimson at hue 21 so they never read as the vermilion tint. */
@@ -344,10 +345,6 @@ html:has(.app-sheet-phone) body::after {
     height: 38px;
 }
 
-.app-shell :is([data-slot="input-group"]:has(:focus-visible), [data-slot="input"]:focus-visible) {
-    --tw-ring-color: color-mix(in srgb, var(--color-app-tint) 13%, transparent);
-}
-
 /* Outside the layer, so a list keeps this frame whatever classes a screen passes it. */
 .app-list {
     transition: none;
@@ -355,8 +352,8 @@ html:has(.app-sheet-phone) body::after {
 
 .app-pick-trigger[data-open],
 .app-shell [data-slot="select-trigger"][data-open] {
-    border-color: var(--color-app-strong);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-app-tint) 22%, transparent);
+    outline: 2px solid var(--color-app-focus);
+    outline-offset: 1px;
 }
 
 .app-list [data-slot="select-item"] {
@@ -392,16 +389,6 @@ html:has(.app-sheet-phone) body::after {
 }
 
 /* Consent is shared with the site and mounts outside the shell. */
-[data-consent-banner] {
-    border: 1px solid var(--color-app-edge);
-    border-radius: var(--radius-app-lg);
-    background-color: var(--color-app-group);
-    box-shadow: var(--shadow-app-popover);
-    color: var(--color-app-ink);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-
 [data-consent-banner] p {
     color: var(--color-app-muted);
     font-size: var(--text-app-label);
@@ -1059,9 +1046,9 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     content: "";
     position: absolute;
     inset: 1px var(--tx-reach, 0px) calc(1px + var(--tx-drop, 0px)) 0;
-    border: 1px solid var(--color-app-tint);
-    border-radius: var(--radius-app-sm);
-    background-color: color-mix(in oklab, var(--color-app-tint) 7%, transparent);
+    border: 1px solid var(--color-app-focus);
+    border-radius: var(--radius-app-md);
+    background-color: color-mix(in srgb, var(--color-app-ink) 6%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
@@ -1218,12 +1205,8 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     transition-timing-function: var(--ease-app-dissolve);
 }
 
-/* Settings dialogs use the flat Settings surface and their own timings. */
+/* Settings dialogs keep their own timings. */
 .app-settings-dialog {
-    border-radius: var(--radius-app-2xl);
-    border-color: var(--color-app-rule);
-    background-color: var(--color-app-group);
-    box-shadow: var(--shadow-app-dialog);
     transition-property: opacity, scale, translate;
     transition-duration: var(--duration-app-dissolve);
     transition-timing-function: var(--ease-app-dissolve);
@@ -1327,7 +1310,7 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 
 .app-goal-row:has([data-recurring-opener]:focus-visible) {
     border-radius: var(--radius-app-sm);
-    outline: 2px solid var(--color-app-tint);
+    outline: 2px solid var(--color-app-focus);
     outline-offset: -2px;
 }
 

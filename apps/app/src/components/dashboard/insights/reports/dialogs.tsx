@@ -49,11 +49,7 @@ export function ReportDialog({
 }: ReportDialogProps) {
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent
-                className="rounded-app-xl gap-0 p-5 sm:max-w-md"
-                role={role}
-                showCloseButton={showCloseButton}
-            >
+            <DialogContent className="gap-0 p-5 sm:max-w-md" role={role} showCloseButton={showCloseButton}>
                 <DialogHeader className="pe-8 pb-4">
                     <DialogTitle className="text-app-title leading-6 font-semibold wrap-anywhere">{title}</DialogTitle>
                     {description ? (
