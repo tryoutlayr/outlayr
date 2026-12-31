@@ -123,7 +123,11 @@ export function AssistantSheetView({
                 {connected ? (
                     <ConnectedCard
                         items={apps.flatMap(({ connections, label }) =>
-                            connections.map((connection) => ({ connection, label }))
+                            connections.map((connection) => ({
+                                connection,
+                                label,
+                                othersStay: connections.length > 1,
+                            }))
                         )}
                         revoke={revoke}
                     />

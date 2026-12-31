@@ -85,6 +85,12 @@ function AccessCard({ access, entitled }: { access: ConnectionAccess; entitled: 
         // The one change the server allows on the free plan.
         entitled ? null : t("settings.assistants.access.removeRules"),
     ].filter((part) => part !== null);
+    const entriesDetail = () => {
+        if (access.edits) {
+            return t(more);
+        }
+        return access.logs ? t("settings.assistants.access.logMore") : undefined;
+    };
     return (
         <SettingsCard title={t("settings.assistants.whatItCanDo")}>
             <AccessRow
@@ -97,7 +103,7 @@ function AccessCard({ access, entitled }: { access: ConnectionAccess; entitled: 
                 <AccessRow grant="yes" icon="Target02" title={t("settings.assistants.access.readGoals")} />
             ) : null}
             <AccessRow
-                detail={access.edits ? t(more) : undefined}
+                detail={entriesDetail()}
                 grant={access.edits || access.logs ? changes : "no"}
                 icon="PencilEdit02"
                 title={t(entriesTitle(access))}
@@ -193,7 +199,7 @@ function Connected({
             <AccessCard access={connectionAccess(app.connections)} entitled={entitled} />
             {app.connections.length > 1 ? (
                 <ConnectedCard
-                    items={app.connections.map((connection) => ({ connection, label: app.label }))}
+                    items={app.connections.map((connection) => ({ connection, label: app.label, othersStay: true }))}
                     revoke={revoke}
                 />
             ) : null}
@@ -221,9 +227,12 @@ export function ConnectedAssistantPage({ connectionId, entitled, result, revoke 
     const t = useTranslation();
     const router = useRouter();
     const lastUsed = useLastUsed();
-    // As it was when the page opened: it names the page once the app is gone, and finds it if only one connection is.
-    const [opened] = useState(() => appWith(result, [connectionId]));
+    // As it was first seen: it names the page once the app is gone, and finds it if only one connection is.
+    const [opened, setOpened] = useState<ConnectedApp>();
     const app = appWith(result, opened?.connections.map(({ id }) => id) ?? [connectionId]);
+    if (opened === undefined && app !== undefined) {
+        setOpened(app);
+    }
     const shown = app ?? opened;
     const assistant = shown?.assistant ?? null;
     const [first, ...more] = app?.connections ?? [];
@@ -240,7 +249,7 @@ export function ConnectedAssistantPage({ connectionId, entitled, result, revoke 
             pathname: "/settings/integrations/assistant/[id]",
         });
     const setUp = () => {
-        const known = assistant === null ? undefined : surfaceForClient(assistant, first?.name);
+        const known = assistant === null ? undefined : surfaceForClient(assistant, shown?.connections[0]?.name);
         open(known?.label ?? ANY_APP);
     };
     return (

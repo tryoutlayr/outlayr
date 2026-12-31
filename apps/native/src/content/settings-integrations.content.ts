@@ -280,6 +280,15 @@ const settingsIntegrations = {
             pt: "Ele para de acessar suas finanças na hora. Os lançamentos registrados ficam.",
             "pt-PT": "Deixa de aceder às suas finanças de imediato. Os movimentos que registou ficam.",
         }),
+        "settings.assistants.disconnectOneBody": t({
+            en: "This connection stops reaching your ledger right away. Other connections stay active. Entries it logged stay.",
+            de: "Diese Verbindung erreicht deine Finanzen sofort nicht mehr. Die anderen Verbindungen bleiben aktiv. Erfasste Einträge bleiben.",
+            es: "Esta conexión deja de acceder a tus finanzas de inmediato. Las otras conexiones siguen activas. Los movimientos que registró se quedan.",
+            fr: "Cette connexion n'accède plus à vos finances immédiatement. Les autres connexions restent actives. Les écritures enregistrées restent.",
+            pt: "Esta conexão para de acessar suas finanças na hora. As outras conexões continuam ativas. Os lançamentos registrados ficam.",
+            "pt-PT":
+                "Esta ligação deixa de aceder às suas finanças de imediato. As outras ligações continuam ativas. Os movimentos que registou ficam.",
+        }),
         "settings.assistants.disconnectFailed": t({
             en: "Couldn't disconnect. Try again.",
             de: "Trennen fehlgeschlagen. Versuch es erneut.",
@@ -327,12 +336,19 @@ const settingsIntegrations = {
             "pt-PT": "Corrigir e eliminar movimentos",
         }),
         "settings.assistants.access.readMore": t({
-            en: "Also your email address, accounts, budgets and installments",
-            de: "Auch deine E-Mail-Adresse, Konten, Budgets und Raten",
-            es: "También tu correo, tus cuentas, presupuestos y cuotas",
-            fr: "Aussi votre adresse e-mail, vos comptes, budgets et achats en plusieurs fois",
-            pt: "Também seu e-mail, contas, orçamentos e parcelas",
-            "pt-PT": "Também o seu e-mail, contas, orçamentos e prestações",
+            en: "Also your email address, repeating entries, accounts, budgets and installments",
+            de: "Auch deine E-Mail-Adresse, wiederkehrende Einträge, Konten, Budgets und Ratenkäufe",
+            es: "También tu dirección de correo, los recurrentes, tus cuentas, presupuestos y compras en cuotas",
+            fr: "Aussi votre adresse e-mail, vos écritures récurrentes, comptes, budgets et achats en plusieurs fois",
+            pt: "Também seu endereço de e-mail, os recorrentes, contas, orçamentos e compras parceladas",
+            "pt-PT": "Também o seu endereço de e-mail, os recorrentes, contas, orçamentos e compras a prestações",
+        }),
+        "settings.assistants.access.logMore": t({
+            en: "Also repeating entries",
+            de: "Auch wiederkehrende Einträge",
+            es: "También los recurrentes",
+            fr: "Aussi les écritures récurrentes",
+            pt: "Também os recorrentes",
         }),
         "settings.assistants.access.readGoals": t({
             en: "Read your savings goals and debt payoff plans",

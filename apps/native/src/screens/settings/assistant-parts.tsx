@@ -9,15 +9,15 @@ import { IconTile } from "@/components/settings/icon-tile";
 import { LogoTile } from "@/components/settings/logo-tile";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
+import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useNow } from "@/data/use-now";
 import type { Assistant, McpConnection } from "@/domain/assistants";
-import { formatSentenceDate } from "@/domain/dates";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { RevokeMcpConnection } from "@/hooks/use-mcp-connections";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAreaColors } from "@/theme/use-area-colors";
 
-import { dayInWords } from "./connections";
+import { dayInWords, momentInWords } from "./connections";
 
 const GLYPH = 0.55;
 const BUSY_OPACITY = 0.4;
@@ -58,22 +58,28 @@ export function useConnectionName() {
 function useTwinDetail() {
     const t = useTranslation();
     const { language } = useLanguage();
+    const now = useNow();
+    const { use24Hour } = useDisplaySettings().state;
     return ({ createdAt, kind }: McpConnection) =>
         [
             kind === "apiKey" ? t("settings.assistants.apiKey") : null,
-            t("settings.assistants.connectedOn", { date: formatSentenceDate(new Date(createdAt), language) }),
+            t("settings.assistants.connectedOn", { date: momentInWords(createdAt, { language, now, t, use24Hour }) }),
         ].filter((part) => part !== null);
 }
 
 export interface DisconnectOptions {
     connectionId: string;
+    /** Says which one it is, beside another of the same name. */
+    detail?: string;
     name: string;
     onDone?: () => void;
+    /** The app stays connected through another one. */
+    othersStay?: boolean;
     revoke: RevokeMcpConnection;
 }
 
 /** Asks first. A failure is said in an alert, and the connection stays listed. */
-export function useDisconnect({ connectionId, name, onDone, revoke }: DisconnectOptions) {
+export function useDisconnect({ connectionId, detail, name, onDone, othersStay = false, revoke }: DisconnectOptions) {
     const t = useTranslation();
     const [busy, setBusy] = useState(false);
     const run = () => {
@@ -83,8 +89,9 @@ export function useDisconnect({ connectionId, name, onDone, revoke }: Disconnect
             .catch(() => Alert.alert(t("settings.assistants.disconnectFailed")))
             .finally(() => setBusy(false));
     };
+    const body = t(othersStay ? "settings.assistants.disconnectOneBody" : "settings.assistants.disconnectBody");
     const confirm = () =>
-        Alert.alert(t("settings.assistants.disconnectTitle", { name }), t("settings.assistants.disconnectBody"), [
+        Alert.alert(t("settings.assistants.disconnectTitle", { name }), detail ? `${detail}\n\n${body}` : body, [
             { style: "cancel", text: t("common.cancel") },
             { onPress: run, style: "destructive", text: t("settings.assistants.disconnect") },
         ]);
@@ -95,6 +102,8 @@ export interface ConnectedItem {
     connection: McpConnection;
     /** For a connection with no name of its own. */
     label: string;
+    /** Its app has another connection. */
+    othersStay: boolean;
 }
 
 /** Every connection with its own way out. */
@@ -104,13 +113,14 @@ export function ConnectedCard({ items, revoke }: { items: readonly ConnectedItem
     const names = items.map(({ connection, label }) => connectionName(connection, label));
     return (
         <SettingsCard title={t("settings.assistants.connectedSection")}>
-            {items.map(({ connection }, index) => {
+            {items.map(({ connection, othersStay }, index) => {
                 const name = names[index] ?? "";
                 return (
                     <ConnectedRow
                         connection={connection}
                         key={connection.id}
                         name={name}
+                        othersStay={othersStay}
                         revoke={revoke}
                         twin={names.filter((other) => other === name).length > 1}
                     />
@@ -123,11 +133,13 @@ export function ConnectedCard({ items, revoke }: { items: readonly ConnectedItem
 function ConnectedRow({
     connection,
     name,
+    othersStay,
     revoke,
     twin,
 }: {
     connection: McpConnection;
     name: string;
+    othersStay: boolean;
     revoke: RevokeMcpConnection;
     /** Another connection has the same name. */
     twin: boolean;
@@ -137,7 +149,13 @@ function ConnectedRow({
     const lastUsed = useLastUsed();
     const twinDetail = useTwinDetail();
     const detail = [...(twin ? twinDetail(connection) : []), lastUsed(connection.lastUsedAt)].join(" · ");
-    const { busy, confirm } = useDisconnect({ connectionId: connection.id, name, revoke });
+    const { busy, confirm } = useDisconnect({
+        connectionId: connection.id,
+        detail: twin ? detail : undefined,
+        name,
+        othersStay,
+        revoke,
+    });
     const disconnect = (
         <Pressable
             accessibilityLabel={[t("settings.assistants.disconnect"), name, twin ? detail : null]
