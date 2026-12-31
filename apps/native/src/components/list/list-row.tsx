@@ -196,7 +196,7 @@ export function LinkRow({
         <Pressable
             accessibilityHint={accessibilityHint}
             accessibilityLabel={accessibilityLabel}
-            accessibilityRole="button"
+            accessibilityRole={external ? "link" : "button"}
             accessibilityState={{ selected }}
             // A selected row bleeds back over its inset, 20pt on the screen and 12pt in a card, to fill to the edge.
             className={cn(

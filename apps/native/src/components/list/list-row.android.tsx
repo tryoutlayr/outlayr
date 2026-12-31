@@ -132,7 +132,7 @@ export function LinkRow({
         <MaterialListItem
             accessibilityHint={accessibilityHint}
             accessibilityLabel={accessibilityLabel}
-            accessibilityRole="button"
+            accessibilityRole={external ? "link" : "button"}
             destructive={destructive}
             divider={divider}
             icon={leading === undefined ? icon : undefined}
