@@ -163,7 +163,6 @@ export function BalancesCategories({
     const money = (amount: number) => formatAmount(amount, currency, false, language);
     const top = main ? dominantCategory(contributions, main.window, Math.min(nowMs, main.window.end.getTime())) : null;
     const topName = top ? categoryMeta.get(top.categoryId)?.name : undefined;
-    const sameCadence = budgets.every((budget) => budget.type === budgets[0]?.type);
     // One pick, in the order the list draws: the overall row, then budgets, then limit-free categories.
     const keys = [
         ...(live && main ? [OVERALL_KEY] : []),
@@ -276,7 +275,6 @@ export function BalancesCategories({
                         onPressBudget={openBudget}
                         onPressOverall={openOverall}
                         ranked={ranked}
-                        sameCadence={sameCadence}
                         selected={selected}
                     />
                 ) : (
@@ -300,7 +298,6 @@ export function BalancesCategories({
                                     budgets={budgets}
                                     currency={currency}
                                     money={money}
-                                    sameCadence={sameCadence}
                                     title={t("balances.withLimit")}
                                 />
                                 {asRows ? (
@@ -460,19 +457,18 @@ function BudgetSectionHeader({
     budgets,
     currency,
     money,
-    sameCadence,
     title,
 }: {
     budgets: readonly CategoryBudgetView[];
     currency: string;
     money: (amount: number) => string;
-    sameCadence: boolean;
     title: string;
 }) {
     const t = useTranslation();
     const hidden = use(AmountsHiddenContext);
     // A limit no rate converts has nothing to set its spending against, so the totals skip both.
-    const priced = budgets.filter((budget) => budget.exact || budget.limit !== 0);
+    const priced = budgets.filter((budget) => budget.exact || budget.limit !== 0 || budget.leftover !== 0);
+    const sameCadence = priced.every((budget) => budget.type === priced[0]?.type);
     return (
         <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
             <MonoLabel>{title}</MonoLabel>
@@ -509,7 +505,6 @@ interface WideBudgetSectionsProps {
     onPressBudget: (id: string) => void;
     onPressOverall: () => void;
     ranked: readonly CategoryBudgetView[];
-    sameCadence: boolean;
     selected: string | null;
 }
 
@@ -528,7 +523,6 @@ function WideBudgetSections({
     onPressBudget,
     onPressOverall,
     ranked,
-    sameCadence,
     selected,
 }: WideBudgetSectionsProps) {
     const t = useTranslation();
@@ -581,7 +575,6 @@ function WideBudgetSections({
                         budgets={budgets}
                         currency={currency}
                         money={money}
-                        sameCadence={sameCadence}
                         title={t("budgets.list.budgets")}
                     />
                     <View>
