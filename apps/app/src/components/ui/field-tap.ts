@@ -41,6 +41,21 @@ const holdPage = (event: TouchEvent) => {
     }
 };
 
+const FOCUS_EVENTS = ["blur", "focus", "focusin", "focusout"];
+const hush = (event: Event) => event.stopImmediatePropagation();
+
+/** Brings the keyboard up for a field that has focus without it. Nobody hears: a draft would take it for leaving. */
+const refocus = (field: HTMLElement) => {
+    for (const type of FOCUS_EVENTS) {
+        window.addEventListener(type, hush, { capture: true });
+    }
+    field.blur();
+    field.focus({ preventScroll: true });
+    for (const type of FOCUS_EVENTS) {
+        window.removeEventListener(type, hush, { capture: true });
+    }
+};
+
 const click = (target: EventTarget, touch: Touch) =>
     target.dispatchEvent(
         new MouseEvent("click", {
@@ -116,11 +131,11 @@ if (isIOS) {
                     return;
                 }
                 event.preventDefault();
-                // One that has focus without the keyboard only gets it by taking focus again.
                 if (from.active === field) {
-                    field.blur();
+                    refocus(field);
+                } else {
+                    field.focus({ preventScroll: true });
                 }
-                field.focus({ preventScroll: true });
                 if (document.activeElement !== field) {
                     return;
                 }
