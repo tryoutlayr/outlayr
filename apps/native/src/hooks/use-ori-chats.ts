@@ -8,7 +8,7 @@ import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useErasedChats } from "@/state/ori-erasures";
 import { forgetUnsentIn } from "@/state/ori-unsent";
 
-const PAGE_SIZE = 30;
+export const ORI_CHATS_PAGE = 30;
 
 export interface OriChat {
     /** What to call it while `title` is null. */
@@ -40,7 +40,7 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
     const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
         args: authenticated ? { ...(!everywhere && { profileId: activeProfileId() ?? null }) } : "skip",
-        initialNumItems: PAGE_SIZE,
+        initialNumItems: ORI_CHATS_PAGE,
         query: api.oriChats.list,
     });
     return {
@@ -48,7 +48,7 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
         failed: status === "error",
         loadMore: () => {
             if (canLoadMore) {
-                loadMore(PAGE_SIZE);
+                loadMore(ORI_CHATS_PAGE);
             }
         },
         offline,

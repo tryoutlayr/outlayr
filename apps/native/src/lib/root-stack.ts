@@ -335,6 +335,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "bareModal", name: "transactions/scan" },
             { chrome: "identityPicker", name: "transactions/identity", titleKey: "transaction.identity.hero.logo" },
             { chrome: "pushed", name: "dev/refile-days" },
+            { chrome: "titled", name: "dev/automation", titleKey: "nav.settings.integrations" },
             { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
             { chrome: "titled", name: "dev/settings-home", titleKey: "settings.screenTitle" },
             { chrome: "titled", name: "dev/settings-plan", titleKey: "nav.settings.account" },
