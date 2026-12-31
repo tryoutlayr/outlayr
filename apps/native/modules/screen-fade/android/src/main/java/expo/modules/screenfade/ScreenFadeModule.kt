@@ -155,7 +155,7 @@ class ScreenFadeModule : Module() {
   /** Resolves once the fade has started, or once there is nothing left to fade. */
   private fun release(promise: Promise) {
     val shown = cover
-    if (shown == null) {
+    if (shown == null || !shown.root.isAttachedToWindow) {
       promise.resolve()
       return
     }
@@ -163,6 +163,11 @@ class ScreenFadeModule : Module() {
     val turn = holds
     // Compose draws the new colors up to two frames after its props change.
     shown.root.postOnAnimation {
+      // A window replaced meanwhile never runs what is posted to it.
+      if (!shown.root.isAttachedToWindow) {
+        promise.resolve()
+        return@postOnAnimation
+      }
       shown.root.postOnAnimation {
         if (cover === shown && turn == holds) {
           fade(shown)
