@@ -321,8 +321,13 @@ export function standingAt(
         leftOut,
         limit: standing.limit,
         overBudget: standing.overBudget,
+        // A limit no rate converts has nothing remaining, so an amount there is a tiny one that rounded to zero.
         ownLimit:
-            standing.exact || standing.limit !== 0 || budget.amount === 0 || budget.currency === null
+            standing.exact ||
+            standing.limit !== 0 ||
+            standing.remaining !== 0 ||
+            budget.amount === 0 ||
+            budget.currency === null
                 ? null
                 : { amount: budget.amount, currency: budget.currency },
         period: standing.period,

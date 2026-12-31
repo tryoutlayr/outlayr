@@ -193,6 +193,21 @@ describe("an amount no rate converts", () => {
         });
     });
 
+    it("still counts a converted limit that rounds to zero while an entry has no rate", () => {
+        const ledger = prepareLedger(
+            books({
+                budgets: [{ ...budget("rent", 0.004), amountUsd: 0.004 }],
+                transactions: [
+                    entry("rent", "2026-10-01T16:00:00Z", 10, { categoryId: "rent" }),
+                    entry("won", "2026-10-02T16:00:00Z", 900, { amountUsd: null, categoryId: "rent", currency: "KPW" }),
+                ],
+            }),
+            NOW
+        );
+
+        expect(categoryBudget(ledger, "rent", oct)).toMatchObject({ limit: 0, ownLimit: null, remaining: -10 });
+    });
+
     it("does not read a Bs 1,000 budget as $1,000 when no rate reaches it", () => {
         const ledger = prepareLedger(
             books({
