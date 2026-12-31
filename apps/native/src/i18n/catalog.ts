@@ -114,6 +114,7 @@ export const DICTIONARY_KEYS = [
     "settings-controls",
     "settings-data",
     "settings-feature-lab",
+    "settings-home",
     "settings-integrations",
     "settings-mercado-pago",
     "settings-notifications",

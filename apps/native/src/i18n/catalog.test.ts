@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 import { getIntlayer } from "intlayer";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -13,6 +15,15 @@ function placeholders(template: string): Set<string> {
 }
 
 describe("catalog parity", () => {
+    // Types come from the content files, so a file missing from the list still compiles and shows raw keys on screen.
+    it("loads every content file", () => {
+        const folder = new URL("../content/", import.meta.url);
+        const keys = readdirSync(folder)
+            .filter((file) => file.endsWith(".content.ts"))
+            .map((file) => readFileSync(new URL(file, folder), "utf-8").match(/^ {4}key: "([^"]+)"/mu)?.[1] ?? file);
+        expect([...DICTIONARY_KEYS].sort()).toStrictEqual(keys.sort());
+    });
+
     // The other tests compare the catalogs to each other, so an empty pair (a stale `.intlayer/`) passes them all.
     it("ships a populated catalog for every supported language, from every dictionary", () => {
         for (const language of SUPPORTED_LANGUAGES) {
