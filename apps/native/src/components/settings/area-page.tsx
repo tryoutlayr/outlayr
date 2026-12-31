@@ -1,4 +1,5 @@
-import { useImperativeHandle, useState } from "react";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { useContext, useImperativeHandle, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { Platform, View } from "react-native";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from "react-native";
@@ -32,8 +33,8 @@ const RADIUS = 28;
 const TEXT_INSET = 4;
 /** Taller than any pull past the top. */
 const OVERSCROLL = 1200;
-/** Where the title's letters end in the bar UIKit draws under the status bar. */
-const TITLE_BOTTOM = 32;
+/** From the end of the title's letters to the end of the native header. */
+const BELOW_TITLE = 22;
 /** How far down the status bar its clock's digits end. */
 const CLOCK_BOTTOM = 0.65;
 /** The header's top padding. */
@@ -42,6 +43,11 @@ const TOP_INSET = 8;
 const WORDS = 48;
 /** How far below the title the header starts to fade. */
 const FADE_FROM = 20;
+
+/** Measured from the header, because inside a sheet there is no status bar above it. */
+function useTitleBottom(): number {
+    return (useContext(HeaderHeightContext) ?? 0) - BELOW_TITLE;
+}
 
 export interface AreaPageProps {
     area: SettingsArea;
@@ -71,6 +77,7 @@ export function AreaPage({
     title,
 }: AreaPageProps) {
     const { top } = useSafeAreaInsets();
+    const titleBottom = useTitleBottom();
     const scroller = useAnimatedRef<ScrollViewInstance>();
     useImperativeHandle<ScrollViewInstance | null, ScrollViewInstance | null>(scrollRef, () => scroller.current, [
         scroller,
@@ -88,7 +95,7 @@ export function AreaPage({
                 clock: bottom > top * CLOCK_BOTTOM,
                 // Under a header the native scroll view rests above zero, so its first report always moves this.
                 scrolled: offset.get() !== 0,
-                title: bottom > top + TITLE_BOTTOM,
+                title: bottom > titleBottom,
             };
         },
         (now, before) => {
@@ -210,13 +217,13 @@ function UnderTitle({
     scrolled: boolean;
 }) {
     const reducedMotion = useReducedMotion();
-    const { top } = useSafeAreaInsets();
+    const titleBottom = useTitleBottom();
     const [height, setHeight] = useState(0);
     const fade = useAnimatedStyle(() => {
         if (Platform.OS !== "ios" || !scrolled) {
             return { opacity: 1 };
         }
-        const belowTitle = TOP_INSET - offset.get() - top - TITLE_BOTTOM;
+        const belowTitle = TOP_INSET - offset.get() - titleBottom;
         const gone = -Math.min(Math.max(height - WORDS, 0), WORDS);
         const opacity = interpolate(belowTitle, [gone, FADE_FROM], [0, 1], Extrapolation.CLAMP);
         return { opacity: reducedMotion ? Math.round(opacity) : opacity };

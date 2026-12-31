@@ -60,7 +60,7 @@ export interface AreaAmountProps {
 /** One large figure with its cents dimmed. Its digits roll when it changes. */
 export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmountProps) {
     const t = useTranslation();
-    const { cents, ink } = useArea();
+    const { cents, ground, ink } = useArea();
     const { language } = useLanguage();
     const { fontScale } = useWindowDimensions();
     const setting = useDisplaySettings().state.showCents;
@@ -109,7 +109,12 @@ export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmount
                     </FontScaleCapContext>
                 </View>
             </View>
-            {caption ? <Caption>{caption}</Caption> : null}
+            {caption ? (
+                // Rolling digits fade out past their own line, so the caption covers what reaches it.
+                <View style={{ backgroundColor: ground }}>
+                    <Caption>{caption}</Caption>
+                </View>
+            ) : null}
         </BesideArt>
     );
 }
