@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, test } from "vite-plus/test";
 
 import { budgetStanding } from "./budget-standing";
 // @vitest-environment node
 import { BUDGET_TYPE } from "./budget-window";
-import { wall } from "./ledger-zone";
+import { fixedOffset, wall, zoneOffsets } from "./ledger-zone";
 import { buildRateTable } from "./valuation";
 
 const HOUR_MS = 3_600_000;
@@ -67,4 +67,35 @@ describe.each(["UTC", "America/Caracas", "America/New_York", "Asia/Tokyo"])("bud
 
         expect([standing.from, standing.to]).toStrictEqual(["2026-01-01", "2026-12-31"]);
     });
+});
+
+// Santiago's clocks skip midnight on September 6, 2026, so a week starting then is saved at 01:00.
+test("opens the weeks around a skipped midnight at midnight", () => {
+    const offsetAt = zoneOffsets("America/Santiago") ?? fixedOffset(0);
+    const read: string[] = [];
+    budgetStanding(
+        {
+            amount: 100,
+            amountUsd: 100,
+            currency: "USD",
+            dateCreated: Date.parse("2026-08-31T15:00:00Z"),
+            rollover: true,
+            startDate: Date.parse("2026-09-06T04:00:00Z"),
+            type: BUDGET_TYPE.week,
+        },
+        true,
+        (start) => {
+            read.push(start.toISOString());
+            return 0;
+        },
+        () => false,
+        {
+            currency: "USD",
+            now: wall(Date.parse("2026-09-16T15:00:00Z"), -3 * HOUR_MS),
+            offsetAt,
+            rates: buildRateTable([]),
+        }
+    );
+
+    expect(read).toStrictEqual(["2026-09-13", "2026-09-06", "2026-08-30"].map((day) => `${day}T00:00:00.000Z`));
 });
