@@ -8,7 +8,6 @@ import {
     referralsEarnOnPayment,
 } from "@outlayr/money/contract";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
@@ -16,7 +15,6 @@ import type { ReactNode } from "react";
 import { Platform, Pressable, Share, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
-import oriWave from "@/assets/images/ori/wave.webp";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow } from "@/components/list/list-row";
 import { RowShell } from "@/components/list/row-shell";
@@ -36,11 +34,12 @@ import { inviteCodeAtom } from "@/lib/referrals";
 import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
+import { AccountOri } from "./account-ori";
+
 const LINK_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-tint";
 const APPEAR = FadeIn.duration(180);
 const MAKE_ROOM = LinearTransition.duration(220).easing(EASE_OUT);
 const NO_CODE = "···· ····";
-const ORI = 125;
 
 export function InviteFriends() {
     const { accountId } = useAuthSession();
@@ -52,25 +51,12 @@ function InvitePage({ children }: { children?: ReactNode }) {
     return (
         <AreaPage
             area="account"
-            header={<AreaPicture art={<WavingOri />} title={t("referrals.headline")} />}
+            header={<AreaPicture art={<AccountOri size="medium" />} title={t("referrals.headline")} />}
             keyboardShouldPersistTaps="handled"
             title={t("referrals.title")}
         >
             {children}
         </AreaPage>
-    );
-}
-
-/** Stands below the red's edge, which cuts off its feet. */
-function WavingOri() {
-    return (
-        <View className="h-15.5 w-27.5">
-            <Image
-                contentFit="contain"
-                source={oriWave}
-                style={{ bottom: -44, height: ORI, position: "absolute", right: -14, width: ORI }}
-            />
-        </View>
     );
 }
 
