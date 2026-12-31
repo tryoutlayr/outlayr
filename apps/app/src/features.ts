@@ -46,6 +46,14 @@ const monthTitle = (back: number) => {
     return first.toLocaleDateString("en-US", { month: "long", timeZone: "UTC", year: "numeric" });
 };
 
+/** A phone has search under More, and its field waits for a tap so the keyboard stays down until then. */
+const OPEN_SEARCH = [
+    { on: "phone", press: 'text="More"' },
+    { press: 'text="Search"' },
+    { see: "Transfer money" },
+    { on: "phone", press: 'label="Search Outlayr"' },
+] as const satisfies readonly Step[];
+
 export const features = {
     navigation: {
         link: "/",
@@ -98,29 +106,10 @@ export const features = {
     palette: {
         link: "/",
         proves: "Search previews a parsed expense and waits for confirmation.",
-        says: ["command palette", "quick add from search", "jump to a page"],
-        steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            { type: "Coffee 4.50" },
-            { see: "Amount · USD" },
-        ],
+        says: ["command palette", "quick add from search", "jump to a page", "search on my phone"],
+        steps: [...OPEN_SEARCH, { type: "Coffee 4.50" }, { see: "Amount · USD" }],
     },
     // Replay with --phone: a wide screen has no More.
-    palettePhone: {
-        link: "/",
-        proves: "The phone's way in: More, then Search opens the palette, which previews a parsed expense and waits for confirmation.",
-        says: ["search on my phone", "quick add from search on a phone"],
-        steps: [
-            { press: 'text="More"' },
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            // On touch the field waits for a tap, so the keyboard stays down until then.
-            { press: 'label="Search Outlayr"' },
-            { type: "Coffee 4.50" },
-            { see: "Amount · USD" },
-        ],
-    },
     paletteEntry: {
         link: "/transactions",
         proves: "An entry found in search takes a new category from its own page, without leaving the screen, and search then shows it.",
@@ -142,6 +131,7 @@ export const features = {
             { see: "Category 5 · Amex Gold" },
         ],
     },
+    // A phone's entry sheet covers the way into search, so this one is for the desktop.
     paletteDraft: {
         link: "/transactions",
         proves: "Opening an entry from search while a new one is half typed asks first, and Discard then opens it.",
@@ -165,8 +155,7 @@ export const features = {
         proves: "A merchant found in search opens its own page, and Create rule there starts a rule filled in for it.",
         says: ["rule for a merchant from search", "find a store"],
         steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
+            ...OPEN_SEARCH,
             { type: "Corner coffee" },
             { see: "2 results" },
             { press: 'text="1 entry"' },
@@ -179,21 +168,14 @@ export const features = {
         link: "/goals",
         proves: "An account found in search offers its actions, and Transfer money starts from that account.",
         says: ["open an account from search", "transfer from an account"],
-        steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            { type: "Mercantil" },
-            { press: 'text="Mercantil"' },
-            { see: "Add entry here" },
-        ],
+        steps: [...OPEN_SEARCH, { type: "Mercantil" }, { press: 'text="Mercantil"' }, { see: "Add entry here" }],
     },
     paletteTheme: {
         link: "/goals",
         proves: "Search leads to the settings, and Theme there turns the app dark without opening the settings screen.",
         says: ["dark mode from search", "settings from search"],
         steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
+            ...OPEN_SEARCH,
             { type: "settings" },
             { press: 'text="Settings"' },
             { press: 'text="Theme"' },
@@ -204,21 +186,14 @@ export const features = {
         link: "/goals",
         proves: "Export archive runs from search, says so on its row, and ends with the file saved.",
         says: ["export from search", "download my data from search"],
-        steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
-            { type: "export archive" },
-            { press: 'text="Export archive"' },
-            { see: "Exported" },
-        ],
+        steps: [...OPEN_SEARCH, { type: "export archive" }, { press: 'text="Export archive"' }, { see: "Exported" }],
     },
     paletteBank: {
         link: "/goals",
         proves: "Connect a bank opens from search. Bank links are off in local runs, so its page says why.",
         says: ["connect a bank from search", "link my bank"],
         steps: [
-            { press: 'text="Search"' },
-            { see: "Transfer money" },
+            ...OPEN_SEARCH,
             { type: "connect a bank" },
             { press: 'text="Connect a bank"' },
             { see: "Manual accounts and imports still work." },
