@@ -5,13 +5,20 @@ type Path = Exclude<FileRouteTypes["to"], `${string}$${string}`>;
 
 type Selector = `label="${string}"` | `text="${string}"`;
 
-export type Step = { readonly press: Selector } | { readonly see: string } | { readonly type: string };
+export type Layout = "desktop" | "phone";
+
+/** `on` keeps a step for the one layout that shows it, so the other layout says in its own step what it shows. */
+export type Step = ({ readonly press: Selector } | { readonly see: string } | { readonly type: string }) & {
+    readonly on?: Layout;
+};
 
 export interface Feature {
     readonly says: readonly string[];
     readonly link: Path;
     readonly steps: readonly Step[];
     readonly proves: string;
+    /** What the local Convex must have set for this screen to exist. A failed run prints it. */
+    readonly needs?: string;
 }
 
 // The date picker names days by date, so a feature that picks one derives it from the run day (drive runs in UTC).
@@ -23,6 +30,11 @@ const utcDay = (days: number) =>
         timeZone: "UTC",
         year: days === 0 ? undefined : "numeric",
     });
+// The fixture's MacBook installments fall on the 15th, the fourth in the run's own month.
+const fourthMacBookDay = new Date(Date.UTC(dayAgo(0).getUTCFullYear(), dayAgo(0).getUTCMonth(), 15)).toLocaleDateString(
+    "en-US",
+    { day: "numeric", month: "short", timeZone: "UTC", year: "numeric" }
+);
 const monthsAgo = (days: number) => {
     const [now, then] = [dayAgo(0), dayAgo(days)];
     return (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth();
@@ -66,7 +78,9 @@ export const features = {
         says: ["debts", "who owes me", "what do I owe"],
         steps: [
             { see: "Camila Pérez" },
-            { see: "Next 30 days" },
+            { on: "desktop", see: "Next 30 days" },
+            { on: "phone", see: "30d" },
+            { see: "You get" },
             { press: 'text="Sofía Rojas"' },
             { see: "Payoff plan" },
             { see: "$320 of $800 paid" },
@@ -299,6 +313,8 @@ export const features = {
         says: ["insights", "where my money goes", "spending by category"],
         steps: [
             { see: "Overview" },
+            // The phone keeps the views in a menu named by the open one.
+            { on: "phone", press: 'text="Overview"' },
             { press: 'text="Breakdown"' },
             { see: "Subcategory" },
             { press: 'text="Category 1"' },
@@ -330,7 +346,9 @@ export const features = {
             // The dialog is still shrinking to four rows, and this press waits that out before Save.
             { press: 'text="Next due"' },
             { press: 'text="Save"' },
-            { see: "Ends Dec 15" },
+            { press: 'text="MacBook Air"' },
+            { see: "Final payment" },
+            { see: fourthMacBookDay },
         ],
     },
     "installment-backdated": {
@@ -375,9 +393,10 @@ export const features = {
         steps: [
             { see: "Streaming plan" },
             { press: 'text="Streaming plan"' },
-            { see: "Payment details" },
+            { on: "desktop", see: "Payment details" },
+            { on: "phone", see: "Next charge" },
             { press: 'text="Details"' },
-            { see: "Category" },
+            { see: "All entries" },
         ],
     },
     "recurring-custom": {
@@ -414,7 +433,9 @@ export const features = {
         proves: 'Settings opens on the Overview hub, the search finds Month from "month", and picking it opens the Time page.',
         says: ["settings", "change a setting", "where do I set the start of the month"],
         steps: [
-            { see: "Appearance" },
+            // A phone opens on the list of sections, with no section open beside it.
+            { on: "desktop", see: "Appearance" },
+            { on: "phone", see: "Preferences" },
             { press: 'text="Find a setting"' },
             { type: "month" },
             { see: "Month" },
@@ -431,6 +452,7 @@ export const features = {
             { see: "Use due dates in budgets and insights." },
             { press: 'label="Count installments by month"' },
             { press: 'label="Insights"' },
+            { on: "phone", press: 'text="Overview"' },
             { press: 'text="Breakdown"' },
             { press: 'text="Electronics"' },
             { see: "Installment 4 of 6" },
@@ -447,6 +469,7 @@ export const features = {
     // Needs BANK_EMAIL_DOMAIN and BANK_EMAIL_ACCOUNTS on the local Convex, or the page goes back to Connections.
     bankEmails: {
         link: "/settings/connections/bank-emails",
+        needs: "BANK_EMAIL_ACCOUNTS=all, BANK_EMAIL_DOMAIN, BANK_EMAIL_WORKER_URL, BANK_EMAIL_SECRET and PRO_ACCOUNTS=all; made-up values will do.",
         proves: "Bank emails asks for permission to read forwarded emails with AI, then asks the server for a private address.",
         says: ["bank emails", "forward bank emails", "connect Gmail", "connect Outlook", "private email address"],
         steps: [
@@ -458,6 +481,7 @@ export const features = {
     },
     usage: {
         link: "/settings/usage",
+        needs: "An account without Pro. The fixture ledger is over the free limits, so its seed needs PRO_ACCOUNTS=all and this one cannot pass on it.",
         proves: "Usage leads with one monthly allowance for automatic entries, shows ledger counts and opens hourly refill details.",
         says: ["usage", "captures left", "my limits", "automatic entries"],
         steps: [
@@ -471,6 +495,7 @@ export const features = {
     },
     plan: {
         link: "/settings/plan",
+        needs: "REVENUECAT_SECRET_KEY, and PRO_ACCOUNTS unset. A server without RevenueCat sells no Pro.",
         proves: "Plan shows real free caps against Pro and Pro + Banking, selects the tier and billing period, and shows the runtime web price and renewal line.",
         says: ["plan", "upgrade", "choose a plan", "pricing"],
         steps: [

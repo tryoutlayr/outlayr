@@ -13,7 +13,7 @@ import { parseEnv, stripVTControlCharacters } from "node:util";
 import { ConvexHttpClient } from "convex/browser";
 
 import { features } from "../src/features";
-import type { Step } from "../src/features";
+import type { Feature, Step } from "../src/features";
 import {
     freePort,
     launchChrome,
@@ -76,7 +76,7 @@ if (!isFeatureId(id) || rest.length > 0) {
 }
 const hold = argv.includes("--hold");
 const phone = argv.includes("--phone");
-const feature = features[id];
+const feature: Feature = features[id];
 const out = join(tmpdir(), "outlayr-verify", `web-${id}${phone ? "-phone" : ""}`);
 mkdirSync(out, { recursive: true });
 const proof = join(out, `${id}.png`);
@@ -534,6 +534,9 @@ try {
         }
     });
     for (const step of feature.steps) {
+        if (step.on !== undefined && step.on !== (phone ? "phone" : "desktop")) {
+            continue;
+        }
         try {
             if ("see" in step) {
                 await see(tab, step.see);
@@ -595,6 +598,7 @@ try {
     await stopAll();
 }
 if (failures.length > 0) {
-    console.error(`\nFAIL\n${failures.join("\n")}`);
+    const needs = feature.needs === undefined ? "" : `\nThis feature needs on the local Convex: ${feature.needs}`;
+    console.error(`\nFAIL\n${failures.join("\n")}${needs}`);
     process.exitCode = 1;
 }
