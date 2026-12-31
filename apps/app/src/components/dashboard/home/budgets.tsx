@@ -54,7 +54,7 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
         // Beside the button, not in it: a screen reader drops a meter inside one. The overlay takes clicks on the bar.
         <div className={cn("app-home-row-in relative", dimmed && "opacity-40")} style={staggerStyle(index)}>
             <button
-                className="focus-visible:after:rounded-app-sm focus-visible:after:outline-app-focus block w-full text-start wrap-anywhere outline-none after:absolute after:inset-0 after:z-10 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
+                className="focus-visible:after:rounded-app-sm focus-visible:after:outline-app-focus block w-full text-start wrap-anywhere outline-none after:absolute after:-inset-1.5 after:z-10 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
                 onClick={() => setFilters({ category: category.topId })}
                 type="button"
             >

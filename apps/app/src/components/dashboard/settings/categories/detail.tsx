@@ -270,7 +270,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                     <TodayLabel className="text-app-caption mb-2.5" share={todayShare} />
                                 )}
                                 <BudgetMeter
-                                    className="bg-app-fill h-1.5"
+                                    className="bg-app-track h-1.5"
                                     color="var(--color-app-ink)"
                                     left={budget.remaining}
                                     limit={budget.effectiveLimit}
