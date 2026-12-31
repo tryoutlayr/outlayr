@@ -59,7 +59,9 @@ const BudgetWidget = (props: BudgetWidgetProps, environment: WidgetEnvironment<B
     }
 
     if (family === "accessoryCircular") {
-        return (
+        return view.spentFraction === null ? (
+            <Text modifiers={[lineLimit(1), minimumScaleFactor(0.5), widgetURL(view.url)]}>{view.limit}</Text>
+        ) : (
             <Gauge
                 max={1}
                 min={0}
@@ -112,7 +114,10 @@ const BudgetWidget = (props: BudgetWidgetProps, environment: WidgetEnvironment<B
         </HStack>
     );
 
-    const rail = <ProgressView modifiers={[progressViewStyle("linear"), tint(accent)]} value={view.spentFraction} />;
+    const rail =
+        view.spentFraction === null ? null : (
+            <ProgressView modifiers={[progressViewStyle("linear"), tint(accent)]} value={view.spentFraction} />
+        );
 
     if (family === "accessoryRectangular") {
         return (

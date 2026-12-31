@@ -37,7 +37,8 @@ export interface TodayCopy {
 export type OverviewCopy = BalanceCopy & {
     actions: WidgetAction[];
     budget: {
-        fraction: number;
+        /** Null when no rate converts the limit: no share of it is known. */
+        fraction: number | null;
         label: string;
         left: string;
         over: boolean;

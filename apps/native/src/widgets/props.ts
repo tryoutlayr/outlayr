@@ -1,5 +1,4 @@
 import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budget-figures";
-import type { BudgetFigures } from "@outlayr/money/budget-figures";
 import { advanceBudgetWindow } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
 import { isExact, limitQuotes } from "@outlayr/money/valuation";
@@ -22,7 +21,7 @@ import {
     mainBudget as mainBudgetTable,
     transactions as transactionsTable,
 } from "@/db/schema";
-import { budgetPeriodPhrase } from "@/domain/budget-math";
+import { budgetPeriodPhrase, unpricedLimit } from "@/domain/budget-math";
 import { compareBudgetSeverity } from "@/domain/budget-severity";
 import { dayOfMonth, formatDateHeader, formatDayHeader, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
 import { aggregateInsightsWindows, windowEnd, windowLabel, windowStart } from "@/domain/insights";
@@ -71,7 +70,8 @@ export interface BudgetViewProps {
     remainingCaption: string;
     /** Cents always off: "$1,873.59" overflows a small widget's column. */
     spent: string;
-    spentFraction: number;
+    /** Null when no rate converts the limit: no share of it is known. */
+    spentFraction: number | null;
     url: string;
 }
 
@@ -318,8 +318,8 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
 ) {
     const { calendar, currency, period, showCents } = yield* loadSettings(db, zone);
     const today = zonedCalendar(zone).startOfDay(now);
-    const money = (value: number) => formatAmount(value, currency, showCents);
-    const whole = (value: number) => formatAmount(value, currency, false);
+    const money = (value: number, code = currency) => formatAmount(value, code, showCents);
+    const whole = (value: number, code = currency) => formatAmount(value, code, false);
     const entryMoney = (value: number, code: string | null) => formatAmount(value, code ?? currency, showCents);
 
     const { budgets, categoriesById, categoryRows, contributions, entries, logged, wholeContributions } =
@@ -381,7 +381,7 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
     } satisfies WidgetProps;
 });
 
-type Money = (value: number) => string;
+type Money = (value: number, code?: string) => string;
 
 type EntryMoney = (value: number, code: string | null) => string;
 
@@ -450,6 +450,33 @@ const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLed
 
 type WidgetLedger = Effect.Success<ReturnType<typeof loadWidgetLedger>>;
 type WidgetBudgets = WidgetLedger["budgets"];
+type WidgetBudget = WidgetBudgets["categories"][number] | NonNullable<WidgetBudgets["main"]>;
+
+const ownLimit = ({ exact, limit, row }: WidgetBudget) =>
+    unpricedLimit({ currency: row.currency, exact, limit, storedLimit: row.amount });
+
+/** What a budget says next to its name. A limit no rate converts says itself, and what was spent. */
+function budgetWords(budget: WidgetBudget, money: Money, whole: Money, currency: string) {
+    const { amount, exact, leftover, overBudget, spent } = budget;
+    const own = ownLimit(budget);
+    const spentText = approximateAmount(whole(spent), exact, currency);
+    if (own) {
+        return {
+            limit: whole(own.amount, own.currency),
+            percent: whole(spent),
+            remaining: approximateAmount(money(own.amount, own.currency), exact, currency),
+            remainingCaption: translateNow("budgets.editor.limit"),
+            spent: spentText,
+        };
+    }
+    return {
+        limit: whole(amount),
+        percent: `${Math.round((amount > 0 ? spent / amount : 0) * 100)}%`,
+        remaining: approximateAmount(money(Math.abs(leftover)), exact, currency),
+        remainingCaption: translateNow(overBudget ? "budgets.suffix.over" : "budgets.suffix.left"),
+        spent: spentText,
+    };
+}
 
 /** The Budgets screen's own comparator: over-budget first, and the zero limit guarded (`spent / 0` is `Infinity`). */
 function worstBudget(categories: WidgetBudgets["categories"]) {
@@ -474,6 +501,7 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
         ...settings,
         budget: budget
             ? {
+                  own: ownLimit(budget),
                   amount: budget.amount,
                   exact: budget.exact,
                   leftover: budget.leftover,
@@ -515,7 +543,6 @@ function buildBudget(
             trimmedBudgetName(row.name) ?? translateNow("budgets.scope.everything"),
             true,
             figures.main,
-            row.type,
             DEEP_LINKS.overallBudget
         );
     }
@@ -529,7 +556,6 @@ function buildBudget(
             trimmedBudgetName(ranked.row.name) ?? rankedCategory?.name ?? translateNow("budgets.name.default"),
             false,
             ranked,
-            ranked.row.type,
             `${DEEP_LINKS.budgets}/${ranked.row.id}`
         );
     }
@@ -539,30 +565,23 @@ function buildBudget(
         views: { auto: overall.present ? overall : worst, overall, worst },
     };
 
-    function present(
-        name: string,
-        isOverall: boolean,
-        { amount, exact, leftover, overBudget: over, spent, window }: BudgetFigures,
-        type: number,
-        url: string
-    ): BudgetViewProps {
+    function present(name: string, isOverall: boolean, budget: WidgetBudget, url: string): BudgetViewProps {
+        const { amount, overBudget: over, row, spent, window } = budget;
+        const words = budgetWords(budget, money, whole, currency);
         const span = window.end.getTime() - window.start.getTime();
         const fraction = amount > 0 ? spent / amount : 0;
         return {
             elapsedFraction: clamp01(span > 0 ? (now.getTime() - window.start.getTime()) / span : 0),
             endsAt: window.end.getTime(),
             isOverall,
-            limit: whole(amount),
+            ...words,
             name,
             over,
-            percent: `${Math.round(fraction * 100)}%`,
-            periodLabel: translateNow(budgetPeriodPhrase(type)).toUpperCase(),
+            periodLabel: translateNow(budgetPeriodPhrase(row.type)).toUpperCase(),
             present: true,
             rangeLabel: rangeLabel(window.start, window.end, zone),
-            remaining: approximateAmount(money(Math.abs(leftover)), exact, currency),
-            remainingCaption: translateNow(over ? "budgets.suffix.over" : "budgets.suffix.left").toUpperCase(),
-            spent: approximateAmount(whole(spent), exact, currency),
-            spentFraction: clamp01(fraction),
+            remainingCaption: words.remainingCaption.toUpperCase(),
+            spentFraction: ownLimit(budget) ? null : clamp01(fraction),
             url,
         };
     }
@@ -575,20 +594,11 @@ function buildIntentBudgets(
     whole: Money,
     currency: string
 ): IntentBudgetProps[] {
-    const view = (
-        id: string,
-        name: string,
-        { amount, exact, leftover, overBudget, spent }: BudgetFigures,
-        type: number
-    ): IntentBudgetProps => ({
+    const view = (id: string, name: string, budget: WidgetBudget): IntentBudgetProps => ({
+        ...budgetWords(budget, money, whole, currency),
         id,
-        limit: whole(amount),
         name,
-        percent: `${Math.round((amount > 0 ? spent / amount : 0) * 100)}%`,
-        periodLabel: translateNow(budgetPeriodPhrase(type)),
-        remaining: approximateAmount(money(Math.abs(leftover)), exact, currency),
-        remainingCaption: translateNow(overBudget ? "budgets.suffix.over" : "budgets.suffix.left"),
-        spent: approximateAmount(whole(spent), exact, currency),
+        periodLabel: translateNow(budgetPeriodPhrase(budget.row.type)),
     });
 
     const out: IntentBudgetProps[] = [];
@@ -599,8 +609,7 @@ function buildIntentBudgets(
             view(
                 OVERALL_BUDGET_ID,
                 trimmedBudgetName(row.name) ?? translateNow("budgets.scope.everything"),
-                figures.main,
-                row.type
+                figures.main
             )
         );
     }
@@ -609,12 +618,7 @@ function buildIntentBudgets(
         const { row } = budget;
         const meta = row.categoryId ? categoriesById.get(row.categoryId) : undefined;
         out.push(
-            view(
-                row.id,
-                trimmedBudgetName(row.name) ?? meta?.name ?? translateNow("budgets.name.default"),
-                budget,
-                row.type
-            )
+            view(row.id, trimmedBudgetName(row.name) ?? meta?.name ?? translateNow("budgets.name.default"), budget)
         );
     }
 

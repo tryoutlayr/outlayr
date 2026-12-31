@@ -8,6 +8,7 @@ import { useSetting } from "@/contexts/display-settings-context";
 import { useCategoryBudget } from "@/data/budgets";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
+import { editedLimit } from "@/domain/budget-math";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { ScreenChrome } from "@/navigation/list-detail";
 import { BudgetDetailContent, useBudgetDetailEditor } from "@/screens/budgets/components/budget-detail-content";
@@ -50,7 +51,7 @@ export function BudgetDetail({ db, id, onDone }: { db: Database; id: string; onD
                     color: budget.color,
                     emoji: budget.emoji,
                     icon: budget.icon,
-                    limit: budget.limit,
+                    ...editedLimit(budget),
                     name: budget.name,
                     type: budget.type,
                     window: budget.window,

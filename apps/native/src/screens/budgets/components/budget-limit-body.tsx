@@ -29,7 +29,7 @@ import { suggestedLimit } from "@/domain/budget-limit-step";
 import { budgetPeriodCadence, budgetWindowLabel } from "@/domain/budget-math";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount, minorUnitsFor } from "@/domain/money";
-import { numpadToNumber, wholeUnitsToNumpad } from "@/domain/numpad";
+import { numberToNumpad, numpadToNumber, wholeUnitsToNumpad } from "@/domain/numpad";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 
@@ -42,6 +42,8 @@ import { SheetCommitButton } from "./sheet-commit-button";
 export interface LimitTarget {
     categoryId: string | null;
     color?: string | null;
+    /** Set when no rate converts the limit, so `limit` is in this currency and not the ledger's. */
+    currency?: string;
     emoji?: string | null;
     icon?: string | null;
     limit: number | null;
@@ -75,11 +77,14 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
     const { language } = useLanguage();
     const zone = useLedgerZone(useDatabase());
     const haptics = useHaptics();
+    const limitCurrency = target.currency ?? currency;
     const money = (value: number) => formatAmount(value, currency, false, language);
     const [type, setType] = useState(target.type);
     const [pickingPeriod, setPickingPeriod] = useState(false);
-    const [typing, setTyping] = useState(false);
-    const minorUnits = minorUnitsFor(currency);
+    const [typingAsked, setTyping] = useState(false);
+    // The plot measures the limit against spending, which takes one currency.
+    const typing = typingAsked || target.currency !== undefined;
+    const minorUnits = minorUnitsFor(limitCurrency);
 
     const periodStart = startOfPeriod(new Date(nowMs), type, calendar, zone);
     const window =
@@ -110,7 +115,11 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
         () => target.limit ?? evidence.typical ?? suggestedLimit(burndown.points.at(-1)?.spent ?? 0)
     );
     const [limit, setLimit] = useState(opening);
-    const [entry, setEntry] = useState(() => wholeUnitsToNumpad(opening));
+    const [entry, setEntry] = useState(() =>
+        target.currency === undefined ? wholeUnitsToNumpad(opening) : numberToNumpad(opening, minorUnits)
+    );
+    // The saved cents have to show here, or a save would change an amount the user never saw.
+    const showCents = target.currency !== undefined && !Number.isInteger(limit);
 
     const commit = () => {
         if (limit <= 0) {
@@ -184,9 +193,21 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
                     <Pressable
                         accessibilityLabel={t("budgets.sheet.editLimitA11y")}
                         accessibilityRole="button"
+                        accessibilityValue={
+                            target.currency
+                                ? {
+                                      text: `${formatAmount(limit, target.currency, showCents, language)} ${target.currency}`,
+                                  }
+                                : undefined
+                        }
+                        className="flex-row items-baseline gap-2"
                         onPress={() => setTyping((open) => !open)}
                     >
-                        <HeroNumber amount={limit} code={currency} showCents={false} sign="" size={40} still />
+                        <HeroNumber amount={limit} code={limitCurrency} showCents={showCents} sign="" size={40} still />
+                        {/* Many currencies share a symbol, and here it is not the ledger's. */}
+                        {target.currency ? (
+                            <Text className="text-subtle text-label font-sans-semibold">{target.currency}</Text>
+                        ) : null}
                     </Pressable>
                     <MonoLabel>
                         {evidence.typical === null
@@ -202,7 +223,7 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
                 // Keyed per branch: both are an `Animated.View` in one slot, so without a key the entrance never runs.
                 <Animated.View className="px-5 pt-4" entering={revealEntering()} key="pad">
                     <AmountNumpad
-                        code={currency}
+                        code={limitCurrency}
                         minorUnits={minorUnits}
                         onChange={typeLimit}
                         showDisplay={false}
@@ -234,7 +255,12 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
                     <Text className="text-footnote text-muted pb-3">{t("budgets.sheet.singleton")}</Text>
                 ) : null}
                 {/* Never inert: a zero limit opens the numpad instead. */}
-                <SheetCommitButton label={t("budgets.picker.commit", { amount: money(limit) })} onPress={commit} />
+                <SheetCommitButton
+                    label={t("budgets.picker.commit", {
+                        amount: formatAmount(limit, limitCurrency, showCents, language),
+                    })}
+                    onPress={commit}
+                />
             </View>
         </View>
     );

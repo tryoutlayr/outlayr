@@ -102,6 +102,8 @@ export interface CreateBudgetInput {
 
 export interface CreateMainBudgetInput {
     amount: number;
+    /** Omitted means the ledger's own. */
+    currency?: string;
     name?: string | null;
     /** Omitted leaves an existing budget's setting alone. */
     rollover?: boolean;
@@ -292,7 +294,7 @@ export const budgetsRepo = {
             db.select({ id: mainBudget.id }).from(mainBudget).where(isNull(mainBudget.deletedAt)).limit(1)
         );
         const start = yield* anchorFor("create-main-budget", db, input.startDate, input.type, now);
-        const limit = yield* budgetLimit("create-main-budget", db, input.amount, start);
+        const limit = yield* budgetLimit("create-main-budget", db, input.amount, start, input.currency);
         if (existing[0]) {
             const [{ id: existingId }] = existing;
             yield* query("create-main-budget", () =>

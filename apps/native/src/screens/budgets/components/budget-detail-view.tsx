@@ -1,12 +1,12 @@
 import { SectionList } from "@legendapp/list/section-list";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
-import { useState } from "react";
+import { use, useState } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { DaySectionHeader } from "@/components/day-section-header";
 import { EmptyState, useMark } from "@/components/empty-state";
 import { MeasureStrip } from "@/components/import-sheet/measure-strip";
@@ -47,6 +47,8 @@ interface BudgetDetailViewProps {
     editor?: ReactNode;
     leftover: number;
     leftPerDayAmount?: number | null;
+    /** The limit as saved, when no rate converts it. */
+    own?: { amount: number; currency: string } | null;
     onPressTransaction: (row: InstallmentRow) => void;
     overBudget: boolean;
     period: string;
@@ -74,6 +76,7 @@ export function BudgetDetailView({
     transactions,
     onPressTransaction,
     leftPerDayAmount = null,
+    own = null,
     closed = false,
     stepper = null,
     tile = null,
@@ -128,6 +131,7 @@ export function BudgetDetailView({
                         leftPerDayAmount={leftPerDayAmount}
                         closed={closed}
                         note={note}
+                        own={own}
                         stepper={stepper}
                         tile={tile}
                         title={title}
@@ -171,6 +175,7 @@ function BudgetSummary({
     leftPerDayAmount,
     closed,
     note,
+    own,
     stepper,
     tile,
     title,
@@ -187,6 +192,7 @@ function BudgetSummary({
     closed: boolean;
     editor: ReactNode;
     note: string | null;
+    own: { amount: number; currency: string } | null;
     stepper: ReactNode;
     tile: ReactNode;
     title: string | undefined;
@@ -213,8 +219,13 @@ function BudgetSummary({
     const footnote = scrubLabel ? t("budgets.hero.onDate", { date: scrubLabel, label }) : label;
     const perDay =
         leftPerDayAmount != null && scrubDate ? Math.max(0, leftPerDay(balance, window, scrubDate)) : leftPerDayAmount;
+    const limit = own ?? { amount, currency };
     const measures: MeasureStripCell[] = [
-        { figure: formatAmount(amount, currency, false, language), key: "limit", label: t("budgets.measure.limit") },
+        {
+            figure: formatAmount(limit.amount, limit.currency, false, language),
+            key: "limit",
+            label: t("budgets.measure.limit"),
+        },
         {
             figure: formatAmount(shownSpent, currency, false, language),
             key: "spent",
@@ -246,20 +257,10 @@ function BudgetSummary({
 
             <View className="flex-row items-baseline justify-between">
                 <MonoLabel>{scrubLabel ?? period}</MonoLabel>
-                <MonoLabel>{t("budgets.detail.percentSpent", { percent: spentPct })}</MonoLabel>
+                {own ? null : <MonoLabel>{t("budgets.detail.percentSpent", { percent: spentPct })}</MonoLabel>}
             </View>
 
-            <View className="pt-2">
-                <HeroNumber
-                    amount={Math.abs(balance)}
-                    code={currency}
-                    sign=""
-                    toneClass={over ? "text-over-budget" : "text-foreground"}
-                    size={48}
-                    showCents={showCents}
-                />
-            </View>
-            <Text className="text-footnote text-muted pt-0.5">{footnote}</Text>
+            <BudgetFigure balance={balance} currency={currency} footnote={footnote} over={over} own={own} />
 
             {burndown ? (
                 <View className="pt-4" style={{ marginHorizontal: -CHART_BLEED }}>
@@ -294,6 +295,42 @@ function BudgetSummary({
                 <MonoLabel>{t("budgets.detail.transactions")}</MonoLabel>
             </View>
         </View>
+    );
+}
+
+function BudgetFigure({
+    balance,
+    currency,
+    footnote,
+    over,
+    own,
+}: {
+    balance: number;
+    currency: string;
+    footnote: string;
+    over: boolean;
+    own: { amount: number; currency: string } | null;
+}) {
+    const { showCents } = useDisplaySettings().state;
+    const hidden = use(AmountsHiddenContext);
+    const figure = own ?? { amount: Math.abs(balance), currency };
+    return (
+        <>
+            <View className="flex-row items-baseline gap-2 pt-2">
+                <HeroNumber
+                    amount={figure.amount}
+                    code={figure.currency}
+                    sign=""
+                    toneClass={over ? "text-over-budget" : "text-foreground"}
+                    size={48}
+                    showCents={showCents}
+                />
+                {own && !hidden ? (
+                    <Text className="text-subtle text-label font-sans-semibold">{`${currency}?`}</Text>
+                ) : null}
+            </View>
+            {own ? null : <Text className="text-footnote text-muted pt-0.5">{footnote}</Text>}
+        </>
     );
 }
 

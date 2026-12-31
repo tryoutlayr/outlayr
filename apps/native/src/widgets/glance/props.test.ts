@@ -32,6 +32,7 @@ const figures: AndroidWidgetFigures = {
         exact: true,
         leftover: -30,
         overBudget: true,
+        own: null,
         spent: 130,
         type: BUDGET_TYPE.month,
         window: { end: new Date(2026, 6, 1), start: new Date(2026, 5, 1) },

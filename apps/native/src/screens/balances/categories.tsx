@@ -30,7 +30,7 @@ import type { UnlimitedCategory } from "@/domain/balances";
 import { monthPace, typicalByCategory } from "@/domain/balances-pace";
 import type { MonthPace } from "@/domain/balances-pace";
 import { dominantCategory } from "@/domain/budget-dominant";
-import { budgetTimeLeftLabel } from "@/domain/budget-math";
+import { budgetTimeLeftLabel, editedLimit } from "@/domain/budget-math";
 import { monthLongTitle } from "@/domain/dates";
 import { daysBetween, startOfLocalDay } from "@/domain/local-day";
 import { formatAmount } from "@/domain/money";
@@ -214,7 +214,7 @@ export function BalancesCategories({
                     color: budget.color,
                     emoji: budget.emoji,
                     icon: budget.icon,
-                    limit: budget.limit,
+                    ...editedLimit(budget),
                     name: budget.name,
                     type: budget.type,
                     window: budget.window,
@@ -532,7 +532,7 @@ function WideBudgetSections({
               onChangeLimit: () =>
                   onLimit({
                       categoryId: null,
-                      limit: main.limit,
+                      ...editedLimit(main),
                       // Mid-sentence, so the fallback label is lowercased.
                       name: main.customName ?? t("budgets.scope.everything").toLocaleLowerCase(),
                       type: main.type,

@@ -472,23 +472,25 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
             />
         );
     }
-    const detailOf = ({ amount, over, perDay, spent }: OriBudget) =>
-        [
-            over ? t("voice.answer.budget.over") : t("voice.answer.budget.left"),
-            t("voice.answer.budget.spent", { limit: shown(amount, currency), spent: shown(spent, currency) }),
-            over ? null : t("budgets.perDay", { amount: shown(perDay, currency) }),
-        ]
-            .filter(Boolean)
-            .join(" · ");
+    const detailOf = ({ amount, over, own, perDay, spent }: OriBudget) =>
+        own
+            ? t("voice.answer.budget.spent", { limit: shown(own.amount, own.currency), spent: shown(spent, currency) })
+            : [
+                  over ? t("voice.answer.budget.over") : t("voice.answer.budget.left"),
+                  t("voice.answer.budget.spent", { limit: shown(amount, currency), spent: shown(spent, currency) }),
+                  over ? null : t("budgets.perDay", { amount: shown(perDay, currency) }),
+              ]
+                  .filter(Boolean)
+                  .join(" · ");
     if (budgets.length > 1) {
         return (
             <Answer footnote={footnote} title={t("voice.answer.title.budgets")}>
                 <Rows
                     onOpen={onOpen}
                     rows={budgets.map((budget) => ({
-                        amount: Math.abs(budget.left),
+                        amount: budget.own?.amount ?? Math.abs(budget.left),
                         amountClass: budget.over ? "text-over-budget" : undefined,
-                        code: currency,
+                        code: budget.own?.currency ?? currency,
                         detail: detailOf(budget),
                         href: budgetHref(budget),
                         key: budget.id,
@@ -503,8 +505,8 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
     return (
         <Answer
             figure={{
-                amount: Math.abs(only.left),
-                code: currency,
+                amount: only.own?.amount ?? Math.abs(only.left),
+                code: only.own?.currency ?? currency,
                 onPress: () => onOpen(budgetHref(only)),
                 toneClass: only.over ? "text-over-budget" : undefined,
             }}
@@ -512,10 +514,12 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
             note={detailOf(only)}
             title={title}
         >
-            <Bar
-                share={only.amount > 0 ? only.spent / only.amount : 1}
-                toneClass={only.over ? "bg-over-budget" : "bg-foreground"}
-            />
+            {only.own ? null : (
+                <Bar
+                    share={only.amount > 0 ? only.spent / only.amount : 1}
+                    toneClass={only.over ? "bg-over-budget" : "bg-foreground"}
+                />
+            )}
         </Answer>
     );
 }

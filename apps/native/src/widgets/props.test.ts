@@ -364,6 +364,36 @@ describe("the Budget widget's selections", () => {
 
         expect(props.Budget.views.worst).toMatchObject({ limit: "$160", over: false, remaining: "$40.00" });
     });
+
+    it("shows a limit no rate converts as it was set, never as $0 left", async () => {
+        const db = makeDb();
+        await db.insert(mainBudget).values({
+            amount: 200,
+            currency: "KPW",
+            dateCreated: new Date(2026, 6, 1),
+            id: "main",
+            startDate: new Date(2026, 6, 1),
+            type: 3,
+            updatedAt: NOW,
+        });
+
+        await db.insert(transactions).values({
+            amount: 35,
+            currency: "USD",
+            date: NOW,
+            day: NOW,
+            id: "t1",
+            income: false,
+            month: NOW,
+            updatedAt: NOW,
+        });
+
+        const props = await buildWidgetProps(db, NOW);
+
+        const shown = { limit: "₩200", percent: "$35", remaining: "₩200 USD?" };
+        expect(props.Budget.views.overall).toMatchObject({ ...shown, remainingCaption: "LIMIT", spentFraction: null });
+        expect(props.intentBudgets[0]).toMatchObject({ ...shown, remainingCaption: "Limit" });
+    });
 });
 
 describe("the watch's last 7 days", () => {

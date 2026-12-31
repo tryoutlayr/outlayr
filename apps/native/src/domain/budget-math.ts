@@ -95,6 +95,19 @@ export function budgetPeriodCadence(type: number): TranslationKey {
     }
 }
 
+/** The limit as saved, when no rate converts it: nothing can be measured against it. */
+export function unpricedLimit(budget: { currency: string | null; exact: boolean; limit: number; storedLimit: number }) {
+    return !budget.exact && budget.limit === 0 && budget.currency
+        ? { amount: budget.storedLimit, currency: budget.currency }
+        : null;
+}
+
+/** What the limit sheet opens on. A limit no rate converts is edited in its own currency. */
+export function editedLimit(budget: Parameters<typeof unpricedLimit>[0]) {
+    const own = unpricedLimit(budget);
+    return own ? { currency: own.currency, limit: own.amount } : { limit: budget.limit };
+}
+
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 

@@ -73,9 +73,16 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
 
     const copy = (language: Language) => {
         const t = (key: TranslatableKey, params?: TranslationParams) => translateIn(language, key, params);
-        const money = (value: number) => formatAmount(value, figures.currency, figures.showCents, language);
+        const money = (value: number, code = figures.currency) =>
+            formatAmount(value, code, figures.showCents, language);
         const whole = (value: number) => formatAmount(value, figures.currency, false, language);
         const over = budget?.overBudget ?? false;
+        const spentShare = budget && budget.amount > 0 ? Math.min(1, Math.max(0, budget.spent / budget.amount)) : 0;
+        const budgetFraction = budget?.own ? null : spentShare;
+        let budgetLabel = over ? t("log.widget.overBudget") : t("log.widget.budgetLeft");
+        if (budget?.own) {
+            budgetLabel = t("budgets.editor.limit");
+        }
         const span = budget ? budget.window.end.getTime() - budget.window.start.getTime() : 0;
         const periodCaption = (period: EntriesPeriod) =>
             period === "today" ? t("common.today") : capitalize(t(PERIOD_EYEBROW[period]));
@@ -236,9 +243,13 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
             },
             budget: budget
                 ? {
-                      fraction: budget.amount > 0 ? Math.min(1, Math.max(0, budget.spent / budget.amount)) : 0,
-                      label: over ? t("log.widget.overBudget") : t("log.widget.budgetLeft"),
-                      left: approximateAmount(money(Math.abs(budget.leftover)), budgetExact, figures.currency),
+                      fraction: budgetFraction,
+                      label: budgetLabel,
+                      left: approximateAmount(
+                          budget.own ? money(budget.own.amount, budget.own.currency) : money(Math.abs(budget.leftover)),
+                          budgetExact,
+                          figures.currency
+                      ),
                       over,
                       pace:
                           span > 0

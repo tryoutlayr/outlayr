@@ -11,7 +11,7 @@ import { burndownOf } from "@/data/budgets";
 import type { CategoryBudgetDetail, CategoryBudgetView, MainBudgetView } from "@/data/budgets";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
-import { budgetDetailPace, budgetPeriodPhrase, budgetWindowLabel } from "@/domain/budget-math";
+import { budgetDetailPace, budgetPeriodPhrase, budgetWindowLabel, unpricedLimit } from "@/domain/budget-math";
 import { useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
@@ -72,10 +72,11 @@ export function BudgetDetailContent({
 }: BudgetDetailContentProps) {
     const { commitLimitWrite, currency, inDetailPane, latch, nowMs, periodOffset, router, setPeriodOffset, t, write } =
         editor;
+    const own = unpricedLimit(budget);
     const burndown = burndownOf(
         contributions,
         nowMs,
-        budget.type === BUDGET_TYPE.day ? null : budget,
+        budget.type === BUDGET_TYPE.day || own ? null : budget,
         target.categoryId ?? null
     );
     const commitLimit = ({ limit, limitChanged, type }: LimitCommit) => {
@@ -83,7 +84,11 @@ export function BudgetDetailContent({
             return;
         }
         limitSheetRef.current?.dismiss();
-        commitLimitWrite({ db, id: budget.id, patch: { ...(limitChanged && { amount: limit }), type } });
+        commitLimitWrite({
+            db,
+            id: budget.id,
+            patch: { ...(limitChanged && { amount: limit, amountCurrency: target.currency }), type },
+        });
     };
 
     const { closed, perDay } = budgetDetailPace(budget, new Date(nowMs), periodOffset);
@@ -105,9 +110,9 @@ export function BudgetDetailContent({
                             amount={budget.amount}
                             calendar={calendar}
                             carry={budget.carry}
-                            currency={currency}
-                            foreignCurrency={budget.currency === currency ? null : budget.currency}
-                            limit={budget.limit}
+                            currency={own?.currency ?? currency}
+                            foreignCurrency={own || budget.currency === currency ? null : budget.currency}
+                            limit={own?.amount ?? budget.limit}
                             name={budget.customName}
                             namePlaceholder={budget.name}
                             nowMs={nowMs}
@@ -120,7 +125,8 @@ export function BudgetDetailContent({
                     )
                 }
                 leftover={budget.leftover}
-                leftPerDayAmount={perDay}
+                leftPerDayAmount={own ? null : perDay}
+                own={own}
                 onPressTransaction={(row) => {
                     if (row.installment) {
                         router.push({

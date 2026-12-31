@@ -222,7 +222,7 @@ export function BudgetBurndownHero({
                         </View>
                     ) : null}
 
-                    {isDay ? (
+                    {isDay && !unconverted ? (
                         <BudgetDaySlots
                             contributions={contributions}
                             currency={currency}

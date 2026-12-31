@@ -45,7 +45,7 @@ export function Balances() {
     const allBudgets = usePerCategoryBudgets(db, nowMs, contributions);
     const view = balancesViewFor({ hasLimit: mainRow !== null || allBudgets.length > 0, param, stored });
     useBalancesTracking(view);
-    const limits = useLimitFlow({ allBudgets, contributions, currency, nowMs });
+    const limits = useLimitFlow({ allBudgets, contributions, currency, main: mainRow, nowMs });
     const goals = useGoalFlow();
     const holdTour = useTourAutoStart("balances", true);
     // One pick per view: switching the toggle returns to what that view was showing.
