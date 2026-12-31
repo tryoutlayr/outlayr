@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { ChartSpan } from "@/components/ui/chart-motion";
 import { Meter, MeterIndicator, MeterTrack } from "@/components/ui/meter";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
@@ -54,11 +53,10 @@ export function BudgetMeter({
                 <MeterIndicator className="app-meter-in bg-(--bar) transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) motion-reduce:transition-none" />
             </MeterTrack>
             {todayShare === null ? null : (
-                <ChartSpan
+                <span
                     aria-hidden
-                    className="bg-app-ink absolute -inset-y-1 -ml-[0.5px] block w-px shadow-[1px_0_var(--color-app-bg),-1px_0_var(--color-app-bg)] motion-safe:animate-[app-dissolve-in_var(--duration-app-dissolve)_var(--ease-app-dissolve)_both]"
-                    dimension="left"
-                    value={todayShare * PERCENT}
+                    className="bg-app-ink absolute -inset-y-1 -ml-[0.5px] block w-px shadow-[1px_0_var(--color-app-bg),-1px_0_var(--color-app-bg)] transition-[left] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) motion-safe:animate-[app-dissolve-in_var(--duration-app-dissolve)_var(--ease-app-dissolve)_both] motion-reduce:transition-none"
+                    style={{ left: `${todayShare * PERCENT}%` }}
                 />
             )}
         </Meter>
