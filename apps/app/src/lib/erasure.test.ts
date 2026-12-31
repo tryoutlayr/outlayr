@@ -63,8 +63,8 @@ const openTab = async (profileId: string | null, rows: readonly PulledRow[] = []
     await preloadLedger(db);
     return {
         committer: ledgerCommitter(db, ME),
+        hearErasure,
         follow: (at = 1) => {
-            hearErasure(at);
             void followErasure(at, true, { categoryLabel: String, db, profileName: "Profile", userId: ME });
         },
         push,
@@ -186,6 +186,24 @@ test("a save that had failed before the erase does not hold the page back", asyn
     expect(switchToProfile).toHaveBeenCalledWith(null);
 });
 
+test("a save that fails after the erase holds the page, also when an older change had failed before it", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    leaveUnsent(null);
+    const { committer, follow, hearErasure, push } = await openTab(null);
+    push.mockRejectedValue(new Error("refused"));
+    void committer.resume();
+    await vi.advanceTimersByTimeAsync(100);
+    follow();
+    hearErasure(1);
+    committer.commit([entry("since")]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(committer.getSnapshot().failed).toBe(2);
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).not.toHaveBeenCalled();
+});
+
 test("a change that failed between two erases does not hold the page back", async () => {
     let isEmptied = false;
     server({ isEmptied: () => isEmptied });
@@ -207,7 +225,7 @@ test("a refused change of a profile the erase left alone can go once the erase i
     let isEmptied = false;
     server({ isEmptied: () => isEmptied });
     leaveUnsent(SHARED);
-    const { committer, follow, push } = await openTab(SHARED);
+    const { committer, follow, hearErasure, push } = await openTab(SHARED);
     push.mockRejectedValueOnce(new Error("refused"));
     const outcomeOf = async () => {
         const outcomes = committer.resume();
@@ -219,7 +237,12 @@ test("a refused change of a profile the erase left alone can go once the erase i
     expect(await outcomeOf()).toMatchObject([{ status: "failed" }]);
     expect(push).toHaveBeenCalledTimes(1);
 
+    hearErasure(2);
     isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await outcomeOf()).toMatchObject([{ status: "failed" }]);
+
+    follow(2);
     await vi.advanceTimersByTimeAsync(5000);
     expect(await outcomeOf()).toStrictEqual([{ status: "saved" }]);
 });

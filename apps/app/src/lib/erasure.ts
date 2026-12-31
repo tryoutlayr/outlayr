@@ -4,7 +4,7 @@ import { ConvexError } from "convex/values";
 
 import { IMPORTED_KEY } from "./app-import/extras";
 import { convexClient } from "./convex";
-import { hasJobs, isMark, markErasure, noteErased } from "./erasure-mark";
+import { hasJobs, hearErasure, isErasing, isMark, markErasure, noteErased } from "./erasure-mark";
 import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, ledgerSync } from "./ledger-db";
 import { HISTORY_COOKIE } from "./ledger-history";
@@ -277,7 +277,10 @@ async function follow(follower: Follower) {
                 done = at;
             }
         }
-        page.release();
+        // The page can hear of a later erase before anything here follows it.
+        if (!isErasing()) {
+            page.release();
+        }
     } finally {
         page.stop();
     }
@@ -288,6 +291,8 @@ async function follow(follower: Follower) {
  * only if the page stays as it is.
  */
 export function followErasure(at: number, cameWhileOpen: boolean, follower: Follower): Promise<void> {
+    // Before the count of failed saves is taken: this can run ahead of the page's own note of the erase.
+    hearErasure(at);
     target = Math.max(target, at);
     isNews ||= cameWhileOpen;
     following ??= follow(follower).finally(() => {
