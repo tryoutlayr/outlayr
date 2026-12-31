@@ -48,12 +48,17 @@ function follow(item: HTMLElement, start: number) {
 const TOAST_REACH = 160;
 
 let toastSheet: CSSStyleSheet | undefined;
+let raised: number | undefined;
 
 /**
  * Toasts rest above this height, see `ui/toast.css`. It has a sheet of its own because a variable on the root
  * restyles the whole page, 40ms just as the bar starts to move.
  */
 function raiseToasts(top: number) {
+    if (top === raised) {
+        return;
+    }
+    raised = top;
     if (!toastSheet) {
         toastSheet = new CSSStyleSheet();
         document.adoptedStyleSheets.push(toastSheet);
@@ -126,9 +131,18 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     };
     const observer = new ResizeObserver(fit);
     observer.observe(node);
-    if (node.parentElement) {
-        observer.observe(node.parentElement);
+    const dock = node.parentElement;
+    if (dock) {
+        observer.observe(dock);
     }
+    // The bar rests elsewhere while a phone's keyboard is up, and on the iPhone it takes a moment to come back.
+    const settle = ({ target }: TransitionEvent) => {
+        if (target === dock) {
+            clearToasts();
+        }
+    };
+    window.visualViewport?.addEventListener("resize", clearToasts);
+    dock?.addEventListener("transitionend", settle);
     fit();
     return {
         show(open: boolean) {
@@ -140,6 +154,8 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
             exiting = true;
             clearToasts();
             observer.disconnect();
+            window.visualViewport?.removeEventListener("resize", clearToasts);
+            dock?.removeEventListener("transitionend", settle);
             lift.stop();
             stretch.stop();
             for (const follower of items.values()) {
