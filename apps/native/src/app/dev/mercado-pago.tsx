@@ -1,0 +1,14 @@
+import { Redirect } from "expo-router";
+import { lazy, Suspense } from "react";
+
+const Fixture = __DEV__ ? lazy(() => import("@/screens/dev/mercado-pago-fixture")) : null;
+
+export default function MercadoPagoFixtureRoute() {
+    return Fixture ? (
+        <Suspense fallback={null}>
+            <Fixture />
+        </Suspense>
+    ) : (
+        <Redirect href="/" />
+    );
+}

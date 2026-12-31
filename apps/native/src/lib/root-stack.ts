@@ -359,6 +359,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "dev/automation", titleKey: "nav.settings.integrations" },
             { chrome: "contentSheet", name: "dev/bank-account", titleKey: "settings.banks.title" },
             { chrome: "titled", name: "dev/banks", titleKey: "settings.banks.title" },
+            { chrome: "contentSheet", name: "dev/mercado-pago", titleKey: "settings.mercadoPago.title" },
             { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
             { chrome: "titled", name: "dev/settings-home", titleKey: "settings.screenTitle" },
             { chrome: "titled", name: "dev/settings-plan", titleKey: "nav.settings.account" },
