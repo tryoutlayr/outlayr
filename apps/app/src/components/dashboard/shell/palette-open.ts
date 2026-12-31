@@ -23,8 +23,9 @@ function typeAhead() {
     window.addEventListener(
         "keydown",
         (event) => {
-            // Its own buttons keep their keys: on touch the field waits for a tap, and may never have the focus.
-            if (event.target instanceof Element && event.target.closest('[data-slot="command"]')) {
+            const inside = event.target instanceof Element && event.target.closest('[data-slot="command"]');
+            // Its own buttons keep the keys that press them: on touch the field may not have the focus yet.
+            if (inside && (event.key === " " || !typesText(event))) {
                 return;
             }
             if (typesText(event)) {
