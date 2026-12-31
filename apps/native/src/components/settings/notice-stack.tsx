@@ -11,7 +11,7 @@ const STACK_FADE = { duration: 300, easing: CURVE, reduceMotion: ReduceMotion.Sy
 /** The next notice speaks once the one in front has gone, so their words never cross. */
 const WORDS_WAIT = 130;
 const WORDS_IN = { duration: 180, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
-const WORDS_OUT = { duration: 80, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
+const WORDS_OUT = { duration: WORDS_WAIT, easing: CURVE, reduceMotion: ReduceMotion.System } as const;
 
 /** Each notice behind the front one sits this much lower and smaller, and the fourth is out of sight. */
 const STEP_Y = 13;
@@ -52,7 +52,9 @@ function NoticeCard({ depth, notice }: { depth: number; notice: StackNotice }) {
     // Only the edge of a notice shows behind another, and half a line of text there reads as a mistake.
     const wordsStyle = useAnimatedStyle(() => ({
         opacity:
-            depth > 0 ? withTiming(0, WORDS_OUT) : withDelay(WORDS_WAIT, withTiming(1, WORDS_IN), ReduceMotion.System),
+            depth === 0
+                ? withDelay(WORDS_WAIT, withTiming(1, WORDS_IN), ReduceMotion.System)
+                : withTiming(0, WORDS_OUT),
     }));
     const time = notice.time ? (
         <Text className="text-footnote text-muted" maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}>
