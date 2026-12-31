@@ -154,8 +154,10 @@ function AccountContent({ client }: { client: AuthClient }) {
         failure = "delete";
     }
 
-    useMirror([failure], () => {
-        if (failure !== null) {
+    // Not for a failed resume: it can land before UIKit insets the opening page, which then rests too low.
+    const failedHere = exit?.step === "failed";
+    useMirror([failedHere], () => {
+        if (failedHere) {
             scroll.current?.scrollTo({ animated: !reduceMotion, y: -underHeader });
         }
     });
