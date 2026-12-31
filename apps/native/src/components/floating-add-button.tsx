@@ -1,4 +1,4 @@
-import { Button, Host, Image, Menu, RNHostView, Section, Text } from "@expo/ui/swift-ui";
+import { Button, ControlGroup, Host, Image, Menu, RNHostView, Section, Text } from "@expo/ui/swift-ui";
 import { accessibilityLabel } from "@expo/ui/swift-ui/modifiers";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
@@ -6,7 +6,7 @@ import { Fab } from "panelui-native/components/fab";
 import { useGlassMaterial } from "panelui-native/primitives/glass";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image as RNImage, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
     useAnimatedReaction,
     useAnimatedStyle,
@@ -17,13 +17,21 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScopedVariables } from "uniwind";
 
-import { useLogAddButton } from "@/components/use-log-add-button";
+import happy from "@/assets/images/ori/happy.webp";
 import { useLogAddMenu } from "@/components/use-log-add-menu";
-import type { AddRow } from "@/components/use-log-add-menu";
+import type { AddRow, OriAddRow } from "@/components/use-log-add-menu";
 import { useTranslation } from "@/i18n/context";
 import type { AddSection } from "@/navigation/add-menu";
 import { useAddMenu, useOpenAddMenu } from "@/navigation/add-menu";
-import { BAR_COMPACT, BAR_EDGE, BAR_GAP, BAR_HEIGHT, barCollapse, useGlassTabBar } from "@/navigation/tab-bar";
+import {
+    BAR_COMPACT,
+    BAR_EDGE,
+    BAR_GAP,
+    BAR_HEIGHT,
+    barCollapse,
+    screenReader,
+    useGlassTabBar,
+} from "@/navigation/tab-bar";
 import { useColors } from "@/theme/use-colors";
 import { TourTarget } from "@/tour/tour-target";
 
@@ -38,9 +46,17 @@ const DOCKED_BOTTOM = BAR_EDGE + DOCKED_LIFT;
 /** Below the screen edge, shadow included. */
 const PARKED = DOCKED_BOTTOM + BAR_COMPACT + 24;
 const PARK = { dampingRatio: 1, duration: 300 };
+const ORI_IMAGE = RNImage.resolveAssetSource(happy)?.uri ?? "";
 
 // SwiftUI reads a second `Text` in a menu row's label as its subtitle, so the description needs no layout of ours.
-function MenuRow({ row }: { row: AddRow }) {
+function MenuRow({ row }: { row: AddRow | OriAddRow }) {
+    if ("ori" in row) {
+        return (
+            <Button onPress={row.onPress}>
+                {[<Text key="label">{row.label}</Text>, <Image key="icon" uiImage={ORI_IMAGE} />]}
+            </Button>
+        );
+    }
     return (
         <Button onPress={row.onPress}>
             {[
@@ -53,25 +69,35 @@ function MenuRow({ row }: { row: AddRow }) {
 }
 
 function LogRows() {
-    const { more, rows } = useLogAddMenu();
+    const { capture, money, more } = useLogAddMenu();
     return (
         <>
-            {rows.map((row) => (
-                <MenuRow key={row.id} row={row} />
-            ))}
-            <Menu
-                label={
-                    <>
-                        <Text>{more.label}</Text>
-                        <Text>{more.description}</Text>
-                        <Image systemName={more.icon} />
-                    </>
-                }
-            >
-                {more.rows.map((row) => (
+            <Section>
+                {money.map((row) => (
                     <MenuRow key={row.id} row={row} />
                 ))}
-            </Menu>
+            </Section>
+            <Section>
+                <ControlGroup>
+                    {capture.map((row) => (
+                        <MenuRow key={row.id} row={row} />
+                    ))}
+                </ControlGroup>
+            </Section>
+            <Section>
+                <Menu
+                    label={
+                        <>
+                            <Text>{more.label}</Text>
+                            <Image systemName={more.icon} />
+                        </>
+                    }
+                >
+                    {more.rows.map((row) => (
+                        <MenuRow key={row.id} row={row} />
+                    ))}
+                </Menu>
+            </Section>
         </>
     );
 }
@@ -114,14 +140,14 @@ function AddFace({ label, size }: { label: string; size: number }) {
     );
 }
 
-function AddTrigger({ children, label }: { children: ReactNode; label: string }) {
+function AddTrigger({ children, label, size }: { children: ReactNode; label: string; size: number }) {
     return (
-        <Host ignoreSafeArea="keyboard" style={{ height: BAR_COMPACT, width: BAR_COMPACT }}>
+        <Host ignoreSafeArea="keyboard" style={{ height: size, width: size }}>
             <Menu
                 modifiers={[accessibilityLabel(label)]}
                 label={
                     <RNHostView matchContents>
-                        <AddFace label={label} size={BAR_COMPACT} />
+                        <AddFace label={label} size={size} />
                     </RNHostView>
                 }
             >
@@ -135,15 +161,16 @@ function AddTrigger({ children, label }: { children: ReactNode; label: string })
 export function FloatingAddButton() {
     const docked = useGlassTabBar();
     const insets = useSafeAreaInsets();
-    const add = useLogAddButton();
-    useAddMenu(docked ? "entry" : null);
+    const t = useTranslation();
+    useAddMenu(docked ? "log" : null);
     if (docked) {
         return null;
     }
     return (
         <View pointerEvents="box-none" style={[styles.floating, { bottom: insets.bottom + BOTTOM_INSET }]}>
-            <AddFace label={add.accessibilityLabel} size={TRIGGER_SIZE} />
-            <Pressable {...add} accessibilityRole="button" style={StyleSheet.absoluteFill} />
+            <AddTrigger label={t("log.add.menu")} size={TRIGGER_SIZE}>
+                <LogRows />
+            </AddTrigger>
             <TourTarget id="log.add" radius={TRIGGER_SIZE / 2} style={StyleSheet.absoluteFill} />
         </View>
     );
@@ -153,7 +180,6 @@ export function FloatingAddButton() {
 export function DockedAddButton() {
     const menu = useOpenAddMenu();
     const t = useTranslation();
-    const add = useLogAddButton();
     const [pressed, setPressed] = useState(false);
     const reducedMotion = useReducedMotion();
     const shown = menu !== null;
@@ -164,7 +190,9 @@ export function DockedAddButton() {
         (next, previous) => {
             // The first run counts too: the open screen's menu can arrive before it.
             if (next !== previous) {
-                parked.set(withSpring(next ? 0 : PARKED, PARK));
+                const target = next ? 0 : PARKED;
+                // VoiceOver keeps the spot the SwiftUI menu had mid-spring.
+                parked.set(screenReader.get() ? target : withSpring(target, PARK));
             }
         }
     );
@@ -173,10 +201,10 @@ export function DockedAddButton() {
         transform: [{ translateY: barCollapse.get() * DOCKED_LIFT + parked.get() }],
     }));
 
-    const own = menu === "entry" || menu === "log" ? null : menu;
+    const own = menu === "log" ? null : menu;
     const rows = own?.sections.flatMap((section) => section.rows) ?? [];
     const only = rows.length === 1 ? rows[0] : undefined;
-    const direct = menu === "entry" ? add : only && { accessibilityLabel: only.label, onPress: only.onPress };
+    const direct = only && { accessibilityLabel: only.label, onPress: only.onPress };
 
     return (
         <Animated.View
@@ -193,8 +221,7 @@ export function DockedAddButton() {
                     transitionProperty: "transform",
                 }}
             >
-                <AddTrigger label={own?.label ?? t("log.add.menu")}>
-                    {menu === "entry" ? <Button label={add.accessibilityLabel} onPress={add.onPress} /> : null}
+                <AddTrigger label={own?.label ?? t("log.add.menu")} size={BAR_COMPACT}>
                     {menu === "log" ? <LogRows /> : null}
                     {own === null ? null : <SectionRows sections={own.sections} />}
                 </AddTrigger>

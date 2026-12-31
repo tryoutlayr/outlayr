@@ -43,6 +43,7 @@ const HREF = {
 export const ORI_CHATS_FROM_SETTINGS = "/transactions/ori-chats?from=settings" satisfies Href;
 
 /** Ask Ori starts quietly. Only Dictate opens the microphone. */
+export const DICTATE = "/transactions/dictate";
 export const ORI_FROM_ADD = { params: { from: "add" }, pathname: "/transactions/voice" } as const satisfies Href;
 export const ORI_FROM_CHATS = { params: { from: "chats" }, pathname: "/transactions/voice" } as const satisfies Href;
 

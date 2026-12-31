@@ -36,7 +36,7 @@ export const barCollapse = makeMutable(0);
 const collapsed = makeMutable(false);
 /** Where the current scroll direction started; null until the visible list reports its offset. */
 const anchor = makeMutable<number | null>(null);
-const screenReader = makeMutable(false);
+export const screenReader = makeMutable(false);
 
 function setCollapsed(wanted: boolean) {
     "worklet";

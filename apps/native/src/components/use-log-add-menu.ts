@@ -1,13 +1,20 @@
-import { installmentAppsIn, installmentRegion } from "@outlayr/money/institution-map";
+import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
+import ArrowDownLeft01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowDownLeft01Icon";
+import ArrowUpRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon";
+import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
+import ExchangeDollarIcon from "@hugeicons-pro/core-stroke-rounded/ExchangeDollarIcon";
+import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
+import MoreHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/MoreHorizontalIcon";
+import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
+import type { IconSvgElement } from "@hugeicons/react-native";
 import { useRouter } from "expo-router";
 
 import type { ActionMenuItem } from "@/components/action-menu";
-import { DICTATE } from "@/components/use-log-add-button";
 import { useDatabase } from "@/contexts/local-data-context";
-import { useBankAccounts } from "@/data/accounts";
+import { useAiConsent } from "@/data/settings";
+import { DICTATE, ORI_FROM_ADD } from "@/domain/ori-open";
 import { useCanExchange } from "@/hooks/use-can-exchange";
 import { useCreateAccount } from "@/hooks/use-pro-gate";
-import { useRegionCode } from "@/hooks/use-region-code";
 import { useTranslation } from "@/i18n/context";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 
@@ -21,112 +28,129 @@ export interface AddRow {
     onPress: () => void;
 }
 
-export interface AddMenuGroup {
-    description: string;
-    label: string;
-    icon: MenuSymbol;
-    rows: readonly AddRow[];
+export interface AddMenuRow extends AddRow {
+    glyph: IconSvgElement;
+    ori?: false;
 }
+
+export interface OriAddRow {
+    id: string;
+    label: string;
+    onPress: () => void;
+    ori: true;
+}
+
+export type LogAddRow = AddMenuRow | OriAddRow;
 
 export interface LogAddMenu {
     /** Nearest the + first: the menu is read from the button outward. */
-    rows: readonly AddRow[];
+    money: readonly AddMenuRow[];
+    capture: readonly LogAddRow[];
     /** The farthest row, opening a submenu. */
-    more: AddMenuGroup;
+    more: {
+        glyph: IconSvgElement;
+        icon: MenuSymbol;
+        label: string;
+        rows: readonly AddMenuRow[];
+    };
 }
-
-const NAMED_APPS = 3;
 
 export function useLogAddMenu(): LogAddMenu {
     const router = useRouter();
     const t = useTranslation();
+    const db = useDatabase();
     const createAccount = useCreateAccount();
-    const canTransfer = useBankAccounts(useDatabase()).length >= 2;
     const canExchange = useCanExchange();
+    const ori = useAiConsent(db) !== "declined";
     const debtItems = useNewDebtItems();
-    const apps = installmentAppsIn(installmentRegion(useRegionCode()))
-        .slice(0, NAMED_APPS)
-        .map((app) => app.label);
 
     const debtRow = (id: string) => debtItems.find((item) => item.id === id);
     const installments = debtRow("installments");
-    const people = ["liability", "lent", "owe"].flatMap((id) => debtRow(id) ?? []);
+    const people = ["lent", "owe", "liability"].flatMap((id) => debtRow(id) ?? []);
 
-    const rows: AddRow[] = [
+    const money: AddMenuRow[] = [
         {
-            id: "transaction",
-            label: t("log.add.transaction"),
+            glyph: ArrowUpRight01Icon,
+            icon: "arrow.up.right",
+            id: "expense",
+            label: t("common.expense"),
             onPress: () => router.push("/transactions/create"),
-            icon: "square.and.pencil",
         },
-        ...(installments
-            ? [
-                  {
-                      ...installments,
-                      description:
-                          apps.length > 0
-                              ? t("log.add.installmentsApps", { apps: apps.join(", ") })
-                              : t("log.add.installmentsAny"),
-                  },
-              ]
-            : []),
         {
-            id: "scan",
-            label: t("log.add.scan"),
-            onPress: () => router.push("/transactions/scan"),
+            glyph: ArrowDownLeft01Icon,
+            icon: "arrow.down.left",
+            id: "income",
+            label: t("common.income"),
+            onPress: () => router.push({ params: { income: "1" }, pathname: "/transactions/create" }),
+        },
+        {
+            glyph: ArrowDataTransferHorizontalIcon,
+            icon: "arrow.left.arrow.right",
+            id: "transfer",
+            label: t("transfers.title"),
+            onPress: () => router.push("/transactions/transfers/create"),
+        },
+    ];
+
+    const capture: LogAddRow[] = [
+        {
+            glyph: ScanIcon,
             icon: "doc.text.viewfinder",
+            id: "receipt",
+            label: t("log.add.receipt"),
+            onPress: () => router.push("/transactions/scan"),
         },
         {
-            id: "voice",
-            label: t("log.add.voice"),
-            onPress: () => router.push(DICTATE),
+            glyph: Mic01Icon,
             icon: "mic",
+            id: "dictate",
+            label: t("log.add.dictate"),
+            onPress: () => router.push(DICTATE),
         },
-        ...(canTransfer
+        ...(ori
             ? [
                   {
-                      description: t("log.add.transferHint"),
-                      id: "transfer",
-                      label: t("log.add.transfer"),
-                      onPress: () => router.push("/transactions/transfers/create"),
-                      icon: "arrow.left.arrow.right" as const,
-                  },
-              ]
-            : []),
-        ...(canExchange
-            ? [
-                  {
-                      description: t("log.add.exchangeHint"),
-                      id: "exchange",
-                      label: t("log.add.exchange"),
-                      onPress: () =>
-                          router.push({ params: { exchange: "1" }, pathname: "/transactions/transfers/create" }),
-                      icon: "arrow.left.arrow.right.circle" as const,
+                      id: "ori",
+                      label: t("log.add.askOri"),
+                      onPress: () => router.push(ORI_FROM_ADD),
+                      ori: true as const,
                   },
               ]
             : []),
     ];
 
-    return {
-        more: {
-            description: t("log.add.moreHint"),
-            label: t("log.add.more"),
-            rows: [
-                {
-                    id: "account",
-                    label: t("log.add.account"),
-                    onPress: createAccount,
-                    icon: "building.columns",
-                },
-                ...people,
-            ],
-            icon: "wallet.bifold",
+    const moreRows: AddMenuRow[] = [
+        ...(canExchange
+            ? [
+                  {
+                      glyph: ExchangeDollarIcon,
+                      icon: "arrow.left.arrow.right.circle" as const,
+                      id: "exchange",
+                      label: t("log.add.exchange"),
+                      onPress: () =>
+                          router.push({ params: { exchange: "1" }, pathname: "/transactions/transfers/create" }),
+                  },
+              ]
+            : []),
+        ...(installments ? [installments] : []),
+        ...people,
+        {
+            glyph: BankIcon,
+            icon: "building.columns",
+            id: "account",
+            label: t("log.add.account"),
+            onPress: createAccount,
         },
-        rows,
-    };
-}
+    ];
 
-export function useEntryMenu(): ActionMenuItem[] {
-    const { rows, more } = useLogAddMenu();
-    return [...rows.filter(({ id }) => id !== "transaction" && id !== "voice" && id !== "scan"), ...more.rows];
+    return {
+        capture,
+        money,
+        more: {
+            glyph: MoreHorizontalIcon,
+            icon: "ellipsis",
+            label: t("log.add.more"),
+            rows: moreRows,
+        },
+    };
 }

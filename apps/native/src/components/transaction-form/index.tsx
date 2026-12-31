@@ -81,7 +81,6 @@ import { ThinkingOrb } from "../thinking-orb/thinking-orb";
 import { TransactionFormAmountPad } from "./amount-pad";
 import { AttachmentStrip } from "./attachment-strip";
 import { TransactionFormCta } from "./cta";
-import { EntryActions } from "./entry-actions";
 import { formEntry } from "./entry-draft";
 import { saveEntry } from "./entry-flows";
 import { entryRateOf } from "./entry-rate";
@@ -183,7 +182,6 @@ type TransactionFormProps = TransactionFormShared &
               copyOf?: LogAgainDraft;
               fromEmptyLog?: boolean;
               mode: "create";
-              offersCapture?: boolean;
               seed?: TransactionSeed;
           }
         | { initial: Transaction; live: Transaction | null; mode: "edit"; versionRef: RefObject<number | null> }
@@ -247,11 +245,6 @@ export function TransactionForm(props: TransactionFormProps) {
     // Swift's `.padding(.horizontal, 20)` content box, narrowed to the pad layout's left column.
     const contentWidth = padColumns ? padLeftWidth(screenWidth) : screenWidth - 40;
     const phoneSize = windowHeight < SHORT_WINDOW && !largeText ? "compact" : "default";
-    const snugCapture = phoneSize === "compact" && !wide;
-    const captureRow =
-        props.mode === "create" && props.offersCapture === true ? (
-            <EntryActions compact={snugCapture} width={contentWidth} />
-        ) : null;
     // The smaller pad leaves the currency to the sentence, which then always has to name it.
     const compactPad = Platform.OS === "android" && phoneSize === "compact" && !wide;
     const currencyListHeight = Math.round(screenHeight * CURRENCY_LIST_FRACTION);
@@ -1328,7 +1321,6 @@ export function TransactionForm(props: TransactionFormProps) {
                 categoryTile={categorySlot.tile}
                 column={padColumns}
                 contentWidth={contentWidth}
-                tightTop={captureRow !== null && snugCapture}
                 activeSlot={resting ? null : STEP_SLOTS[stageStep]}
                 onLayout={rest?.onHeight}
                 feeLine={move.selection === null ? cardFee.line(amountNumber) : undefined}
@@ -1433,7 +1425,6 @@ export function TransactionForm(props: TransactionFormProps) {
                             );
                             const sentence = (
                                 <View className="gap-4">
-                                    {captureRow}
                                     <InlineFailure message={saveFailure} />
                                     {sentenceBody(amount, merchantSeed, padColumns ? "default" : "wide")}
                                     {attachments.length > 0 && !resting ? (
@@ -1564,7 +1555,6 @@ export function TransactionForm(props: TransactionFormProps) {
                             followsStage={stageInline}
                             sheet={sheet}
                         >
-                            {captureRow === null ? null : <FormScrollItem>{captureRow}</FormScrollItem>}
                             <SubscribeFields
                                 selector={(s) => ({ amount: s.values.amount, merchantSeed: s.values.merchantSeed })}
                                 store={form.store}

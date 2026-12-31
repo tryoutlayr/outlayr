@@ -10,7 +10,6 @@ import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
-import { DICTATE } from "@/components/use-log-add-button";
 import { useAccountBalance, useBankAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
 import { useMeta } from "@/data/app-meta";
@@ -22,6 +21,7 @@ import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { dueAutologNudge } from "@/domain/autolog-cap";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
+import { DICTATE } from "@/domain/ori-open";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useAutologOn } from "@/hooks/use-autolog-on";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";

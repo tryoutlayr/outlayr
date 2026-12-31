@@ -513,14 +513,6 @@ const oriGuides = {
             pt: "Escolha o app ou o arquivo de onde eles vêm.",
             "pt-PT": "Escolhe a app ou o ficheiro de onde vêm.",
         }),
-        "guide.step.income": t({
-            en: "Tap {spent} so it says {received}, then enter the rest.",
-            de: "Tippe auf {spent}, bis dort {received} steht, und gib dann den Rest ein.",
-            es: "Toca {spent} para que diga {received} y escribe el resto.",
-            fr: "Touchez {spent} pour afficher {received}, puis saisissez le reste.",
-            pt: "Toque em {spent} para mudar para {received} e preencha o resto.",
-            "pt-PT": "Toca em {spent} para mudar para {received} e preenche o resto.",
-        }),
         "guide.step.installmentsPlan": t({
             en: "Check the plan and tap {item}.",
             de: "Prüfe den Plan und tippe auf {item}.",
@@ -538,7 +530,7 @@ const oriGuides = {
             pt: "Escolha onde você comprou e digite o preço total.",
             "pt-PT": "Escolhe onde compraste e escreve o preço total.",
         }),
-        "guide.step.keypad": t({
+        "guide.step.add": t({
             en: "In {tab}, tap **+**.",
             de: "Tippe in {tab} auf **+**.",
             es: "En {tab}, toca **+**.",
