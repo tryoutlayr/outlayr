@@ -1,6 +1,6 @@
 import { defaultChoices } from "@outlayr/importer/defaults";
 import type { CategoryTarget, CategoryView, ImportChoices } from "@outlayr/importer/types";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -45,6 +45,7 @@ function rowView(view: CategoryView): ReactNode {
 
 export function Categories({ draft, onBack, onChoices }: Props) {
     const { bar, categories: copy } = useIntlayer("dashboard-import-app");
+    const labelId = useId();
     const [tab, setTab] = useState<"expenses" | "income">("expenses");
     const { analysis, choices, ledger, snapshot } = draft;
     const app = IMPORT_APP_NAMES[draft.app];
@@ -183,7 +184,9 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                                 const choice = choiceOf(view);
                                 return (
                                     <TableRow className="hover:bg-transparent" key={view.uid}>
-                                        <TableCell className={cn(TD, "py-2")}>{rowView(view)}</TableCell>
+                                        <TableCell className={cn(TD, "py-2")} id={`${labelId}-${view.uid}`}>
+                                            {rowView(view)}
+                                        </TableCell>
                                         <TableCell className={cn(TD, "dash-figure text-app-label py-2")}>
                                             {view.entryCount}
                                         </TableCell>
@@ -191,6 +194,7 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                                             <Pick
                                                 className="text-app-body h-auto min-h-8 w-[94%] justify-between whitespace-normal! max-sm:min-h-11"
                                                 fallbackLabel={choice.fallbackLabel}
+                                                labelledBy={`${labelId}-${view.uid}`}
                                                 onPick={(value) => choice.actions[value]?.()}
                                                 options={choice.options}
                                                 quiet
@@ -210,7 +214,12 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                         return (
                             <li className="border-app-rule border-b px-3 py-3" key={view.uid}>
                                 <div className="flex min-w-0 items-baseline gap-3">
-                                    <span className="text-app-body min-w-0 flex-1 font-medium">{rowView(view)}</span>
+                                    <span
+                                        className="text-app-body min-w-0 flex-1 font-medium"
+                                        id={`${labelId}-phone-${view.uid}`}
+                                    >
+                                        {rowView(view)}
+                                    </span>
                                     <span className="dash-figure text-muted-foreground text-app-label flex-none">
                                         {view.entryCount}
                                     </span>
@@ -220,6 +229,7 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                                         <Pick
                                             className="text-app-body h-auto min-h-9 whitespace-normal! max-sm:min-h-11"
                                             fallbackLabel={choice.fallbackLabel}
+                                            labelledBy={`${labelId}-phone-${view.uid}`}
                                             onPick={(value) => choice.actions[value]?.()}
                                             options={choice.options}
                                             quiet

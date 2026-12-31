@@ -1,4 +1,5 @@
 import type { AccountGroup, AccountTarget, AccountView, ImportChoices } from "@outlayr/importer/types";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -91,13 +92,24 @@ interface Choice {
     value: string | null;
 }
 
-function DestinationPick({ choice, invalid, placeholder }: { choice: Choice; invalid: boolean; placeholder: string }) {
+function DestinationPick({
+    choice,
+    invalid,
+    labelledBy,
+    placeholder,
+}: {
+    choice: Choice;
+    invalid: boolean;
+    labelledBy: string;
+    placeholder: string;
+}) {
     return (
         <Pick
             className="h-app-control w-full max-sm:min-h-11"
             fallbackLabel={choice.fallbackLabel}
             groups={choice.groups}
             invalid={invalid}
+            labelledBy={labelledBy}
             onPick={(value) => choice.actions[value]?.()}
             placeholder={placeholder}
             value={choice.value}
@@ -120,15 +132,18 @@ function PhoneRow({
     placeholder: string;
     view: AccountView;
 }) {
+    const labelId = useId();
     return (
         <li className="border-app-rule border-b px-3 py-3">
             <div className="flex min-w-0 items-baseline gap-3">
-                <b className="text-app-body min-w-0 flex-1 font-medium wrap-anywhere">{view.title}</b>
+                <b className="text-app-body min-w-0 flex-1 font-medium wrap-anywhere" id={labelId}>
+                    {view.title}
+                </b>
                 <span className="dash-figure text-muted-foreground text-app-label flex-none">{balance}</span>
             </div>
             <div className="text-muted-foreground text-app-caption mt-0.5">{detail}</div>
             <div className="mt-2">
-                <DestinationPick choice={choice} invalid={invalid} placeholder={placeholder} />
+                <DestinationPick choice={choice} invalid={invalid} labelledBy={labelId} placeholder={placeholder} />
             </div>
         </li>
     );
@@ -137,6 +152,7 @@ function PhoneRow({
 export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Props) {
     const { money } = useDisplayFormat();
     const { accounts: copy, bar, overview } = useIntlayer("dashboard-import-app");
+    const labelId = useId();
     const app = IMPORT_APP_NAMES[draft.app];
     const groupTitle = { deleted: copy.groupDeleted, hidden: copy.groupHidden, open: copy.groupOpen };
     const balance = balanceCheck(draft);
@@ -248,7 +264,10 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                                         key={view.uid}
                                     >
                                         <span className="min-w-0 flex-1">
-                                            <b className="text-app-body block leading-5 font-medium wrap-anywhere">
+                                            <b
+                                                className="text-app-body block leading-5 font-medium wrap-anywhere"
+                                                id={`${labelId}-${view.uid}`}
+                                            >
                                                 {view.title}
                                             </b>
                                             <small className="text-muted-foreground text-app-caption block leading-4">
@@ -259,6 +278,7 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                                             <DestinationPick
                                                 choice={choice}
                                                 invalid={unresolved}
+                                                labelledBy={`${labelId}-${view.uid}`}
                                                 placeholder={placeholder}
                                             />
                                         </span>
@@ -297,7 +317,12 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                                         return (
                                             <TableRow className="hover:bg-transparent" key={view.uid}>
                                                 <TableCell className={cn(TD, "py-3.5")}>
-                                                    <b className="font-medium wrap-anywhere">{view.title}</b>
+                                                    <b
+                                                        className="font-medium wrap-anywhere"
+                                                        id={`${labelId}-${view.uid}`}
+                                                    >
+                                                        {view.title}
+                                                    </b>
                                                 </TableCell>
                                                 <TableCell className={cn(TD, "dash-figure text-app-label")}>
                                                     {view.entryCount.toLocaleString()}
@@ -312,6 +337,7 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                                                     <DestinationPick
                                                         choice={choice}
                                                         invalid={unresolved}
+                                                        labelledBy={`${labelId}-${view.uid}`}
                                                         placeholder={placeholder}
                                                     />
                                                 </TableCell>

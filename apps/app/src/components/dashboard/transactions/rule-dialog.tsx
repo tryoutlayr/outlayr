@@ -49,15 +49,19 @@ function Row({
     children,
     disabled = false,
     label,
+    labelId,
     onChecked,
 }: {
     checked: boolean;
     children: ReactNode;
     disabled?: boolean;
     label: string;
+    /** Set it when a picker in the row is named by the row's label too. */
+    labelId?: string;
     onChecked?: (checked: boolean) => void;
 }) {
-    const id = useId();
+    const ownId = useId();
+    const id = labelId ?? ownId;
     return (
         <div className={ROW}>
             {onChecked ? (
@@ -89,12 +93,19 @@ function TextRow({
     pick: TextPick;
 }) {
     const { ops } = useIntlayer("dashboard-rules");
+    const labelId = useId();
     const options = TEXT_OPS.map((op) => ({ label: ops[op].value, value: op }));
     return (
-        <Row checked={pick.checked} label={label} onChecked={(checked) => onChange({ ...pick, checked })}>
+        <Row
+            checked={pick.checked}
+            label={label}
+            labelId={labelId}
+            onChecked={(checked) => onChange({ ...pick, checked })}
+        >
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Pick
                     className="w-auto"
+                    labelledBy={labelId}
                     onPick={(next) => {
                         const op = TEXT_OPS.find((each) => each === next);
                         if (op) {
@@ -328,10 +339,12 @@ function RuleForm({ onCreated, onDone, onOpenChange, open, picked }: RuleFormPro
                         checked={categoryOn}
                         disabled={categoryId === null}
                         label={copy.category.value}
+                        labelId={`${formId}-category`}
                         onChecked={setCategoryOn}
                     >
                         <Pick
                             className="w-auto max-w-full"
+                            labelledBy={`${formId}-category`}
                             onPick={(next) => {
                                 setCategoryId(next);
                                 setCategoryOn(true);
