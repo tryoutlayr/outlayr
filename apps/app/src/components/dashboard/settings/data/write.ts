@@ -8,12 +8,14 @@ import { answerOrThrow } from "@/lib/sync-answer";
 
 import type { PulledRow } from "./model";
 
-export async function pullRows(tables: readonly SyncedTable[] = SYNCED_TABLES) {
+/** Reads page after page, until `signal` says nobody waits for them any more. */
+export async function pullRows(tables: readonly SyncedTable[] = SYNCED_TABLES, signal?: AbortSignal) {
     const rows: PulledRow[] = [];
     const scope = profileArgs(currentProfileId());
     let cursor = 0;
     let more = true;
     while (more) {
+        signal?.throwIfAborted();
         // oxlint-disable-next-line no-await-in-loop -- each page starts at the previous page's cursor.
         const answer = await convexClient().query(api.sync.pullSinceV2, { cursor, tables: [...tables], ...scope });
         const page = answerOrThrow(answer);

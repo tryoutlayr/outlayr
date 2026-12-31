@@ -1,7 +1,7 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
-import { useEventListener, useMirror, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { useEventListener, useMirror, useOnMount, useOnUnmount, useTimers } from "@outlayr/shared/lifecycle";
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import {
     Navigate,
@@ -31,14 +31,14 @@ import type { DashboardSearch, FilterPatch } from "@/components/dashboard/shell/
 import { NoticesProvider } from "@/components/dashboard/shell/notifications";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { usePaletteClaim } from "@/components/dashboard/shell/palette-claim";
-import { setPaletteOpen, usePaletteOpen } from "@/components/dashboard/shell/palette-open";
+import { setPaletteOpen, usePaletteOpening } from "@/components/dashboard/shell/palette-open";
 import { DashboardShell } from "@/components/dashboard/shell/shell";
-import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
+import { StatusBarsProvider, SyncCard } from "@/components/dashboard/shell/status";
 import { Brand } from "@/components/logo-mark";
 import { useCanGoBack } from "@/components/slot-error";
 import { Button } from "@/components/ui/button";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
-import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { OverlayHotkeys, PALETTE_SCOPE } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
 import { Table, TableBody } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
@@ -61,6 +61,7 @@ import { serverSeeds } from "@/lib/db";
 import { ERASE_UNKNOWN, browserMark, hearErasure, pageMark, subscribeMarks } from "@/lib/erasure-mark";
 import { errorRef, failedAt } from "@/lib/error-ref";
 import { watchKeyboardInset } from "@/lib/keyboard-inset";
+import { leaveSession } from "@/lib/leave-session";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import {
@@ -454,7 +455,7 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
     useMirror([dbClient, onLanded, router, userId], () => {
         dropOldCopy();
         watchSync(convexClient());
-        ledgerCommitter(dbClient, userId).resume();
+        void ledgerCommitter(dbClient, userId).resume();
         retry();
         const stops = [
             onSessionChange(() => {
@@ -496,7 +497,7 @@ function LostProfile({ profileId }: { profileId: string | null }) {
 
 const closePalette = () => setPaletteOpen(false);
 
-/** Holds the keys while the palette loads, so typing ahead never reaches the page behind it. */
+/** Holds the page's own keys while the palette loads. The text typed is kept for its field. */
 function PaletteLoading() {
     useHotkey("Escape", closePalette);
     useHotkey("Mod+K", closePalette);
@@ -505,9 +506,11 @@ function PaletteLoading() {
 
 /** Mounted from its first open on, so closing it still plays and a page that never opens it never downloads it. */
 function Palette() {
-    const open = usePaletteOpen();
+    const { open } = usePaletteOpening();
     const [opened, setOpened] = useState(open);
     useOnMount(() => warmOnIntent(loadCommandPalette));
+    // Left while it loads, it would keep the keys of the next page for a field that never comes.
+    useOnUnmount(closePalette);
     if (open && !opened) {
         setOpened(true);
     }
@@ -525,9 +528,9 @@ function Palette() {
 
 /** The palette is off the first paint, so the key that opens it lives here; the open palette closes itself. */
 function PaletteHotkey() {
-    const open = usePaletteOpen();
-    const claim = usePaletteClaim();
-    useHotkey("Mod+K", () => (claim.modK ? claim.modK() : setPaletteOpen(true)), { enabled: !open });
+    const { open } = usePaletteOpening();
+    const { selection } = usePaletteClaim();
+    useHotkey("Mod+K", () => setPaletteOpen(true, selection ? "selection" : null), { enabled: !open });
     return null;
 }
 
@@ -692,7 +695,9 @@ function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books
                                 />
                             ) : null}
                             {content}
-                            <PaletteHotkey />
+                            <HotkeysProvider scope={PALETTE_SCOPE}>
+                                <PaletteHotkey />
+                            </HotkeysProvider>
                             <LimitPaywallHost />
                             <Palette />
                             <SyncCard />

@@ -10,13 +10,17 @@ import {
     CommandList as CommandListPrimitive,
 } from "@ui-sdk/react/command";
 import { matchRanges, matchSegments } from "@ui-sdk/react/text-match";
+import { useState } from "react";
 import type * as React from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { restHighlight } from "@/components/ui/list-highlight";
-import { highlightList } from "@/components/ui/popup-motion";
+import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 import type { Styled } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 
 // Our lists stop at their ends. The kit's wrap unless told.
 function Command({ className, loop = false, ...props }: Styled<React.ComponentProps<typeof CommandPrimitive>>) {
@@ -35,24 +39,58 @@ function CommandDialog({
     children,
     className,
     finalFocus,
+    initialFocus,
+    onOpenChange,
+    open,
+    sheet = false,
     showCloseButton = false,
-    ...props
-}: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
+}: {
     title?: string;
     description?: string;
     className?: string;
     finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
+    initialFocus?: React.ComponentProps<typeof DialogContent>["initialFocus"];
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+    /** On a phone it is a sheet on the bottom edge, above the keyboard. */
+    sheet?: boolean;
     showCloseButton?: boolean;
     children: React.ReactNode;
 }) {
+    const narrow = useViewport({ below: 40 });
+    const [phone, setPhone] = useState(narrow);
+    // Settled at each opening: a phone turned on its side would start over, and lose what was typed.
+    if (!open && phone !== narrow) {
+        setPhone(narrow);
+    }
+    if (sheet && phone) {
+        return (
+            <Drawer onOpenChange={onOpenChange} open={open} showSwipeHandle>
+                <DrawerContent
+                    // Clipped while it changes height, or the scroll to a list's active row would also move the sheet.
+                    className="ph-no-capture pb-[env(safe-area-inset-bottom)] in-data-keyboard:pb-0 data-resizing:overflow-clip!"
+                    finalFocus={finalFocus}
+                    initialFocus={initialFocus}
+                    ref={popupMotion}
+                >
+                    <DrawerHeader className="sr-only">
+                        <DrawerTitle>{title}</DrawerTitle>
+                        <DrawerDescription>{description}</DrawerDescription>
+                    </DrawerHeader>
+                    <OverlayHotkeys>{children}</OverlayHotkeys>
+                </DrawerContent>
+            </Drawer>
+        );
+    }
     return (
-        <Dialog {...props}>
+        <Dialog onOpenChange={onOpenChange} open={open}>
             <DialogContent
                 className={cn(
-                    "app-glass-command top-[8.5rem] block w-[min(36.25rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] translate-y-0 gap-0 overflow-hidden p-0 transition-none sm:max-w-[36.25rem]",
+                    "app-glass-command top-[8.5rem] block w-[min(36.25rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] translate-y-0 gap-0 overflow-hidden p-0 data-ending-style:scale-97 data-starting-style:scale-97 sm:max-w-[36.25rem]",
                     className
                 )}
                 finalFocus={finalFocus}
+                initialFocus={initialFocus}
                 showCloseButton={showCloseButton}
             >
                 <DialogHeader className="sr-only">
@@ -284,7 +322,11 @@ function CommandMark({ query, text }: { query: string; text: string }) {
     );
 }
 
-export { CommandEmpty } from "@ui-sdk/react/command";
+/** Whether a row's text has what was typed, by the rule its mark is drawn with. */
+const matchesCommand = (text: string, query: string) =>
+    query.trim() === "" || matchRanges(text, query.trim(), "contains").length > 0;
+
+export { CommandEmpty, CommandStatus } from "@ui-sdk/react/command";
 export {
     Command,
     CommandDialog,
@@ -296,4 +338,5 @@ export {
     CommandList,
     CommandMark,
     CommandShortcut,
+    matchesCommand,
 };

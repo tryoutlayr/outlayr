@@ -12,7 +12,7 @@ import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
 import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
-import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -40,6 +40,7 @@ import { timeOfDay, unbroken, useCategoryName } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useWide } from "../insights/use-wide";
+import { useAllFields } from "./all-fields";
 import { QuestionPane } from "./email-parts";
 import { EntryEditor } from "./entry-editor-lazy";
 import { useRepeatNames } from "./entry-form-parts";
@@ -400,8 +401,6 @@ const canDeskPane = (ledger: Ledger, row: FoldedRow | null) =>
 
 interface EntryDetailProps {
     author?: string | null;
-    categoryRequest?: number;
-    editAllRequest?: number;
     onActions?: () => void;
     onClose: () => void;
     onDelete: (row: FoldedRow) => void;
@@ -416,8 +415,6 @@ interface EntryDetailProps {
 /** The entry beside the list on desktop: the same read view and editors, docked instead of in a sheet. */
 export function EntryDetail({
     author,
-    categoryRequest,
-    editAllRequest,
     onActions,
     onClose,
     onDelete,
@@ -437,17 +434,7 @@ export function EntryDetail({
             setDoomed(target);
         }
     };
-    const [allFieldsFor, setAllFieldsFor] = useState<string | null>(null);
-    useOnChange([row?.id], () => {
-        setAllFieldsFor(null);
-        return undefined;
-    });
-    useOnChange([editAllRequest], () => {
-        if (row && canDeskPane(ledger, row)) {
-            setAllFieldsFor(row.id);
-        }
-        return undefined;
-    });
+    const [allFields, setAllFields] = useAllFields(row?.id ?? null);
     const canEditAll = canDeskPane(ledger, row);
     let content: ReactNode;
     if (row && "income" in row && queue?.question) {
@@ -468,14 +455,13 @@ export function EntryDetail({
             <EntryPane
                 active
                 author={author}
-                categoryRequest={categoryRequest}
-                editingAll={allFieldsFor === row.id}
+                editingAll={allFields}
                 key={row.id}
                 keys="inline"
                 onClose={onClose}
                 onDelete={() => askDelete(row)}
-                onEditAllDone={() => setAllFieldsFor(null)}
-                onEditAllFields={() => setAllFieldsFor(row.id)}
+                onEditAllDone={() => setAllFields(false)}
+                onEditAllFields={() => setAllFields(true)}
                 onEditMerchant={onEditMerchant}
                 queue={queue}
                 onStep={onStep}
@@ -513,7 +499,7 @@ export function EntryDetail({
                         <EntryMore
                             onClose={onClose}
                             onDelete={() => askDelete(row)}
-                            onEditAllFields={canEditAll ? () => setAllFieldsFor(row.id) : undefined}
+                            onEditAllFields={canEditAll ? () => setAllFields(true) : undefined}
                             onEditMerchant={onEditMerchant}
                             row={row}
                         />
@@ -576,11 +562,7 @@ export function EntrySheet({
     const wide = useWide();
     const { ledger } = useDashboard();
     const { detail } = useIntlayer("dashboard-transactions");
-    const [allFieldsFor, setAllFieldsFor] = useState<string | null>(null);
-    useOnChange([row?.id], () => {
-        setAllFieldsFor(null);
-        return undefined;
-    });
+    const [allFields, setAllFields] = useAllFields(row?.id ?? null);
     const deskBody = bodyMode === "desk";
     // The sheet slides out after row clears, and it should carry the entry with it.
     const [shown, setShown] = useState(row);
@@ -606,7 +588,7 @@ export function EntrySheet({
         <EntryMore
             onClose={onClose}
             onDelete={() => askDelete(moreRow)}
-            onEditAllFields={deskPane ? () => setAllFieldsFor(moreRow.id) : undefined}
+            onEditAllFields={deskPane ? () => setAllFields(true) : undefined}
             onEditMerchant={onEditMerchant}
             row={moreRow}
         />
@@ -645,13 +627,13 @@ export function EntrySheet({
                 <EntryPane
                     active
                     author={author}
-                    editingAll={allFieldsFor === row.id}
+                    editingAll={allFields}
                     key={row.id}
                     keys="sheet"
                     onClose={onClose}
                     onDelete={() => askDelete(row)}
-                    onEditAllDone={() => setAllFieldsFor(null)}
-                    onEditAllFields={() => setAllFieldsFor(row.id)}
+                    onEditAllDone={() => setAllFields(false)}
+                    onEditAllFields={() => setAllFields(true)}
                     onEditMerchant={onEditMerchant}
                     onStep={onStep}
                     queue={queue}
@@ -680,13 +662,13 @@ export function EntrySheet({
             <EntryPane
                 active={row !== null}
                 author={author}
-                editingAll={allFieldsFor === shown.id}
+                editingAll={allFields}
                 key={shown.id}
                 keys="sheet"
                 onClose={onClose}
                 onDelete={() => askDelete(shown)}
-                onEditAllDone={() => setAllFieldsFor(null)}
-                onEditAllFields={() => setAllFieldsFor(shown.id)}
+                onEditAllDone={() => setAllFields(false)}
+                onEditAllFields={() => setAllFields(true)}
                 onEditMerchant={onEditMerchant}
                 onStep={onStep}
                 revision={revision}
@@ -712,6 +694,7 @@ export function EntrySheet({
     const panel = (
         <Sheet onOpenChange={(isOpen) => (isOpen ? undefined : onClose())} open={open} side={wide ? "right" : "bottom"}>
             <SheetContent
+                palette
                 className="flex min-h-0 flex-col"
                 data-entry-sheet
                 finalFocus={openerFocus}

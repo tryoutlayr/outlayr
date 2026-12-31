@@ -368,6 +368,18 @@ const dashboardData = {
                 ja: "家計簿のすべて（削除した記録を含む）",
                 ko: "가계부 전체(삭제한 기록 포함)",
             }),
+            connectionLost: t({
+                en: "Connection lost. Try again.",
+                de: "Verbindung verloren. Versuch es noch mal.",
+                es: "Se perdió la conexión. Inténtalo de nuevo.",
+                fr: "Connexion perdue. Réessayez.",
+                pt: "A conexão caiu. Tente novamente.",
+                "pt-PT": "A ligação caiu. Tente novamente.",
+                it: "Connessione persa. Riprova.",
+                nl: "Verbinding verbroken. Probeer het opnieuw.",
+                ja: "接続が切れました。もう一度お試しください。",
+                ko: "연결이 끊어졌어요. 다시 시도해 주세요.",
+            }),
             failed: t({
                 en: "Export failed. Try again.",
                 de: "Export fehlgeschlagen. Versuch es noch mal.",

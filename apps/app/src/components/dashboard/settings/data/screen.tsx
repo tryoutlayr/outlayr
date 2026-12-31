@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
+import { RecoveryStatus, useQueryRecovery } from "@/components/ui/recovery";
 import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,29 +38,31 @@ import { seededCategories } from "@/lib/category-writes";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { endRequest, followErasure, startErasure, stopAsking } from "@/lib/erasure";
 import { isErasing, keepPageFor, takeErased } from "@/lib/erasure-mark";
+import { useJob } from "@/lib/job";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { pushRows } from "@/lib/ledger-write";
 import { useOwnsLedger } from "@/lib/profile-registry";
+import { isRecoveryError } from "@/lib/recovery";
 import { settleJob } from "@/lib/settle";
+import { ConnectionLost } from "@/lib/sync-status";
 
 import { usePresetLabel } from "../categories/preset-label";
 import { settingsNotices } from "../categories/write";
 import { SettingsConfirmDialog, SettingsDialogFrame } from "../dialog-footer";
 import { SectionHead, SettingRow, SettingsSection, Tray } from "../parts";
+import { archiveExport } from "./archive-export";
 import {
     archiveFileName,
     archiveProblem,
     archivePushes,
     archiveRowCount,
-    buildArchive,
     csvFileName,
     deletedEntries,
     eraseRows,
     inRange,
     parseArchive,
     restoreEntryRows,
-    serializeArchive,
 } from "./model";
 import type { ArchiveDocument, ArchiveProblem, EraseScope, PulledRow, Range, RangeKey } from "./model";
 import { DATA_TABS } from "./tabs";
@@ -282,7 +284,7 @@ function ExportActions({
     busy,
     count,
     disabled,
-    failed,
+    error,
     failure,
     isArchive,
     now,
@@ -293,7 +295,7 @@ function ExportActions({
     busy: boolean;
     count: number;
     disabled: boolean;
-    failed: boolean;
+    error: Error | undefined;
     failure: RecoveryFailure | null;
     isArchive: boolean;
     now: Date;
@@ -312,7 +314,9 @@ function ExportActions({
                 {isArchive ? <span className="break-all">{archiveFileName(now)}</span> : copy.entries({ count })}
             </span>
             <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                {failed ? <FormError>{copy.failed}</FormError> : null}
+                {error === undefined || isRecoveryError(error) ? null : (
+                    <FormError>{error instanceof ConnectionLost ? copy.connectionLost : copy.failed}</FormError>
+                )}
                 <RecoveryStatus failure={failure} onRetry={onRetry} />
                 <Button
                     aria-busy={busy || undefined}
@@ -334,11 +338,10 @@ function ExportTab() {
     const copy = useIntlayer("dashboard-data").export;
     const { ledger } = useDashboard();
     const entries = useLiveEntries();
-    const recovery = useRecovery();
+    const exporting = useJob(archiveExport);
+    const recovery = useQueryRecovery(exporting.error);
     const [format, setFormat] = useState<string | null>("csv");
     const [range, setRange] = useState<Range>({ from: "", key: "all", to: "" });
-    const [busy, setBusy] = useState(false);
-    const [failed, setFailed] = useState(false);
     const [fromInvalid, setFromInvalid] = useState(false);
     const [toInvalid, setToInvalid] = useState(false);
     const [now] = useState(() => new Date());
@@ -388,8 +391,6 @@ function ExportTab() {
         if (!isRangeKey(next)) {
             return;
         }
-        recovery.clear();
-        setFailed(false);
         setFromInvalid(false);
         setToInvalid(false);
         if (next === "custom") {
@@ -402,51 +403,25 @@ function ExportTab() {
         }
         setRange({ from: "", key: next, to: "" });
     };
-    const save = () => {
-        if (isArchive) {
-            if (busy || recovery.limited) {
-                return;
+    const save = async () => {
+        if (!isArchive) {
+            if (!disabled) {
+                download(csvFileName(now), csv.body, "text/csv;charset=utf-8");
             }
-            setBusy(true);
-            setFailed(false);
-            recovery.clear();
-            return settleJob(
-                async () => {
-                    const document = buildArchive(await pullRows(), nowMs());
-                    download(archiveFileName(now), serializeArchive(document), "application/json");
-                },
-                {
-                    done: () => setBusy(false),
-                    failed: (error) => {
-                        if (recovery.fail(error)) {
-                            return;
-                        }
-                        setFailed(true);
-                        toast.error(copy.failed.value);
-                    },
-                }
-            );
-        }
-        if (disabled) {
             return;
         }
-        setFailed(false);
-        recovery.clear();
-        download(csvFileName(now), csv.body, "text/csv;charset=utf-8");
+        if (exporting.status === "running" || recovery.limited) {
+            return;
+        }
+        const { error } = await archiveExport.start();
+        if (error !== undefined && !isRecoveryError(error)) {
+            toast.error((error instanceof ConnectionLost ? copy.connectionLost : copy.failed).value);
+        }
     };
     return (
         <Tray>
             <SettingsSection field="data.format" title={copy.format}>
-                <RadioGroup
-                    aria-label={copy.format.value}
-                    className="gap-0"
-                    onValueChange={(next) => {
-                        recovery.clear();
-                        setFailed(false);
-                        setFormat(next);
-                    }}
-                    value={format}
-                >
+                <RadioGroup aria-label={copy.format.value} className="gap-0" onValueChange={setFormat} value={format}>
                     <RadioRow hint={copy.csvHint} label={copy.csv} value="csv" />
                     <RadioRow hint={copy.archiveHint} label={copy.archive} value="archive" />
                 </RadioGroup>
@@ -459,14 +434,10 @@ function ExportTab() {
                 fromInvalid={fromInvalid}
                 isArchive={isArchive}
                 onFrom={(next) => {
-                    recovery.clear();
-                    setFailed(false);
                     setRange((current) => ({ ...current, from: next }));
                 }}
                 onKey={setKey}
                 onTo={(next) => {
-                    recovery.clear();
-                    setFailed(false);
                     setRange((current) => ({ ...current, to: next }));
                 }}
                 presets={presets}
@@ -478,16 +449,16 @@ function ExportTab() {
                 today={today}
             />
             <ExportActions
-                busy={busy}
+                busy={isArchive && exporting.status === "running"}
                 count={csv.count}
                 disabled={disabled}
-                failed={failed}
-                failure={recovery.failure}
+                error={isArchive ? exporting.error : undefined}
+                failure={isArchive ? recovery.failure : null}
                 isArchive={isArchive}
                 now={now}
                 onRetry={save}
                 onSave={save}
-                recoveryBlocked={recovery.blocked}
+                recoveryBlocked={isArchive && (recovery.limited || recovery.failure?.kind === "unavailable")}
             />
             {isArchive ? null : (
                 <SettingsSection title={copy.notInFile}>

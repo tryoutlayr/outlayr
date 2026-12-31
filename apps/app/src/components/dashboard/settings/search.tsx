@@ -1,6 +1,6 @@
 "use client";
 
-import { useEventListener, useOnChange, useTimers } from "@outlayr/shared/lifecycle";
+import { useEventListener, useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -25,7 +25,7 @@ import type { SectionId } from "./directory";
 import { matchesSearch, useSettingsRegistry } from "./registry";
 import type { SearchEntry } from "./registry";
 import { SettingsSearchContext } from "./search-context";
-import { requestSettingTarget, takeSettingTarget } from "./search-target";
+import { onSettingTarget, requestSettingTarget, takeSettingTarget } from "./search-target";
 
 const isComposing = (event: { isComposing?: boolean; keyCode?: number }) =>
     event.isComposing === true || event.keyCode === 229;
@@ -103,6 +103,7 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
     const [announcement, setAnnouncement] = useState("");
     const opener = useRef<HTMLElement | null>(null);
     const timers = useTimers();
+    const stopWaiting = useRef<(() => void) | null>(null);
     const open = () => {
         const active = document.activeElement;
         opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
@@ -119,6 +120,7 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
         if (request === null) {
             return;
         }
+        stopWaiting.current?.();
         let done = false;
         let stopTimeout: (() => void) | null = null;
         let stopMark: (() => void) | null = null;
@@ -161,6 +163,7 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
             return;
         }
         observer.observe(document.body, { childList: true, subtree: true });
+        stopWaiting.current = cleanup;
         stopTimeout = timers.after(1600, () => {
             cleanup();
             landOnHeading();
@@ -171,15 +174,18 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
     };
 
     const processTarget = () => {
-        const request = takeSettingTarget();
-        if (request !== null) {
-            timers.frame(() => focusTarget(request));
-        }
+        timers.frame(() => focusTarget(takeSettingTarget()));
     };
+    // The app's palette asks for a setting before this screen is there.
+    useOnMount(() => {
+        processTarget();
+        return () => stopWaiting.current?.();
+    });
     useOnChange([href], () => {
         processTarget();
         return undefined;
     });
+    useEventListener(onSettingTarget, processTarget);
     useEventListener(
         (listener: (event: KeyboardEvent) => void) => {
             window.addEventListener("keydown", listener);

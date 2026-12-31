@@ -99,6 +99,8 @@ const SURFACES: Record<DragSide, string> = {
 type SheetContentProps = Omit<SurfaceProps<React.ComponentProps<typeof DrawerContentPart>>, "render" | "style"> & {
     showCloseButton?: boolean;
     showGrabber?: boolean;
+    /** The palette opens over it. Only for a sheet that asks before the palette leaves something half typed. */
+    palette?: boolean;
     /** The edge of a panel. A dragged sheet takes its side from the root. */
     side?: keyof typeof PANEL_SIDES;
     /** How tall a bottom sheet stands: as tall as what it holds, or the whole screen. */
@@ -111,6 +113,7 @@ function SheetContent({
     className,
     finalFocus,
     initialFocus,
+    palette = false,
     showCloseButton = true,
     showGrabber = true,
     side = "left",
@@ -137,7 +140,7 @@ function SheetContent({
                     render={<div {...focus.surface} />}
                     {...props}
                 >
-                    <OverlayHotkeys>{children}</OverlayHotkeys>
+                    <OverlayHotkeys palette={palette}>{children}</OverlayHotkeys>
                 </DialogContentPart>
             </>
         );
@@ -189,7 +192,7 @@ function SheetContent({
                             </svg>
                         </DrawerClose>
                     ) : null}
-                    <OverlayHotkeys>{children}</OverlayHotkeys>
+                    <OverlayHotkeys palette={palette}>{children}</OverlayHotkeys>
                 </div>
             </DrawerContentPart>
         </>

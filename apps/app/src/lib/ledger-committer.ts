@@ -67,7 +67,8 @@ export interface LedgerCommitter {
     flushAll: () => Promise<boolean>;
     getSnapshot: () => PendingCommits;
     replayable: () => number;
-    resume: () => void;
+    /** Sends what a closed tab or a lost connection left behind, and answers how each of those ended. */
+    resume: () => Promise<CommitOutcome[]>;
     subscribe: (listener: () => void) => () => void;
 }
 
@@ -128,6 +129,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
     const heldPushes = new Map<() => void, () => void>();
     const inFlight = new Set<Promise<CommitOutcome>>();
     const sendingKeys = new Set<string>();
+    const replaying = new Set<Promise<CommitOutcome>>();
     let stopHeld: (() => void) | undefined;
     let watchingPageHide = false;
 
@@ -393,12 +395,16 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                 if (!sendingKeys.has(key)) {
                     const unsent = readUnsent(key);
                     if (matchesReplay(unsent, profileId)) {
-                        start(unsent.rows, undefined, key, ledgerSync(db).synced());
+                        const { settled } = start(unsent.rows, undefined, key, ledgerSync(db).synced());
+                        replaying.add(settled);
+                        void settled.then(() => replaying.delete(settled));
                     } else {
                         dropUnsent(key);
                     }
                 }
             }
+            // Those of an earlier call too: whoever asks again waits for them, not only for what is new.
+            return Promise.all(replaying);
         },
         subscribe: (listener) => {
             listeners.add(listener);

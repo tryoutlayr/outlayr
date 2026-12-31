@@ -2,7 +2,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 
-interface SelectionScopeProps {
+export interface SelectionScopeProps {
     count: number;
     matchCount: number;
     net: string;

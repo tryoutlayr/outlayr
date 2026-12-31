@@ -405,6 +405,22 @@ describe("ledger committer", () => {
         expect(storedRows()).toHaveLength(0);
     });
 
+    it("makes a second resume wait for the replay the first one has on its way", async () => {
+        const closed = await openTab(unanswered);
+        ledgerCommitter(closed, "owner").commit([entry("a")]);
+        const reply = Promise.withResolvers<typeof answered>();
+        const push = vi.fn<Push>(() => reply.promise);
+        const committer = ledgerCommitter(await openTab(push), "owner");
+
+        void committer.resume();
+        const second = committer.resume();
+        await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+        reply.reject(new Error("Refused"));
+
+        expect(await second).toMatchObject([{ status: "failed" }]);
+        expect(push).toHaveBeenCalledTimes(1);
+    });
+
     it("keeps unsent rows for a later load when the server refuses this one", async () => {
         const closed = await openTab(unanswered);
         ledgerCommitter(closed, "owner").commit([entry("a")]);
