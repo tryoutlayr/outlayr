@@ -20,7 +20,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val FADE_MS = 300L
 
-/** A capture slower than this gives up its picture: the tap answers at once instead. */
+/** A capture slower than this gives up its picture: the tap answers at once, or under the cover already up. */
 private const val CAPTURE_MS = 120L
 
 /** Long enough for the slowest phone to draw the new theme: only a JS runtime that died gets here. */
@@ -56,8 +56,8 @@ class ScreenFadeModule : Module() {
     // Before the app lock can come up under the picture.
     OnActivityEntersBackground {
       inFront = false
-      abandonCapture?.invoke()
       drop()
+      abandonCapture?.invoke()
     }
 
     OnDestroy {
@@ -81,13 +81,16 @@ class ScreenFadeModule : Module() {
       if (!answered) {
         answered = true
         abandonCapture = null
-        val held = copied && root.isAttachedToWindow
         // The picture was taken with any earlier cover still up, so a tap mid-fade goes on from what is on screen.
-        drop()
-        if (held) {
+        // Without a picture the earlier cover stays: dropping it would cut to the theme the fade had not reached.
+        if (copied || !root.isAttachedToWindow) {
+          drop()
+        }
+        if (copied && root.isAttachedToWindow) {
           show(root, bitmap)
         }
-        promise.resolve(held)
+        cover?.let(::watch)
+        promise.resolve(cover != null)
       }
     }
     abandonCapture = { answer(false) }
@@ -116,9 +119,12 @@ class ScreenFadeModule : Module() {
     }
     // The overlay draws above every child and takes no touches or accessibility focus.
     root.overlay.add(picture)
-    val forgotten = Runnable { cover?.let(::fade) }
-    cover = Cover(root, picture, forgotten)
-    main.postDelayed(forgotten, FORGOTTEN_MS)
+    cover = Cover(root, picture, forgotten = { cover?.let(::fade) })
+  }
+
+  private fun watch(shown: Cover) {
+    main.removeCallbacks(shown.forgotten)
+    main.postDelayed(shown.forgotten, FORGOTTEN_MS)
   }
 
   /** Resolves once the fade has started, or once there is nothing left to fade. */
@@ -141,7 +147,11 @@ class ScreenFadeModule : Module() {
 
   private fun fade(shown: Cover) {
     // A copy under way must not see this cover move, and replaces it when done.
-    if (shown.fade != null || abandonCapture != null) {
+    if (abandonCapture != null) {
+      return
+    }
+    shown.fade?.let {
+      it.resume()
       return
     }
     shown.fade = ObjectAnimator.ofFloat(shown.picture, View.ALPHA, 0f).apply {
