@@ -101,7 +101,7 @@ function AccountPick({
                 onValueChange={(next) => next && onPick(next)}
                 value={value}
             >
-                <SelectTrigger>
+                <SelectTrigger aria-label={scan.account.value}>
                     {chosen ? <AccountTile account={accountLook(chosen)} size="sm" /> : null}
                     <SelectValue placeholder={scan.account.value} />
                 </SelectTrigger>

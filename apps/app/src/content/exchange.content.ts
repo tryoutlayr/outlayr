@@ -28,6 +28,18 @@ const exchange = {
                 ko: "{{name}} 기준 {{leg}}",
             })
         ),
+        rate: t({
+            en: "Rate",
+            de: "Kurs",
+            es: "Tasa",
+            "es-ES": "Tipo de cambio",
+            fr: "Taux",
+            pt: "Cotação",
+            it: "Tasso",
+            nl: "Koers",
+            ja: "レート",
+            ko: "환율",
+        }),
         ratePer: insert(
             t({
                 en: "{{from}} per {{to}}",

@@ -536,6 +536,7 @@ function ExchangeRatePanel({
                     ) : (
                         <Pick
                             align="start"
+                            label={text.rate.value}
                             onPick={rate.onPickSource}
                             options={rate.sourceOptions}
                             placeholder={rate.sourceLabel}
@@ -703,7 +704,7 @@ export function ExchangeField({
                             }}
                             value={to.value}
                         >
-                            <SelectTrigger aria-invalid={to.error ? true : undefined}>
+                            <SelectTrigger aria-invalid={to.error ? true : undefined} aria-label={to.label}>
                                 {selectedTo?.icon}
                                 <SelectValue placeholder={to.placeholder} />
                             </SelectTrigger>
