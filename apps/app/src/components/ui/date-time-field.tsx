@@ -1,6 +1,6 @@
-import { Field } from "@base-ui/react/field";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { useMirror } from "@outlayr/shared/lifecycle";
+import { Field } from "@ui-sdk/react/field";
 import { useContext, useRef } from "react";
 
 import { timeOfDay } from "@/components/dashboard/home/format";
@@ -102,7 +102,7 @@ export function DateTimeField({
                 value={day}
             />
             {/* The date's invalid state would otherwise reach the time input through the field context. */}
-            <Field.Root className="contents" invalid={false}>
+            <Field className="contents" invalid={false}>
                 <TimeField
                     error={missing ? words.missingTime : undefined}
                     errorClassName="text-app-label"
@@ -116,7 +116,7 @@ export function DateTimeField({
                     // The AM/PM chips only fit a 12-hour clock; 24-hour ledgers keep the plain field.
                     variant={stacked && !use24HourClock ? "clock" : "default"}
                 />
-            </Field.Root>
+            </Field>
         </div>
     );
 }

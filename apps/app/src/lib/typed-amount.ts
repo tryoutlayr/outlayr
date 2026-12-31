@@ -1,4 +1,10 @@
-import { decimalMarkOf } from "panelui-web/exchange";
+import { numberFormatter } from "@ui-sdk/core/number";
+
+/** The mark a locale writes before the cents: a comma for es-VE, a point for en-US. */
+export const decimalMarkOf = (locale: string) =>
+    numberFormatter(locale)
+        .formatToParts(1.1)
+        .find((part) => part.type === "decimal")?.value ?? ".";
 
 const SPACES = /\s/g;
 const DIGITS = /^\d*$/;

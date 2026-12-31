@@ -1,10 +1,12 @@
-import { Popover } from "@base-ui/react/popover";
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { wallNoon } from "@outlayr/money/ledger-zone";
-import { useEventListener, useLatest, useWhen } from "@outlayr/shared/lifecycle";
+import { useEventListener, useWhen } from "@outlayr/shared/lifecycle";
+import { createCalendarController } from "@ui-sdk/react/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import type { PopoverOptions } from "@ui-sdk/react/popover";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -15,6 +17,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SingleCalendar } from "@/components/ui/calendar";
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
 import { GlassBackdrop } from "@/components/ui/glass";
+import { popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { clockOf, daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -24,9 +27,9 @@ import type { DayLexicon, DayPreset, DayTimeParse, Lean } from "@/lib/typed-day"
 import { OverlayHotkeys } from "./overlay-hotkeys";
 
 const POPUP =
-    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
+    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--room-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
-    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-popup-open:border-app-tint data-popup-open:ring-3 data-popup-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
+    "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-open:border-app-tint data-open:ring-3 data-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
 const QUIET =
     "inline-flex h-7 w-auto items-center gap-1.5 rounded-app-sm px-2 text-app-label font-normal hover:bg-app-hover focus-visible:ring-3 focus-visible:ring-app-tint/22 disabled:opacity-50";
 
@@ -253,7 +256,6 @@ export function DateField(props: DateFieldProps) {
     const labelId = useId();
     const valueId = useId();
     const input = useRef<HTMLInputElement>(null);
-    const typedOpen = useRef(false);
     const popup = useRef<HTMLDivElement>(null);
     const [trackPopup] = useState(() => (node: HTMLDivElement | null) => {
         const stop = popupMotion(node);
@@ -270,7 +272,7 @@ export function DateField(props: DateFieldProps) {
     const [open, setOpen] = useState(false);
     const [typed, setTyped] = useState("");
     const [rejected, setRejected] = useState(false);
-    const [focusToken, setFocusToken] = useState(0);
+    const [calendar] = useState(() => createCalendarController());
     const [focusReason, setFocusReason] = useState<ParseReason | null>(null);
     const lean = leanOf(min, ledger.today);
     const { value } = props;
@@ -320,19 +322,6 @@ export function DateField(props: DateFieldProps) {
         }
         return true;
     };
-    const settleLatest = useLatest(settleDraft);
-    // A press on the submit button must settle the draft in this event, before the click reads the form.
-    useWhen(open, () => {
-        const onDown = (event: PointerEvent) => {
-            const { target } = event;
-            if (target instanceof Node && (popup.current?.contains(target) || trigger.current?.contains(target))) {
-                return;
-            }
-            settleLatest.current();
-        };
-        document.addEventListener("pointerdown", onDown, true);
-        return () => document.removeEventListener("pointerdown", onDown, true);
-    });
     // A native listener on the form runs before the event reaches React's root, so stopping it there
     // keeps onSubmit from saving a date the field refused. Capture runs before any bubble handler.
     useEventListener(
@@ -391,38 +380,9 @@ export function DateField(props: DateFieldProps) {
         }
         setOpen(false);
     };
-    const openWith = (next: boolean, details?: { reason?: string }) => {
-        const reason = details?.reason;
-        if (!next) {
-            // Every dismissal but Escape commits the typed date, exactly like Enter.
-            const leaving =
-                reason === undefined ||
-                reason === "focus-out" ||
-                reason === "outside-press" ||
-                reason === "trigger-press";
-            if (reason === "escape-key") {
-                skipBlur.current = true;
-                dirty.current = false;
-                setTyped(value === null ? "" : formatDayInput(value, lexicon));
-                setRejected(false);
-                setFocusReason(null);
-                onInvalid?.(false);
-            } else if (leaving && !settleDraft()) {
-                // Unreadable text stays in the open field, with its hint, until it is fixed or Escaped.
-                return;
-            }
-            setOpen(false);
-            return;
-        }
-        if (open) {
-            // Unreadable text keeps the field open; coming back through the trigger must not reset it.
-            input.current?.focus();
-            return;
-        }
+    const show = () => {
         skipBlur.current = false;
         dirty.current = false;
-        // A token left from the last open would move focus into the grid as the calendar remounts.
-        setFocusToken(0);
         setOpen(true);
         setTyped(value === null ? "" : formatDayInput(value, lexicon));
         setRejected(false);
@@ -431,16 +391,45 @@ export function DateField(props: DateFieldProps) {
         typedFrom.current = opened;
         setMonth(opened);
     };
-    useWhen(open, () => {
-        const box = input.current;
-        box?.focus();
-        if (!typedOpen.current) {
-            box?.select();
+    const discard = () => {
+        skipBlur.current = true;
+        dirty.current = false;
+        setTyped(value === null ? "" : formatDayInput(value, lexicon));
+        setRejected(false);
+        setFocusReason(null);
+        onInvalid?.(false);
+        setOpen(false);
+    };
+    const openChanged: PopoverOptions["onOpenChange"] = (next, details) => {
+        if (next) {
+            show();
             return;
         }
-        // Opened by a typed key: keep the caret after it so the next keys append.
-        typedOpen.current = false;
-        box?.setSelectionRange(box.value.length, box.value.length);
+        if (details.reason === "escape-key" || details.reason === "back") {
+            discard();
+            return;
+        }
+        // Every dismissal but Escape commits the typed date, exactly like Enter.
+        const leaving =
+            details.reason === "focus-out" || details.reason === "outside-press" || details.reason === "trigger-press";
+        if (leaving && !settleDraft()) {
+            // Unreadable text stays in the open field, with its hint, until it is fixed or Escaped.
+            details.cancel();
+            return;
+        }
+        setOpen(false);
+    };
+    const reveal = () => {
+        if (open) {
+            // Unreadable text keeps the field open; coming back through the trigger must not reset it.
+            input.current?.focus();
+            return;
+        }
+        show();
+    };
+    // The kit would select the date it focuses; this box opens with the caret after it.
+    useWhen(open, () => {
+        input.current?.focus();
     });
     const presets = dayPresets({
         firstDayOfMonth: ledger.firstDayOfMonth,
@@ -476,12 +465,13 @@ export function DateField(props: DateFieldProps) {
             // The input closes the popover itself, so the dialog around it must not also see this Escape.
             event.preventDefault();
             event.stopPropagation();
-            openWith(false, { reason: "escape-key" });
+            discard();
             return;
         }
         if (event.key === "ArrowDown") {
             event.preventDefault();
-            setFocusToken((last) => last + 1);
+            // Back to the chosen day, not to the last one browsed, while its month is the one shown.
+            calendar.focus(value !== null && value.startsWith(month) ? value : undefined);
             return;
         }
         if (event.key !== "Enter") {
@@ -498,14 +488,13 @@ export function DateField(props: DateFieldProps) {
         }
         if (event.key.length === 1 && event.key !== " ") {
             event.preventDefault();
-            typedOpen.current = !open;
-            openWith(true);
+            reveal();
             onTyped(event.key);
             return;
         }
         if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
             event.preventDefault();
-            openWith(true);
+            reveal();
         }
     };
     const relative = value === null ? null : relativeOf(value, ledger.today, locale);
@@ -522,9 +511,9 @@ export function DateField(props: DateFieldProps) {
     const word = wordOf(value, showWord, ledger.today, words);
     const fullDay = showWord === true && value !== null ? date.full(value) : null;
     const popover = (
-        <Popover.Root onOpenChange={openWith} open={open}>
+        <Popover onOpenChange={openChanged} open={open}>
             <div className="relative flex min-w-0">
-                <Popover.Trigger
+                <PopoverTrigger
                     aria-invalid={invalid || rejected || undefined}
                     aria-labelledby={nameId === undefined ? undefined : `${nameId} ${valueId}`}
                     className={`${quiet ? QUIET : BOX} ${props.optional === true && value !== null && !quiet ? "pe-8" : ""}`}
@@ -559,7 +548,7 @@ export function DateField(props: DateFieldProps) {
                         <HugeiconsIcon className="text-app-muted ms-auto flex-none" icon={Calendar03Icon} size={16} />
                     )}
                     {side}
-                </Popover.Trigger>
+                </PopoverTrigger>
                 {props.optional === true && value !== null && !quiet ? (
                     <button
                         aria-label={words.clear}
@@ -581,122 +570,126 @@ export function DateField(props: DateFieldProps) {
                     </button>
                 ) : null}
             </div>
-            <Popover.Portal>
-                <Popover.Positioner align="start" className="z-60" sideOffset={4}>
-                    <Popover.Popup className={POPUP} initialFocus={input} ref={trackPopup}>
-                        <GlassBackdrop />
-                        <OverlayHotkeys>
-                            {rail ? (
-                                <fieldset
-                                    ref={highlightList}
-                                    data-buttons="native"
-                                    aria-label={label}
-                                    className="border-app-rule order-2 m-0 w-full min-w-0 flex-none border-t p-1 sm:order-1 sm:w-max sm:max-w-64 sm:border-t-0 sm:border-r"
-                                >
-                                    {presets.map((preset) => {
-                                        const picked = preset.day === value;
-                                        let railEnd: ReactNode = null;
-                                        if (picked) {
-                                            railEnd = (
-                                                <span className="text-app-tint ms-auto flex-none">
-                                                    <HugeiconsIcon icon={Tick02Icon} size={14} />
-                                                </span>
-                                            );
-                                        } else if (preset.day !== null) {
-                                            railEnd = (
-                                                <span className="text-app-caption text-app-muted ms-auto flex-none font-mono tabular-nums">
-                                                    {railDateOf(preset.day, preset.key, lexicon, date)}
-                                                </span>
-                                            );
-                                        }
-                                        return (
-                                            <button
-                                                className="rounded-app-sm text-app-label flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
-                                                data-cursor=""
-                                                key={preset.key}
-                                                onKeyDown={onRailKey}
-                                                onClick={() => {
-                                                    if (preset.day === null) {
-                                                        skipBlur.current = true;
-                                                        dirty.current = false;
-                                                        setRejected(false);
-                                                        onInvalid?.(false);
-                                                        if (props.optional) {
-                                                            props.onValue(null);
-                                                        }
-                                                        setOpen(false);
-                                                        return;
-                                                    }
-                                                    setMonth(preset.day.slice(0, 7));
-                                                    accept(preset.day);
-                                                }}
-                                                type="button"
-                                            >
-                                                <span className="min-w-0 flex-1 leading-tight">
-                                                    {presetLabel(preset.key, lexicon, locale)}
-                                                </span>
-                                                {railEnd}
-                                            </button>
-                                        );
-                                    })}
-                                </fieldset>
-                            ) : null}
-                            <div className="order-1 flex w-68 flex-none flex-col sm:order-2">
-                                <div className="px-3 pt-2.5">
-                                    <label
-                                        className="rounded-app-sm border-app-tint ring-app-tint/22 h-app-control-sm flex items-center gap-2 border px-2.5 ring-3"
-                                        data-slot="date-typed-box"
-                                        htmlFor={typedId}
-                                    >
-                                        <input
-                                            aria-describedby={`${typedId}-hint`}
-                                            aria-invalid={focusReason !== null || undefined}
-                                            aria-label={labelText ?? words.dateLabel}
-                                            autoComplete="off"
-                                            className="text-app-label min-w-0 flex-1 bg-transparent font-mono tabular-nums outline-none"
-                                            id={typedId}
-                                            onBlur={(event) => {
-                                                // Focus moving into the calendar is still picking; leaving commits.
-                                                const within =
-                                                    event.relatedTarget instanceof Node &&
-                                                    popup.current?.contains(event.relatedTarget) === true;
-                                                if (!skipBlur.current && !within) {
-                                                    settleDraft();
-                                                }
-                                            }}
-                                            onChange={(event) => onTyped(event.target.value)}
-                                            onFocus={() => {
-                                                typedFrom.current = month;
-                                            }}
-                                            onKeyDown={onTypedKey}
-                                            ref={input}
-                                            spellCheck={false}
-                                            value={typed}
-                                        />
-                                        <span
-                                            className={`text-app-micro min-w-0 truncate ${focusReason === null ? "text-app-muted" : "text-app-warn"}`}
-                                            id={`${typedId}-hint`}
-                                        >
-                                            {preview ?? words.hint}
+            <PopoverContent
+                align="start"
+                className={POPUP}
+                collisionPadding={popupEdge}
+                container={popupContainer}
+                initialFocus="none"
+                ref={trackPopup}
+                sideOffset={4}
+            >
+                <GlassBackdrop />
+                <OverlayHotkeys>
+                    {rail ? (
+                        <fieldset
+                            ref={highlightList}
+                            data-buttons="native"
+                            aria-label={label}
+                            className="border-app-rule order-2 m-0 w-full min-w-0 flex-none border-t p-1 sm:order-1 sm:w-max sm:max-w-64 sm:border-t-0 sm:border-r"
+                        >
+                            {presets.map((preset) => {
+                                const picked = preset.day === value;
+                                let railEnd: ReactNode = null;
+                                if (picked) {
+                                    railEnd = (
+                                        <span className="text-app-tint ms-auto flex-none">
+                                            <HugeiconsIcon icon={Tick02Icon} size={14} />
                                         </span>
-                                    </label>
-                                </div>
-                                <SingleCalendar
-                                    focusToken={focusToken}
-                                    footer={footer}
-                                    max={max}
-                                    min={min}
-                                    month={month}
-                                    onMonth={setMonth}
-                                    onPick={accept}
-                                    value={value}
+                                    );
+                                } else if (preset.day !== null) {
+                                    railEnd = (
+                                        <span className="text-app-caption text-app-muted ms-auto flex-none font-mono tabular-nums">
+                                            {railDateOf(preset.day, preset.key, lexicon, date)}
+                                        </span>
+                                    );
+                                }
+                                return (
+                                    <button
+                                        className="rounded-app-sm text-app-label flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
+                                        data-cursor=""
+                                        key={preset.key}
+                                        onKeyDown={onRailKey}
+                                        onClick={() => {
+                                            if (preset.day === null) {
+                                                skipBlur.current = true;
+                                                dirty.current = false;
+                                                setRejected(false);
+                                                onInvalid?.(false);
+                                                if (props.optional) {
+                                                    props.onValue(null);
+                                                }
+                                                setOpen(false);
+                                                return;
+                                            }
+                                            setMonth(preset.day.slice(0, 7));
+                                            accept(preset.day);
+                                        }}
+                                        type="button"
+                                    >
+                                        <span className="min-w-0 flex-1 leading-tight">
+                                            {presetLabel(preset.key, lexicon, locale)}
+                                        </span>
+                                        {railEnd}
+                                    </button>
+                                );
+                            })}
+                        </fieldset>
+                    ) : null}
+                    <div className="order-1 flex w-68 flex-none flex-col sm:order-2">
+                        <div className="px-3 pt-2.5">
+                            <label
+                                className="rounded-app-sm border-app-tint ring-app-tint/22 h-app-control-sm flex items-center gap-2 border px-2.5 ring-3"
+                                data-slot="date-typed-box"
+                                htmlFor={typedId}
+                            >
+                                <input
+                                    aria-describedby={`${typedId}-hint`}
+                                    aria-invalid={focusReason !== null || undefined}
+                                    aria-label={labelText ?? words.dateLabel}
+                                    autoComplete="off"
+                                    className="text-app-label min-w-0 flex-1 bg-transparent font-mono tabular-nums outline-none"
+                                    id={typedId}
+                                    onBlur={(event) => {
+                                        // Focus moving into the calendar is still picking; leaving commits.
+                                        const within =
+                                            event.relatedTarget instanceof Node &&
+                                            popup.current?.contains(event.relatedTarget) === true;
+                                        if (!skipBlur.current && !within) {
+                                            settleDraft();
+                                        }
+                                    }}
+                                    onChange={(event) => onTyped(event.target.value)}
+                                    onFocus={() => {
+                                        typedFrom.current = month;
+                                    }}
+                                    onKeyDown={onTypedKey}
+                                    ref={input}
+                                    spellCheck={false}
+                                    value={typed}
                                 />
-                            </div>
-                        </OverlayHotkeys>
-                    </Popover.Popup>
-                </Popover.Positioner>
-            </Popover.Portal>
-        </Popover.Root>
+                                <span
+                                    className={`text-app-micro min-w-0 truncate ${focusReason === null ? "text-app-muted" : "text-app-warn"}`}
+                                    id={`${typedId}-hint`}
+                                >
+                                    {preview ?? words.hint}
+                                </span>
+                            </label>
+                        </div>
+                        <SingleCalendar
+                            controller={calendar}
+                            footer={footer}
+                            max={max}
+                            min={min}
+                            month={month}
+                            onMonth={setMonth}
+                            onPick={accept}
+                            value={value}
+                        />
+                    </div>
+                </OverlayHotkeys>
+            </PopoverContent>
+        </Popover>
     );
     if (showLabel === true && labelText !== undefined) {
         return (

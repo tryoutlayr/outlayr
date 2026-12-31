@@ -4,18 +4,18 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { useLayoutMirror } from "@outlayr/shared/lifecycle";
-import { Button } from "panelui-web/button";
-import { useRef, useState } from "react";
-import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
+import { Calendar, CalendarDay, CalendarGrid } from "@ui-sdk/react/calendar";
+import type { CalendarController } from "@ui-sdk/react/calendar";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { titled, useDateFormat, useWeekLetters } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { highlightList } from "@/components/ui/popup-motion";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
-import { addMonthsClamped } from "@/lib/typed-day";
 
 const WEEK = 7;
 const MONTHS = 12;
@@ -37,26 +37,6 @@ export function monthGrid(month: string, firstWeekday: number) {
     };
 }
 
-export function calendarCells(month: string, firstWeekday: number) {
-    const { days, lead } = monthGrid(month, firstWeekday);
-    const cells = [...lead, ...days];
-    const tail = (WEEK - (cells.length % WEEK)) % WEEK;
-    return {
-        days,
-        cells: [
-            ...cells,
-            ...Array.from({ length: tail }, (_, index) => addDays(days.at(-1) ?? `${month}-01`, index + 1)),
-        ],
-    };
-}
-
-const clamp = (day: string, min?: string, max?: string) => {
-    if (min !== undefined && day < min) {
-        return min;
-    }
-    return max !== undefined && day > max ? max : day;
-};
-
 const dayClass = (selected: boolean, muted: boolean) => {
     if (selected) {
         return "bg-app-tint text-(--color-app-on-tint)";
@@ -65,7 +45,7 @@ const dayClass = (selected: boolean, muted: boolean) => {
 };
 
 export function SingleCalendar({
-    focusToken,
+    controller,
     footer,
     max,
     min,
@@ -74,7 +54,7 @@ export function SingleCalendar({
     onPick,
     value,
 }: {
-    focusToken: number;
+    controller?: CalendarController;
     footer?: ReactNode;
     max?: string;
     min?: string;
@@ -89,128 +69,33 @@ export function SingleCalendar({
     const { locale } = useLocale();
     const letters = useWeekLetters(ledger.firstWeekday);
     const [view, setView] = useState<"day" | "month">("day");
-    const [cursor, setCursor] = useState(() => value ?? ledger.today);
-    const [cursorMonth, setCursorMonth] = useState(month);
-    const grid = useRef<HTMLDivElement>(null);
-    useLayoutMirror([view], () => highlightList(grid.current));
-    const wanted = useRef(false);
-    const cells = calendarCells(month, ledger.firstWeekday);
-    const weeks = Array.from({ length: Math.ceil(cells.cells.length / WEEK) }, (_, index) =>
-        cells.cells.slice(index * WEEK, index * WEEK + WEEK)
-    );
-    const { today } = ledger;
-    const blocked = (day: string) => (min !== undefined && day < min) || (max !== undefined && day > max);
-    const enabledIn = (preferred: readonly (string | null)[]) =>
-        preferred.find((day): day is string => day !== null && day.slice(0, 7) === month && !blocked(day)) ??
-        cells.days.find((day) => !blocked(day)) ??
-        null;
-    const shownDay = enabledIn([cursor, value, today]);
     const monthNames = Array.from({ length: MONTHS }, (_, index) =>
         new Intl.DateTimeFormat(LANGUAGES[locale].date, { month: "short", timeZone: "UTC" })
             .format(wallNoon(`${month.slice(0, 4)}-${String(index + 1).padStart(2, "0")}-15`))
             .replace(".", "")
     );
-    const focusDay = (day: string) => {
-        // The cursor already there means no render, so a pending request would fire on a later month change.
-        if (day === cursor) {
-            grid.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
-            return;
-        }
-        wanted.current = true;
-        setCursor(day);
-    };
-    useLayoutMirror([focusToken], () => {
-        if (focusToken === 0) {
-            return;
-        }
-        const day = enabledIn([value, cursor, today]);
-        if (day === null) {
-            return;
-        }
-        focusDay(day);
-    });
-    // Move the cursor into the shown month during render, so no effect copies the prop into state.
-    if (cursorMonth !== month) {
-        const day = enabledIn([cursor, value, today]);
-        setCursorMonth(month);
-        if (day !== null && day !== cursor) {
-            setCursor(day);
-        }
-    }
-    useLayoutMirror([cursor, month], () => {
-        if (!wanted.current) {
-            return;
-        }
-        wanted.current = false;
-        grid.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus();
-    });
-    const step = (day: string) => {
-        const next = clamp(day, min, max);
-        if (next.slice(0, 7) !== month) {
-            onMonth(next.slice(0, 7));
-        }
-        focusDay(next);
-    };
-    const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        const weekStart = ledger.firstWeekday - 1;
-        const offset = (new Date(wallNoon(cursor)).getUTCDay() - weekStart + WEEK) % WEEK;
-        let next: string | undefined;
-        switch (event.key) {
-            case "ArrowLeft": {
-                next = addDays(cursor, -1);
-                break;
-            }
-            case "ArrowRight": {
-                next = addDays(cursor, 1);
-                break;
-            }
-            case "ArrowDown": {
-                next = addDays(cursor, WEEK);
-                break;
-            }
-            case "ArrowUp": {
-                next = addDays(cursor, -WEEK);
-                break;
-            }
-            case "Home": {
-                next = addDays(cursor, -offset);
-                break;
-            }
-            case "End": {
-                next = addDays(cursor, WEEK - 1 - offset);
-                break;
-            }
-            case "PageDown": {
-                next = addMonthsClamped(cursor, event.shiftKey ? MONTHS : 1);
-                break;
-            }
-            case "PageUp": {
-                next = addMonthsClamped(cursor, event.shiftKey ? -MONTHS : -1);
-                break;
-            }
-            default: {
-                break;
-            }
-        }
-        if (next !== undefined) {
-            event.preventDefault();
-            step(next);
-            return;
-        }
-        if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onPick(cursor);
-        }
-    };
-    const outside = (day: string) => day.slice(0, 7) !== month;
-    const onGridFocus = (event: FocusEvent<HTMLDivElement>) => {
-        const day = event.target instanceof HTMLElement ? event.target.dataset.day : undefined;
-        if (day !== undefined && day !== cursor) {
-            setCursor(day);
-        }
-    };
     return (
-        <div className="w-68 px-3 pt-2.5 pb-3">
+        <Calendar
+            className="w-68 px-3 pt-2.5 pb-3"
+            controller={controller}
+            // A press on the selected day picks it again here, and the kit reports that press only as a clear.
+            deselectable
+            locale={LANGUAGES[locale].date}
+            max={max}
+            min={min}
+            month={month}
+            onMonthChange={onMonth}
+            onValueChange={(next) => {
+                const day = Array.isArray(next) ? null : (next ?? value);
+                if (day !== null) {
+                    onPick(day);
+                }
+            }}
+            showOutsideDays
+            today={ledger.today}
+            value={value}
+            weekStartsOn={ledger.firstWeekday - 1}
+        >
             <div className="flex h-8 items-center justify-between">
                 <button
                     className="rounded-app-sm text-app-label hover:bg-app-hover inline-flex h-7 items-center gap-1 px-1.5 font-medium"
@@ -224,6 +109,7 @@ export function SingleCalendar({
                     <Button
                         aria-label={view === "month" ? copy.previousYear.value : copy.previousMonth.value}
                         className="size-7"
+                        look="panel"
                         onClick={() => onMonth(shiftPeriodKey(month, view === "month" ? -MONTHS : -1))}
                         size="icon-sm"
                         variant="ghost"
@@ -233,6 +119,7 @@ export function SingleCalendar({
                     <Button
                         aria-label={view === "month" ? copy.nextYear.value : copy.nextMonth.value}
                         className="size-7"
+                        look="panel"
                         onClick={() => onMonth(shiftPeriodKey(month, view === "month" ? MONTHS : 1))}
                         size="icon-sm"
                         variant="ghost"
@@ -274,52 +161,54 @@ export function SingleCalendar({
                             </span>
                         ))}
                     </div>
-                    <div
+                    <CalendarGrid
                         className="grid grid-cols-7"
-                        onFocus={onGridFocus}
-                        onKeyDown={onKeyDown}
-                        ref={grid}
                         data-buttons="native"
                         data-columns="7"
-                        role="grid"
-                        tabIndex={-1}
+                        ref={highlightList}
+                        render={<div />}
                     >
-                        {weeks.map((week) => (
-                            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a table element cannot take role grid.
-                            <div className="contents" key={week[0]} role="row">
-                                {week.map((day) => {
-                                    const selected = day === value;
-                                    const current = day === today;
-                                    const muted = outside(day);
-                                    const disabled = blocked(day);
-                                    return (
-                                        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a table element cannot take role grid.
-                                        <div aria-selected={selected} className="contents" key={day} role="gridcell">
-                                            <button
-                                                aria-label={date.full(day)}
-                                                aria-pressed={selected}
-                                                className={`relative flex size-8 items-center justify-center rounded-full disabled:opacity-35 ${dayClass(selected, muted)} ${current ? "font-semibold" : ""}`}
-                                                data-cursor=""
-                                                data-day={day}
-                                                disabled={disabled}
-                                                onClick={() => onPick(day)}
-                                                tabIndex={day === shownDay ? 0 : -1}
-                                                type="button"
-                                            >
-                                                {Number(day.slice(8))}
-                                                {current ? (
-                                                    <span className="bg-app-tint absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full" />
-                                                ) : null}
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        ))}
-                    </div>
+                        {(grid) =>
+                            grid.weeks.map((week) => (
+                                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a table element cannot take role grid.
+                                <div className="contents" key={week[0]?.date} role="row">
+                                    {week.map((cell) => (
+                                        <CalendarDay
+                                            aria-label={date.full(cell.date)}
+                                            className={(day) =>
+                                                `relative flex size-8 items-center justify-center rounded-full disabled:opacity-35 ${dayClass(day.selected, day.outside)} ${day.today ? "font-semibold" : ""}`
+                                            }
+                                            key={cell.date}
+                                            // A button is a tab stop by itself, and the kit gives the days
+                                            // of another month no tabindex.
+                                            render={(props, day) => (
+                                                <button
+                                                    {...props}
+                                                    data-cursor=""
+                                                    disabled={day.disabled}
+                                                    type="button"
+                                                    {...(day.outside && { tabIndex: -1 })}
+                                                />
+                                            )}
+                                            value={cell.date}
+                                        >
+                                            {(day) => (
+                                                <>
+                                                    {Number(day.date.slice(8))}
+                                                    {day.today ? (
+                                                        <span className="bg-app-tint absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full" />
+                                                    ) : null}
+                                                </>
+                                            )}
+                                        </CalendarDay>
+                                    ))}
+                                </div>
+                            ))
+                        }
+                    </CalendarGrid>
                 </div>
             )}
             {footer ? <div className="text-app-caption text-app-muted mt-1 border-t pt-2.5">{footer}</div> : null}
-        </div>
+        </Calendar>
     );
 }
