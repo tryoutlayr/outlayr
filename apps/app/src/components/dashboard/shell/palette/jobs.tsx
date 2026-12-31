@@ -4,11 +4,11 @@ import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { archiveExport } from "@/components/dashboard/settings/data/archive-export";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
+import { toast } from "@/components/ui/toast";
 import { useJob } from "@/lib/job";
 import type { JobState } from "@/lib/job";
 import { syncNow } from "@/lib/sync-now";

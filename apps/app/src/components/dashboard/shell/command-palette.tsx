@@ -273,12 +273,14 @@ function PaletteBody({
                             : [...steps, step(pages.at(-1) ?? null)]
                     );
                 }}
-                onQueryChange={(text, { event }) => {
+                onQueryChange={(text, details) => {
                     // Turning a page, the kit also sets the text it recalls for it. The trail has that, and the kit's
                     // memory is off by a page when the palette opened on one.
-                    if (event === undefined || event !== turned.current) {
-                        search(text);
+                    if (details.event !== undefined && details.event === turned.current) {
+                        details.cancel();
+                        return;
                     }
+                    search(text);
                 }}
                 onValueChange={(value, { reason }) => {
                     if (reason === "list-navigation" || reason === "item-hover") {
@@ -309,11 +311,6 @@ function PaletteBody({
                         }
                     }}
                     onKeyDown={(event) => {
-                        if (event.key === "Escape" && (query !== "" || page !== null)) {
-                            // The kit takes this one, to clear the text or go back. The dialog would close on it too.
-                            event.stopPropagation();
-                            return;
-                        }
                         if (event.key !== "Enter") {
                             return;
                         }
@@ -399,8 +396,8 @@ export function CommandPalette() {
             <CommandDialog
                 className="top-[min(8.5rem,12dvh)] max-h-[84dvh] overflow-y-auto"
                 description={copy.placeholder.value}
-                // A page's Back button comes before the field. A finger's tap does not raise the keyboard.
-                initialFocus={(from) => (from === "touch" ? true : input.current)}
+                // A page's Back button comes before the field. On touch the dialog takes it: no keyboard comes up.
+                initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? null : input.current)}
                 onOpenChange={(next) => setPaletteOpen(next)}
                 open={open}
                 title={copy.label.value}

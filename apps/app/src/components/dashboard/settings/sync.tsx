@@ -8,7 +8,6 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { ChartSpan } from "@/components/ui/chart-motion";
-import { toast } from "@/components/ui/toast";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";

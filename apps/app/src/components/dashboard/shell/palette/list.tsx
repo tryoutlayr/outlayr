@@ -178,7 +178,7 @@ export function PaletteList({
     /** Read out when it changes. */
     status?: string;
 }) {
-    const { active, mark, page, query, show } = usePalette();
+    const { active, page, show } = usePalette();
     const copy = useIntlayer("dashboard-shell");
     const rows = groups.flatMap((group) => group.rows);
     const signature = rows.map(({ held, value }) => `${held ? "-" : "+"}${value}`).join("\n");
@@ -196,15 +196,7 @@ export function PaletteList({
     const said = [status, ...rows.map((row) => row.said)].filter(Boolean).join(". ");
     return (
         <>
-            <CommandList
-                className="max-h-[min(31rem,62dvh)] empty:hidden"
-                onPointerLeave={() => {
-                    // A row the pointer only crossed must not take the Enter of someone typing.
-                    if (query !== "") {
-                        mark(null);
-                    }
-                }}
-            >
+            <CommandList className="max-h-[min(31rem,62dvh)] empty:hidden">
                 {groups.map((group) => {
                     const items = group.rows.map((row) => <Row key={row.value} row={row} />);
                     return (
