@@ -20,8 +20,8 @@ import { ButtonGroup, ButtonGroupSeparator } from "@/components/ui/button-group"
 import { dayClass, monthGrid } from "@/components/ui/calendar";
 import { Item, ItemGroup } from "@/components/ui/item";
 import { highlightList } from "@/components/ui/popup-motion";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { entriesOnly, periodTotal, startOfDay } from "@/lib/dashboard-series-ledger";
 import {
     customKeyOf,
@@ -49,8 +49,6 @@ type End = "from" | "to";
 type RangeTab = RangeKind | "month";
 
 const RANGE_TABS: readonly RangeTab[] = ["month", "quarter", "year"];
-
-const isRangeTab = (value: unknown): value is RangeTab => value === "month" || value === "quarter" || value === "year";
 
 interface Draft {
     end: End;
@@ -420,14 +418,13 @@ export function PeriodPicker({
         setFilters(patch);
         onDone();
     };
-    const tab: RangeTab | null = isCustomKey(filters.range.key) ? null : (rangeKindOf(filters.range.key) ?? "month");
-    const activeTab: RangeTab = ranges ? (tab ?? "month") : "month";
-    const rowRange = ranges && tab !== "month" ? tab : null;
-    const pickTab = (value: RangeTab) => {
-        if (value !== tab) {
-            setFilters({ range: value === "month" ? null : value });
-        }
-    };
+    const current: RangeTab | null = isCustomKey(filters.range.key)
+        ? null
+        : (rangeKindOf(filters.range.key) ?? "month");
+    // Only lists other periods. The dashboard keeps its range until a row is picked.
+    const [tab, setTab] = useState<RangeTab>(current ?? "month");
+    const activeTab: RangeTab = ranges ? tab : "month";
+    const rowRange = activeTab === "month" ? null : activeTab;
     const earliest = earliestDay(ledger);
     let rangeKey = filters.period.key;
     if (filters.choice === "quarter" || filters.choice === "year") {
@@ -575,26 +572,20 @@ export function PeriodPicker({
                         </ItemGroup>
                         <Separator className="bg-app-rule my-2" />
                         {ranges ? (
-                            <Tabs
-                                className="gap-0"
-                                onValueChange={(value) => isRangeTab(value) && pickTab(value)}
-                                value={tab}
-                            >
-                                <div className="text-app-label text-app-ink flex items-center justify-between py-1 pe-6 font-normal">
-                                    <TabsList aria-label={copy.period.value} className="group-data-horizontal/tabs:h-8">
-                                        {RANGE_TABS.map((each) => (
-                                            <TabsTrigger
-                                                className="text-app-label h-full flex-none px-2"
-                                                key={each}
-                                                value={each}
-                                            >
-                                                {copy[each]}
-                                            </TabsTrigger>
-                                        ))}
-                                    </TabsList>
-                                    <span>{spentLabel}</span>
-                                </div>
-                            </Tabs>
+                            <div className="text-app-label text-app-ink flex items-center justify-between py-1 pe-6 font-normal">
+                                <SegmentedControl
+                                    aria-label={copy.period.value}
+                                    onValueChange={(picked) => picked && setTab(picked)}
+                                    value={activeTab}
+                                >
+                                    {RANGE_TABS.map((each) => (
+                                        <SegmentedControlItem key={each} value={each}>
+                                            {copy[each]}
+                                        </SegmentedControlItem>
+                                    ))}
+                                </SegmentedControl>
+                                <span>{spentLabel}</span>
+                            </div>
                         ) : (
                             <div className="text-app-label text-app-ink flex items-center justify-between py-1 pe-6 font-normal">
                                 <span>{copy.month}</span>
@@ -616,7 +607,7 @@ export function PeriodPicker({
                                         title
                                     );
                                     const on = ranges
-                                        ? !isCustomKey(filters.range.key) && filters.period.key === key
+                                        ? activeTab === current && filters.period.key === key
                                         : filters.choice === null && filters.period.key === key;
                                     return (
                                         <Item

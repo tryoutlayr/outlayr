@@ -28,12 +28,30 @@ const monthsAgo = (days: number) => {
     return (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth();
 };
 
+const monthTitle = (back: number) => {
+    const now = new Date();
+    const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back));
+    return first.toLocaleDateString("en-US", { month: "long", timeZone: "UTC", year: "numeric" });
+};
+
 export const features = {
     navigation: {
         link: "/",
         proves: "Transactions opens the signed-in ledger from Home through the primary navigation.",
         says: ["tab bar", "sidebar", "navigation"],
         steps: [{ press: 'label="Transactions"' }, { see: "Corner coffee" }],
+    },
+    period: {
+        link: "/",
+        proves: "The period picker lists quarters without leaving the month, and picking last month moves the dashboard to it.",
+        says: ["change the month", "see last month", "quarter or year totals"],
+        steps: [
+            { press: `text="${monthTitle(0)}"` },
+            { press: 'text="Quarter"' },
+            { press: 'text="Month"' },
+            { press: `text="${monthTitle(1)}"` },
+            { see: monthTitle(1) },
+        ],
     },
     debts: {
         link: "/debts",

@@ -163,7 +163,7 @@
     }
 
     [data-glass="selection"],
-    .app-pill-rest:is([data-checked], [data-pressed]):not([data-glass="selection"] ~ *) {
+    .app-pill-rest:is([data-checked], [data-pressed], [aria-current="page"]):not([data-glass="selection"] ~ *) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
     }
@@ -191,7 +191,7 @@
 }
 
 [data-glass="selection"],
-.app-pill-rest:is([data-checked], [data-pressed]):not([data-glass="selection"] ~ *) {
+.app-pill-rest:is([data-checked], [data-pressed], [aria-current="page"]):not([data-glass="selection"] ~ *) {
     background:
         linear-gradient(175deg, rgb(255 255 255 / var(--glass-pill-shine)), transparent 58%) border-box,
         color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-paper));

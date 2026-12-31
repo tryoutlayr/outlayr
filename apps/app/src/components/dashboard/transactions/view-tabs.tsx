@@ -19,7 +19,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 
 import { TABS } from "./options";
@@ -30,12 +30,11 @@ export type ViewAction = "delete" | "duplicate" | "left" | "rename";
 
 const COMPACT_TABS: readonly Tab[] = ["all", "expenses", "income"];
 const MORE_TABS: readonly Tab[] = ["transfers", "review", "uncategorized"];
+const COUNTED: readonly Tab[] = ["all", "review", "uncategorized"];
 
 const COUNT = "text-app-caption text-muted-foreground font-mono font-normal tabular-nums";
-const TRIGGER =
-    "text-app-label h-7 flex-none gap-1.5 rounded-full border-0 bg-transparent px-3 font-medium shadow-none max-md:px-2.5";
-const TAB_LIST =
-    "ring-app-edge flex-none justify-start rounded-full p-1 ring-1 ring-inset group-data-horizontal/tabs:h-9";
+const OPTION = "gap-1.5 rounded-full px-3 whitespace-nowrap max-md:px-2.5";
+const TRACK = "h-9 auto-cols-max rounded-full p-1";
 const VIEWS_TRIGGER =
     "text-app-label text-app-muted hover:bg-app-hover hover:text-app-ink data-open:bg-app-hover data-open:text-app-ink rounded-app-sm inline-flex h-9 max-w-40 shrink-0 items-center gap-1 border-0 bg-transparent px-1.5 font-medium";
 const VIEWS_ROW =
@@ -205,26 +204,27 @@ export function ViewTabs({
 }: ViewTabsProps) {
     const { page, views: copy } = useIntlayer("dashboard-ledger");
     const names = useTabNames();
-    const select = (value: Tab | null) => {
-        if (value !== null) {
-            onTab(value);
-        }
-    };
     return (
         <div className="flex min-w-0 items-center gap-2 md:flex-1 xl:gap-3">
             <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex xl:gap-2">
-                <Tabs className="h-9 min-w-0 flex-1 gap-0" onValueChange={select} value={view === null ? tab : null}>
-                    <TabsList aria-label={page.title.value} className={TAB_LIST} indicatorClassName="rounded-full">
+                <div className="flex min-w-0 flex-1">
+                    <SegmentedControl
+                        // Each choice is a step in the address, so arrows only move focus.
+                        activation="press"
+                        aria-label={page.title.value}
+                        className={TRACK}
+                        lensClassName="rounded-full"
+                        onValueChange={(next) => next && onTab(next)}
+                        value={view === null ? tab : null}
+                    >
                         {TABS.map((each) => (
-                            <TabsTrigger className={TRIGGER} key={each} value={each}>
+                            <SegmentedControlItem className={OPTION} key={each} value={each}>
                                 {names[each]}
-                                {each === "review" || each === "uncategorized" ? (
-                                    <TabCount value={counts[each]} />
-                                ) : null}
-                            </TabsTrigger>
+                                {COUNTED.includes(each) ? <TabCount value={counts[each]} /> : null}
+                            </SegmentedControlItem>
                         ))}
-                    </TabsList>
-                </Tabs>
+                    </SegmentedControl>
+                </div>
                 <span aria-hidden className="bg-border h-4 w-px shrink-0" />
                 <ViewsDropdown
                     compact={false}
@@ -251,19 +251,22 @@ export function ViewTabs({
             </div>
             {/* Phones lack room for every tab at full size. */}
             <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
-                <Tabs
-                    className="h-9 min-w-0 flex-1 gap-0"
-                    onValueChange={select}
-                    value={view === null && COMPACT_TABS.includes(tab) ? tab : null}
-                >
-                    <TabsList aria-label={page.title.value} className={TAB_LIST} indicatorClassName="rounded-full">
+                <div className="flex min-w-0 flex-1">
+                    <SegmentedControl
+                        activation="press"
+                        aria-label={page.title.value}
+                        className={TRACK}
+                        lensClassName="rounded-full"
+                        onValueChange={(next) => next && onTab(next)}
+                        value={view === null && COMPACT_TABS.includes(tab) ? tab : null}
+                    >
                         {COMPACT_TABS.map((each) => (
-                            <TabsTrigger className={TRIGGER} key={each} value={each}>
+                            <SegmentedControlItem className={OPTION} key={each} value={each}>
                                 {names[each]}
-                            </TabsTrigger>
+                            </SegmentedControlItem>
                         ))}
-                    </TabsList>
-                </Tabs>
+                    </SegmentedControl>
+                </div>
                 <ViewsDropdown
                     compact
                     counts={counts}
