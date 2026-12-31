@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Platform } from "react-native";
 
-import { ScreenHeader } from "@/components/screen-header";
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { useTranslation } from "@/i18n/context";
 import { CategoryReorder } from "@/screens/categories/reorder";
@@ -13,7 +13,8 @@ export default function CategoryReorderScreen() {
     return (
         <>
             <Stack.Screen.BackButton displayMode="minimal" />
-            <ScreenHeader title={t("categories.reorderTitle")} />
+            {Platform.OS === "ios" ? <Stack.Header transparent /> : null}
+            <Stack.Screen.Title>{t("categories.reorderTitle")}</Stack.Screen.Title>
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button accessibilityLabel={t("common.done")} onPress={() => router.back()}>
                     <Stack.Toolbar.Icon {...toolbarIcon("done")} />

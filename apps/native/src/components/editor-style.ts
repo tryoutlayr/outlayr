@@ -16,7 +16,6 @@ export const HERO_TOP_PADDING = 18;
 export const HERO_BOTTOM_PADDING = 22;
 export const FORM_TOP_MARGIN = 8;
 
-export const CAPTION_CLEARANCE = 24;
 export const CTA_BOTTOM_PADDING = 8;
 /** What `.controlSize(.large)` on a bordered-prominent button measures. */
 export const CTA_HEIGHT = 50;

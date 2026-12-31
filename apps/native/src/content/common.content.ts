@@ -276,6 +276,13 @@ const common = {
             fr: "Modifier la catégorie",
             pt: "Editar categoria",
         }),
+        "nav.editSubcategory": t({
+            en: "Edit Subcategory",
+            de: "Unterkategorie bearbeiten",
+            es: "Editar subcategoría",
+            fr: "Modifier la sous-catégorie",
+            pt: "Editar subcategoria",
+        }),
         "nav.newCategory": t({
             en: "New Category",
             de: "Neue Kategorie",
@@ -416,13 +423,6 @@ const common = {
             es: "Google Wallet y bancos",
             fr: "Google Wallet et banques",
             pt: "Google Wallet e bancos",
-        }),
-        "nav.subcategory": t({
-            en: "Subcategory",
-            de: "Unterkategorie",
-            es: "Subcategoría",
-            fr: "Sous-catégorie",
-            pt: "Subcategoria",
         }),
         "nav.tab.balances": t({
             en: "Balances",

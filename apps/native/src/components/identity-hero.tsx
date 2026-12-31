@@ -17,7 +17,6 @@ import type { SharedValue } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { useIdentityFlyUp } from "@/contexts/identity-draft-context";
-import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { SPRING } from "@/theme/motion";
@@ -44,23 +43,16 @@ const SWAP_EPS = 0.01;
 const POP_SCALE = 1.06;
 const POP_FADE_MS = 160;
 
-export type HeroVariant = "transaction" | "category";
+export type HeroVariant = "transaction";
 
-/** Sparkle offsets from the tile CENTRE, per variant. */
+/** Sparkle offsets from the tile CENTRE. */
 const SPARKLES = {
-    category: { large: [-62, -30], small: [60, 8] },
     transaction: { large: [-53, -33], small: [51, 8] },
 } as const;
 
-/** The category caption is absolute, so the form's `captionClearance` reserves its room, not this gap. */
-const CAPTION_GAP = { category: 8, transaction: 12 } as const;
+const CAPTION_GAP = 12;
 
 const A11Y = {
-    category: {
-        hint: "transaction.identity.hero.iconHint",
-        reset: "transaction.identity.hero.removeIcon",
-        tile: "transaction.identity.hero.icon",
-    },
     transaction: {
         hint: "transaction.identity.hero.logoHint",
         reset: "transaction.identity.hero.removeLogo",
@@ -75,10 +67,7 @@ const A11Y = {
     }
 >;
 
-const CATEGORY_CAPTION = { maxFontSizeMultiplier: LARGEST_STANDARD_FONT_SCALE, numberOfLines: 1 } as const;
-
 const EMPTY_CAPTION = {
-    category: "transaction.identity.hero.chooseIcon",
     transaction: "transaction.identity.hero.logo",
 } satisfies Record<HeroVariant, TranslationKey>;
 
@@ -211,7 +200,7 @@ export function IdentityHero({
             style={[
                 {
                     alignItems: "center",
-                    gap: variant === "category" ? 0 : CAPTION_GAP.transaction,
+                    gap: CAPTION_GAP,
                 },
                 rootStyle,
             ]}
@@ -267,19 +256,8 @@ export function IdentityHero({
                 )}
             </Animated.View>
 
-            {/* A filled category hero has no caption; the transaction one switches copy. */}
-            {isFloat || (variant === "category" && !isEmpty) ? null : (
-                <Text
-                    className="font-sans-medium text-footnote text-muted"
-                    {...(variant === "category" ? CATEGORY_CAPTION : {})}
-                    style={
-                        variant === "category" && {
-                            alignSelf: "center",
-                            position: "absolute",
-                            top: HERO_RING + CAPTION_GAP.category,
-                        }
-                    }
-                >
+            {isFloat ? null : (
+                <Text className="font-sans-medium text-footnote text-muted">
                     {t(isEmpty ? EMPTY_CAPTION[variant] : "transaction.identity.hero.tapToChange")}
                 </Text>
             )}
@@ -354,7 +332,6 @@ function EmojiTile({ emoji, tint }: { emoji: string; tint: string }) {
 
 function EmptyTile({ colors, variant }: { colors: ReturnType<typeof useColors>; variant: HeroVariant }) {
     const fillId = useId();
-    const isCategory = variant === "category";
     const [sparkleLarge, sparkleSmall] = [SPARKLES[variant].large, SPARKLES[variant].small];
     return (
         <View
@@ -378,16 +355,7 @@ function EmptyTile({ colors, variant }: { colors: ReturnType<typeof useColors>; 
                         <Stop offset="1" stopColor={colors.muted} stopOpacity={0.04} />
                     </RadialGradient>
                 </Defs>
-                <Rect
-                    fill={isCategory ? colors.muted : `url(#${fillId})`}
-                    fillOpacity={isCategory ? 0.05 : 1}
-                    height={TILE}
-                    rx={RADIUS}
-                    ry={RADIUS}
-                    width={TILE}
-                    x={0}
-                    y={0}
-                />
+                <Rect fill={`url(#${fillId})`} height={TILE} rx={RADIUS} ry={RADIUS} width={TILE} x={0} y={0} />
                 {/* Ink rather than muted: at 0.32 grey the well read as a disabled box. */}
                 <Rect
                     fill="none"
@@ -403,16 +371,7 @@ function EmptyTile({ colors, variant }: { colors: ReturnType<typeof useColors>; 
                 />
             </Svg>
 
-            {/* A category is an icon or an emoji, never a photo. */}
-            {isCategory ? null : (
-                <IdentityHeroSymbol
-                    name="photo"
-                    size={30}
-                    tintColor={colors.muted}
-                    type="monochrome"
-                    weight="regular"
-                />
-            )}
+            <IdentityHeroSymbol name="photo" size={30} tintColor={colors.muted} type="monochrome" weight="regular" />
 
             <IdentityHeroSymbol
                 name="sparkle"

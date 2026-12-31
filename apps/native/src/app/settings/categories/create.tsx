@@ -8,7 +8,7 @@ export default function CategoryCreateScreen() {
 
     return (
         <>
-            <CloseToolbar placement="right" />
+            <CloseToolbar placement="left" />
 
             <CategoryEditor income={params.income === "1"} mode="create" parentId={null} />
         </>

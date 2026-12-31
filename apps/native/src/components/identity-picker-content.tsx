@@ -35,6 +35,7 @@ import { InputGroup } from "panelui-native/components/input-group";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { PlatformColor, Pressable, View } from "react-native";
+import { useCSSVariable } from "uniwind";
 
 import {
     IDENTITY_TAB_LABEL,
@@ -46,14 +47,15 @@ import {
 import type { IdentityPickerContentProps, IdentityTab } from "@/components/identity-picker-shared";
 import {
     ColorSwatch,
+    emojiGrid,
     ICON_COLUMNS,
     iconCellSize,
-    SYMBOL_COLUMNS,
+    SYMBOL_CARD_PADDING,
+    SYMBOL_CARD_RADIUS,
     SYMBOL_GAP,
     SYMBOL_MARGIN,
     SymbolEmojiCell,
     SymbolIconCell,
-    symbolCellSize,
 } from "@/components/identity-symbol-cells";
 import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
 import { toolbarIcon } from "@/components/toolbar-icons";
@@ -79,10 +81,15 @@ const CARD_OUTLINE = outline.roundedRectangle({
     roundedCornerStyle: "continuous",
 });
 
+const GLYPH_CARD_OUTLINE = outline.roundedRectangle({
+    cornerRadius: SYMBOL_CARD_RADIUS,
+    roundedCornerStyle: "continuous",
+});
+
 const GROUP_TITLE = font({
     design: "rounded",
-    textStyle: "subheadline",
-    weight: "semibold",
+    textStyle: "footnote",
+    weight: "bold",
 });
 const SECTION_LABEL = font({
     design: "rounded",
@@ -106,7 +113,6 @@ export function IdentityPickerHost({
     value,
     onChange,
     tabs = TRANSACTION_TABS,
-    tint,
     usedColors = NO_USED_COLORS,
     showsColorRail = true,
     onDone,
@@ -115,7 +121,7 @@ export function IdentityPickerHost({
     const { width } = useScreenSize();
     const t = useTranslation();
     const iconCell = iconCellSize(width);
-    const emojiCell = symbolCellSize(width);
+    const emojiCells = emojiGrid(width);
     const [tab, setTab] = useState<IdentityTab>(() => initialIdentityTab(value, tabs));
     const [query, setQuery] = useState("");
     const haptics = useHaptics();
@@ -131,8 +137,6 @@ export function IdentityPickerHost({
     const searchResults = searching ? iconKeysMatching(query, labelFor) : [];
 
     const colors = useColors();
-    const effectiveColor = value.color ?? CATEGORY_PALETTE[0];
-    const glyphTint = tint ?? effectiveColor;
 
     const pickEmoji = (emoji: string) => {
         haptics("selection");
@@ -159,16 +163,16 @@ export function IdentityPickerHost({
         );
     } else if (tab === "emoji") {
         panel = (
-            <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: SYMBOL_MARGIN })]} spacing={20}>
+            <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: SYMBOL_MARGIN })]} spacing={12}>
                 {CATEGORY_EMOJI_GROUPS.map((group) => (
-                    <VStack alignment="leading" key={group.titleKey} spacing={SYMBOL_GAP}>
+                    <VStack alignment="leading" key={group.titleKey} spacing={0}>
                         <GroupHeader title={t(group.titleKey)} />
                         <EmojiRows
-                            cell={emojiCell}
+                            cell={emojiCells.cell}
+                            columns={emojiCells.columns}
                             emojis={group.emoji}
                             onSelect={pickEmoji}
                             selectedEmoji={value.emoji ?? ""}
-                            tint={glyphTint}
                         />
                     </VStack>
                 ))}
@@ -191,15 +195,14 @@ export function IdentityPickerHost({
                     labelFor={labelFor}
                     onSelect={pickIcon}
                     selectedIcon={value.icon ?? ""}
-                    tint={glyphTint}
                 />
             </VStack>
         );
     } else {
         panel = (
-            <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: SYMBOL_MARGIN })]} spacing={20}>
+            <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: SYMBOL_MARGIN })]} spacing={12}>
                 {CATEGORY_ICON_GROUPS.map((group) => (
-                    <VStack alignment="leading" key={group.titleKey} spacing={SYMBOL_GAP}>
+                    <VStack alignment="leading" key={group.titleKey} spacing={0}>
                         <GroupHeader title={t(group.titleKey)} />
                         <IconRows
                             cell={iconCell}
@@ -207,7 +210,6 @@ export function IdentityPickerHost({
                             labelFor={labelFor}
                             onSelect={pickIcon}
                             selectedIcon={value.icon ?? ""}
-                            tint={glyphTint}
                         />
                     </VStack>
                 ))}
@@ -265,29 +267,44 @@ export function IdentityPickerHost({
 /** Not pinned: @expo/ui's ScrollView has no `pinnedViews` equivalent. */
 function GroupHeader({ title }: { title: string }) {
     return (
-        <SwiftText modifiers={[GROUP_TITLE, foregroundStyle(SECONDARY_LABEL), padding({ vertical: 8 })]}>
+        <SwiftText modifiers={[GROUP_TITLE, foregroundStyle(SECONDARY_LABEL), padding({ bottom: 8, horizontal: 4 })]}>
             {title}
         </SwiftText>
     );
 }
 
+function GlyphCard({ children }: { children: ReactNode }) {
+    const card = useCSSVariable("--settings-card");
+    return (
+        <VStack
+            alignment="leading"
+            modifiers={[
+                padding({ all: SYMBOL_CARD_PADDING }),
+                frame({ alignment: "leading", maxWidth: Infinity }),
+                background(String(card), GLYPH_CARD_OUTLINE),
+            ]}
+            spacing={SYMBOL_GAP}
+        >
+            {children}
+        </VStack>
+    );
+}
+
 function IconRows({
     keys,
-    tint,
     selectedIcon,
     cell,
     labelFor,
     onSelect,
 }: {
     keys: readonly string[];
-    tint: string;
     selectedIcon: string;
     cell: number;
     labelFor: (key: string) => string;
     onSelect: (key: string) => void;
 }) {
     return (
-        <VStack alignment="leading" spacing={SYMBOL_GAP}>
+        <GlyphCard>
             {chunkRows(keys, ICON_COLUMNS).map((row, index) => (
                 <HStack alignment="top" key={String(index)} spacing={SYMBOL_GAP}>
                     {row.map((key) => (
@@ -298,32 +315,31 @@ function IconRows({
                                 onPress={() => onSelect(key)}
                                 selected={key === selectedIcon}
                                 size={cell}
-                                tint={tint}
                             />
                         </RNHostView>
                     ))}
                 </HStack>
             ))}
-        </VStack>
+        </GlyphCard>
     );
 }
 
 function EmojiRows({
     emojis,
-    tint,
     selectedEmoji,
     cell,
+    columns,
     onSelect,
 }: {
     emojis: readonly string[];
-    tint: string;
     selectedEmoji: string;
     cell: number;
+    columns: number;
     onSelect: (emoji: string) => void;
 }) {
     return (
-        <VStack alignment="leading" spacing={SYMBOL_GAP}>
-            {chunkRows(emojis, SYMBOL_COLUMNS).map((row, index) => (
+        <GlyphCard>
+            {chunkRows(emojis, columns).map((row, index) => (
                 <HStack key={String(index)} spacing={SYMBOL_GAP}>
                     {row.map((emoji) => (
                         <RNHostView key={emoji} matchContents>
@@ -332,13 +348,12 @@ function EmojiRows({
                                 onPress={() => onSelect(emoji)}
                                 selected={emoji === selectedEmoji}
                                 size={cell}
-                                tint={tint}
                             />
                         </RNHostView>
                     ))}
                 </HStack>
             ))}
-        </VStack>
+        </GlyphCard>
     );
 }
 

@@ -1,13 +1,11 @@
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 
-import { IdentityFlyUpSheetHost } from "@/components/identity-fly-up";
 import { CATEGORY_TABS, IdentityPickerHost } from "@/components/identity-picker-content";
 import { useIdentityDraft } from "@/contexts/identity-draft-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useCategoriesByNamespace } from "@/data/categories";
-import { CATEGORY_PALETTE } from "@/data/categories-core";
 import type { CategoryWithChildren } from "@/data/categories-core";
-import { useColors } from "@/theme/use-colors";
+import { useTranslation } from "@/i18n/context";
 
 function colorsInUse(tree: readonly CategoryWithChildren[], editId: string | null): string[] {
     const set = new Set<string>();
@@ -36,25 +34,27 @@ export function CategorySymbol({
     const db = useDatabase();
     const { draft, setDraft } = useIdentityDraft();
     const router = useRouter();
-    const colors = useColors();
+    const t = useTranslation();
 
     const expenseTree = useCategoriesByNamespace(db, false);
     const usedColors = colorsInUse(expenseTree, editId);
 
-    const tint = income ? colors.income : (draft.color ?? CATEGORY_PALETTE[0]);
+    // Income categories take green and subcategories their parent's colour, so neither offers the palette.
+    const palette = !(income || isSubcategory);
+    const title = t(palette ? "transaction.identity.hero.chooseIcon" : "transaction.identity.changeIcon");
 
     return (
-        <IdentityFlyUpSheetHost>
+        <>
+            <Stack.Screen.Title>{title}</Stack.Screen.Title>
             <IdentityPickerHost
                 onChange={setDraft}
                 onDone={() => router.back()}
-                // Income categories take green and subcategories their parent's colour, so neither offers the rail.
-                showsColorRail={!(income || isSubcategory)}
+                showsColorRail={palette}
                 tabs={CATEGORY_TABS}
-                tint={tint}
+                title={title}
                 usedColors={usedColors}
                 value={draft}
             />
-        </IdentityFlyUpSheetHost>
+        </>
     );
 }

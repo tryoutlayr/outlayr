@@ -4,8 +4,8 @@ import { isPad } from "@/lib/is-pad";
  * react-native-screens detent fractions are of the sheet's MAXIMUM height (the screen less the large-sheet top
  * inset), not of the screen: 0.5 for "half" lands ~40pt short of SwiftUI's `.medium`.
  */
-export const CATEGORY_DETENT = 0.65;
-export const SUBCATEGORY_DETENT = 0.55;
+export const CATEGORY_DETENT = 0.35;
+export const SUBCATEGORY_DETENT = 0.3;
 export const ACCOUNT_DETENT = 0.72;
 export const INSTALLMENT_PAY_DETENT = 0.62;
 export const SUBSCRIPTION_SUGGESTIONS_DETENT = 0.62;

@@ -1008,7 +1008,7 @@ export const features = {
     },
     categories: {
         link: "/settings/categories",
-        proves: "The categories list opens and its New category action opens the create sheet.",
+        proves: "The list shows this month's total and amounts, and its New category action opens the create sheet.",
         says: ["edit my categories", "add a category", "manage category names"],
         steps: [{ see: "New category" }, { press: 'label="New category"' }, { see: "Category icon" }],
     },

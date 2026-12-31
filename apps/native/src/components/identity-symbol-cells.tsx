@@ -1,92 +1,84 @@
-import { useTheme } from "panelui-native/theme";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { CategoryIcon } from "@/components/category-icon";
 import { Text } from "@/components/text";
 import { useTranslation } from "@/i18n/context";
-import { glyphShade, TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
+import { withAlpha } from "@/theme/shade";
+import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
-export const SYMBOL_COLUMNS = 6;
 export const ICON_COLUMNS = 5;
-export const SYMBOL_GAP = 10;
-export const SYMBOL_MARGIN = 20;
-const ICON_LABEL_LINE_HEIGHT = 14;
-const ICON_LABEL_GAP = 4;
-const ICON_LABEL_SIZE = 11;
-const SYMBOL_CELL_RADIUS = 10;
+export const SYMBOL_GAP = 2;
+export const SYMBOL_MARGIN = 16;
+/** Inside a group's card, around its cells. */
+export const SYMBOL_CARD_PADDING = 8;
+export const SYMBOL_CARD_RADIUS = 20;
+const CELL_RADIUS = 12;
 const EMOJI_SIZE = 26;
-const GLYPH_SIZE = 20;
+const GLYPH_SIZE = 24;
 
-export function symbolCellSize(width: number): number {
-    return Math.floor((width - SYMBOL_MARGIN * 2 - SYMBOL_GAP * (SYMBOL_COLUMNS - 1)) / SYMBOL_COLUMNS);
+function cellWidth(width: number, columns: number): number {
+    return Math.floor((width - (SYMBOL_MARGIN + SYMBOL_CARD_PADDING) * 2 - SYMBOL_GAP * (columns - 1)) / columns);
+}
+
+const MIN_CELL = Platform.OS === "android" ? 48 : 44;
+const EMOJI_COLUMNS = 7;
+
+/** Seven to a row, or as many as still make a full touch target on a narrow phone. */
+export function emojiGrid(width: number) {
+    let columns = EMOJI_COLUMNS;
+    while (cellWidth(width, columns) < MIN_CELL && columns > 1) {
+        columns -= 1;
+    }
+    return { cell: cellWidth(width, columns), columns };
 }
 
 export function iconCellSize(width: number): number {
-    return Math.floor((width - SYMBOL_MARGIN * 2 - SYMBOL_GAP * (ICON_COLUMNS - 1)) / ICON_COLUMNS);
+    return cellWidth(width, ICON_COLUMNS);
 }
 
 interface SymbolCellProps {
-    hitSlop?: number;
     onPress: () => void;
     selected: boolean;
     size: number;
-    tint: string;
-}
-
-function useCellStyle(tint: string, selected: boolean, size: number) {
-    const colors = useColors();
-    return {
-        alignItems: "center" as const,
-        // `colors.surface`, not the grouped-cell colour, which is lighter than the sheet these sit on.
-        backgroundColor: selected ? withAlpha(tint, TILE_WASH_OPACITY) : colors.surface,
-        borderColor: tint,
-        borderRadius: SYMBOL_CELL_RADIUS,
-        borderWidth: selected ? 2 : 0,
-        height: size,
-        justifyContent: "center" as const,
-        width: size,
-    };
 }
 
 export function SymbolIconCell({
     iconKey,
     label,
-    tint,
     selected,
     size,
-    hitSlop,
     onPress,
 }: SymbolCellProps & { iconKey: string; label: string }) {
     const colors = useColors();
-    const { theme } = useTheme();
-    const isDark = theme === "dark";
+    const { ground, ink } = useAreaColors("ledger");
     return (
         <Pressable
             accessibilityLabel={label}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            hitSlop={hitSlop}
             onPress={onPress}
-            style={{ alignItems: "center" }}
+            style={{
+                alignItems: "center",
+                backgroundColor: selected ? ground : undefined,
+                borderRadius: CELL_RADIUS,
+                gap: 6,
+                minHeight: size,
+                paddingBottom: 6,
+                paddingTop: 10,
+                width: size,
+            }}
         >
-            <View style={useCellStyle(tint, selected, size)}>
-                <CategoryIcon
-                    color={selected ? glyphShade(tint, isDark) : colors.muted}
-                    name={iconKey}
-                    size={GLYPH_SIZE}
-                    type="solid"
-                />
-            </View>
+            <CategoryIcon color={selected ? ink : colors.foreground} name={iconKey} size={GLYPH_SIZE} type="solid" />
             <Text
                 ellipsizeMode="tail"
                 numberOfLines={2}
                 style={{
-                    color: selected ? colors.foreground : colors.muted,
-                    fontSize: ICON_LABEL_SIZE,
+                    color: selected ? ink : colors.muted,
+                    fontSize: 11,
                     fontWeight: selected ? "600" : "400",
-                    lineHeight: ICON_LABEL_LINE_HEIGHT,
-                    marginTop: ICON_LABEL_GAP,
+                    lineHeight: 14,
+                    paddingHorizontal: 2,
                     textAlign: "center",
                     width: size,
                 }}
@@ -97,22 +89,22 @@ export function SymbolIconCell({
     );
 }
 
-export function SymbolEmojiCell({
-    emoji,
-    tint,
-    selected,
-    size,
-    hitSlop,
-    onPress,
-}: SymbolCellProps & { emoji: string }) {
+export function SymbolEmojiCell({ emoji, selected, size, onPress }: SymbolCellProps & { emoji: string }) {
+    const { ground } = useAreaColors("ledger");
     return (
         <Pressable
             accessibilityLabel={emoji}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            hitSlop={hitSlop}
             onPress={onPress}
-            style={useCellStyle(tint, selected, size)}
+            style={{
+                alignItems: "center",
+                backgroundColor: selected ? ground : undefined,
+                borderRadius: CELL_RADIUS,
+                height: size,
+                justifyContent: "center",
+                width: size,
+            }}
         >
             <Text style={{ fontSize: EMOJI_SIZE }}>{emoji}</Text>
         </Pressable>

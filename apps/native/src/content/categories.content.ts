@@ -3,6 +3,14 @@ import type { Dictionary } from "intlayer";
 
 const categories = {
     content: {
+        "categories.a11y.added": t({
+            en: "{name} added",
+            de: "{name} hinzugefügt",
+            es: "{name}: categoría agregada",
+            "es-ES": "{name}: categoría añadida",
+            fr: "{name} : catégorie ajoutée",
+            pt: "{name}: categoria adicionada",
+        }),
         "categories.a11y.hideSuggestions": t({
             en: "Hide suggestions",
             de: "Vorschläge ausblenden",
@@ -166,13 +174,6 @@ const categories = {
             fr: "Nom",
             pt: "Nome",
         }),
-        "categories.field.type": t({
-            en: "Type",
-            de: "Art",
-            es: "Tipo",
-            fr: "Type",
-            pt: "Tipo",
-        }),
         "categories.incomeColorNote": t({
             en: "Income categories use the income color.",
             de: "Einnahmenkategorien nutzen die Farbe für Einnahmen.",
@@ -188,6 +189,20 @@ const categories = {
             fr: "Même couleur que la catégorie {parent}.",
             pt: "Usa a cor de {parent}.",
         }),
+        "categories.kinds.expense": t({
+            en: "Expenses",
+            de: "Ausgaben",
+            es: "Gastos",
+            fr: "Dépenses",
+            pt: "Despesas",
+        }),
+        "categories.kinds.income": t({
+            en: "Income",
+            de: "Einnahmen",
+            es: "Ingresos",
+            fr: "Revenus",
+            pt: "Receitas",
+        }),
         "categories.kind.category": t({
             en: "Category",
             de: "Kategorie",
@@ -195,26 +210,19 @@ const categories = {
             fr: "Catégorie",
             pt: "Categoria",
         }),
-        "categories.kind.expense": t({
-            en: "Expense Category",
-            de: "Ausgabenkategorie",
-            es: "Categoría de gasto",
-            fr: "Catégorie de dépense",
-            pt: "Categoria de despesa",
+        "categories.month.expense": t({
+            en: "in expenses this month",
+            de: "Ausgaben in diesem Monat",
+            es: "en gastos este mes",
+            fr: "de dépenses ce mois-ci",
+            pt: "em despesas este mês",
         }),
-        "categories.kind.income": t({
-            en: "Income Category",
-            de: "Einnahmenkategorie",
-            es: "Categoría de ingreso",
-            fr: "Catégorie de revenu",
-            pt: "Categoria de receita",
-        }),
-        "categories.kind.subcategory": t({
-            en: "Subcategory",
-            de: "Unterkategorie",
-            es: "Subcategoría",
-            fr: "Sous-catégorie",
-            pt: "Subcategoria",
+        "categories.month.income": t({
+            en: "in income this month",
+            de: "Einnahmen in diesem Monat",
+            es: "en ingresos este mes",
+            fr: "de revenus ce mois-ci",
+            pt: "em receitas este mês",
         }),
         "categories.namePlaceholder.expense": t({
             en: "Groceries, Rent…",
@@ -485,11 +493,11 @@ const categories = {
             pt: "Contas da casa",
         }),
         "categories.reorderTitle": t({
-            en: "Reorder Categories",
-            de: "Kategorien neu anordnen",
-            es: "Reordenar categorías",
-            fr: "Réorganiser les catégories",
-            pt: "Reordenar categorias",
+            en: "Reorder",
+            de: "Neu anordnen",
+            es: "Reordenar",
+            fr: "Réorganiser",
+            pt: "Reordenar",
         }),
         "categories.saveCategory": t({
             en: "Save Category",
@@ -507,12 +515,19 @@ const categories = {
             pt: "Salvar subcategoria",
             "pt-PT": "Guardar subcategoria",
         }),
-        "categories.suggested.eyebrow": t({
-            en: "Suggested · {count}",
-            de: "Vorschläge · {count}",
-            es: "Sugeridas · {count}",
-            fr: "Suggestions · {count}",
-            pt: "Sugeridas · {count}",
+        "categories.subcategories": t({
+            en: "Subcategories",
+            de: "Unterkategorien",
+            es: "Subcategorías",
+            fr: "Sous-catégories",
+            pt: "Subcategorias",
+        }),
+        "categories.suggestions": t({
+            en: "Suggestions",
+            de: "Vorschläge",
+            es: "Sugerencias",
+            fr: "Suggestions",
+            pt: "Sugestões",
         }),
         "categories.title": t({
             en: "Categories",
@@ -520,14 +535,6 @@ const categories = {
             es: "Categorías",
             fr: "Catégories",
             pt: "Categorias",
-        }),
-        "categories.toast.added": t({
-            en: "Category added",
-            de: "Kategorie hinzugefügt",
-            es: "Categoría agregada",
-            "es-ES": "Categoría añadida",
-            fr: "Catégorie ajoutée",
-            pt: "Categoria adicionada",
         }),
         "categories.undo.body": t({
             en: "Its transactions go with it.",

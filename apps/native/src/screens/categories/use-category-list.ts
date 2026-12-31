@@ -1,15 +1,22 @@
+import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import { useRouter } from "expo-router";
+import { use } from "react";
 
 import { useAppSettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
-import { useCategoriesByNamespace, useCategoryTotals } from "@/data/categories";
-import { presetsNotAdded } from "@/data/categories-core";
+import { useCategoriesByNamespace } from "@/data/categories";
+import { presetLabel, presetsNotAdded } from "@/data/categories-core";
 import type { Category, CategoryWithChildren, SuggestedCategoryPreset } from "@/data/categories-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
+import { useInsights } from "@/data/use-insights";
+import { useNow } from "@/data/use-now";
+import { categoryMonthTotals } from "@/domain/category-month";
 import { useTranslation } from "@/i18n/context";
 import { addSuggestedCategoryCommand } from "@/state/categories-commands";
+import { pointAtAddedCategory } from "@/state/category-added";
 import { setBoolSettingCommand } from "@/state/settings-commands";
+import { fireAtomCommand } from "@/state/use-atom-action";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 /** A deleted parent's children are re-parented to the top level, so promote them here. */
@@ -30,7 +37,7 @@ function pendingRemoved(parents: CategoryWithChildren[], pendingId: string | nul
 
 export function useCategoryList(income: boolean) {
     const db = useDatabase();
-    const addSuggestedCategory = useAtomCommand(addSuggestedCategoryCommand);
+    const registry = use(RegistryContext);
     const setBoolSetting = useAtomCommand(setBoolSettingCommand);
     const router = useRouter();
     const t = useTranslation();
@@ -39,7 +46,14 @@ export function useCategoryList(income: boolean) {
     const namespace = useCategoriesByNamespace(db, income);
     const { pendingId, requestDelete } = useDeferredDelete("category");
     const parents = pendingRemoved(namespace, pendingId);
-    const totals = useCategoryTotals(db);
+    const nowMs = useNow();
+    const month = useInsights(db, nowMs, "month", income ? "income" : "spent");
+    const { byCategory, exact, removed, uncategorized } = categoryMonthTotals(month.rows, {
+        end: month.end,
+        income,
+        removedId: pendingId,
+        start: month.start,
+    });
 
     const children = parents.reduce((total, parent) => total + parent.children.length, 0);
     const census = [t("categories.census.categories", { count: parents.length })];
@@ -49,21 +63,34 @@ export function useCategoryList(income: boolean) {
 
     return {
         addSuggested: (preset: SuggestedCategoryPreset) => {
-            addSuggestedCategory({
-                db,
-                preset: {
-                    color: preset.color,
-                    icon: preset.icon,
-                    income,
-                    name: preset.name,
-                },
-            });
+            fireAtomCommand(
+                registry,
+                addSuggestedCategoryCommand,
+                { db, preset: { color: preset.color, icon: preset.icon, income, name: preset.name } },
+                {
+                    onSuccess: (id) => {
+                        if (id !== null) {
+                            pointAtAddedCategory(
+                                registry,
+                                { id, income, parentId: null, scroll: false },
+                                t("categories.a11y.added", { name: presetLabel(preset.name, t) })
+                            );
+                        }
+                    },
+                }
+            );
         },
         census: census.join(" · "),
         currency,
         deleteCategory: (category: Category, hasChildren: boolean) => {
             requestDelete(category.id, {
                 body: t(hasChildren ? "categories.undo.bodyWithChildren" : "categories.undo.body"),
+            });
+        },
+        goToCreate: () => {
+            router.push({
+                params: { income: income ? "1" : "0" },
+                pathname: "/settings/categories/create",
             });
         },
         goToEdit: (category: Category) => {
@@ -91,6 +118,7 @@ export function useCategoryList(income: boolean) {
                 pathname: "/settings/categories/reorder",
             });
         },
+        exact,
         parents,
         showSuggestions,
         suggestions: presetsNotAdded(
@@ -101,6 +129,8 @@ export function useCategoryList(income: boolean) {
         toggleSuggestions: () => {
             setBoolSetting({ db, key: "categorySuggestions", value: !showSuggestions });
         },
-        totals,
+        total: (income ? month.income : month.spent) - removed,
+        totals: byCategory,
+        uncategorized,
     };
 }
