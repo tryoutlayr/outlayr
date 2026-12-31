@@ -3,15 +3,22 @@
  * deep, 14px apart, opening into a list under the pointer.
  */
 [data-slot="toast-region"] {
-    bottom: calc(1.5rem + var(--app-bottom-bar, 0px));
+    --toast-edge: 1.5rem;
+    /* Above the phone tabs, and above the bar for checked rows while it is up (`floating-bar.tsx`). */
+    bottom: max(var(--toast-edge) + var(--app-bottom-bar, 0px), var(--selection-bar, 0px) + 0.75rem);
     width: 25rem;
     height: var(--toast-front-height);
 }
 
+/* A toast that arrives as the bar leaves has its own way in, so only one already on screen glides. */
+[data-slot="toast-region"]:has([data-slot="toast"]:not([data-starting-style])) {
+    transition: bottom 400ms var(--ease-app-slide-soft);
+}
+
 @media (max-width: 600px) {
     [data-slot="toast-region"] {
+        --toast-edge: 1rem;
         right: 1rem;
-        bottom: calc(1rem + var(--app-bottom-bar, 0px));
         left: 1rem;
         width: auto;
         translate: none;
@@ -126,6 +133,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    [data-slot="toast-region"]:has([data-slot="toast"]:not([data-starting-style])),
     [data-slot="toast"],
     [data-slot="toast"] > * {
         transition: none;
