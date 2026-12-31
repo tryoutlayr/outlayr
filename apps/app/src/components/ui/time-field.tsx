@@ -364,11 +364,16 @@ export function TimeField({
         if (event.key !== "Enter") {
             return;
         }
-        if (!draft.typing) {
-            return;
-        }
         // A highlighted slot is the list's pick; Enter belongs to the list while one is active.
         if (combobox.getHighlighted() !== null) {
+            return;
+        }
+        if (!draft.typing) {
+            if (open) {
+                // The kit leaves the list open on an Enter that has nothing to pick.
+                event.preventDefault();
+                rest();
+            }
             return;
         }
         // Prevented, so the kit leaves this Enter alone and the form is not submitted by it.
