@@ -13,7 +13,7 @@ const HERE: GuideContext = {
     bankAlerts: false,
     banks: false,
     canExchange: false,
-    pro: false,
+    plan: "free",
 };
 const TWO = ["Banesco", "Zinli"].map((name) => ({ currency: "USD", id: name, name }));
 const ELSEWHERE: GuideContext = {
@@ -22,7 +22,7 @@ const ELSEWHERE: GuideContext = {
     bankAlerts: true,
     banks: true,
     canExchange: true,
-    pro: true,
+    plan: "pro",
 };
 
 describe("guides", () => {

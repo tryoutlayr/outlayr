@@ -23,7 +23,7 @@ export function AccountPlan() {
     if (kind === "pro") {
         return <HeldPlan />;
     }
-    return locked ? <FreePlanCard /> : <PlanRow />;
+    return locked ? <FreePlanCard /> : <UnknownPlan />;
 }
 
 const useOpenPlan = () => {
@@ -54,22 +54,30 @@ function HeldPlan() {
     );
 }
 
-/** Names no plan until the store does: "Free" would be wrong for someone who pays. */
-function PlanRow() {
-    const t = useTranslation();
+function UnknownPlan() {
     const onOpen = useOpenPlan();
     const entitlement = useRevenueCat();
     const pending = entitlement.kind === "unresolved" && entitlement.pending;
     const checking = useLongWait(pending);
-    let value: string | undefined;
     if (checking) {
-        value = t("pro.checking");
-    } else if (entitlement.kind === "unresolved" && !pending) {
-        value = t("pro.status.unconfirmed");
+        return <PlanRow onOpen={onOpen} state="checking" />;
     }
+    return <PlanRow onOpen={onOpen} state={entitlement.kind === "unresolved" && !pending ? "unconfirmed" : null} />;
+}
+
+const PLAN_STATE = { checking: "pro.checking", unconfirmed: "pro.status.unconfirmed" } as const;
+
+/** Names no plan until the store does: "Free" would be wrong for someone who pays. */
+export function PlanRow({ onOpen, state }: { onOpen: () => void; state: keyof typeof PLAN_STATE | null }) {
+    const t = useTranslation();
     return (
         <SettingsCard>
-            <LinkRow icon="CreditCard" onPress={onOpen} title={t("settings.panel.plan")} value={value} />
+            <LinkRow
+                icon="CreditCard"
+                onPress={onOpen}
+                title={t("settings.panel.plan")}
+                value={state === null ? undefined : t(PLAN_STATE[state])}
+            />
         </SettingsCard>
     );
 }

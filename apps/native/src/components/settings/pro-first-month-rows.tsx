@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
-import { Alert, Platform } from "react-native";
+import { Alert, Platform, View } from "react-native";
 
 import { LinkRow } from "@/components/list/list-row";
 import { SettingsCard } from "@/components/settings/settings-card";
@@ -43,9 +43,35 @@ const STEP_ICON = {
 
 export interface FirstMonthCardProps {
     onStep: (step: ListedStep) => void;
-    /** `onPress` is undefined once the switch is on its way. */
-    monthly: { detail: string; onPress?: () => void; price?: string } | null;
+    monthly: { detail: string; onPress: () => void; price?: string; state: "busy" | "done" | "ready" } | null;
     steps: readonly ListedRow[];
+}
+
+function MonthlyRow({ detail, onPress, price, state }: NonNullable<FirstMonthCardProps["monthly"]>) {
+    const t = useTranslation();
+    const ready = state === "ready";
+    const row = (
+        <LinkRow
+            detail={detail}
+            icon="Calendar01"
+            onPress={ready ? onPress : undefined}
+            tint="green"
+            title={t("pro.setup.switch")}
+            value={price}
+        />
+    );
+    return ready ? (
+        row
+    ) : (
+        <View
+            accessibilityRole="button"
+            accessibilityState={{ busy: state === "busy", disabled: true }}
+            accessible
+            className={state === "busy" ? "opacity-50" : undefined}
+        >
+            {row}
+        </View>
+    );
 }
 
 export function FirstMonthCard({ monthly, onStep, steps }: FirstMonthCardProps) {
@@ -61,16 +87,7 @@ export function FirstMonthCard({ monthly, onStep, steps }: FirstMonthCardProps) 
                     value={setupValueOf(row, t)}
                 />
             ))}
-            {monthly === null ? null : (
-                <LinkRow
-                    detail={monthly.detail}
-                    icon="Calendar01"
-                    onPress={monthly.onPress}
-                    tint="green"
-                    title={t("pro.setup.switch")}
-                    value={monthly.price}
-                />
-            )}
+            {monthly === null ? null : <MonthlyRow {...monthly} />}
         </SettingsCard>
     );
 }
@@ -149,6 +166,8 @@ export function ProFirstMonthRows() {
     if (listed.length === 0 && !switchable) {
         return null;
     }
+    const whenOpen = busy ? "busy" : "ready";
+    const switchState = switched ? "done" : whenOpen;
     const date = formatSentenceDate(new Date(switchedOn ?? renewsOn?.getTime() ?? now), language);
     return (
         <FirstMonthCard
@@ -156,8 +175,9 @@ export function ProFirstMonthRows() {
                 switchable
                     ? {
                           detail: t(switched ? "pro.setup.switchMonthlyFrom" : "pro.setup.switchFrom", { date }),
-                          onPress: busy || switched ? undefined : switchToMonthly,
+                          onPress: switchToMonthly,
                           price: monthly && t("pro.setup.switchPrice", { price: monthly.priceString }),
+                          state: switchState,
                       }
                     : null
             }

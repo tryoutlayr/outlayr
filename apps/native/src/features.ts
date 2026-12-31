@@ -1,3 +1,4 @@
+import { FREE_FILLED_PER_MONTH } from "@outlayr/money/free-limits";
 import type { Href } from "expo-router";
 
 type Selector = `id="${string}"` | `label="${string}"` | `text="${string}"`;
@@ -1214,10 +1215,10 @@ export const features = {
         steps: [{ see: "Your payment failed. Update it to keep Pro." }, { see: "Pro · Monthly" }, { see: "Manage" }],
     },
     "settings-plan-limits": {
-        link: "/dev/settings-plan?limits=10",
+        link: "/dev/settings-plan?limits=full",
         proves: "The plan page says the automatic entries are used up and lists every limit of the free plan.",
         says: ["free plan limits", "no automatic entries left", "compare plans"],
-        steps: [{ see: "You’ve used all 10 automatic entries." }, { see: "Compare plans" }],
+        steps: [{ see: `You’ve used all ${FREE_FILLED_PER_MONTH} automatic entries.` }, { see: "Compare plans" }],
     },
     "account-signed-out": {
         link: "/settings/account",

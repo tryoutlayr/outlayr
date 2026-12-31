@@ -5,6 +5,7 @@ import { readGuide } from "@/domain/ori-guide";
 import type { GuideAnswer, GuideContext } from "@/domain/ori-guide";
 import { useBankEntry } from "@/hooks/use-bank-overview";
 import { useCanExchange } from "@/hooks/use-can-exchange";
+import { useProLocked } from "@/hooks/use-pro-locked";
 import type { Guide } from "@/lib/cloud-ai";
 import { TRIGGERS_IN_SHORTCUTS } from "@/lib/wallet-shortcut";
 
@@ -16,7 +17,10 @@ const BANK_ALERTS = !ANDROID && TRIGGERS_IN_SHORTCUTS;
 export function useOriGuide(accounts: GuideContext["accounts"]): (guide: Guide) => GuideAnswer | null {
     const banks = useBankEntry().shown;
     const canExchange = useCanExchange();
-    const pro = useRevenueCat().kind === "pro";
+    const isPro = useRevenueCat().kind === "pro";
+    const locked = useProLocked();
+    const whenNotPro = locked ? "free" : "unknown";
+    const plan = isPro ? "pro" : whenNotPro;
     return (guide) =>
-        readGuide(guide, { accounts, android: ANDROID, bankAlerts: BANK_ALERTS, banks, canExchange, pro });
+        readGuide(guide, { accounts, android: ANDROID, bankAlerts: BANK_ALERTS, banks, canExchange, plan });
 }

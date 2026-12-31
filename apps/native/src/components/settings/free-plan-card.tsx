@@ -126,9 +126,13 @@ export function FreePlanCard({ detailed = false }: { detailed?: boolean }) {
     const usage = freeLimitUsage(useAccounts(db));
     const pool = useAutologUsage(db);
     const budgets = useCategoryBudgetCount(db);
+    const largeText = useAccessibilityTextSize();
+    const compare = () => router.push(paywallHref(detailed ? "usage" : "free_plan"));
     return (
         <SettingsCard
-            accessory={<ComparePlans onPress={() => router.push(paywallHref(detailed ? "usage" : "free_plan"))} />}
+            accessory={largeText ? undefined : <ComparePlans onPress={compare} />}
+            // Beside the title, the largest text sizes would break one of the two inside its words.
+            footerLink={largeText ? { label: t("settings.freePlan.cta"), onPress: compare } : undefined}
             title={t("settings.freePlan.title")}
         >
             <LimitRow label={t("settings.freePlan.accounts")} limit={FREE_ACCOUNTS} used={usage.accounts} />

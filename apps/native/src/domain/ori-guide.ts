@@ -19,8 +19,8 @@ export interface GuideContext {
     /** Whether the menu offers to link a bank, which also renames the row above it. */
     banks: boolean;
     canExchange: boolean;
-    /** Whether they hold Pro, whose card takes the place of the free plan's limits. */
-    pro: boolean;
+    /** What the account page shows for their plan: Pro's card, the free limits, or a row while it is not known. */
+    plan: "free" | "pro" | "unknown";
 }
 
 interface GuideStep {
@@ -81,6 +81,12 @@ const SECOND_ACCOUNT: Omit<OriGuide, "title"> = {
     steps: [],
     tell: { creates: true, example: null, start: "guide.start.account" },
 };
+
+const PLAN_LABEL = {
+    free: "settings.freePlan.cta",
+    pro: "settings.proPlan.pro",
+    unknown: "settings.panel.plan",
+} as const satisfies Record<GuideContext["plan"], TranslatableKey>;
 
 const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "title">> = {
     account: (context) => ({
@@ -265,9 +271,9 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
         ],
         tell: tells("guide.example.payday", "guide.start.payday"),
     }),
-    plan: ({ pro }) => ({
+    plan: ({ plan }) => ({
         open: { href: paywallHref("settings"), place: "settings.panel.plan" },
-        steps: [inAccount, tap(pro ? "settings.proPlan.pro" : "settings.freePlan.cta"), step("guide.step.plan")],
+        steps: [inAccount, tap(PLAN_LABEL[plan]), step("guide.step.plan")],
         tell: null,
     }),
     receipt: () => ({
