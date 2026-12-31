@@ -358,11 +358,24 @@ const locate = (selector: string) => {
         const named = kind === "label"
             ? [...document.querySelectorAll(clickable)].filter((el) => (el.getAttribute("aria-label") ?? text(el)) === value)
             : [...document.querySelectorAll("body *")].filter((el) => text(el) === value && ![...el.children].some((child) => text(child) === value));
-        const el = named.find(visible);
+        // The middle of the words, not of the block that holds them: another control can sit over its empty half.
+        // Held to the block's own box, since a label for screen readers clips its words to a pixel.
+        const middle = (el) => {
+            const box = el.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const words = range.getBoundingClientRect();
+            const r = kind === "text" && words.width > 0 ? words : box;
+            const mid = (from, to, start, end) => (Math.max(from, start) + Math.min(to, end)) / 2;
+            return { x: mid(r.left, r.right, box.left, box.right), y: mid(r.top, r.bottom, box.top, box.bottom) };
+        };
+        const shown = named.filter(visible);
+        // A page control behind an open dialog can share its name with one inside it.
+        const dialog = [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].filter(visible).at(-1);
+        const el = shown.find((each) => dialog?.contains(each)) ?? shown[0];
         if (!el) return null;
         el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
-        const r = el.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        return middle(el);
     })()`;
 };
 
