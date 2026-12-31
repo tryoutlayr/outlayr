@@ -8,9 +8,11 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmente
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-import licenses from "../../../../../../native/src/screens/settings/licenses.json";
+import nativeLicenses from "../../../../../../native/src/screens/settings/licenses.json";
 import { SettingsSection } from "../parts";
+import { webLicenses } from "./web-licenses";
 
+const licenses = [...nativeLicenses, ...webLicenses].toSorted((a, b) => a.name.localeCompare(b.name, "en"));
 const NAMED = ["MIT", "Apache-2.0", "ISC"] as const;
 const COLLAPSED = 11;
 const FILTERS = ["all", ...NAMED, "other"] as const;
