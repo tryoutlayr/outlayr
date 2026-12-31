@@ -3,13 +3,15 @@
 import { useEventListener, useOnChange, useTimers } from "@outlayr/shared/lifecycle";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import {
     Command,
     CommandDialog,
+    CommandEmpty,
     CommandGroup,
+    CommandGroupLabel,
     CommandInput,
     CommandItem,
     CommandList,
@@ -232,23 +234,6 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
             }))
             .filter((item) => item.fields.length > 0)
     ).toSorted((left, right) => fieldOrder(left.section) - fieldOrder(right.section));
-    const empty = needle !== "" && groupedFields.length === 0 && filteredDestinations.length === 0;
-    const keyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (isComposing(event)) {
-            return;
-        }
-        if (event.key !== "Escape") {
-            return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        event.nativeEvent.stopPropagation();
-        if (query === "") {
-            setOpenState(false);
-        } else {
-            setQuery("");
-        }
-    };
 
     // Reset the announcement when the dialog opens again.
     useOnChange([openState], () => {
@@ -274,14 +259,13 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
                 open={openState}
                 title={frame.searchLabel.value}
             >
-                <Command label={frame.searchLabel.value} shouldFilter={false}>
+                <Command filter={false} onQueryChange={setQuery} query={query}>
                     <CommandInput
+                        aria-label={frame.searchLabel.value}
                         autoFocus
                         className="text-app-body"
-                        onKeyDown={keyDown}
-                        onValueChange={setQuery}
+                        onEscape={() => (query === "" ? setOpenState(false) : setQuery(""))}
                         placeholder={frame.findSetting.value}
-                        value={query}
                     >
                         <Kbd className="border-app-rule bg-app-bg text-app-muted rounded-app-xs max-sm:hidden">
                             {frame.escapeHint}
@@ -297,37 +281,34 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
                             {copy.account.cancel}
                         </button>
                     </CommandInput>
-                    <CommandList className="max-h-[min(26rem,60dvh)] p-2">
-                        {empty ? (
-                            <div className="flex flex-col items-center gap-2 py-8 text-center">
-                                <span className="text-app-muted text-app-body">{frame.searchEmpty}</span>
-                                <button
-                                    className="text-app-ink text-app-label rounded-app-sm focus-visible:ring-app-tint/25 px-2 py-1 font-medium outline-none hover:underline focus-visible:ring-2"
-                                    onClick={() => setQuery("")}
-                                    type="button"
-                                >
-                                    {frame.clearSearch}
-                                </button>
-                            </div>
-                        ) : (
-                            <>
-                                {groupedFields.map(({ fields: rows, section }) => (
-                                    <CommandGroup heading={copy.sections[section].value} key={section}>
-                                        {rows.map((entry) => (
-                                            <SearchResult entry={entry} key={entry.id} onPick={pick} />
-                                        ))}
-                                    </CommandGroup>
+                    <CommandList className="max-h-[min(26rem,60dvh)] p-2 empty:hidden">
+                        {groupedFields.map(({ fields: rows, section }) => (
+                            <CommandGroup key={section}>
+                                <CommandGroupLabel>{copy.sections[section]}</CommandGroupLabel>
+                                {rows.map((entry) => (
+                                    <SearchResult entry={entry} key={entry.id} onPick={pick} />
                                 ))}
-                                {filteredDestinations.length > 0 ? (
-                                    <CommandGroup heading={frame.sectionsGroup.value}>
-                                        {filteredDestinations.map((entry) => (
-                                            <SearchResult entry={entry} key={entry.id} onPick={pick} />
-                                        ))}
-                                    </CommandGroup>
-                                ) : null}
-                            </>
-                        )}
+                            </CommandGroup>
+                        ))}
+                        {filteredDestinations.length > 0 ? (
+                            <CommandGroup>
+                                <CommandGroupLabel>{frame.sectionsGroup}</CommandGroupLabel>
+                                {filteredDestinations.map((entry) => (
+                                    <SearchResult entry={entry} key={entry.id} onPick={pick} />
+                                ))}
+                            </CommandGroup>
+                        ) : null}
                     </CommandList>
+                    <CommandEmpty className="hidden flex-col items-center gap-2 px-2 py-10 text-center data-empty:flex">
+                        <span className="text-app-muted text-app-body">{frame.searchEmpty}</span>
+                        <button
+                            className="text-app-ink text-app-label rounded-app-sm focus-visible:ring-app-tint/25 px-2 py-1 font-medium outline-none hover:underline focus-visible:ring-2"
+                            onClick={() => setQuery("")}
+                            type="button"
+                        >
+                            {frame.clearSearch}
+                        </button>
+                    </CommandEmpty>
                     <div className="border-app-rule text-app-muted text-app-caption flex shrink-0 items-center gap-3 border-t px-4 py-2.5">
                         <span className="inline-flex items-center gap-1">
                             <Kbd>↑</Kbd>

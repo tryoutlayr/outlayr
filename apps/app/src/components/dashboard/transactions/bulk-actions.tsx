@@ -18,7 +18,7 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile } from "@/components/ledger/tiles";
-import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandInput, CommandItem, CommandKeys, CommandList } from "@/components/ui/command";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -59,10 +59,6 @@ interface BulkActionsProps {
 }
 
 const nowMs = () => Date.now();
-
-function focusCommand(node: HTMLDivElement | null) {
-    node?.focus({ preventScroll: true });
-}
 
 function Header({ back, count, title }: { back?: () => void; count: number; title: ReactNode }) {
     const { bulk } = useIntlayer("dashboard-transactions");
@@ -300,7 +296,8 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                 {step === "main" ? (
                     <>
                         <Header count={picked.length} title={words.selection.actions} />
-                        <Command className="outline-none" ref={focusCommand} shouldFilter={false}>
+                        <Command filter={false}>
+                            <CommandKeys aria-label={words.selection.actions.value} />
                             <CommandList>
                                 {actionItem(
                                     Tag01Icon,
@@ -351,12 +348,12 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                 {step === "category" ? (
                     <>
                         <Header back={back} count={picked.length} title={words.bulk.setCategory} />
-                        <Command shouldFilter={false}>
+                        <Command filter={false} onQueryChange={setNeedle} query={needle}>
                             <CommandInput
+                                aria-label={words.filters.category.value}
                                 autoFocus
-                                onValueChange={setNeedle}
+                                onEscape={onClose}
                                 placeholder={words.filters.category.value}
-                                value={needle}
                             />
                             <CommandList>
                                 {shownCategories.map((option) => (
@@ -384,7 +381,8 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                 {step === "account" ? (
                     <>
                         <Header back={back} count={picked.length} title={words.bulk.setAccount} />
-                        <Command className="outline-none" ref={focusCommand} shouldFilter={false}>
+                        <Command filter={false}>
+                            <CommandKeys aria-label={words.bulk.setAccount.value} />
                             <CommandList>
                                 {openAccounts(ledger.books).map((row) => (
                                     <CommandItem
@@ -403,13 +401,13 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                 {step === "tag" ? (
                     <>
                         <Header back={back} count={picked.length} title={words.bulk.addTag} />
-                        <Command shouldFilter={false}>
+                        <Command filter={false} onQueryChange={setNeedle} query={needle}>
                             <CommandInput
+                                aria-label={words.bulk.searchTags.value}
                                 autoFocus
                                 maxLength={TAG_NAME_LIMIT}
-                                onValueChange={setNeedle}
+                                onEscape={onClose}
                                 placeholder={words.bulk.searchTags.value}
-                                value={needle}
                             />
                             <CommandList>
                                 {shownTags.map((tag) => (
