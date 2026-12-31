@@ -7,7 +7,6 @@ import {
     DialogDescription as DialogDescriptionPart,
     Dialog as DialogRoot,
     DialogTitle as DialogTitlePart,
-    DialogViewport,
 } from "@ui-sdk/react/dialog";
 import type { DialogProps } from "@ui-sdk/react/dialog";
 import {
@@ -71,8 +70,12 @@ function DialogOverlay({ className, ...props }: Styled<React.ComponentProps<type
     );
 }
 
+/**
+ * Its margins centre it, or set it on a phone's bottom edge, so its own transform is free to move. The kit's
+ * viewport did that too, but is lost when React pauses before it commits, and the dialog then opens in a corner.
+ */
 const SHELL =
-    "text-popover-foreground relative flex max-h-[calc(100dvh-2rem)] min-h-0 w-full origin-top translate-y-[calc(-0.75rem*var(--dialog-stack,0))] scale-[calc(1-0.05*var(--dialog-stack,0))] flex-col outline-none transition-[opacity,scale,translate] duration-200 ease-[cubic-bezier(0.2,0,0,1)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-black/0 after:transition-colors after:duration-200 after:content-[''] data-ending-style:scale-95 data-ending-style:opacity-0 data-nested-open:after:bg-black/10 data-starting-style:translate-y-2 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none max-sm:max-h-[calc(100dvh-1rem)] dark:data-nested-open:after:bg-black/30";
+    "text-popover-foreground fixed inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] min-h-0 w-auto origin-top translate-y-[calc(-0.75rem*var(--dialog-stack,0))] scale-[calc(1-0.05*var(--dialog-stack,0))] flex-col outline-none transition-[opacity,scale,translate] duration-200 ease-[cubic-bezier(0.2,0,0,1)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-black/0 after:transition-colors after:duration-200 after:content-[''] data-ending-style:scale-95 data-ending-style:opacity-0 data-nested-open:after:bg-black/10 data-starting-style:translate-y-2 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none max-sm:inset-2 max-sm:mb-0 max-sm:max-h-[calc(100dvh-1rem)] dark:data-nested-open:after:bg-black/30";
 
 const SHELLS = {
     inset: "rounded-[38px] bg-[color-mix(in_oklab,var(--popover),black_5%)] p-2 shadow-xl ring-1 ring-foreground/[0.06] dark:bg-[color-mix(in_oklab,var(--popover),black_14%)]",
@@ -197,45 +200,40 @@ function DialogContent({
                 className="bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-nested:hidden data-starting-style:opacity-0 data-takes-over:data-starting-style:opacity-100 motion-reduce:transition-none"
                 render={<Dim />}
             />
-            {/* The viewport centres it, or sets it on a phone's bottom edge, so its own transform is free to move. */}
-            <DialogViewport className="grid place-items-center overflow-hidden p-4 max-sm:items-end max-sm:p-2">
-                <DialogContentPart
-                    ref={popupMotion}
-                    className={cn("app-shell ph-no-capture", SHELL, SHELLS[variant], SIZES[size], className)}
-                    data-variant={variant}
-                    {...focus.part}
-                    render={surface}
-                    {...props}
-                >
-                    {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider. */}
-                    <LookContext value={look}>
-                        <div className={PANELS[variant]} data-slot="dialog-panel">
-                            <OverlayHotkeys>{children}</OverlayHotkeys>
-                            {/* Last in the panel, so opening lands on the task and not on the way out. */}
-                            {showCloseButton ? (
-                                <DialogClosePart
-                                    aria-label="Close"
-                                    className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute end-4 top-4 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 active:scale-95 motion-reduce:transition-none [&_svg]:size-4"
+            <DialogContentPart
+                ref={popupMotion}
+                className={cn("app-shell ph-no-capture", SHELL, SHELLS[variant], SIZES[size], className)}
+                data-variant={variant}
+                {...focus.part}
+                render={surface}
+                {...props}
+            >
+                {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider. */}
+                <LookContext value={look}>
+                    <div className={PANELS[variant]} data-slot="dialog-panel">
+                        <OverlayHotkeys>{children}</OverlayHotkeys>
+                        {/* Last in the panel, so opening lands on the task and not on the way out. */}
+                        {showCloseButton ? (
+                            <DialogClosePart
+                                aria-label="Close"
+                                className="bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute end-4 top-4 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 active:scale-95 motion-reduce:transition-none [&_svg]:size-4"
+                            >
+                                <svg
+                                    aria-hidden="true"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeLinecap="round"
+                                    strokeWidth={2.4}
+                                    viewBox="0 0 24 24"
                                 >
-                                    <svg
-                                        aria-hidden="true"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeLinecap="round"
-                                        strokeWidth={2.4}
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path d="M6 6l12 12M18 6L6 18" />
-                                    </svg>
-                                </DialogClosePart>
-                            ) : null}
-                        </div>
-                        {variant === "inset" ? (
-                            <div className="contents" data-slot="dialog-band" ref={setBand} />
+                                    <path d="M6 6l12 12M18 6L6 18" />
+                                </svg>
+                            </DialogClosePart>
                         ) : null}
-                    </LookContext>
-                </DialogContentPart>
-            </DialogViewport>
+                    </div>
+                    {variant === "inset" ? <div className="contents" data-slot="dialog-band" ref={setBand} /> : null}
+                </LookContext>
+            </DialogContentPart>
         </>
     );
 }
