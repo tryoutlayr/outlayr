@@ -673,13 +673,15 @@ function ScheduleFooter({
         );
     }
     if (custom) {
+        // Keyed, or React turns the focused Done into the form's Save and a held Enter runs on into saving.
         return (
             <>
-                <Button onClick={leaveCustom} type="button" variant="secondary">
+                <Button key="custom-back" onClick={leaveCustom} type="button" variant="secondary">
                     {copy.form.back}
                 </Button>
                 <Button
                     disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
+                    key="custom-done"
                     onClick={applyCustom}
                     type="button"
                 >
