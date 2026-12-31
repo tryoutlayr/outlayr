@@ -17,6 +17,7 @@ import Camera01Icon from "@hugeicons-pro/core-solid-rounded/Camera01Icon";
 import ChartBarIncreasingIcon from "@hugeicons-pro/core-solid-rounded/ChartBarIncreasingIcon";
 import ChartLineData01Icon from "@hugeicons-pro/core-solid-rounded/ChartLineData01Icon";
 import ChartLineIcon from "@hugeicons-pro/core-solid-rounded/ChartLineIcon";
+import CheckmarkCircle02Icon from "@hugeicons-pro/core-solid-rounded/CheckmarkCircle02Icon";
 import Clock01Icon from "@hugeicons-pro/core-solid-rounded/Clock01Icon";
 import CloudIcon from "@hugeicons-pro/core-solid-rounded/CloudIcon";
 import CloudUploadIcon from "@hugeicons-pro/core-solid-rounded/CloudUploadIcon";
@@ -119,6 +120,7 @@ const SOLID = {
     ChartBarIncreasing: { glyph: ChartBarIncreasingIcon, tint: "blue" },
     ChartLine: { glyph: ChartLineIcon, tint: "green" },
     ChartLineData01: { glyph: ChartLineData01Icon, tint: "blue" },
+    CheckmarkCircle02: { glyph: CheckmarkCircle02Icon, tint: "green" },
     Clock01: { glyph: Clock01Icon, tint: "blue" },
     Cloud: { glyph: CloudIcon, tint: "teal" },
     CloudUpload: { glyph: CloudUploadIcon, tint: "blue" },

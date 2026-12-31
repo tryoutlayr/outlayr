@@ -57,8 +57,36 @@ export const markRewardsSeenCommand = createCommand({
     label: "referrals:mark-seen",
 });
 
-export function announceClaim(outcome: ClaimOutcome): void {
+/** Where a claimed month is confirmed: on the account page while it is in front, in a notice from anywhere else. */
+export const claimConfirmationAtom = Atom.make<"notice" | "account" | "confirmed">("notice").pipe(
+    Atom.keepAlive,
+    Atom.withLabel("referrals:claim-confirmation")
+);
+
+export function confirmClaimOnAccount(): void {
+    appAtomRegistry.set(claimConfirmationAtom, "confirmed");
+}
+
+const moveConfirmation = (next: "notice" | "account") =>
+    appAtomRegistry.update(claimConfirmationAtom, (now) => (now === "confirmed" ? now : next));
+
+/** A focus effect for the account page. A confirmation outlives a page opened on top of it. */
+export function holdClaimConfirmation(): () => void {
+    moveConfirmation("account");
+    return () => moveConfirmation("notice");
+}
+
+/** For when the account page itself is left, so a later visit does not say it again. */
+export function endClaimConfirmation(): void {
+    appAtomRegistry.set(claimConfirmationAtom, "notice");
+}
+
+function announceClaim(outcome: ClaimOutcome): void {
     if (outcome === "claimed") {
+        if (appAtomRegistry.get(claimConfirmationAtom) !== "notice") {
+            confirmClaimOnAccount();
+            return;
+        }
         notifyGift({ title: translateNow("referrals.claim.claimed") });
         return;
     }

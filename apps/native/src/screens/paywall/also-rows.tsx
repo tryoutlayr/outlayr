@@ -20,14 +20,14 @@ export function alsoHeadingFor(block: TopBlock): "pro.also.all" | "pro.also.give
     return block === "first_entry" || block === "generic" ? "pro.also.gives" : "pro.also.all";
 }
 
-const FREE_COUNT = {
+export const FREE_COUNT = {
     accounts: FREE_ACCOUNTS,
     autolog: FREE_FILLED_PER_MONTH,
     currencies: FREE_CURRENCIES,
     installments: FREE_INSTALLMENT_APPS,
 } as const satisfies Record<AlsoRow, number>;
 
-const UNLIMITED = "\u221E";
+export const UNLIMITED = "\u221E";
 
 export function AlsoRows({ block, rows }: { block: TopBlock; rows: readonly AlsoRow[] }) {
     const t = useTranslation();
