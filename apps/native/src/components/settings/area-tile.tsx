@@ -9,7 +9,7 @@ import { cn } from "@/components/tw";
 import { useAccessibilityTextSize, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import { useScreenSize } from "@/navigation/screen-frame";
 import { withAlpha } from "@/theme/shade";
-import { useAreaColors } from "@/theme/use-area-colors";
+import { useAreaColors, useDarkArea } from "@/theme/use-area-colors";
 import type { SettingsArea } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
@@ -31,6 +31,8 @@ const AROUND_WORDS = 18;
 /** From the top of the picture to the title, and how far the title may run under a taller one. */
 const ABOVE_TITLE = 32;
 const UNDER_ART = 12;
+/** `--income` of the dark theme, for an area that is dark in the light one too. */
+const INCOME_ON_DARK = "#3fd99b";
 
 export interface AreaTileProps extends Omit<PressScaleProps, "children" | "className"> {
     /** Spoken and drawn, already formatted. */
@@ -176,14 +178,15 @@ export function AreaTilePair({ children }: { children: readonly [ReactNode, Reac
 
 /** The state of an area, on its tile. The dot shows only while it is on. */
 export function AreaTileBadge({ label, on }: { label: string; on: boolean }) {
-    const { ink } = useArea();
+    const { area, ink } = useArea();
     const colors = useColors();
+    const dot = useDarkArea(area) ? INCOME_ON_DARK : colors.income;
     return (
         <View
             className="flex-row items-center gap-1.5 rounded-full px-2 py-1"
             style={{ backgroundColor: withAlpha(ink, 0.16) }}
         >
-            {on ? <View className="size-[7px] rounded-full" style={{ backgroundColor: colors.income }} /> : null}
+            {on ? <View className="size-[7px] rounded-full" style={{ backgroundColor: dot }} /> : null}
             <Text className="text-label font-sans-bold" style={{ color: ink }}>
                 {label}
             </Text>
