@@ -15,24 +15,20 @@
     overflow-y: auto;
 }
 
-/* The kit marks only the last two panels with `data-motion`. One still leaving when a third opens has just its ending. */
-[data-nav-panel]:is([data-motion], [data-ending-style]) {
-    transition: opacity 120ms var(--ease-app-dissolve);
+/* Drawn by the same spring as the box, because a transition starts frames later and leaves the box empty on its way. */
+[data-nav-panel][data-motion][data-open] {
+    opacity: var(--panel-shown, 1);
 }
 
-[data-nav-panel][data-motion][data-starting-style],
+/* Only the last two panels have `data-motion`. One still leaving when a third opens has just its ending. */
 [data-nav-panel][data-ending-style] {
     opacity: 0;
-}
-
-/* The next panel starts to show two frames later, so this one waits for it instead of leaving the box empty. */
-[data-nav-panel][data-ending-style] {
-    transition-delay: 40ms;
     pointer-events: none;
+    transition: opacity 80ms var(--ease-app-dissolve);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    [data-nav-panel]:is([data-motion], [data-ending-style]) {
+    [data-nav-panel][data-ending-style] {
         transition: none;
     }
 }

@@ -31,6 +31,19 @@ function NavigationMenu(props: ComponentProps<typeof Root<string>>) {
     return <Root closeDelay={CLOSES_AFTER} delay={OPENS_AFTER} {...props} />;
 }
 
+/** New rows start this visible and are whole once the box has a third of its way behind it. */
+const SHOWN_AT_START = 0.3;
+const SHOWN_AFTER = 1 / 3;
+
+interface Box {
+    center: number;
+    height: number;
+    width: number;
+}
+
+const between = (a: Box, b: Box) =>
+    Math.abs(a.center - b.center) + Math.abs(a.height - b.height) + Math.abs(a.width - b.width);
+
 const pixels = (value: string) => Number.parseFloat(value) || 0;
 
 /**
@@ -42,11 +55,20 @@ function followViewport(viewport: HTMLDivElement | null) {
         return;
     }
     const node = viewport;
-    let spring: ReturnType<typeof createSpring<"center" | "height" | "width">> | undefined;
-    let drawn = { center: 0, height: 0, width: 0 };
+    let spring: ReturnType<typeof createSpring<keyof Box>> | undefined;
+    let drawn: Box = { center: 0, height: 0, width: 0 };
     let target = drawn;
+    let start = drawn;
+    let panel: Element | null = null;
+    let shown = 1;
     const placed = () => node.offsetLeft + node.offsetWidth / 2;
     function draw() {
+        const way = between(start, target);
+        if (way) {
+            const gone = 1 - between(drawn, target) / way;
+            shown = Math.max(shown, Math.min(1, SHOWN_AT_START + (1 - SHOWN_AT_START) * (gone / SHOWN_AFTER)));
+        }
+        node.style.setProperty("--panel-shown", String(way ? shown : 1));
         node.style.setProperty("--panel-width", `${drawn.width}px`);
         node.style.setProperty("--panel-height", `${drawn.height}px`);
         node.style.translate = `${drawn.center - placed()}px 0`;
@@ -55,6 +77,8 @@ function followViewport(viewport: HTMLDivElement | null) {
         // Closed for good: the next panel opens in place instead of travelling from this one.
         spring?.stop();
         spring = undefined;
+        shown = 1;
+        node.style.removeProperty("--panel-shown");
         node.style.removeProperty("--panel-width");
         node.style.removeProperty("--panel-height");
         node.style.removeProperty("translate");
@@ -73,6 +97,12 @@ function followViewport(viewport: HTMLDivElement | null) {
         };
         if (!next.width || !next.height) {
             return;
+        }
+        const current = node.querySelector("[data-nav-panel][data-open]");
+        if (current !== panel) {
+            panel = current;
+            start = drawn;
+            shown = spring ? 0 : 1;
         }
         // The kit rounds its place to a pixel at every size on the way, so a pixel off is not a new target.
         const same =
