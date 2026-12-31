@@ -78,7 +78,7 @@ const SHELL =
     "text-popover-foreground fixed inset-4 m-auto flex h-fit max-h-[calc(100dvh-2rem)] min-h-0 w-auto origin-top translate-y-[calc(-0.75rem*var(--dialog-stack,0))] scale-[calc(1-0.05*var(--dialog-stack,0))] flex-col outline-none transition-[opacity,scale,translate] duration-200 ease-[cubic-bezier(0.2,0,0,1)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-black/0 after:transition-colors after:duration-200 after:content-[''] data-ending-style:scale-95 data-ending-style:opacity-0 data-nested-open:after:bg-black/10 data-starting-style:translate-y-2 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none max-sm:inset-2 max-sm:mb-0 max-sm:max-h-[calc(100dvh-1rem)] dark:data-nested-open:after:bg-black/30";
 
 const SHELLS = {
-    inset: "p-2",
+    inset: "overflow-hidden",
     plain: "overflow-hidden",
 };
 
@@ -89,11 +89,13 @@ const PANELS = {
 
 const SIZES = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-xl" };
 
+const PANEL_HEADER = "flex shrink-0 flex-col gap-1 px-5 pt-5 pb-3";
+
 const HEADERS: Record<DialogVariant, string | undefined> = {
     bare: undefined,
     float: "flex flex-col gap-2",
-    inset: "flex shrink-0 flex-col gap-1 px-5 pt-5 pb-3",
-    plain: "flex shrink-0 flex-col gap-1 px-6 pt-6 pb-4",
+    inset: PANEL_HEADER,
+    plain: PANEL_HEADER,
 };
 
 const PANEL_TITLE = "text-app-compact leading-6 font-semibold tracking-[-0.01em]";
@@ -114,18 +116,22 @@ const DESCRIPTIONS: Record<DialogVariant, string | undefined> = {
     plain: PANEL_DESCRIPTION,
 };
 
+const PANEL_BODY = { content: "px-5 pb-5", root: "first:pt-5" };
+
 const BODIES: Record<DialogVariant, { content?: string; root?: string }> = {
     bare: {},
     float: {},
-    inset: { content: "px-5 pb-5", root: "first:pt-5" },
-    plain: { content: "px-6 pb-6", root: "first:pt-6" },
+    inset: PANEL_BODY,
+    plain: PANEL_BODY,
 };
+
+const PANEL_FOOTER = "border-app-rule border-t px-5 py-3.5";
 
 const FOOTERS: Record<DialogVariant, string | undefined> = {
     bare: undefined,
     float: undefined,
-    inset: "border-app-rule -mx-2 border-t px-7 pt-3.5 pb-1.5",
-    plain: "border-t px-6 py-3.5",
+    inset: PANEL_FOOTER,
+    plain: PANEL_FOOTER,
 };
 
 type DialogContentProps = ContentProps &
@@ -353,7 +359,7 @@ function DialogFrame({
             <DialogContentPart
                 ref={popupMotion}
                 className={cn(
-                    "app-shell app-glass app-glass-panel ph-no-capture text-app-ink fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col p-2 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+                    "app-shell app-glass app-glass-panel ph-no-capture text-app-ink fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
                     className
                 )}
                 {...focus.part}
@@ -362,7 +368,13 @@ function DialogFrame({
             >
                 <OverlayHotkeys>
                     <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden", panelClassName)}>
-                        <div className="flex shrink-0 flex-col gap-1 px-5 pe-14 pt-5 pb-3">
+                        <div
+                            className={cn(
+                                "flex shrink-0 flex-col px-5 pt-5",
+                                children ? "gap-1 pb-3" : "gap-1.5 pb-4",
+                                showCloseButton && "pe-14"
+                            )}
+                        >
                             <DialogTitlePart
                                 className={cn(
                                     "text-app-title leading-6 font-semibold tracking-[-0.01em]",
@@ -379,15 +391,17 @@ function DialogFrame({
                                 </DialogDescriptionPart>
                             ) : null}
                         </div>
-                        <div
-                            className={cn(
-                                "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
-                                bodyClassName
-                            )}
-                            ref={flowInside}
-                        >
-                            {children}
-                        </div>
+                        {children ? (
+                            <div
+                                className={cn(
+                                    "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
+                                    bodyClassName
+                                )}
+                                ref={flowInside}
+                            >
+                                {children}
+                            </div>
+                        ) : null}
                         {showCloseButton ? (
                             <DialogClosePart
                                 aria-label="Close"
@@ -397,7 +411,7 @@ function DialogFrame({
                             </DialogClosePart>
                         ) : null}
                     </div>
-                    {footer ? <div className={cn(ACTIONS, FOOTERS.inset)}>{footer}</div> : null}
+                    {footer ? <div className={cn(ACTIONS, PANEL_FOOTER)}>{footer}</div> : null}
                 </OverlayHotkeys>
             </DialogContentPart>
         </Dialog>

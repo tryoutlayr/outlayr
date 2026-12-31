@@ -7,6 +7,7 @@ import { ACTIONS, ACTIONS_LEAD } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogAction,
+    AlertDialogBody,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -151,9 +152,6 @@ interface ConfirmProps {
     title: ReactNode;
 }
 
-const DESKTOP_CONFIRM =
-    "ph-no-capture flex w-[448px] max-w-[calc(100%-2rem)] flex-col sm:max-w-[448px] gap-0 overflow-hidden p-0";
-
 /** A destructive confirmation: AlertDialog without a close X on desktop, a Drawer on phones. */
 export function ImportConfirm({
     cancelLabel,
@@ -214,17 +212,13 @@ export function ImportConfirm({
             open={open}
         >
             {trigger ? <AlertDialogTrigger render={trigger} /> : null}
-            <AlertDialogContent className={DESKTOP_CONFIRM}>
-                <AlertDialogHeader className="gap-2 px-6 pt-5 pb-2">
-                    <AlertDialogTitle className="text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
-                        {title}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-app-body text-app-ink text-wrap">
-                        {description}
-                    </AlertDialogDescription>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
-                {children ? <div className="px-6">{children}</div> : null}
-                <AlertDialogFooter className="border-app-rule mt-3 border-t px-6 py-3.5">
+                {children ? <AlertDialogBody>{children}</AlertDialogBody> : null}
+                <AlertDialogFooter>
                     <AlertDialogCancel onClick={onClose} variant="secondary">
                         {cancelLabel}
                     </AlertDialogCancel>

@@ -11,10 +11,13 @@ import { accountRows } from "@/components/dashboard/accounts/model";
 import { usePhoneDialog } from "@/components/dashboard/budgets/dialogs/shell";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { ACTIONS } from "@/components/ui/actions";
 import {
     AlertDialog,
     AlertDialogContent,
     AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -153,17 +156,10 @@ function UndoDialog({
     const body = fill(done.undoBody.value, { day, n: count.toLocaleString() });
     const footer = (
         <>
-            <Button
-                className="max-sm:min-h-11"
-                onClick={() => onOpenChange(false)}
-                ref={cancelRef}
-                size="sm"
-                type="button"
-                variant="ghost"
-            >
+            <Button onClick={() => onOpenChange(false)} ref={cancelRef} type="button" variant="secondary">
                 {bar.cancel}
             </Button>
-            <Button className="max-sm:min-h-11" onClick={onConfirm} size="default" type="button" variant="destructive">
+            <Button onClick={onConfirm} type="button" variant="destructive">
                 {done.undo}
             </Button>
         </>
@@ -172,15 +168,15 @@ function UndoDialog({
         return (
             <Drawer onOpenChange={onOpenChange} open={open} showSwipeHandle>
                 <DrawerContent className="ph-no-capture max-h-[90dvh]" initialFocus={() => cancelRef.current}>
-                    <div className="flex shrink-0 flex-col gap-2 px-5 pt-2 pb-1">
+                    <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
                         <DrawerTitle className="text-app-title text-app-ink text-start leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                             {title}
                         </DrawerTitle>
-                        <DrawerDescription className="text-muted-foreground text-app-body text-start leading-5">
+                        <DrawerDescription className="text-app-ink text-app-body text-start text-wrap">
                             {body}
                         </DrawerDescription>
                     </div>
-                    <div className="flex shrink-0 items-center justify-end gap-2 px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                    <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
                         {footer}
                     </div>
                 </DrawerContent>
@@ -189,15 +185,12 @@ function UndoDialog({
     }
     return (
         <AlertDialog onOpenChange={onOpenChange} open={open}>
-            <AlertDialogContent
-                className="w-[448px] max-w-[calc(100%-2rem)] gap-0 p-0"
-                initialFocus={() => cancelRef.current}
-            >
-                <div className="flex flex-col gap-2 px-5 pt-5 pb-2">
+            <AlertDialogContent initialFocus={() => cancelRef.current}>
+                <AlertDialogHeader>
                     <AlertDialogTitle>{title}</AlertDialogTitle>
                     <AlertDialogDescription>{body}</AlertDialogDescription>
-                </div>
-                <div className="flex items-center justify-end gap-2 px-5 py-4">{footer}</div>
+                </AlertDialogHeader>
+                <AlertDialogFooter>{footer}</AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     );

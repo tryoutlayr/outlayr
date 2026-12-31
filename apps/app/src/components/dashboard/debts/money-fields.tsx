@@ -236,15 +236,18 @@ export function MoveFields({
     return (
         <>
             <div className="grid min-w-0 items-start gap-3.5 sm:grid-cols-2">
-                <AccountPick
-                    label={accountLabel}
-                    onPick={(accountId) => {
-                        setCrossReplaced((count) => count + 1);
-                        move.set({ accountId, cross: undefined });
-                    }}
-                    rows={rows}
-                    value={move.account?.id ?? null}
-                />
+                <Field className="gap-1.5">
+                    <FieldLabel className={FIELD_LABEL}>{accountLabel}</FieldLabel>
+                    <AccountPick
+                        label={accountLabel}
+                        onPick={(accountId) => {
+                            setCrossReplaced((count) => count + 1);
+                            move.set({ accountId, cross: undefined });
+                        }}
+                        rows={rows}
+                        value={move.account?.id ?? null}
+                    />
+                </Field>
                 <Field className="gap-1.5" data-invalid={state.dateInvalid ? true : undefined}>
                     <FieldLabel className={FIELD_LABEL}>{form.date}</FieldLabel>
                     <DayField

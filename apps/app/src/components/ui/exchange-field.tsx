@@ -747,7 +747,7 @@ export function ExchangeField({
                 />
             </div>
             {ratePanel}
-            <div className="flex flex-wrap items-end gap-3 pt-1">
+            <div className="flex flex-wrap items-end gap-3 pt-3.5">
                 <Leg className="w-full sm:w-auto" leg={to} />
                 <div className="flex min-w-0 flex-1 flex-col items-end gap-0.5">
                     <div className="flex w-full min-w-0 items-baseline justify-end gap-1.5">

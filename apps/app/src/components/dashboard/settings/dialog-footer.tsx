@@ -86,7 +86,13 @@ export function SettingsDialogFrame({
                 variant="bare"
             >
                 <div className={cn("flex min-h-0 flex-1 flex-col", panelClassName)}>
-                    <div className="flex shrink-0 flex-col gap-1 px-5 pe-14 pt-5 pb-3">
+                    <div
+                        className={cn(
+                            "flex shrink-0 flex-col px-5 pt-5",
+                            children ? "gap-1 pb-3" : "gap-1.5 pb-4",
+                            showCloseButton && "pe-14"
+                        )}
+                    >
                         <DialogTitle
                             className={cn("text-app-title leading-6 font-semibold tracking-[-0.01em]", titleClassName)}
                         >
@@ -98,14 +104,16 @@ export function SettingsDialogFrame({
                             </DialogDescription>
                         ) : null}
                     </div>
-                    <div
-                        className={cn(
-                            "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
-                            bodyClassName
-                        )}
-                    >
-                        {children}
-                    </div>
+                    {children ? (
+                        <div
+                            className={cn(
+                                "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
+                                bodyClassName
+                            )}
+                        >
+                            {children}
+                        </div>
+                    ) : null}
                 </div>
                 {footer ? <SettingsDialogFooter>{footer}</SettingsDialogFooter> : null}
                 {showCloseButton ? (

@@ -129,7 +129,13 @@ export function ResponsiveDialog({
         </div>
     ) : (
         <>
-            <div className={cn("flex shrink-0 items-start gap-2 pb-2", phone ? "px-4 pt-1" : "px-5 pt-5")}>
+            <div
+                className={cn(
+                    "flex shrink-0 items-start gap-2",
+                    asking ? "pb-1.5" : "pb-2",
+                    phone ? "px-4 pt-1" : "px-5 pt-5"
+                )}
+            >
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <Title className="text-app-title text-app-ink flex min-w-0 flex-wrap items-baseline gap-x-3 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                         <span className="min-w-0">{title}</span>
@@ -165,7 +171,8 @@ export function ResponsiveDialog({
             </div>
             <div
                 className={cn(
-                    "@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-1 pb-2",
+                    "@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto",
+                    asking ? "pb-4" : "pt-1 pb-2",
                     phone ? "px-4" : "px-5",
                     !phone && actions && "gap-4",
                     bodyClassName

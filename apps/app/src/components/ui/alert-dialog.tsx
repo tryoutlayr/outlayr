@@ -48,7 +48,7 @@ function AlertDialogContent({
                 ref={popupMotion}
                 data-size={size}
                 className={cn(
-                    "app-shell app-glass app-glass-panel ph-no-capture text-app-ink text-app-body fixed top-1/2 left-1/2 grid w-112 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 p-4 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+                    "app-shell app-glass app-glass-panel ph-no-capture text-app-ink text-app-body fixed top-1/2 left-1/2 flex w-112 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
                     className
                 )}
                 {...focus.part}
@@ -62,17 +62,37 @@ function AlertDialogContent({
 }
 
 function AlertDialogHeader({ className, ...props }: ComponentProps<"div">) {
-    return <div data-slot="alert-dialog-header" className={cn("flex flex-col gap-1.5", className)} {...props} />;
+    return (
+        <div
+            data-slot="alert-dialog-header"
+            className={cn("flex flex-col gap-1.5 px-5 pt-5 pb-4", className)}
+            {...props}
+        />
+    );
+}
+
+/** Figures under the question, on the header's own margins. */
+function AlertDialogBody({ className, ...props }: ComponentProps<"div">) {
+    return <div data-slot="alert-dialog-body" className={cn("px-5 pb-4", className)} {...props} />;
 }
 
 function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
-    return <div data-slot="alert-dialog-footer" className={cn(ACTIONS, className)} {...props} />;
+    return (
+        <div
+            data-slot="alert-dialog-footer"
+            className={cn(ACTIONS, "border-app-rule border-t px-5 py-3.5", className)}
+            {...props}
+        />
+    );
 }
 
 function AlertDialogTitle({ className, ...props }: Styled<ComponentProps<typeof AlertDialogTitlePart>>) {
     return (
         <AlertDialogTitlePart
-            className={cn("text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em]", className)}
+            className={cn(
+                "text-app-title text-app-ink leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal",
+                className
+            )}
             {...props}
         />
     );
@@ -81,10 +101,7 @@ function AlertDialogTitle({ className, ...props }: Styled<ComponentProps<typeof 
 function AlertDialogDescription({ className, ...props }: Styled<ComponentProps<typeof AlertDialogDescriptionPart>>) {
     return (
         <AlertDialogDescriptionPart
-            className={cn(
-                "text-app-body text-app-muted *:[a]:hover:text-app-ink text-balance *:[a]:underline *:[a]:underline-offset-3",
-                className
-            )}
+            className={cn("text-app-body text-app-ink text-wrap *:[a]:underline *:[a]:underline-offset-3", className)}
             {...props}
         />
     );
@@ -95,7 +112,7 @@ function AlertDialogAction({ className, variant = "default", ...props }: Compone
 }
 
 function AlertDialogCancel({
-    variant = "outline",
+    variant = "secondary",
     size = "default",
     ...props
 }: Styled<ComponentProps<typeof AlertDialogClose>> & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
@@ -106,6 +123,7 @@ export { AlertDialogTrigger } from "@ui-sdk/react/alert-dialog";
 export {
     AlertDialog,
     AlertDialogAction,
+    AlertDialogBody,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,

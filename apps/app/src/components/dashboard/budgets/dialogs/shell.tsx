@@ -176,7 +176,7 @@ export function DrawerShell({
         >
             <DrawerContent className="ph-no-capture max-h-[90dvh]" initialFocus={initialFocus}>
                 <div className="flex shrink-0 flex-col gap-2 px-4 pt-1 pb-2">
-                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-center">
+                    <DrawerHeader className="flex flex-row items-start gap-2 p-0 pt-1 text-start">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <DrawerTitle className="text-app-title text-app-ink text-left leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] whitespace-normal">
                                 {title}
@@ -203,7 +203,7 @@ export function DrawerShell({
                 >
                     {children}
                 </div>
-                <div className={cn(ACTIONS, "px-4 pt-3 pb-5")}>
+                <div className={cn(ACTIONS, "px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
                     {footerLead ? <div className={ACTIONS_LEAD}>{footerLead}</div> : null}
                     {footer}
                 </div>
@@ -263,16 +263,12 @@ export function DeleteShell({
             }}
             open={rest.open}
         >
-            <AlertDialogContent className="w-[448px] max-w-[calc(100%-2rem)]">
+            <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="text-app-title leading-6 font-semibold tracking-[-0.01em]">
-                        {rest.title}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-app-body text-app-ink text-wrap">
-                        {description}
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>{rest.title}</AlertDialogTitle>
+                    <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className="flex flex-row justify-end gap-2">
+                <AlertDialogFooter>
                     <AlertDialogCancel onClick={rest.onClose} variant="secondary">
                         {cancelLabel}
                     </AlertDialogCancel>

@@ -11,7 +11,7 @@ import { ConfirmShell } from "./dialog-shell";
 import { useDay, useRepeatText } from "./parts";
 
 // Two equal answers share 288px at 320, so a long label like German Stop wraps instead of widening the dialog.
-export const ANSWER = "h-auto min-h-11 py-2 leading-tight whitespace-normal";
+export const ANSWER = "h-auto min-h-app-control py-1.5 leading-tight whitespace-normal";
 
 export type AskKind = "restart" | "skip" | "stop";
 
