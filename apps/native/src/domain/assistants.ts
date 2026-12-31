@@ -38,6 +38,11 @@ export interface Assistant {
     readonly surfaces: readonly AssistantSurface[];
 }
 
+/** Every app the list does not know, and the few it does that are no assistant's own. */
+export const OTHER_ASSISTANTS = "others";
+/** The label of the setup steps that suit any app. */
+export const ANY_APP = "Other";
+
 const SIGN_IN: AssistantStep = { text: "settings.assistants.step.signIn" };
 
 const ASSISTANT_LIST = [
@@ -146,7 +151,7 @@ const ASSISTANT_LIST = [
         ],
     },
     {
-        id: "others",
+        id: OTHER_ASSISTANTS,
         mark: "vscode",
         matches: ["visual studio code", "vscode", "vs code"],
         name: "Others",
@@ -163,7 +168,7 @@ const ASSISTANT_LIST = [
             },
             {
                 kind: "cli",
-                label: "Other",
+                label: ANY_APP,
                 labelKey: "settings.assistants.other.label",
                 signIn: "settings.assistants.other.signIn",
             },
@@ -204,6 +209,38 @@ export interface McpConnection {
     readonly kind?: "apiKey" | "oauth";
     readonly lastUsedAt?: number;
     readonly name?: string;
+    /** What the user approved when they connected it. */
+    readonly scopes: readonly string[];
+}
+
+/** What some connections may do between them. */
+export interface ConnectionAccess {
+    readonly edits: boolean;
+    readonly logs: boolean;
+    readonly manages: boolean;
+    readonly reads: boolean;
+    readonly readsGoals: boolean;
+}
+
+export function connectionAccess(connections: readonly McpConnection[]): ConnectionAccess {
+    const granted = new Set(connections.flatMap(({ scopes }) => scopes));
+    return {
+        edits: granted.has("ledger:edit"),
+        logs: granted.has("ledger:write"),
+        manages: granted.has("ledger:manage"),
+        reads: granted.has("ledger:read"),
+        readsGoals: granted.has("ledger:goals:read"),
+    };
+}
+
+/** Which of an assistant's apps a client name is. A name that says only the assistant is its first one. */
+export function surfaceForClient(assistant: Assistant, clientName: string | undefined): AssistantSurface | undefined {
+    const name = clientName?.toLowerCase().replaceAll("-", " ") ?? "";
+    // The longest label wins: "Claude Code" also contains "Claude".
+    const [named] = assistant.surfaces
+        .filter(({ label }) => name.includes(label.toLowerCase()))
+        .sort((a, b) => b.label.length - a.label.length);
+    return named ?? assistant.surfaces[0];
 }
 
 export interface ConnectedApp {
@@ -227,7 +264,7 @@ export function connectedApps(connections: readonly McpConnection[]): readonly C
     for (const connection of connections) {
         const assistant = connection.kind === "apiKey" ? null : assistantForClient(connection.name);
         // "Others" covers many apps, so each keeps its own name and row.
-        const named = assistant !== null && assistant.id !== "others";
+        const named = assistant !== null && assistant.id !== OTHER_ASSISTANTS;
         const label = named ? assistant.name : (connection.name?.trim() ?? "");
         const key = named ? `assistant:${assistant.id}` : `client:${label.toLowerCase()}`;
         const group = groups.get(key) ?? { assistant, connections: [], key, label };

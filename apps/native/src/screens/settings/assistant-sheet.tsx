@@ -1,202 +1,242 @@
-import Copy01Icon from "@hugeicons-pro/core-stroke-rounded/Copy01Icon";
-import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
-import { HugeiconsIcon } from "@hugeicons/react-native";
-import { api } from "@outlayr/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
 import { router, Stack } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
-import { use, useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Alert, Clipboard, Linking, Platform, Pressable, ScrollView, View } from "react-native";
+import { Clipboard, Linking, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
 import { CloseToolbar } from "@/components/close-toolbar";
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { RowShell } from "@/components/list/row-shell";
+import { SHEET_CARD_GAP } from "@/components/currency-picker-sheet";
+import { InlineFailure } from "@/components/form/inline-failure";
+import { LinkRow } from "@/components/list/list-row";
+import { OutlayrLogo } from "@/components/settings/connection-logo";
 import { SegmentedControl } from "@/components/settings/segmented-control";
+import { SettingsCard } from "@/components/settings/settings-card";
+import { StepList } from "@/components/settings/step-list";
 import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
-import { assistantById, MCP_SERVER_URL } from "@/domain/assistants";
+import { useSheetBottomPadding } from "@/components/use-sheet-insets";
+import { assistantById, MCP_SERVER_URL, OTHER_ASSISTANTS } from "@/domain/assistants";
 import type { Assistant, AssistantSurface, ConnectedApp, McpConnection } from "@/domain/assistants";
-import { formatSentenceDate } from "@/domain/dates";
-import { useMcpConnections } from "@/hooks/use-mcp-connections";
-import { useLanguage, useTranslation } from "@/i18n/context";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useMcpConnections, useRevokeMcpConnection } from "@/hooks/use-mcp-connections";
+import type { McpConnectionsResult, RevokeMcpConnection } from "@/hooks/use-mcp-connections";
+import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
 import { useTimers } from "@/lib/lifecycle";
 import { useProviderSignIn } from "@/lib/use-provider-sign-in";
-import { useColors } from "@/theme/use-colors";
+
+import { AnyAssistantLogo, ConnectedAppLogo, ConnectedRow } from "./assistant-parts";
 
 const COPIED_MS = 1500;
+const ASSISTANT_LOGO = 40;
+const OUTLAYR_LOGO = 44;
+const SHEET_BOTTOM = 28;
+/** Below this, in split screen, the button would leave no room to scroll. */
+const PINNED_MIN_HEIGHT = 560;
+const LINK_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-tint";
 
 type AuthClient = NonNullable<typeof authClient>;
-
-interface ConnectionRow {
-    readonly app: ConnectedApp;
-    readonly connection: McpConnection;
-    readonly label: string;
-}
 
 function surfaceLabel(t: TranslateFn, surface: AssistantSurface): string {
     return surface.kind === "cli" && surface.labelKey !== undefined ? t(surface.labelKey) : surface.label;
 }
 
 function belongsTo(app: ConnectedApp, id: string): boolean {
-    if (id === "others") {
-        return app.assistant === null || app.assistant.id === "others";
+    if (id === OTHER_ASSISTANTS) {
+        return app.assistant === null || app.assistant.id === OTHER_ASSISTANTS;
     }
     return app.assistant?.id === id;
 }
 
-export function AssistantSheet({ id }: { id: string }) {
+export function AssistantSheet({ id, openSurface }: { id: string; openSurface?: string }) {
+    const { accountId, profile } = useAuthSession();
+    const result = useMcpConnections();
+    const revoke = useRevokeMcpConnection();
     const assistant = assistantById(id);
-    return assistant === undefined ? null : <AssistantBody assistant={assistant} />;
+    return assistant === undefined ? null : (
+        <AssistantSheetView
+            assistant={assistant}
+            email={profile?.email}
+            openSurface={openSurface}
+            result={result}
+            revoke={revoke}
+            signedIn={accountId !== null}
+        />
+    );
 }
 
-function AssistantBody({ assistant }: { assistant: Assistant }) {
-    const t = useTranslation();
-    const { language } = useLanguage();
-    const insets = useSafeAreaInsets();
-    const headerHeight = use(HeaderHeightContext) ?? 0;
-    const android = Platform.OS === "android";
-    const { accountId } = useAuthSession();
-    const connections = useMcpConnections();
-    const [surfaceIndex, setSurfaceIndex] = useState(0);
-    const [stepsOpen, setStepsOpen] = useState(false);
-    const [firstSurface] = assistant.surfaces;
-    const apps = connections.kind === "ready" ? connections.apps : [];
-    const rows: readonly ConnectionRow[] = apps
-        .filter((app) => belongsTo(app, assistant.id))
-        .flatMap((app) =>
-            app.connections.map((connection) => ({
-                app,
-                connection,
-                label: connection.name?.trim() || app.label || t("settings.hub.unnamedApp"),
-            }))
-        );
-    const surface = assistant.surfaces[surfaceIndex] ?? firstSurface;
+export interface AssistantSheetViewProps {
+    assistant: Assistant;
+    email?: string;
+    /** The label of the surface to show the steps of, though the assistant may be connected already. */
+    openSurface?: string;
+    result: McpConnectionsResult;
+    revoke: RevokeMcpConnection;
+    signedIn: boolean;
+}
 
+export function AssistantSheetView({
+    assistant,
+    email,
+    openSurface,
+    result,
+    revoke,
+    signedIn,
+}: AssistantSheetViewProps) {
+    const t = useTranslation();
+    const { height } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const [surfaceIndex, setSurfaceIndex] = useState(() =>
+        Math.max(
+            assistant.surfaces.findIndex(({ label }) => label === openSurface),
+            0
+        )
+    );
+    const [stepsOpen, setStepsOpen] = useState(openSurface !== undefined);
+    const surface = assistant.surfaces[surfaceIndex];
     if (surface === undefined) {
         return null;
     }
 
-    const signedIn = accountId !== null;
-    const connected = rows.length > 0;
-    const title = assistant.nameKey === undefined ? assistant.name : t(assistant.nameKey);
+    const apps = result.kind === "ready" ? result.apps.filter((app) => belongsTo(app, assistant.id)) : [];
+    const connected = apps.length > 0;
     // Until the list answers, a connected assistant would flash its setup steps.
-    const pending = signedIn && connections.kind === "loading";
+    const pending = signedIn && result.kind === "loading";
+    const showSteps = !pending && (!connected || stepsOpen);
+    const title = assistant.nameKey === undefined ? assistant.name : t(assistant.nameKey);
 
     return (
-        <View
-            className="ios:bg-background flex-1"
-            style={{ paddingBottom: insets.bottom + 16, paddingTop: android ? 0 : headerHeight }}
-        >
-            {android ? (
-                <SheetHeader title={title} />
-            ) : (
-                <>
-                    <Stack.Screen.Title>{title}</Stack.Screen.Title>
-                    <CloseToolbar placement="right" />
-                </>
-            )}
-            <ScrollView
-                contentContainerStyle={{ paddingBottom: 24, paddingHorizontal: 20, paddingTop: 12 }}
-                contentInsetAdjustmentBehavior="never"
-                showsVerticalScrollIndicator={false}
-                style={{ flex: 1 }}
-            >
-                <AccountSection />
-
+        <View style={{ maxHeight: height - insets.top - SHEET_CARD_GAP }}>
+            <SheetHeader title={title} />
+            <Stack.Screen.Title>{title}</Stack.Screen.Title>
+            <CloseToolbar placement="left" />
+            <SheetBody footer={showSteps ? <SurfaceAction signedIn={signedIn} surface={surface} /> : null}>
+                <Pair assistant={assistant} surface={surface} />
+                <AccountSection email={email} signedIn={signedIn} />
+                <InlineFailure message={result.kind === "error" ? t("settings.assistants.loadFailed") : null} />
+                {connected ? <ConnectedApps apps={apps} revoke={revoke} /> : null}
                 {connected ? (
-                    <SettingsSection title={t("settings.assistants.connectedSection")}>
-                        {rows.map((row) => (
-                            <RowShell
-                                detail={
-                                    row.connection.lastUsedAt === undefined
-                                        ? t("settings.hub.notUsedYet")
-                                        : t("settings.hub.lastUsed", {
-                                              when: formatSentenceDate(new Date(row.connection.lastUsedAt), language),
-                                          })
-                                }
-                                key={row.connection.id}
-                                title={row.label}
-                            >
-                                <DisconnectButton connectionId={row.connection.id} name={row.label} />
-                            </RowShell>
-                        ))}
-                    </SettingsSection>
-                ) : null}
-
-                {connected ? (
-                    <SettingsSection>
+                    <SettingsCard>
                         <LinkRow onPress={() => setStepsOpen(!stepsOpen)} title={t("settings.assistants.setupSteps")} />
-                    </SettingsSection>
+                    </SettingsCard>
                 ) : null}
-
-                {pending || (connected && !stepsOpen) ? null : (
-                    <View className="gap-4 pt-6">
+                {showSteps ? (
+                    <>
                         {assistant.surfaces.length > 1 ? (
-                            <SegmentedControl
-                                onChange={(next) => setSurfaceIndex(next)}
-                                options={assistant.surfaces.map((candidate, index) => ({
-                                    label: surfaceLabel(t, candidate),
-                                    value: index,
-                                }))}
-                                value={surfaceIndex}
-                            />
+                            <View className="pb-2.5">
+                                <SegmentedControl
+                                    onChange={setSurfaceIndex}
+                                    options={assistant.surfaces.map((candidate, index) => ({
+                                        label: surfaceLabel(t, candidate),
+                                        value: index,
+                                    }))}
+                                    value={surfaceIndex}
+                                />
+                            </View>
                         ) : null}
-                        <Steps signedIn={signedIn} surface={surface} />
-                    </View>
-                )}
-
-                <Text className="text-muted text-subtitle pt-6 text-center">{t("settings.assistants.footer")}</Text>
-            </ScrollView>
+                        <View className={cn(!signedIn && "opacity-50")}>
+                            {surface.kind === "chat" ? (
+                                <ChatSteps signedIn={signedIn} surface={surface} />
+                            ) : (
+                                <CliSteps signedIn={signedIn} surface={surface} />
+                            )}
+                        </View>
+                    </>
+                ) : null}
+                <Text className="text-footnote text-muted px-1.5 pb-3 text-center">
+                    {t("settings.assistants.footer")}
+                </Text>
+            </SheetBody>
         </View>
     );
 }
 
-// Mounted only beside a connection, which needs the cloud runtime, so local-only builds never reach this hook.
-function DisconnectButton({ connectionId, name }: { connectionId: string; name: string }) {
-    const t = useTranslation();
-    const revoke = useMutation(api.mcp.revokeConnection);
-    const confirm = () =>
-        Alert.alert(t("settings.assistants.disconnectTitle", { name }), t("settings.assistants.disconnectBody"), [
-            { style: "cancel", text: t("common.cancel") },
-            {
-                onPress: () => {
-                    revoke({ id: connectionId }).catch(() => {
-                        Alert.alert(t("settings.assistants.disconnectFailed"));
-                    });
-                },
-                style: "destructive",
-                text: t("settings.assistants.disconnect"),
-            },
-        ]);
+/** `fitToContents` measures it, so nothing here fills the height. */
+function SheetBody({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+    const headerHeight = useContext(HeaderHeightContext) ?? 0;
+    const sheetBottom = useSheetBottomPadding(SHEET_BOTTOM);
+    const { height } = useWindowDimensions();
+    const largeText = useAccessibilityTextSize();
+    const pinned = !largeText && height >= PINNED_MIN_HEIGHT;
     return (
-        <Pressable accessibilityRole="button" className="active:opacity-60" onPress={confirm}>
-            <Text className="text-body text-danger">{t("settings.assistants.disconnect")}</Text>
-        </Pressable>
+        <>
+            <ScrollView
+                contentContainerStyle={{
+                    paddingBottom: pinned ? 0 : sheetBottom,
+                    paddingHorizontal: 16,
+                    paddingTop: Platform.OS === "android" ? 0 : headerHeight,
+                }}
+                contentInsetAdjustmentBehavior="never"
+                showsVerticalScrollIndicator={false}
+                style={{ flexGrow: 0 }}
+            >
+                {children}
+                {pinned ? null : footer}
+            </ScrollView>
+            {pinned ? (
+                <View className="px-4" style={{ paddingBottom: sheetBottom }}>
+                    {footer}
+                </View>
+            ) : null}
+        </>
     );
 }
 
-function AccountSection() {
-    const t = useTranslation();
-    const { accountId, profile } = useAuthSession();
+/** The assistant, some dots, and Outlayr. The title already says it. */
+function Pair({ assistant, surface }: { assistant: Assistant; surface: AssistantSurface }) {
+    const anyApp = surface.kind === "cli" && surface.labelKey !== undefined;
+    return (
+        <View
+            accessibilityElementsHidden
+            className="flex-row items-center justify-center gap-2.5 pt-1.5 pb-3"
+            importantForAccessibility="no-hide-descendants"
+        >
+            {anyApp ? (
+                <AnyAssistantLogo size={ASSISTANT_LOGO} />
+            ) : (
+                <ConnectedAppLogo assistant={assistant} size={ASSISTANT_LOGO} />
+            )}
+            {["a", "b", "c"].map((dot) => (
+                <View className="bg-subtle size-[5px] rounded-full opacity-40" key={dot} />
+            ))}
+            <OutlayrLogo size={OUTLAYR_LOGO} />
+        </View>
+    );
+}
 
-    if (accountId !== null) {
+function ConnectedApps({ apps, revoke }: { apps: readonly ConnectedApp[]; revoke: RevokeMcpConnection }) {
+    const t = useTranslation();
+    const rows: readonly { connection: McpConnection; label: string }[] = apps.flatMap(({ connections, label }) =>
+        connections.map((connection) => ({ connection, label }))
+    );
+    return (
+        <SettingsCard title={t("settings.assistants.connectedSection")}>
+            {rows.map(({ connection, label }) => (
+                <ConnectedRow connection={connection} key={connection.id} label={label} revoke={revoke} />
+            ))}
+        </SettingsCard>
+    );
+}
+
+function AccountSection({ email, signedIn }: { email?: string; signedIn: boolean }) {
+    const t = useTranslation();
+    if (signedIn) {
         return (
-            <View className="pt-2">
-                <RowShell detail={profile?.email} title={t("settings.assistants.account")}>
-                    <Text className="text-body text-muted">{t("settings.assistants.signedIn")}</Text>
-                </RowShell>
-            </View>
+            <SettingsCard>
+                <LinkRow
+                    detail={email}
+                    title={t("settings.assistants.account")}
+                    value={t("settings.assistants.signedIn")}
+                />
+            </SettingsCard>
         );
     }
-
     return authClient === null ? null : <SignedOutSignIn client={authClient} />;
 }
 
@@ -204,8 +244,8 @@ function SignedOutSignIn({ client }: { client: AuthClient }) {
     const t = useTranslation();
     const { busy, error, start } = useProviderSignIn(client);
     return (
-        <View className="gap-3 pt-2">
-            <Text className="text-muted text-subtitle leading-snug">{t("settings.assistants.signInBody")}</Text>
+        <View className="gap-3 pb-4">
+            <Text className="text-muted text-subtitle px-1 leading-snug">{t("settings.assistants.signInBody")}</Text>
             {/* Pushed over this sheet, iOS shows the email step as a card with no way back but a swipe. */}
             <ProviderSignInButtons
                 busy={busy}
@@ -213,102 +253,88 @@ function SignedOutSignIn({ client }: { client: AuthClient }) {
                 onEmail={() => router.back()}
                 start={start}
             />
-            {error ? <Text className="text-danger text-subtitle leading-snug">{error}</Text> : null}
-        </View>
-    );
-}
-
-function Steps({ surface, signedIn }: { surface: AssistantSurface; signedIn: boolean }) {
-    return (
-        <View className={cn(signedIn ? undefined : "opacity-50")}>
-            {surface.kind === "chat" ? (
-                <ChatSteps signedIn={signedIn} surface={surface} />
-            ) : (
-                <CliSteps signedIn={signedIn} surface={surface} />
-            )}
+            <InlineFailure message={error} />
         </View>
     );
 }
 
 function ChatSteps({ signedIn, surface }: { signedIn: boolean; surface: Extract<AssistantSurface, { kind: "chat" }> }) {
     const t = useTranslation();
-    const { openUrl } = surface;
     return (
-        <View className="gap-4">
-            {openUrl === undefined ? null : (
-                <Button
-                    className="rounded-full"
-                    disabled={!signedIn}
-                    fullWidth
-                    onPress={() => {
-                        Linking.openURL(openUrl).catch(() => undefined);
-                    }}
-                    size="md"
-                    variant="primary"
-                >
-                    {t("settings.assistants.open", { name: surface.label })}
-                </Button>
-            )}
-            {surface.steps.map((step, position) => (
-                <NumberedStep index={position + 1} key={step.text}>
-                    <Text className="text-body text-foreground leading-snug">{t(step.text)}</Text>
-                    {step.url ? <CopyField disabled={!signedIn} value={MCP_SERVER_URL} /> : null}
-                </NumberedStep>
-            ))}
-        </View>
+        <SettingsCard>
+            <StepList
+                steps={surface.steps.map((step) =>
+                    step.url
+                        ? { below: <CopyLine disabled={!signedIn} link value={MCP_SERVER_URL} />, text: t(step.text) }
+                        : t(step.text)
+                )}
+            />
+        </SettingsCard>
     );
 }
 
 function CliSteps({ signedIn, surface }: { signedIn: boolean; surface: Extract<AssistantSurface, { kind: "cli" }> }) {
     const t = useTranslation();
-    const prompt = t("settings.assistants.prompt", { url: MCP_SERVER_URL });
     const { command } = surface;
-    const [copied, copy] = useCopy();
     return (
-        <View className="gap-4">
-            <NumberedStep index={1}>
-                <Text className="text-body text-foreground leading-snug">{t("settings.assistants.promptStep")}</Text>
-                <Button
-                    className="rounded-full"
-                    disabled={!signedIn}
-                    onPress={() => copy(prompt)}
-                    size="md"
-                    variant="primary"
-                >
-                    {t(copied ? "common.copied" : "settings.assistants.copyPrompt")}
-                </Button>
-                <View className="bg-surface-secondary rounded-xl p-3">
-                    <Text className="text-foreground text-subtitle font-mono" selectable>
-                        {prompt}
-                    </Text>
-                </View>
-            </NumberedStep>
-            <NumberedStep index={2}>
-                <Text className="text-body text-foreground leading-snug">
-                    {surface.labelKey === undefined
-                        ? t("settings.assistants.pastePrompt", { name: surface.label })
-                        : t("settings.assistants.pasteAnywhere")}
+        <>
+            <SettingsCard>
+                <StepList
+                    steps={[
+                        t("settings.assistants.promptStep"),
+                        surface.labelKey === undefined
+                            ? t("settings.assistants.pastePrompt", { name: surface.label })
+                            : t("settings.assistants.pasteAnywhere"),
+                        t(surface.signIn),
+                    ]}
+                />
+            </SettingsCard>
+            <SettingsCard>
+                <Text className="text-foreground text-footnote py-2.5 font-mono" selectable>
+                    {t("settings.assistants.prompt", { url: MCP_SERVER_URL })}
                 </Text>
-            </NumberedStep>
-            <NumberedStep index={3}>
-                <Text className="text-body text-foreground leading-snug">{t(surface.signIn)}</Text>
-            </NumberedStep>
+            </SettingsCard>
             {command === undefined ? null : (
-                <View className="gap-2">
-                    <Text className="text-muted text-subtitle">{t("settings.assistants.orCommand")}</Text>
-                    <CopyField disabled={!signedIn} value={command} />
-                </View>
+                <SettingsCard title={t("settings.assistants.orCommand")}>
+                    <CopyLine disabled={!signedIn} value={command} />
+                </SettingsCard>
             )}
-        </View>
+        </>
     );
 }
 
-function NumberedStep({ index, children }: { index: number; children: ReactNode }) {
-    return (
-        <View className="flex-row gap-3">
-            <Text className="text-muted text-body w-4 font-mono">{String(index)}</Text>
-            <View className="flex-1 gap-2.5">{children}</View>
-        </View>
+/** What the steps need first: the assistant's own settings, or the words to paste into it. */
+function SurfaceAction({ signedIn, surface }: { signedIn: boolean; surface: AssistantSurface }) {
+    const t = useTranslation();
+    const [copied, copy] = useCopy();
+    if (surface.kind === "cli") {
+        return (
+            <Button
+                className="rounded-full"
+                disabled={!signedIn}
+                fullWidth
+                onPress={() => copy(t("settings.assistants.prompt", { url: MCP_SERVER_URL }))}
+                size="lg"
+                variant="primary"
+            >
+                {t(copied ? "common.copied" : "settings.assistants.copyPrompt")}
+            </Button>
+        );
+    }
+    const { openUrl } = surface;
+    return openUrl === undefined ? null : (
+        <Button
+            className="rounded-full"
+            disabled={!signedIn}
+            fullWidth
+            onPress={() => {
+                Linking.openURL(openUrl).catch(() => undefined);
+            }}
+            size="lg"
+            variant="primary"
+        >
+            {t("settings.assistants.open", { name: surface.label })}
+        </Button>
     );
 }
 
@@ -326,30 +352,31 @@ function useCopy() {
     return [copied, copy] as const;
 }
 
-function CopyField({ value, disabled = false }: { value: string; disabled?: boolean }) {
+function CopyLine({ disabled, link = false, value }: { disabled: boolean; link?: boolean; value: string }) {
     const t = useTranslation();
-    const colors = useColors();
+    const largeText = useAccessibilityTextSize();
     const [copied, copy] = useCopy();
-    const copiedColor = copied ? colors.income : colors.tint;
-
     return (
-        <View className="bg-surface-secondary flex-row items-center gap-2 rounded-xl px-3 py-2.5">
-            <Text className="text-foreground text-subtitle flex-1 font-mono" selectable>
+        <View className={cn("gap-x-3", largeText ? "py-1" : "flex-row items-center")}>
+            <Text
+                className={cn(
+                    "text-footnote",
+                    !largeText && "shrink",
+                    link ? LINK_CLASS : "text-foreground flex-1 py-2.5 font-mono"
+                )}
+                selectable
+            >
                 {value}
             </Text>
             <Pressable
-                accessibilityLabel={t("common.copy")}
                 accessibilityRole="button"
-                className="active:opacity-60"
+                className="min-h-11 justify-center self-start active:opacity-60"
                 disabled={disabled}
                 onPress={() => copy(value)}
             >
-                <HugeiconsIcon
-                    color={disabled ? colors.subtle : copiedColor}
-                    icon={copied ? Tick02Icon : Copy01Icon}
-                    size={18}
-                    strokeWidth={2.2}
-                />
+                <Text className={cn("text-footnote font-sans-semibold", LINK_CLASS)}>
+                    {t(copied ? "common.copied" : "common.copy")}
+                </Text>
             </Pressable>
         </View>
     );

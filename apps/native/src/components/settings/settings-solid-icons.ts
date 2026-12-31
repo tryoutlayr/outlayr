@@ -56,11 +56,13 @@ import Mail01Icon from "@hugeicons-pro/core-solid-rounded/Mail01Icon";
 import MapsLocation01Icon from "@hugeicons-pro/core-solid-rounded/MapsLocation01Icon";
 import Message01Icon from "@hugeicons-pro/core-solid-rounded/Message01Icon";
 import Mic01Icon from "@hugeicons-pro/core-solid-rounded/Mic01Icon";
+import MoneySend01Icon from "@hugeicons-pro/core-solid-rounded/MoneySend01Icon";
 import Moon02Icon from "@hugeicons-pro/core-solid-rounded/Moon02Icon";
 import NewTwitterIcon from "@hugeicons-pro/core-solid-rounded/NewTwitterIcon";
 import Notification03Icon from "@hugeicons-pro/core-solid-rounded/Notification03Icon";
 import PaintBoardIcon from "@hugeicons-pro/core-solid-rounded/PaintBoardIcon";
 import PartyIcon from "@hugeicons-pro/core-solid-rounded/PartyIcon";
+import PencilEdit02Icon from "@hugeicons-pro/core-solid-rounded/PencilEdit02Icon";
 import PercentIcon from "@hugeicons-pro/core-solid-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-solid-rounded/PlugIcon";
 import Refresh01Icon from "@hugeicons-pro/core-solid-rounded/Refresh01Icon";
@@ -78,6 +80,7 @@ import Tap01Icon from "@hugeicons-pro/core-solid-rounded/Tap01Icon";
 import Target02Icon from "@hugeicons-pro/core-solid-rounded/Target02Icon";
 import TrashIcon from "@hugeicons-pro/core-solid-rounded/TrashIcon";
 import UndoIcon from "@hugeicons-pro/core-solid-rounded/UndoIcon";
+import Unlink01Icon from "@hugeicons-pro/core-solid-rounded/Unlink01Icon";
 import Upload01Icon from "@hugeicons-pro/core-solid-rounded/Upload01Icon";
 import UserCircleIcon from "@hugeicons-pro/core-solid-rounded/UserCircleIcon";
 import UserGroupIcon from "@hugeicons-pro/core-solid-rounded/UserGroupIcon";
@@ -164,11 +167,13 @@ const SOLID = {
     MapsLocation01: { glyph: MapsLocation01Icon, tint: "teal" },
     Message01: { glyph: Message01Icon, tint: "green" },
     Mic01: { glyph: Mic01Icon, tint: "red" },
+    MoneySend01: { glyph: MoneySend01Icon, tint: "stone" },
     Moon02: { glyph: Moon02Icon, tint: "purple" },
     NewTwitter: { glyph: NewTwitterIcon, tint: "graphite" },
     Notification03: { glyph: Notification03Icon, tint: "red" },
     PaintBoard: { glyph: PaintBoardIcon, tint: "pink" },
     Party: { glyph: PartyIcon, tint: "teal" },
+    PencilEdit02: { glyph: PencilEdit02Icon, tint: "purple" },
     Percent: { glyph: PercentIcon, tint: "green" },
     Plug: { glyph: PlugIcon, tint: "purple" },
     Refresh01: { glyph: Refresh01Icon, tint: "teal" },
@@ -187,6 +192,7 @@ const SOLID = {
     Target02: { glyph: Target02Icon, tint: "red" },
     Trash: { glyph: TrashIcon, tint: "red" },
     Undo: { glyph: UndoIcon, tint: "teal" },
+    Unlink01: { glyph: Unlink01Icon, tint: "red" },
     Upload01: { glyph: Upload01Icon, tint: "green" },
     UserCircle: { glyph: UserCircleIcon, tint: "graphite" },
     UserGroup: { glyph: UserGroupIcon, tint: "purple" },
