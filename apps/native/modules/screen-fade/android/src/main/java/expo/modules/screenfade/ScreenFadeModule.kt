@@ -1,0 +1,154 @@
+package expo.modules.screenfade
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.PixelCopy
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.PathInterpolator
+import android.widget.ImageView
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+private const val FADE_MS = 300L
+
+/** A capture slower than this gives up its picture: the tap answers at once instead. */
+private const val CAPTURE_MS = 120L
+
+/** Long enough for the slowest phone to draw the new theme: only a JS runtime that died gets here. */
+private const val FORGOTTEN_MS = 5000L
+
+class ScreenFadeModule : Module() {
+  private class Cover(val root: ViewGroup, val picture: ImageView) {
+    var fade: Animator? = null
+  }
+
+  private val main = Handler(Looper.getMainLooper())
+  private var cover: Cover? = null
+  private var inFront = true
+
+  override fun definition() = ModuleDefinition {
+    Name("ScreenFade")
+
+    AsyncFunction("hold") { promise: Promise ->
+      hold(promise)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("release") {
+      release()
+    }.runOnQueue(Queues.MAIN)
+
+    OnActivityEntersForeground {
+      inFront = true
+    }
+
+    // Before the app lock can come up under the picture.
+    OnActivityEntersBackground {
+      inFront = false
+      drop()
+    }
+
+    OnDestroy {
+      main.post { drop() }
+    }
+  }
+
+  private fun hold(promise: Promise) {
+    val window = appContext.currentActivity?.window
+    val root = window?.peekDecorView() as? ViewGroup
+    if (root == null || !root.isLaidOut || !inFront || reducesMotion(root.context)) {
+      drop()
+      promise.resolve(false)
+      return
+    }
+    val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+    var answered = false
+    val answer = { copied: Boolean ->
+      if (!answered) {
+        answered = true
+        val held = copied && inFront && root.isAttachedToWindow
+        // The picture was taken with any earlier cover still up, so a tap mid-fade goes on from what is on screen.
+        drop()
+        if (held) {
+          show(root, bitmap)
+        }
+        promise.resolve(held)
+      }
+    }
+    main.postDelayed({ answer(false) }, CAPTURE_MS)
+    try {
+      PixelCopy.request(window, bitmap, { result -> answer(result == PixelCopy.SUCCESS) }, main)
+    } catch (_: IllegalArgumentException) {
+      // The window lost its surface between the check and the copy.
+      answer(false)
+    }
+  }
+
+  /** The setting Reanimated's `ReduceMotion.System` reads. */
+  private fun reducesMotion(context: Context) =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
+
+  private fun show(root: ViewGroup, bitmap: Bitmap) {
+    val picture = ImageView(root.context).apply {
+      setImageBitmap(bitmap)
+      scaleType = ImageView.ScaleType.FIT_XY
+      measure(
+        View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY)
+      )
+      layout(0, 0, root.width, root.height)
+    }
+    // The overlay draws above every child and takes no touches or accessibility focus.
+    root.overlay.add(picture)
+    val shown = Cover(root, picture)
+    cover = shown
+    main.postDelayed({
+      if (cover === shown && shown.fade == null) {
+        release()
+      }
+    }, FORGOTTEN_MS)
+  }
+
+  private fun release() {
+    val shown = cover ?: return
+    // Compose draws the new colors up to two frames after its props change.
+    shown.root.postOnAnimation {
+      shown.root.postOnAnimation {
+        if (cover === shown && shown.fade == null) {
+          fade(shown)
+        }
+      }
+    }
+  }
+
+  private fun fade(shown: Cover) {
+    shown.fade = ObjectAnimator.ofFloat(shown.picture, View.ALPHA, 0f).apply {
+      duration = FADE_MS
+      // `EASE_DISSOLVE` in theme/motion.ts.
+      interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+      addListener(object : AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: Animator) {
+          if (cover === shown) {
+            drop()
+          }
+        }
+      })
+      start()
+    }
+  }
+
+  private fun drop() {
+    val shown = cover ?: return
+    cover = null
+    shown.fade?.cancel()
+    shown.root.overlay.remove(shown.picture)
+  }
+}
