@@ -18,7 +18,7 @@ Start from a wrapper that exists: `popover.tsx` for free content, `menu-content.
 3. **Bound it** with `max-h-(--room-height)` and `max-w-(--room-width)`, never the kit's `--available-*` (see Traps).
 4. **Move it** with the class `POPUP_MOTION` and a ref from `popup-motion.ts`: `menuMotion` for menus, `popupMotion` for the rest. A list with highlighted rows also takes `highlightList`.
 5. **Keep it open while the window is away:** wrap the root's `onOpenChange` in `ignoreWindowBlur`. Menus, selects and comboboxes need it.
-6. **Mind the keys:** `<OverlayHotkeys>` around the content pauses the page's shortcuts. A select takes `loop={false}`, so the arrows stop at the ends.
+6. **Mind the keys:** `<OverlayHotkeys>` around free content or a menu pauses the page's shortcuts. Arrows stop at the ends of a select (`loop={false}`) and go round in a list with a search field.
 7. **If it has a search field,** add `pickOnSpace` and `restHighlight` from `list-highlight.ts`, and close the list on an Enter that has nothing to pick. Ignore keys while `isComposing(event.nativeEvent)`, or an input method's Enter picks a row. A trigger you draw yourself needs `role="combobox"` and `aria-haspopup="listbox"`; as a plain button, its label hides the chosen value from a screen reader.
 
 Then check three things after a full page load: the popup is a child of `body`, focus returns to the trigger after Escape and after a press outside, and a long list ends inside the window.
@@ -48,7 +48,7 @@ Then check three things after a full page load: the popup is a child of `body`, 
 
 ### Selectors and styles
 
-- **State is in the kit's attributes:** `data-open` on a trigger, `data-selected` on a tab or an option, `data-checked`, `data-highlighted`, `data-orientation`. A hover color on a tab needs `not-data-selected:`, or it also lands on the selected one.
+- **State is in the kit's attributes:** `data-open` on a trigger, `data-selected` on a tab or an option, `data-checked`, `data-highlighted`, `data-orientation` (in a class, the variants `data-horizontal:` and `data-vertical:`). A hover color on a tab needs `not-data-selected:`, or it also lands on the selected one.
 - **A part keeps its own `data-slot`** (`tabs-tab`, `menu-item`) over one passed to it. **A trigger or close part drawn as our `Button` has `data-slot="button"`,** so `[data-slot=combobox-trigger]` never finds it. To find one element, mark it with an attribute of its own.
 - **The kit adds a hidden live region with `role="alert"`** (`data-ui-sdk-announcer`) with the first toast. A query for alerts finds it too.
 - **`layer.css` stays the first import in `index.css`.** A layer declared after Tailwind's would beat utilities instead of losing to them.
