@@ -71,22 +71,33 @@ export interface CategoryFigures {
     typical: number | null;
 }
 
-const within = (rows: readonly LedgerRow[], from: Period) =>
-    rows.filter((row) => row.day >= from.from && row.day <= from.to);
+type Span = Pick<Period, "from" | "to">;
 
-const shareOf = (ledger: Pick<Ledger, "currency">, pool: readonly LedgerRow[], period: Period, spent: number) => {
-    const everything = total(ledger, within(pool, period));
+const within = (rows: readonly LedgerRow[], { from, to }: Span) =>
+    rows.filter((row) => row.day >= from && row.day <= to);
+
+const shareOf = (ledger: Pick<Ledger, "currency">, pool: readonly LedgerRow[], span: Span, spent: number) => {
+    const everything = total(ledger, within(pool, span));
     return everything > 0 ? spent / everything : 0;
 };
 
-export function categoryFigures(ledger: Ledger, category: Category, period: Period): CategoryFigures {
+/** With a budget, `spent` and `share` cover its own window, so they read against its limit; the rest is the month. */
+export function categoryFigures(
+    ledger: Ledger,
+    category: Category,
+    period: Period,
+    budget: CategoryBudget | null = null
+): CategoryFigures {
     const pool = rowsOf(ledger, NO_SCOPE, category.income);
     const inCategory = (row: LedgerRow) =>
         category.parentId === null ? row.topId === category.localId : row.categoryId === category.localId;
     const mine = partsOf(ledger, NO_SCOPE, category.income).filter(inCategory);
     const filed = ledger.parts.filter((row) => row.income === category.income && inCategory(row));
     const rows = foldParts(within(mine, period));
-    const spent = total(ledger, within(mine, period));
+    // `budget.spent` stops at the end of the period on screen, so what it is a share of stops there too.
+    const through = period.to < ledger.today ? period.to : ledger.today;
+    const span = budget ? { from: budget.from, to: budget.to < through ? budget.to : through } : period;
+    const spent = budget ? budget.spent : total(ledger, within(mine, period));
     const firstDay = mine.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
     const months = Array.from({ length: MONTHS_CHARTED }, (_, index) => {
         const each = periodOf(shiftPeriodKey(period.key, index + 1 - MONTHS_CHARTED), ledger.firstDayOfMonth);
@@ -99,7 +110,7 @@ export function categoryFigures(ledger: Ledger, category: Category, period: Peri
         months,
         parts: within(mine, period),
         rows: rows.toSorted((a, b) => b.at - a.at),
-        share: shareOf(ledger, pool, period, spent),
+        share: shareOf(ledger, pool, span, spent),
         spent,
         typical:
             compared.length === 0 ? null : compared.reduce((sum, month) => sum + month.amount, 0) / compared.length,

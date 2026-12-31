@@ -1,15 +1,18 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { BudgetMeter, TodayLabel } from "@/components/dashboard/budgets/budget-meter";
+import { cadenceOf } from "@/components/dashboard/budgets/cadence";
 import { todayShareOf, usedShareOf } from "@/components/dashboard/budgets/meter-share";
+import { budgetOf } from "@/components/dashboard/budgets/model";
 import { Empty } from "@/components/dashboard/home/empty";
-import { useDateFormat, usePeriodTitle } from "@/components/dashboard/home/format";
+import { useDateFormat, usePeriodTitle, useRangeTitle } from "@/components/dashboard/home/format";
 import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
@@ -93,6 +96,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const installmentLabel = useInstallmentLabel();
     const wide = useViewport({ atLeast: 64 });
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
+    const rangeTitle = useRangeTitle();
     const [key, setKey] = useState(filters.currentKey);
     const [editing, setEditing] = useState<EditorTarget | null>(null);
     const [editorOpen, setEditorOpen] = useState(false);
@@ -104,7 +108,8 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
 
     const live = liveCategories(ledger.books.categories);
     const category = live.find((row) => row.localId === categoryId);
-    const figures = category ? categoryFigures(ledger, category, period) : null;
+    const budget = category ? categoryBudget(ledger, category.localId, period) : null;
+    const figures = category ? categoryFigures(ledger, category, period, budget) : null;
 
     if (!category || !figures) {
         return (
@@ -137,7 +142,6 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
         );
     }
 
-    const budget = categoryBudget(ledger, category.localId, period);
     const children = live
         .filter((row) => row.parentId === category.localId)
         .toSorted((a, b) => a.sortOrder - b.sortOrder);
@@ -161,6 +165,9 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const shown = figures.rows.slice(0, ENTRIES_SHOWN);
     const names = ledger.categories;
     const todayShare = budget ? todayShareOf(budget, ledger.today, period) : null;
+    const cadence = cadenceOf(budgetOf(ledger, category.localId)?.type ?? BUDGET_TYPE.month);
+    const budgetName = copy.budgetName[cadence];
+    const spentIn = budget && (cadence !== "month" || budget.from !== period.from) ? rangeTitle(budget) : null;
     const limits = budget ? limitFigures(budget, ledger.currency) : null;
     let limitCaption: ReactNode = undefined;
     if (budget && limits && limits.left !== null) {
@@ -227,9 +234,14 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     <StatStrip
                         items={[
                             {
-                                caption: (category.income ? copy.ofIncome : copy.ofSpending)({
-                                    percent: percent(figures.share),
-                                }),
+                                caption: (
+                                    <>
+                                        {spentIn ? `${spentIn} · ` : null}
+                                        {(category.income ? copy.ofIncome : copy.ofSpending)({
+                                            percent: percent(figures.share),
+                                        })}
+                                    </>
+                                ),
                                 label: category.income ? copy.earned : copy.spent,
                                 value: <Money>{money(figures.spent, ledger.currency)}</Money>,
                             },
@@ -261,7 +273,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                     {budget && !budget.ownLimit ? (
                         <div className="border-app-rule border-b py-3">
                             <div className="flex items-center justify-between gap-3">
-                                <span className="text-app-muted text-app-label">{copy.monthlyBudget}</span>
+                                <span className="text-app-muted text-app-label">{budgetName}</span>
                                 <span className="text-app-label font-app-mono tabular-nums">
                                     {percent(usedShareOf(budget.effectiveLimit, budget.spent))}
                                 </span>
@@ -275,7 +287,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                     color="var(--color-app-ink)"
                                     left={budget.remaining}
                                     limit={budget.effectiveLimit}
-                                    name={copy.monthlyBudget.value}
+                                    name={budgetName.value}
                                     spent={budget.spent}
                                     todayShare={todayShare}
                                 />
