@@ -10,5 +10,12 @@ const LIT = ':is([data-slot="dialog-backdrop"], [data-slot="alert-dialog-backdro
  */
 export function Dim(props: ComponentProps<"div">) {
     const [takesOver] = useState(() => typeof document !== "undefined" && document.querySelector(LIT) !== null);
-    return <div {...props} data-takes-over={takesOver ? "" : undefined} />;
+    // A layer of its own: merged with the dialog's once the fade ends, Chrome paints the tiles around it darker.
+    return (
+        <div
+            {...props}
+            data-takes-over={takesOver ? "" : undefined}
+            style={{ ...props.style, willChange: "opacity" }}
+        />
+    );
 }
