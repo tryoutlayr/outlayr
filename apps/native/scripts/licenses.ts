@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { nativeRoot, readIosBundle, readIosExport } from "./export-ios-bundle";
-
-type License = (typeof import("../src/screens/settings/licenses.json"))[number];
+import { mergeLicenses, packageRoots, readPackage, writeOrCheck } from "./license-list";
+import type { License } from "./license-list";
 
 const outFile = join(nativeRoot, "src", "screens", "settings", "licenses.json");
 const repoRoot = resolve(nativeRoot, "..", "..");
@@ -19,39 +19,11 @@ const acknowledgements = join(
     "Pods-Outlayr-acknowledgements.plist"
 );
 
-const PACKAGE_ROOT = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//;
-const LICENSE_FILE = /^(licen[cs]e|copying)/i;
-const LINE_EDGES = /^[ \t]+|[ \t]+$/gm;
-const HARD_WRAP = /(?<=\S)\n(?=(?!\d+\.\s|[-*•]\s|\([a-z0-9]+\)\s)\S)/g;
-
 const { values: args } = parseArgs({
     options: { check: { type: "boolean" }, "export-dir": { type: "string" } },
 });
 
-interface Entry {
-    licenses: Set<string>;
-    pod: boolean;
-    texts: Set<string>;
-    versions: Set<string>;
-}
-
-const entries = new Map<string, Entry>();
-
-const reflow = (text: string) =>
-    text
-        .replaceAll("\r\n", "\n")
-        .replaceAll(LINE_EDGES, "")
-        .replaceAll(HARD_WRAP, " ")
-        .replaceAll(/\n{3,}/g, "\n\n")
-        .trim();
-
-function add({ name, version, license, text, pod }: License): void {
-    const entry = entries.get(name) ?? { licenses: new Set(), pod, texts: new Set(), versions: new Set() };
-    entry.versions.add(version);
-    entry.licenses.add(license);
-    entry.texts.add(reflow(text));
-    entries.set(name, entry);
-}
+const licenses: License[] = [];
 
 function addPackages(map: string): void {
     const parsed = JSON.parse(map) as { sections?: { map: { sources: string[] } }[]; sources?: string[] };
@@ -59,20 +31,12 @@ function addPackages(map: string): void {
     if (!sources) {
         throw new Error("The bundle's source map lists no sources.");
     }
-    const roots = new Set(sources.map((source) => PACKAGE_ROOT.exec(source)?.[1]).filter((root) => root != null));
     // Sorted so a package bundled in two versions lists them the same way whatever order the map has.
-    for (const root of [...roots].toSorted()) {
-        const dir = join(repoRoot, root);
-        const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")) as {
-            license?: string | { type: string };
-            name: string;
-            version: string;
-        };
-        const license = (typeof pkg.license === "string" ? pkg.license : pkg.license?.type) ?? "UNKNOWN";
-        const file = readdirSync(dir).find((name) => LICENSE_FILE.test(name));
-        const text = file ? readFileSync(join(dir, file), "utf-8") : license;
-        add({ license, name: pkg.name, pod: false, text, version: pkg.version });
-    }
+    licenses.push(
+        ...packageRoots(sources)
+            .toSorted()
+            .map((root) => readPackage(join(repoRoot, root)))
+    );
 }
 
 function downloadedPods(lock: string): Map<string, string> {
@@ -96,9 +60,7 @@ function addPods(): void {
     if (!existsSync(podfileLock) || !existsSync(acknowledgements)) {
         console.warn("No ios/ build, so the pods already in licenses.json are kept.");
         const previous = JSON.parse(readFileSync(outFile, "utf-8")) as License[];
-        for (const pod of previous.filter((license) => license.pod)) {
-            add(pod);
-        }
+        licenses.push(...previous.filter((license) => license.pod));
         return;
     }
     const plist = execFileSync("plutil", ["-convert", "json", "-o", "-", acknowledgements], { encoding: "utf-8" });
@@ -110,7 +72,7 @@ function addPods(): void {
         if (!acknowledgement?.FooterText) {
             throw new Error(`CocoaPods wrote no acknowledgement for ${name}`);
         }
-        add({
+        licenses.push({
             license: acknowledgement.License ?? "UNKNOWN",
             name,
             pod: true,
@@ -128,24 +90,9 @@ if (exportDir === undefined) {
 }
 addPods();
 
-const list: License[] = [...entries]
-    .map(([name, entry]) => ({
-        license: [...entry.licenses].join(", "),
-        name,
-        pod: entry.pod,
-        text: [...entry.texts].join("\n\n"),
-        version: [...entry.versions].join(", "),
-    }))
-    .toSorted((a, b) => a.name.localeCompare(b.name, "en"));
-const json = `${JSON.stringify(list, null, 4)}\n`;
-
-if (args.check) {
-    if (readFileSync(outFile, "utf-8") !== json) {
-        console.error("licenses.json is stale: run `node --import tsx scripts/licenses.ts` in apps/native.");
-        process.exit(1);
-    }
-    console.log(`licenses.json is current, ${list.length} entries.`);
-} else {
-    writeFileSync(outFile, json);
-    console.log(`Wrote ${list.length} entries to licenses.json.`);
-}
+writeOrCheck(
+    outFile,
+    mergeLicenses(licenses),
+    args.check,
+    "Run `node --import tsx scripts/licenses.ts` in apps/native."
+);

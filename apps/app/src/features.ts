@@ -418,6 +418,18 @@ export const features = {
             { see: "Starts on" },
         ],
     },
+    licenses: {
+        link: "/settings/about",
+        proves: "Licenses lists what only the web app ships and the code it carries, and a row opens the full notice.",
+        says: ["licenses", "open source notices", "third-party software"],
+        steps: [
+            { press: 'text="Licenses"' },
+            { press: 'text="Show all"' },
+            { see: "recharts" },
+            { press: 'text="shadcn/ui"' },
+            { see: "Copyright (c) 2023 shadcn" },
+        ],
+    },
     installmentsByMonth: {
         link: "/settings/preferences",
         proves: "Switched on in Preferences, a purchase from an older month counts its installment in this one.",

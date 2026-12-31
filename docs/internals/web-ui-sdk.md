@@ -68,4 +68,4 @@ Then check, after a full page load: the popup is a child of `body`, a long list 
 
 ## Code we carry
 
-Some of `components/ui` is adapted from MIT packages that are not installed: `panelui-web` (`table.tsx`, `frame.tsx`, `kpi.tsx`, `day-grid.tsx`, `dialog.tsx`, `alert-dialog.tsx`) and `@tanstack/charts` (`bar-geometry.ts`, `bar-chart.tsx`). Their notices and the kit's are in `dashboard/settings/about/web-licenses.ts`, because the licenses screen otherwise lists only what the iPhone app ships. An entry goes when the last code from its package goes.
+Some of `components/ui` is adapted from MIT packages that are not installed: shadcn/ui (the first wrappers), `panelui-web` (`table.tsx`, `frame.tsx`, `kpi.tsx`, `day-grid.tsx`, `dialog.tsx`, `alert-dialog.tsx`) and `@tanstack/charts` (`bar-geometry.ts`, `bar-chart.tsx`). Their notices are in `dashboard/settings/about/web-licenses.ts`. The packages the web app ships and the iPhone app does not, or ships in another version, are in `web-licenses.json` beside it, which `vp run licenses` writes from the build and CI checks. An entry goes when the last code from its package goes.

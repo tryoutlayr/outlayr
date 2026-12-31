@@ -11,6 +11,7 @@
         "bundle-budget": "vpx scripts/bundle-budget.ts",
         "check-types": "intlayer build && effect-tsgo tsc --noEmit --checkers 1",
         "dev": "vp dev",
+        "licenses": "vpx scripts/licenses.ts",
         "start": "node .output/server/index.mjs",
         "test": "vp test run"
     },

@@ -76,6 +76,9 @@ jobs:
                   grep -qx "$PWD/apps/app" <<<"$dirs" && web=true
                   # apps/app reaches web-icons-pro through a Vite alias, not a dependency pnpm can see.
                   grep -qx "$PWD/packages/web-icons-pro" <<<"$dirs" && web=true
+                  # Its licenses list builds on these two, by relative path.
+                  git diff --quiet HEAD^1 HEAD -- apps/native/src/screens/settings/licenses.json \
+                    apps/native/scripts/license-list.ts || web=true
                   # apps/site imports apps/native by relative path, so pnpm cannot see that either.
                   site=$native
                   grep -qx "$PWD/apps/site" <<<"$dirs" && site=true
@@ -245,7 +248,11 @@ jobs:
 
             - name: Build
               working-directory: apps/app
-              run: vp build
+              run: vp build --sourcemap hidden
+
+            - name: Licenses list matches the build
+              working-directory: apps/app
+              run: vp run licenses --check
 
             - name: Bundle budget
               working-directory: apps/app
