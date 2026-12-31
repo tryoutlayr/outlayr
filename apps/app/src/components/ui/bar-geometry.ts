@@ -103,9 +103,10 @@ export function barGeometry({
     };
 }
 
-/** A bar `height` tall from its top edge down, rounded at the top only. */
-export function barPath(left: number, width: number, height: number) {
-    const corner = Math.min(CORNER, width / 2);
+/** A bar `height` tall from its top edge down, of which `shown` stands above the baseline. Rounded at the top only. */
+export function barPath(left: number, width: number, height: number, shown: number) {
+    // A round corner taller than the bar would leave it narrower at its foot.
+    const corner = rounded(Math.min(CORNER, width / 2, shown));
     const right = rounded(left + width);
     return [
         `M${rounded(left + corner)},0H${rounded(right - corner)}A${corner},${corner} 0 0 1 ${right},${corner}`,

@@ -56,14 +56,21 @@ describe("bar geometry", () => {
     test("reads the nearest bar from anywhere, the margins included", () => {
         // An index past either end would read a month that is not there.
         const plot = at(amounts);
-        expect([-20, 0, 144, 145, 477, 600].map(plot.slotAt)).toEqual([0, 0, 1, 1, 4, 4]);
+        expect([-20, 0, 136, 137, 477, 600].map(plot.slotAt)).toEqual([0, 0, 0, 1, 4, 4]);
     });
 });
 
 test("a reading stays inside the chart, over the bar when it fits", () => {
-    // Placed only above, the tallest bar's reading would leave the card.
+    // Placed only above, the tallest bar's reading would leave the card, and on a phone the outer bars' would too.
     const tip = { height: 50.77, width: 113.41 };
     expect(placeTip({ x: 178, y: 82.85 }, tip, box)).toMatchObject({ side: "top" });
     expect(placeTip({ x: 262, y: 65.83 }, tip, box)).toMatchObject({ side: "bottom" });
     expect(placeTip({ x: 430.89, y: 21.48 }, tip, box)).toMatchObject({ side: "left", y: 8 });
+    const phone = { height: 144, width: 346 };
+    const long = { height: 50.77, width: 280 };
+    for (const x of [54, 112, 173, 234, 326]) {
+        const place = placeTip({ x, y: 72 }, long, phone);
+        expect(place.x).toBeGreaterThanOrEqual(8);
+        expect(place.x + long.width).toBeLessThanOrEqual(phone.width - 8);
+    }
 });

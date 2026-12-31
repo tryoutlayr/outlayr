@@ -45,25 +45,17 @@ function useReading(plot: RefObject<HTMLElement | null>) {
                 : { by, pinned, shown: true, slot, travels: last.shown }
         );
     const clear = () => setReading((last) => (last.shown ? { ...last, pinned: false, shown: false } : last));
-    // Focus may be anywhere while a reading is pinned or held by the mouse, so these listen on the page.
+    // A pinned reading, or one a finger left behind, stays until a press lands outside the chart.
     useEventListener(
         (listener) => {
             if (!reading.shown) {
                 return () => undefined;
             }
-            document.addEventListener("keydown", listener);
             document.addEventListener("pointerdown", listener, true);
-            return () => {
-                document.removeEventListener("keydown", listener);
-                document.removeEventListener("pointerdown", listener, true);
-            };
+            return () => document.removeEventListener("pointerdown", listener, true);
         },
-        (event: globalThis.KeyboardEvent | globalThis.PointerEvent) => {
-            const dismisses =
-                "key" in event
-                    ? event.key === "Escape"
-                    : event.target instanceof Node && !plot.current?.contains(event.target);
-            if (dismisses) {
+        (event: globalThis.PointerEvent) => {
+            if (event.target instanceof Node && !plot.current?.contains(event.target)) {
                 clear();
             }
         },
@@ -177,7 +169,7 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
         return undefined;
     });
 
-    const slotUnder = (event: MouseEvent<SVGSVGElement>) =>
+    const slotUnder = (event: MouseEvent) =>
         geometry?.slotAt(event.clientX - event.currentTarget.getBoundingClientRect().left) ?? 0;
 
     function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
@@ -209,6 +201,13 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                 pinned = !pinned;
                 break;
             }
+            case "Escape": {
+                if (reading.shown) {
+                    event.preventDefault();
+                    clear();
+                }
+                return;
+            }
             default: {
                 return;
             }
@@ -235,10 +234,14 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
             }
         },
         onKeyDown,
+    };
+    // On the whole plot, because a drag may start on a pinned reading.
+    const pointer = {
         onMouseLeave: () => leave("pointer"),
         onPointerCancel: () => leave("pointer"),
-        onPointerMove: (event: PointerEvent<SVGSVGElement>) => {
-            if (!reading.pinned) {
+        onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
+            // A finger dragging across reads bar after bar, whatever its last tap pinned.
+            if (!reading.pinned || event.pointerType === "touch") {
                 read(slotUnder(event), "pointer");
             }
         },
@@ -251,7 +254,7 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                     <li key={bar.key}>{spokenRow(bar.title, [[name, formatValue(bar.amount)]])}</li>
                 ))}
             </ul>
-            <div className="absolute inset-0 touch-pan-y text-xs" data-slot="bar-chart-plot" ref={plot}>
+            <div {...pointer} className="absolute inset-0 touch-pan-y text-xs" data-slot="bar-chart-plot" ref={plot}>
                 {geometry ? (
                     <svg
                         {...SVG_ACCESSIBILITY}
@@ -273,7 +276,7 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                             {geometry.bars.map(({ left, top }, slot) => (
                                 <path
                                     className="animate-[bar-chart-rise_385ms_cubic-bezier(0.333,0.667,0.667,1)_backwards] [transition:transform_500ms_cubic-bezier(0.333,0.667,0.667,1),fill-opacity_120ms_cubic-bezier(0.333,0.667,0.667,1)] group-data-resizing/bars:transition-none group-data-still/bars:animate-none group-data-still/bars:transition-none"
-                                    d={barPath(left, geometry.barWidth, geometry.height)}
+                                    d={barPath(left, geometry.barWidth, geometry.height, geometry.baseline - top)}
                                     fill={bars[slot]?.fill}
                                     fillOpacity={reading.shown && reading.slot !== slot ? 0.3 : 1}
                                     key={slot}
@@ -300,7 +303,6 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                 ) : null}
                 {geometry && current ? (
                     <output
-                        aria-label={`${current.title}\n${name}: ${formatValue(current.amount)}`}
                         className={cn(
                             "bg-popover text-popover-foreground pointer-events-none invisible absolute top-0 left-0 z-1 max-w-[min(24rem,80%)] scale-96 rounded-xl border px-[0.55rem] py-[0.4rem] wrap-anywhere opacity-0 shadow-lg select-none [font:500_0.75rem/1.3_system-ui,sans-serif]",
                             "transition-[opacity,scale,visibility] duration-160 ease-[cubic-bezier(0.333,0.667,0.667,1)] data-shown:visible data-shown:scale-100 data-shown:opacity-100 data-travels:transition-[opacity,scale,translate,visibility]",
@@ -313,10 +315,7 @@ export function BarChart({ aspect, bars, formatValue, label, name }: BarChartPro
                         ref={tip}
                     >
                         <span className="mb-[0.3rem] block font-[650]">{current.title}</span>
-                        <span
-                            aria-hidden
-                            className="grid grid-cols-[0.55rem_minmax(0,1fr)_auto] items-center gap-x-[0.4rem]"
-                        >
+                        <span className="grid grid-cols-[0.55rem_minmax(0,1fr)_auto] items-center gap-x-[0.4rem]">
                             <span
                                 className="size-[0.55rem] rounded-[0.15rem] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)]"
                                 style={{ background: current.fill }}
