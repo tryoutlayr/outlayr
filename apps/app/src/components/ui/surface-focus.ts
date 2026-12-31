@@ -6,6 +6,17 @@ import type { Styled } from "@/lib/utils";
 /** What opened the surface that just went away, for one that takes its place in the same commit. */
 let handover: HTMLElement | null = null;
 
+/** What had focus last, newest first. A dialog can outlive its opener: "Discard" removes the form that asked. */
+let trail: HTMLElement[] = [];
+
+if (typeof document !== "undefined") {
+    document.addEventListener("focusin", ({ target }) => {
+        if (target instanceof HTMLElement) {
+            trail = [target, ...trail.filter((each) => each !== target && each.isConnected)].slice(0, 8);
+        }
+    });
+}
+
 /** A list that takes focus only from code hands it to its first control, as the kit would stop on the list itself. */
 function landing(target: HTMLElement | null | undefined) {
     if (!target || target.tabIndex >= 0) {
@@ -13,8 +24,17 @@ function landing(target: HTMLElement | null | undefined) {
     }
     const controls = target.querySelectorAll<HTMLElement>(":enabled, a[href], [tabindex]");
     return (
-        [...controls].find((each) => each.tabIndex >= 0 && each.checkVisibility() && !each.closest("[inert]")) ?? target
+        [...controls].find(
+            (each) => each.tabIndex >= 0 && each.getClientRects().length > 0 && !each.closest("[inert]")
+        ) ?? target
     );
+}
+
+/** For a surface whose opener left the page with it. The kit has looked near the opener by then, and found nothing. */
+function recover() {
+    if (document.activeElement === document.body) {
+        trail.find((each) => each.isConnected && !each.closest("[data-closed], [inert]"))?.focus();
+    }
 }
 
 /** Where focus goes on close. Null leaves it to the kit, which remembers the opener. */
@@ -86,6 +106,9 @@ export function useSurfaceFocus<Initial>({ fallback, finalFocus, initialFocus }:
                     queueMicrotask(() => {
                         if (handover === left) {
                             handover = null;
+                        }
+                        if (left?.isConnected === false) {
+                            queueMicrotask(recover);
                         }
                     });
                 };
