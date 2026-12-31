@@ -1,24 +1,66 @@
+import { merchantKey } from "@outlayr/money/merchant-key";
 import { useRouter } from "expo-router";
-import { Button } from "panelui-native/components/button";
 import { View } from "react-native";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { FilledButton } from "@/components/filled-button";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaCentered } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { ConnectedLogos } from "@/components/settings/connected-logos";
+import { BankLogo, ConnectionLogo } from "@/components/settings/connection-logo";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { onOffLabel } from "@/data/settings-core";
 import { useTranslation } from "@/i18n/context";
+import type { TranslateFn } from "@/i18n/context";
 import { posthog } from "@/lib/posthog";
 import { purchaseListener } from "@/lib/purchase-listener";
+import type { PurchaseSender } from "@/lib/purchase-listener";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
+import type { ListenerState } from "@/lib/use-purchase-listener";
 import type { Wallet as IosWallet } from "@/screens/settings/wallet";
 
 import { SourceRow } from "./source-row";
 import { LastEntry } from "./wallet-parts";
 
+const LOGO = 44;
+const WALLET = "com.google.android.apps.walletnfcrel";
+
 function openSettings() {
     purchaseListener?.openSettings();
+}
+
+/** Google Wallet and one bank: the app that is on, else a bank's glyph. */
+function SourceLogos({ apps }: { apps: readonly PurchaseSender[] }) {
+    const bank = apps.find((app) => app.on && app.packageName !== WALLET);
+    return (
+        <ConnectedLogos
+            logos={[
+                { id: "wallet", logo: <ConnectionLogo id="googleWallet" size={LOGO} /> },
+                { id: "bank", logo: <BankLogo institution={merchantKey(bank?.label ?? "")} size={LOGO} /> },
+            ]}
+        />
+    );
+}
+
+function sourcesCaption(listener: ListenerState, t: TranslateFn): string {
+    if (listener.enabled && listener.allowed.size === 0) {
+        return t("settings.hub.state.paused");
+    }
+    const on = listener.enabled ? listener.senders.filter((sender) => sender.on) : [];
+    const appCount = on.filter((sender) => sender.from === null).length;
+    const senderCount = on.length - appCount;
+    const apps = t("settings.wallet.appsOn", { count: appCount });
+    const senders = t("settings.wallet.sendersCount", { count: senderCount });
+    if (appCount > 0 && senderCount > 0) {
+        return t("settings.wallet.appsAndSenders", { apps, senders });
+    }
+    if (on.length > 0) {
+        return appCount > 0 ? apps : senders;
+    }
+    return t("settings.wallet.automatic");
 }
 
 export const Wallet: typeof IosWallet = () => {
@@ -54,76 +96,80 @@ export const Wallet: typeof IosWallet = () => {
                 title={t("settings.wallet.guide.textsTitle")}
             />
         );
+    const lead = (
+        <Text className="text-body text-m3-on-surface px-1 pt-2 pb-5 leading-snug">
+            {t("settings.wallet.androidLead")}
+        </Text>
+    );
 
-    if (!listener.enabled) {
-        return (
-            <SettingsScreen>
-                <View className="gap-5 pt-6">
-                    <Text className="text-m3-on-surface-variant text-body leading-snug">
-                        {t("settings.wallet.androidLead")}
-                    </Text>
-                    <Button className="rounded-full" fullWidth onPress={openGuide} size="md" variant="primary">
-                        {t("settings.wallet.allowAccess")}
-                    </Button>
-                    <Text className="text-m3-on-surface-variant text-caption leading-5">
-                        {t("settings.wallet.allowAccessDetail")}
-                    </Text>
-                </View>
-                {textsGuide ? <SettingsSection>{textsGuide}</SettingsSection> : null}
-            </SettingsScreen>
-        );
-    }
+    const access = (
+        <>
+            {lead}
+            <FilledButton label={t("settings.wallet.allowAccess")} onPress={openGuide} />
+            <Text className="text-footnote text-m3-on-surface-variant px-1 pt-3 pb-5">
+                {t("settings.wallet.allowAccessDetail")}
+            </Text>
+            {textsGuide ? <SettingsCard>{textsGuide}</SettingsCard> : null}
+        </>
+    );
 
-    return (
-        <SettingsScreen>
-            {lastEntry ? (
-                <LastEntry db={db} txId={lastEntry.txId} />
-            ) : (
-                <Text className="text-m3-on-surface-variant text-body pt-6 leading-snug">
-                    {t("settings.wallet.androidLead")}
-                </Text>
-            )}
+    const sources = (
+        <>
+            {lastEntry ? <LastEntry db={db} txId={lastEntry.txId} /> : lead}
 
-            <SettingsSection
+            <SettingsCard
                 footer={listener.senders.length > 0 ? t("settings.wallet.sourcesFooter") : undefined}
                 title={t("settings.wallet.sourcesSection")}
             >
-                {listener.senders.length === 0 ? (
-                    <Text className="text-m3-on-surface-variant text-body py-3.5">
-                        {t("settings.wallet.noSources")}
-                    </Text>
-                ) : (
-                    <>
-                        {apps.map((sender) => (
-                            <SourceRow
-                                key={sender.packageName}
-                                label={sender.label}
-                                lines={1}
-                                on={sender.on}
-                                onToggle={(on) => toggle(sender.packageName, on)}
-                                text={sender.text}
-                            />
-                        ))}
-                        {texts.length > 0 ? (
-                            <LinkRow
-                                detail={textsOn.map((sender) => sender.from).join(", ")}
-                                onPress={() => router.push("/settings/integrations/messages")}
-                                title={t("settings.wallet.messages")}
-                                value={t("settings.wallet.sendersOn", {
-                                    on: String(textsOn.length),
-                                    total: String(texts.length),
-                                })}
-                            />
-                        ) : null}
-                    </>
-                )}
-            </SettingsSection>
+                {listener.senders.length === 0 ? <LinkRow title={t("settings.wallet.noSources")} /> : null}
+                {apps.map((sender) => (
+                    <SourceRow
+                        key={sender.packageName}
+                        label={sender.label}
+                        lines={1}
+                        on={sender.on}
+                        onToggle={(on) => toggle(sender.packageName, on)}
+                        text={sender.text}
+                    />
+                ))}
+                {texts.length > 0 ? (
+                    <LinkRow
+                        detail={textsOn.map((sender) => sender.from).join(", ")}
+                        onPress={() => router.push("/settings/integrations/messages")}
+                        title={t("settings.wallet.messages")}
+                        value={t("settings.wallet.sendersOn", {
+                            on: String(textsOn.length),
+                            total: String(texts.length),
+                        })}
+                    />
+                ) : null}
+            </SettingsCard>
 
-            <SettingsSection>
-                <LinkRow onPress={openGuide} title={t("settings.wallet.guide.androidTitle")} />
-                {textsGuide}
-                <LinkRow onPress={openSettings} title={t("settings.wallet.accessRow")} value={t(onOffLabel(true))} />
-            </SettingsSection>
-        </SettingsScreen>
+            <View className="pt-2.5">
+                <SettingsCard>
+                    <LinkRow onPress={openGuide} title={t("settings.wallet.guide.androidTitle")} />
+                    {textsGuide}
+                    <LinkRow
+                        onPress={openSettings}
+                        title={t("settings.wallet.accessRow")}
+                        value={t(onOffLabel(true))}
+                    />
+                </SettingsCard>
+            </View>
+        </>
+    );
+
+    return (
+        <AreaPage
+            area="automation"
+            header={
+                <AreaCentered caption={sourcesCaption(listener, t)}>
+                    <SourceLogos apps={listener.enabled ? apps : []} />
+                </AreaCentered>
+            }
+            title={t("nav.settings.wallet")}
+        >
+            {listener.enabled ? sources : access}
+        </AreaPage>
     );
 };

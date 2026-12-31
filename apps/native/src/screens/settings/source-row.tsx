@@ -1,7 +1,7 @@
-import { Switch } from "@expo/ui/jetpack-compose";
+import { Icon, Switch } from "@expo/ui/jetpack-compose";
 import { View } from "react-native";
 
-import { ListItemFrame } from "@/components/list/material-list-item";
+import { ListItemBody, ListItemFrame } from "@/components/list/material-list-item";
 import { MaterialHost } from "@/components/material-host";
 import { Text } from "@/components/text";
 
@@ -15,6 +15,7 @@ interface SourceRowProps {
     text: string;
 }
 
+/** An app or a sender with the last thing it said. Goes in a `SettingsCard`. */
 export function SourceRow({ label, lines, on, onToggle, text }: SourceRowProps) {
     return (
         <ListItemFrame
@@ -24,17 +25,26 @@ export function SourceRow({ label, lines, on, onToggle, text }: SourceRowProps) 
             onPress={() => onToggle(!on)}
             twoLine
         >
-            <View className="flex-1">
-                <Text className="text-m3-on-surface text-body leading-6">{label}</Text>
-                <Text className="text-m3-on-surface-variant text-caption leading-5" numberOfLines={lines}>
+            <ListItemBody
+                trailing={
+                    <View importantForAccessibility="no-hide-descendants">
+                        <MaterialHost matchContents>
+                            <Switch value={on}>
+                                {on ? (
+                                    <Switch.ThumbContent>
+                                        <Icon size={Switch.DefaultIconSize} source={{ uri: "nano_done" }} />
+                                    </Switch.ThumbContent>
+                                ) : null}
+                            </Switch>
+                        </MaterialHost>
+                    </View>
+                }
+            >
+                <Text className="text-m3-on-surface text-subtitle font-sans-semibold">{label}</Text>
+                <Text className="text-m3-on-surface-variant text-footnote" numberOfLines={lines}>
                     {text.replaceAll(LINE_BREAKS, " · ")}
                 </Text>
-            </View>
-            <View importantForAccessibility="no-hide-descendants">
-                <MaterialHost matchContents>
-                    <Switch value={on} />
-                </MaterialHost>
-            </View>
+            </ListItemBody>
         </ListItemFrame>
     );
 }

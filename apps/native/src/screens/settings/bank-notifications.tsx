@@ -1,8 +1,11 @@
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaCentered } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { ConnectionLogo } from "@/components/settings/connection-logo";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { onOffLabel } from "@/data/settings-core";
@@ -10,7 +13,7 @@ import { useWalletState } from "@/data/use-wallet-state";
 import { useTranslation } from "@/i18n/context";
 
 import { openShortcuts } from "./use-wallet-guide-launch";
-import { CheckRow, ProofBlock } from "./wallet-parts";
+import { HERO_LOGO, ShortcutOn } from "./wallet-parts";
 
 const LINE_BREAKS = /\s*\n\s*/g;
 
@@ -25,28 +28,47 @@ export function BankNotifications() {
 
     const body = lastNotification ? (
         <>
-            <SettingsSection>
-                <CheckRow detail={t("settings.wallet.bankShortcutName")} title={t(onOffLabel(true))} />
-            </SettingsSection>
-            <ProofBlock
-                detail={lastNotification.text.replaceAll(LINE_BREAKS, " · ")}
-                label={t("settings.wallet.lastNotification")}
-                title={lastNotification.amountText ?? t("settings.wallet.notificationUnread")}
-            />
-            <SettingsSection footer={t("settings.wallet.bankFooter")} title={t("settings.wallet.setupSection")}>
-                <LinkRow onPress={openShortcuts} title={t("settings.wallet.open")} />
+            <SettingsCard>
+                <ShortcutOn name={t("settings.wallet.bankShortcutName")} />
+            </SettingsCard>
+            <SettingsCard title={t("settings.wallet.lastNotification")}>
+                <LinkRow
+                    detail={lastNotification.text.replaceAll(LINE_BREAKS, " · ")}
+                    title={lastNotification.amountText ?? t("settings.wallet.notificationUnread")}
+                />
+            </SettingsCard>
+            <SettingsCard footer={t("settings.wallet.bankFooter")} title={t("settings.wallet.setupSection")}>
+                <LinkRow noChevron onPress={openShortcuts} title={t("settings.wallet.open")} />
                 <LinkRow onPress={openGuide} title={t("settings.wallet.bankGet")} />
-            </SettingsSection>
+            </SettingsCard>
         </>
     ) : (
         <>
-            <Text className="text-muted text-body pt-6 leading-snug">{t("settings.wallet.bankLead")}</Text>
-            <Button className="mt-5 rounded-full" fullWidth onPress={openGuide} size="md" variant="primary">
+            <SettingsCard>
+                <LinkRow
+                    detail={t("settings.wallet.bankLead")}
+                    title={t("settings.wallet.bankSection")}
+                    value={t(onOffLabel(false))}
+                />
+            </SettingsCard>
+            <Button className="rounded-full" fullWidth onPress={openGuide} size="lg" variant="primary">
                 {t("settings.wallet.bankGet")}
             </Button>
-            <Text className="text-muted text-subtitle pt-2 leading-snug">{t("settings.wallet.bankFooter")}</Text>
+            <Text className="text-footnote text-muted px-1 pt-2">{t("settings.wallet.bankFooter")}</Text>
         </>
     );
 
-    return <SettingsScreen>{body}</SettingsScreen>;
+    return (
+        <AreaPage
+            area="automation"
+            header={
+                <AreaCentered caption={t(lastNotification ? "settings.wallet.shortcutOn" : "settings.wallet.notSetUp")}>
+                    <ConnectionLogo id="bankNotifications" size={HERO_LOGO} />
+                </AreaCentered>
+            }
+            title={t("settings.wallet.bankSection")}
+        >
+            {body}
+        </AreaPage>
+    );
 }

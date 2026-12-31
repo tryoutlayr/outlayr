@@ -1,16 +1,12 @@
-import ArrowDown01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowDown01Icon";
-import ArrowLeft01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
-import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
-import WalletCardsIcon from "@hugeicons-pro/core-stroke-rounded/WalletCardsIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
-import { use, useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { ImageRequireSource, ScrollViewInstance } from "react-native";
@@ -19,33 +15,40 @@ import Animated, {
     Easing,
     FadeIn,
     FadeOut,
+    LayoutAnimationConfig,
     LinearTransition,
     ReduceMotion,
     useReducedMotion,
-    ZoomIn,
-    ZoomOut,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import bankApp from "@/assets/images/recipe/bank-app.jpg";
-import bankEnable from "@/assets/images/recipe/bank-enable.jpg";
-import bankInstall from "@/assets/images/recipe/bank-install.jpg";
 import boundFrame from "@/assets/images/recipe/bound.jpg";
 import pickerFrame from "@/assets/images/recipe/picker.jpg";
 import triggersFrame from "@/assets/images/recipe/triggers.jpg";
 import { CloseToolbar } from "@/components/close-toolbar";
+import { LinkRow } from "@/components/list/list-row";
+import { RowShell } from "@/components/list/row-shell";
+import { ConnectionLogo } from "@/components/settings/connection-logo";
+import type { ConnectionLogoId } from "@/components/settings/connection-logo";
+import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
+import { SegmentedControl } from "@/components/settings/segmented-control";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useGlobalCurrency } from "@/data/app-meta";
+import { formatAmount } from "@/domain/money";
 import { useBankTexts } from "@/hooks/use-bank-texts";
 import type { TranslationKey } from "@/i18n/catalog";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAppForeground } from "@/lib/app-state";
 import type { AutologSurface } from "@/lib/autolog-events";
 import { useOnChange } from "@/lib/lifecycle";
 import { openListenerAccess, usePurchaseListener } from "@/lib/use-purchase-listener";
 import { TRIGGERS_IN_SHORTCUTS, WALLET_SHORTCUT_URL } from "@/lib/wallet-shortcut";
 import { useScreenSize } from "@/navigation/screen-frame";
+import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
 import { notificationChapters, textChapters } from "./notification-chapters";
@@ -55,14 +58,11 @@ const CURVE = [0.23, 1, 0.32, 1] as const;
 const SLIDE_EASING = cubicBezier(...CURVE);
 const ACTION_EASING = Easing.bezier(...CURVE).factory();
 const ACTION_LAYOUT = LinearTransition.duration(280).easing(ACTION_EASING).reduceMotion(ReduceMotion.System);
-const BACK_IN = ZoomIn.duration(240).easing(ACTION_EASING).reduceMotion(ReduceMotion.System);
-const BACK_OUT = ZoomOut.duration(150).easing(ACTION_EASING).reduceMotion(ReduceMotion.System);
-const SHORTCUTS_IN = FadeIn.delay(80).duration(200).reduceMotion(ReduceMotion.System);
-const SHORTCUTS_OUT = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+const STEP_IN = FadeIn.delay(80).duration(200).reduceMotion(ReduceMotion.System);
+const STEP_OUT = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 
 export interface GuideFrame {
     source: ImageRequireSource;
-    tapX?: number;
     top: number;
     height: number;
 }
@@ -83,24 +83,27 @@ interface GuidePathConfig {
 const WALLET_TRIGGER = { source: triggersFrame, top: 156, height: 46 };
 const OUTLAYR_ACTION = { source: pickerFrame, top: 360, height: 42 };
 const WALLET_FIELDS = { source: boundFrame, top: 337, height: 101 };
+const TAP_X = 264;
+
+const SAMPLE_AMOUNT = 12;
 
 const CHAPTERS = {
     linked: {
         chapters: [
             {
-                visual: AddControl,
+                visual: AddWallet,
                 direction: "settings.wallet.guide.linkedAddDirection",
                 label: "settings.wallet.guide.shortcut",
                 title: "settings.wallet.guide.linkedAddTitle",
             },
             {
-                visual: ToggleControl,
+                visual: EnableWallet,
                 direction: "settings.wallet.guide.linkedEnableDirection",
                 label: "settings.wallet.guide.enable",
                 title: "settings.wallet.guide.linkedEnableTitle",
             },
             {
-                visual: CheckControl,
+                visual: CheckPurchase,
                 direction: "settings.wallet.guide.linkedCheckDirection",
                 label: "settings.wallet.guide.try",
                 title: "settings.wallet.guide.linkedCheckTitle",
@@ -111,19 +114,19 @@ const CHAPTERS = {
     bank: {
         chapters: [
             {
-                visual: { source: bankInstall, top: 655, height: 45 },
+                visual: AddBank,
                 direction: "settings.wallet.guide.bankAddDirection",
                 label: "settings.wallet.guide.shortcut",
                 title: "settings.wallet.guide.linkedAddTitle",
             },
             {
-                visual: { source: bankApp, top: 134, height: 60, tapX: 100 },
+                visual: PickApps,
                 direction: "settings.wallet.guide.bankPickDirection",
                 label: "settings.wallet.guide.apps",
                 title: "settings.wallet.guide.bankPickTitle",
             },
             {
-                visual: { source: bankEnable, top: 159, height: 110, tapX: 232 },
+                visual: EnableBank,
                 direction: "settings.wallet.guide.bankEnableDirection",
                 label: "settings.wallet.guide.enable",
                 title: "settings.wallet.guide.bankEnableTitle",
@@ -216,9 +219,8 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
     const router = useRouter();
     const params = useLocalSearchParams<{ path?: string }>();
     const t = useTranslation();
-    const colors = useColors();
     const insets = useSafeAreaInsets();
-    const headerHeight = use(HeaderHeightContext) ?? 0;
+    const headerHeight = useContext(HeaderHeightContext) ?? 0;
     const scroll = useRef<ScrollViewInstance>(null);
     const bankTexts = useBankTexts();
     const path = guidePath(params.path, bankTexts !== null);
@@ -231,6 +233,7 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
     const [listener] = usePurchaseListener();
     const foreground = useAppForeground();
     const { height, width } = useScreenSize();
+    const { ink } = useAreaColors("automation");
     const { chapters, title } = CHAPTERS[path];
     const chapter = chapters[index] ?? chapters[0];
     const visualHeight = Math.round(Math.min(width * 0.56, Math.max(160, height * 0.32), 228));
@@ -314,17 +317,27 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                     <CloseToolbar placement="right" />
                 </>
             )}
-            <View className="flex-row gap-1 px-5 pt-1">
-                {chapters.map((item, position) => (
-                    <Segment
-                        current={position === index}
-                        key={item.title}
-                        label={t(item.label)}
-                        onPress={() => goTo(position)}
-                        reached={position <= index}
+            {android ? (
+                <View className="flex-row gap-1 px-5 pt-1">
+                    {chapters.map((item, position) => (
+                        <Segment
+                            current={position === index}
+                            key={item.title}
+                            label={t(item.label)}
+                            onPress={() => goTo(position)}
+                            reached={position <= index}
+                        />
+                    ))}
+                </View>
+            ) : (
+                <View className="px-5 pt-1">
+                    <SegmentedControl
+                        onChange={goTo}
+                        options={chapters.map((item, position) => ({ label: t(item.label), value: position }))}
+                        value={index}
                     />
-                ))}
-            </View>
+                </View>
+            )}
 
             <ScrollView
                 ref={scroll}
@@ -339,48 +352,54 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                 showsVerticalScrollIndicator={false}
                 style={{ flex: 1 }}
             >
-                <GuideVisual chapters={chapters} height={visualHeight} index={index} />
-                <Animated.View className="grow items-center justify-center gap-1.5 pt-4" layout={ACTION_LAYOUT}>
-                    <Text className="text-foreground text-title font-sans-semibold text-center leading-tight">
-                        {t(chapter.title)}
-                    </Text>
-                    <Text className="text-muted text-body text-center leading-snug">{t(chapter.direction)}</Text>
-                </Animated.View>
+                {android ? (
+                    <>
+                        <GuideVisual chapters={chapters} height={visualHeight} index={index} />
+                        <Animated.View className="gap-1.5 px-1 pt-5" layout={ACTION_LAYOUT}>
+                            <Text className="text-foreground text-title font-sans-semibold leading-tight">
+                                {t(chapter.title)}
+                            </Text>
+                            <Text className="text-foreground text-body leading-snug">{t(chapter.direction)}</Text>
+                        </Animated.View>
+                    </>
+                ) : (
+                    <LayoutAnimationConfig skipEntering>
+                        <Animated.View
+                            className="gap-1.5 pt-3"
+                            entering={STEP_IN}
+                            exiting={STEP_OUT}
+                            key={chapter.title}
+                        >
+                            <Text className="text-footnote font-sans-bold px-1" style={{ color: ink }}>
+                                {t("settings.bankEmails.stepOf", { step: index + 1, total: chapters.length })}
+                            </Text>
+                            <Text
+                                accessibilityRole="header"
+                                className="text-foreground text-title font-sans-bold px-1 leading-tight"
+                            >
+                                {t(chapter.title)}
+                            </Text>
+                            <Text className="text-foreground text-body px-1 leading-snug">{t(chapter.direction)}</Text>
+                            <StepPicture height={visualHeight} visual={chapter.visual} width={width - 40} />
+                        </Animated.View>
+                    </LayoutAnimationConfig>
+                )}
             </ScrollView>
 
-            <Animated.View className="flex-row items-center gap-2.5 px-5 pt-3" layout={ACTION_LAYOUT}>
-                {index > 0 ? (
-                    <Animated.View entering={BACK_IN} exiting={BACK_OUT}>
-                        <Pressable
-                            accessibilityLabel={t("common.back")}
-                            accessibilityRole="button"
-                            className="bg-surface-secondary h-12 w-12 items-center justify-center rounded-full active:opacity-60"
-                            onPress={() => goTo(index - 1)}
-                        >
-                            <HugeiconsIcon
-                                color={colors.foreground}
-                                icon={ArrowLeft01Icon}
-                                size={20}
-                                strokeWidth={2.2}
-                            />
-                        </Pressable>
-                    </Animated.View>
-                ) : null}
-                <Animated.View layout={ACTION_LAYOUT} style={{ flex: 1 }}>
-                    <Button className="rounded-full" fullWidth onPress={advance} size="lg" variant="primary">
-                        {t(actionLabel)}
-                    </Button>
-                </Animated.View>
+            <Animated.View className="px-5 pt-3" layout={ACTION_LAYOUT}>
+                <Button className="rounded-full" fullWidth onPress={advance} size="lg" variant="primary">
+                    {t(actionLabel)}
+                </Button>
             </Animated.View>
 
             {android || installing ? null : (
-                <Animated.View className="px-5 pt-2" entering={SHORTCUTS_IN} exiting={SHORTCUTS_OUT}>
+                <Animated.View className="px-5 pt-2" entering={STEP_IN} exiting={STEP_OUT}>
                     <Button
                         className="rounded-full"
                         fullWidth
                         onPress={() => onOpenShortcuts(index)}
-                        size="md"
-                        variant="ghost"
+                        size="lg"
+                        variant="secondary"
                     >
                         {t("settings.wallet.open")}
                     </Button>
@@ -412,7 +431,7 @@ function Segment({
             <Text
                 className={cn(
                     "text-subtitle pt-1.5 text-center",
-                    current ? "text-tint font-sans-semibold" : "text-muted"
+                    reached ? "text-tint font-sans-semibold" : "text-muted"
                 )}
                 numberOfLines={1}
             >
@@ -433,13 +452,13 @@ function GuideVisual({
 }) {
     const reduced = useReducedMotion();
     const [width, setWidth] = useState(0);
-    const colors = useColors();
+    const { ground } = useAreaColors("automation");
 
     // Keep earlier frames underneath so Back uncovers them and rapid taps can reverse a slide in place.
     return (
         <View
             accessibilityElementsHidden
-            className="overflow-hidden rounded-2xl"
+            className="overflow-hidden rounded-[20px]"
             importantForAccessibility="no-hide-descendants"
             onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
             pointerEvents="none"
@@ -451,7 +470,7 @@ function GuideVisual({
                     style={[
                         StyleSheet.absoluteFill,
                         {
-                            backgroundColor: colors.surfaceSecondary,
+                            backgroundColor: ground,
                             transform: [{ translateX: position > index ? "100%" : "0%" }],
                             transitionDuration: reduced ? 0 : 350,
                             transitionProperty: "transform",
@@ -493,7 +512,7 @@ function FrameShot({ frame, height, width }: { frame: GuideFrame; height: number
             >
                 <View
                     className="bg-tint absolute h-6 w-6 items-center justify-center rounded-full"
-                    style={{ left: ((frame.tapX ?? 264) - 12) * scale - 12 }}
+                    style={{ left: (TAP_X - 12) * scale - 12 }}
                 >
                     <View className="h-2.5 w-2.5 rounded-full bg-white" />
                 </View>
@@ -502,78 +521,106 @@ function FrameShot({ frame, height, width }: { frame: GuideFrame; height: number
     );
 }
 
-function AddControl() {
-    const t = useTranslation();
-    const colors = useColors();
+/** What the step looks like in Shortcuts, under its words. */
+function StepPicture({
+    height,
+    visual: Visual,
+    width,
+}: {
+    height: number;
+    visual: GuideChapter["visual"];
+    width: number;
+}) {
     return (
-        <View className="flex-1 justify-center px-5">
-            <View className="bg-surface w-full gap-3 rounded-2xl p-4">
-                <View className="flex-row items-center gap-3">
-                    <View className="bg-accent h-9 w-9 items-center justify-center rounded-[10px]">
-                        <HugeiconsIcon color={colors.accentForeground} icon={WalletCardsIcon} size={18} />
-                    </View>
-                    <Text className="text-body text-foreground font-sans-semibold flex-1" numberOfLines={1}>
-                        {t("settings.wallet.shortcutName")}
-                    </Text>
+        <View
+            accessibilityElementsHidden
+            className="pt-3"
+            importantForAccessibility="no-hide-descendants"
+            pointerEvents="none"
+        >
+            {"source" in Visual ? (
+                <View className="overflow-hidden rounded-[20px]" style={{ borderCurve: "continuous", height }}>
+                    <FrameShot frame={Visual} height={height} width={width} />
                 </View>
-                <View className="bg-accent min-h-9 items-center justify-center rounded-full">
-                    <Text className="text-accent-foreground text-body font-sans-semibold">
-                        {t("settings.wallet.guide.addShortcut")}
-                    </Text>
-                </View>
-            </View>
+            ) : (
+                <Visual />
+            )}
         </View>
     );
 }
 
-function ToggleControl() {
+function AddShortcut({ logo, name }: { logo: ConnectionLogoId; name: string }) {
     const t = useTranslation();
-    const colors = useColors();
     return (
-        <View className="flex-1 justify-center px-5">
-            <View className="bg-surface rounded-2xl px-4">
-                <View className="flex-row items-center gap-3 py-3.5">
-                    <HugeiconsIcon color={colors.muted} icon={Wallet01Icon} size={20} strokeWidth={1.9} />
-                    <View className="flex-1">
-                        <Text className="text-body text-foreground font-sans-semibold" numberOfLines={1}>
-                            {t("settings.wallet.shortcutName")}
-                        </Text>
-                        <Text className="text-muted text-subtitle">{t("common.on")}</Text>
-                    </View>
-                    <View className="bg-tint h-[31px] w-[51px] justify-center rounded-full px-[2px]">
-                        <View className="bg-background ml-auto h-[27px] w-[27px] rounded-full" />
-                    </View>
-                </View>
+        <SettingsCard>
+            <LinkRow leading={<ConnectionLogo id={logo} size={CONNECTION_ROW_LOGO} />} title={name} />
+            <View className="border-separator min-h-12 justify-center border-t">
+                <Text className="text-subtitle text-tint font-sans-semibold">
+                    {t("settings.wallet.guide.addShortcut")}
+                </Text>
             </View>
-        </View>
+        </SettingsCard>
     );
 }
 
-function CheckControl() {
+function EnableShortcut({ name }: { name: string }) {
     const t = useTranslation();
+    return (
+        <SettingsCard>
+            <RowShell detail={t("settings.wallet.guide.automationTab")} title={name}>
+                <View className="bg-tint h-[31px] w-[51px] justify-center rounded-full px-[2px]">
+                    <View className="ml-auto h-[27px] w-[27px] rounded-full bg-white" />
+                </View>
+            </RowShell>
+        </SettingsCard>
+    );
+}
+
+function AddWallet() {
+    return <AddShortcut logo="applePay" name={useTranslation()("settings.wallet.shortcutName")} />;
+}
+
+function EnableWallet() {
+    return <EnableShortcut name={useTranslation()("settings.wallet.shortcutName")} />;
+}
+
+function AddBank() {
+    return <AddShortcut logo="bankNotifications" name={useTranslation()("settings.wallet.bankShortcutName")} />;
+}
+
+function EnableBank() {
+    return <EnableShortcut name={useTranslation()("settings.wallet.bankShortcutName")} />;
+}
+
+function CheckPurchase() {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const code = useGlobalCurrency(useDatabase());
+    return (
+        <SettingsCard title={t("settings.wallet.lastSection")}>
+            <LinkRow
+                leading={<ConnectionLogo id="applePay" size={CONNECTION_ROW_LOGO} />}
+                title={t("settings.wallet.guide.purchase")}
+                value={`\u2212${formatAmount(SAMPLE_AMOUNT, code, true, language)}`}
+            />
+        </SettingsCard>
+    );
+}
+
+function PickApps() {
     const colors = useColors();
     return (
-        <View className="flex-1 justify-center gap-2 px-5">
-            <View className="bg-surface flex-row items-center gap-3 rounded-2xl px-4 py-3">
-                <View className="bg-accent h-8 w-8 items-center justify-center rounded-[9px]">
-                    <HugeiconsIcon color={colors.accentForeground} icon={WalletCardsIcon} size={16} />
+        <SettingsCard>
+            <RowShell leading={<ConnectionLogo id="citi" size={CONNECTION_ROW_LOGO} />} title="App">
+                <View className="flex-row items-center gap-1.5">
+                    <Text className="text-subtitle text-muted">Citi</Text>
+                    <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
                 </View>
-                <Text className="text-body text-foreground font-sans-semibold flex-1" numberOfLines={1}>
-                    {t("settings.wallet.shortcutName")}
-                </Text>
-            </View>
-            <View className="items-center">
-                <HugeiconsIcon color={colors.subtle} icon={ArrowDown01Icon} size={16} strokeWidth={2.2} />
-            </View>
-            <View className="bg-surface flex-row items-center gap-3 rounded-2xl px-4 py-3">
-                <View className="bg-income h-8 w-8 items-center justify-center rounded-full">
-                    <HugeiconsIcon color={colors.background} icon={Tick02Icon} size={16} strokeWidth={2.6} />
-                </View>
-                <Text className="text-body text-foreground font-sans-semibold flex-1">
-                    {t("settings.wallet.lastSection")}
-                </Text>
-            </View>
-        </View>
+            </RowShell>
+            <RowShell leading={<ConnectionLogo id="mercadoPago" size={CONNECTION_ROW_LOGO} />} title="Mercado Pago">
+                <HugeiconsIcon color={colors.tint} icon={Tick02Icon} size={20} strokeWidth={2.4} />
+            </RowShell>
+        </SettingsCard>
     );
 }
 
@@ -581,29 +628,15 @@ function LegacyControl() {
     const t = useTranslation();
     const colors = useColors();
     return (
-        <View className="flex-1 justify-center px-5">
-            <View className="bg-surface rounded-2xl px-4">
-                <View className="flex-row items-center gap-3 py-3">
-                    <Text className="text-body text-foreground font-sans-semibold flex-1">
-                        {t("settings.wallet.guide.automationTab")}
-                    </Text>
-                    <View className="bg-accent h-8 w-8 items-center justify-center rounded-full">
-                        <HugeiconsIcon
-                            color={colors.accentForeground}
-                            icon={PlusSignIcon}
-                            size={16}
-                            strokeWidth={2.4}
-                        />
-                    </View>
+        <SettingsCard>
+            <RowShell title={t("settings.wallet.guide.automationTab")}>
+                <View className="bg-accent h-8 w-8 items-center justify-center rounded-full">
+                    <HugeiconsIcon color={colors.accentForeground} icon={PlusSignIcon} size={16} strokeWidth={2.4} />
                 </View>
-                <View className="border-border flex-row items-center gap-3 border-t py-3">
-                    <HugeiconsIcon color={colors.muted} icon={Wallet01Icon} size={20} strokeWidth={1.9} />
-                    <Text className="text-body text-foreground font-sans-semibold flex-1">
-                        {t("settings.wallet.guide.wallet")}
-                    </Text>
-                    <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
-                </View>
-            </View>
-        </View>
+            </RowShell>
+            <RowShell icon="Wallet01" title={t("settings.wallet.guide.wallet")}>
+                <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
+            </RowShell>
+        </SettingsCard>
     );
 }

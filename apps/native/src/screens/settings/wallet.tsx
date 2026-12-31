@@ -2,21 +2,26 @@ import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { View } from "react-native";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaCentered } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { ConnectionLogo } from "@/components/settings/connection-logo";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { onOffLabel } from "@/data/settings-core";
+import { useNow } from "@/data/use-now";
 import { useWalletState } from "@/data/use-wallet-state";
 import type { Database } from "@/db/client";
-import { formatChargeDate, formatTime } from "@/domain/dates";
 import type { LastWalletEntry } from "@/domain/meta-values";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
+import { momentInWords } from "./connections";
 import { openShortcuts } from "./use-wallet-guide-launch";
+import { WalletCards } from "./wallet-cards";
 import { HAS_SHARED_SHORTCUT, resolveWalletGuidePath } from "./wallet-guide";
-import { CheckRow, LastEntry, ProofBlock } from "./wallet-parts";
+import { HERO_LOGO, LastEntry, ShortcutOn } from "./wallet-parts";
 
 export function Wallet() {
     const db = useDatabase();
@@ -29,67 +34,81 @@ export function Wallet() {
     const openGuide = () => {
         router.push({ params: { path: guidePath }, pathname: "/settings/integrations/guide" });
     };
+    const guideTitle = t(linked ? "settings.wallet.getAgain" : "settings.wallet.guide.row");
 
     const renderSetup = () => {
         if (working) {
             return (
                 <>
-                    <SettingsSection>
-                        <CheckRow
-                            detail={linked ? t("settings.wallet.shortcutName") : undefined}
-                            title={t(onOffLabel(true))}
-                        />
-                    </SettingsSection>
                     <Proof db={db} lastEntry={lastEntry} lastRunAt={lastRunAt} />
-                    <SettingsSection title={t("settings.wallet.setupSection")}>
-                        <LinkRow
-                            onPress={openGuide}
-                            title={t(linked ? "settings.wallet.getAgain" : "settings.wallet.guide.row")}
-                        />
-                        <LinkRow onPress={openShortcuts} title={t("settings.wallet.open")} />
-                    </SettingsSection>
+                    <WalletCards db={db} />
+                    <SettingsCard title={t("settings.wallet.guide.shortcut")}>
+                        <ShortcutOn name={linked ? t("settings.wallet.shortcutName") : undefined} />
+                        <LinkRow icon="ArrowUpRight01" onPress={openShortcuts} title={t("settings.wallet.open")} />
+                        <LinkRow icon="Download04" onPress={openGuide} title={guideTitle} />
+                    </SettingsCard>
                 </>
             );
         }
+        const lastPush = lastEntry ? <LastEntry db={db} txId={lastEntry.txId} /> : null;
         if (HAS_SHARED_SHORTCUT && !added) {
             return (
                 <>
-                    {lastEntry ? <LastEntry db={db} txId={lastEntry.txId} /> : null}
-                    <View className="gap-5 pt-6">
-                        <Text className="text-muted text-body leading-snug">{t("settings.wallet.lead")}</Text>
-                        <Button className="rounded-full" fullWidth onPress={openGuide} size="md" variant="primary">
-                            {t("settings.wallet.get")}
-                        </Button>
-                        <Text className="text-muted text-subtitle leading-snug">{t("settings.wallet.getDetail")}</Text>
-                    </View>
+                    {lastPush}
+                    <SettingsCard>
+                        <LinkRow
+                            detail={t("settings.wallet.lead")}
+                            title={t("nav.settings.wallet")}
+                            value={t(onOffLabel(false))}
+                        />
+                    </SettingsCard>
+                    <Button className="rounded-full" fullWidth onPress={openGuide} size="lg" variant="primary">
+                        {t("settings.wallet.get")}
+                    </Button>
+                    <Text className="text-footnote text-muted px-1 pt-2">{t("settings.wallet.getDetail")}</Text>
                 </>
             );
         }
         return (
             <>
-                <Proof db={db} lastEntry={lastEntry} lastRunAt={lastRunAt} />
-                <SettingsSection title={t("settings.wallet.stepsSection")}>
+                <SettingsCard title={t("settings.wallet.stepsSection")}>
                     <LinkRow
                         detail={t(
                             linked ? "settings.wallet.automationDetail" : "settings.wallet.automationDetailInline"
                         )}
                         onPress={openGuide}
-                        title={t(linked ? "settings.wallet.getAgain" : "settings.wallet.guide.row")}
+                        title={guideTitle}
                     />
-                </SettingsSection>
-                <View className="gap-2.5 pt-5">
-                    <Button className="rounded-full" fullWidth onPress={openShortcuts} size="md" variant="primary">
+                </SettingsCard>
+                <View className="pb-2.5">
+                    <Button className="rounded-full" fullWidth onPress={openShortcuts} size="lg" variant="primary">
                         {t("settings.wallet.open")}
                     </Button>
                 </View>
-                <ProofBlock detail={t("settings.wallet.tryIt")} title={t("settings.wallet.nothingYet")} />
+                {lastPush}
+                <SettingsCard title={lastPush ? undefined : t("settings.wallet.lastSection")}>
+                    <LinkRow detail={t("settings.wallet.tryIt")} title={t("settings.wallet.nothingYet")} />
+                </SettingsCard>
             </>
         );
     };
 
-    return <SettingsScreen>{renderSetup()}</SettingsScreen>;
+    return (
+        <AreaPage
+            area="automation"
+            header={
+                <AreaCentered caption={t("settings.wallet.payAndLog")}>
+                    <ConnectionLogo id="applePay" size={HERO_LOGO} />
+                </AreaCentered>
+            }
+            title={t("nav.settings.wallet")}
+        >
+            {renderSetup()}
+        </AreaPage>
+    );
 }
 
+/** The shortcut has run. Without an entry, say so: it also runs for a declined card. */
 function Proof({
     db,
     lastEntry,
@@ -99,20 +118,20 @@ function Proof({
     lastEntry: LastWalletEntry | null;
     lastRunAt: number | null;
 }) {
-    const t = useTranslation();
     if (lastEntry) {
         return <LastEntry db={db} txId={lastEntry.txId} />;
     }
-    if (lastRunAt != null) {
-        return <RanOnly at={lastRunAt} />;
-    }
-    return <Text className="text-muted text-body pt-6 leading-snug">{t("settings.wallet.lead")}</Text>;
+    return lastRunAt === null ? null : <RanOnly at={lastRunAt} />;
 }
 
 function RanOnly({ at }: { at: number }) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
-    const when = `${formatChargeDate(new Date(at), undefined, language)} ${formatTime(new Date(at), use24Hour, language)}`;
-    return <ProofBlock detail={t("settings.wallet.ranAt", { when })} title={t("settings.wallet.nothingLogged")} />;
+    const when = momentInWords(at, { language, now: useNow(), t, use24Hour });
+    return (
+        <SettingsCard title={t("settings.wallet.lastSection")}>
+            <LinkRow detail={t("settings.wallet.ranAt", { when })} title={t("settings.wallet.nothingLogged")} />
+        </SettingsCard>
+    );
 }
