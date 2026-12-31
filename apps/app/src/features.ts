@@ -444,7 +444,7 @@ export const features = {
     // Needs BANK_EMAIL_DOMAIN and BANK_EMAIL_ACCOUNTS on the local Convex, or the page goes back to Connections.
     bankEmails: {
         link: "/settings/connections/bank-emails",
-        needs: "BANK_EMAIL_ACCOUNTS=all, BANK_EMAIL_DOMAIN, BANK_EMAIL_WORKER_URL, BANK_EMAIL_SECRET and PRO_ACCOUNTS=all; made-up values will do.",
+        needs: "PRO_ACCOUNTS=all, BANK_EMAIL_ACCOUNTS=all, BANK_EMAIL_DOMAIN, BANK_EMAIL_WORKER_URL and a BANK_EMAIL_SECRET of 32 characters or more. Made-up values reach the request, but only a real Worker answers it with an address.",
         proves: "Bank emails asks for permission to read forwarded emails with AI, then asks the server for a private address.",
         says: ["bank emails", "forward bank emails", "connect Gmail", "connect Outlook", "private email address"],
         steps: [

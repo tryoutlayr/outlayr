@@ -370,9 +370,11 @@ const locate = (selector: string) => {
             return { x: mid(r.left, r.right, box.left, box.right), y: mid(r.top, r.bottom, box.top, box.bottom) };
         };
         const shown = named.filter(visible);
-        // A page control behind an open dialog can share its name with one inside it.
+        // What lies in front can share its name with what is behind: a row of an open list with the button that opened
+        // it, a control in a dialog with one on the page.
+        const listed = shown.find((each) => each.closest("[role=listbox],[role=menu]"));
         const dialog = [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].filter(visible).at(-1);
-        const el = shown.find((each) => dialog?.contains(each)) ?? shown[0];
+        const el = listed ?? shown.find((each) => dialog?.contains(each)) ?? shown[0];
         if (!el) return null;
         el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
         return middle(el);
