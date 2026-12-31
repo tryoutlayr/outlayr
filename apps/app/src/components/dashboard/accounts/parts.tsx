@@ -64,14 +64,16 @@ export function Meter({
     label,
     max,
     value,
+    valueText,
 }: {
     className?: string;
     label: string;
     max: number;
     value: number;
+    valueText: string;
 }) {
     return (
-        <MeterRoot aria-label={label} className={className} max={max} value={value}>
+        <MeterRoot aria-label={label} className={className} getValueLabel={() => valueText} max={max} value={value}>
             <MeterTrack>
                 <MeterIndicator />
             </MeterTrack>

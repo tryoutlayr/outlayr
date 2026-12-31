@@ -77,6 +77,7 @@ function TableHead({
 }: Omit<ComponentProps<"th">, "align"> & { align?: "start" | "center" | "end"; numeric?: boolean }) {
     return (
         <th
+            scope="col"
             data-slot="table-head"
             data-align={align}
             className={cn(
