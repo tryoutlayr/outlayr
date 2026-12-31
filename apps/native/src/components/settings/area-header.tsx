@@ -19,12 +19,15 @@ const AMOUNT_SIZE = 38;
 const ADVANCE = 0.62;
 /** Bold text this size counts as large, which is all the dimmed cents have the contrast for. */
 const LARGE_TEXT = 18.67;
+/** Keeps a 14pt caption under a 20pt title at its own cap. A centred title has no cap, so its caption needs none. */
+const LARGEST_CAPTION_FONT_SCALE = 2;
 
 function Caption({ centered = false, children }: { centered?: boolean; children: string }) {
     const { ink } = useArea();
     return (
         <Text
             className={centered ? "text-caption font-sans-semibold text-center" : "text-caption font-sans-semibold"}
+            maxFontSizeMultiplier={centered ? undefined : LARGEST_CAPTION_FONT_SCALE}
             style={{ color: ink }}
         >
             {children}
