@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { Tooltip as TooltipRoot, TooltipArrow, TooltipContent as TooltipPopup } from "@ui-sdk/react/tooltip";
 import type * as React from "react";
 
@@ -16,12 +17,15 @@ function TooltipContent({
     children,
     ...props
 }: Omit<React.ComponentProps<typeof TooltipPopup>, "children"> & { children?: React.ReactNode }) {
+    // The kit keeps a closed tooltip in the page, so the server writes it in place. React would adopt that element
+    // for a portal and later look for it in the body, so the move waits until the page has hydrated.
+    const hydrated = useHydrated();
     return (
         <TooltipPopup
             ref={glideFromNeighbour}
             arrowPadding={5}
             collisionPadding={popupEdge}
-            container={popupContainer}
+            container={hydrated ? popupContainer : undefined}
             className={cn(
                 "app-shell ph-no-capture bg-app-ink text-app-bg! rounded-app-xs text-app-caption inline-flex w-fit max-w-xs items-center gap-1.5 px-2 py-1.5",
                 POPUP_MOTION,

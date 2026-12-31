@@ -16,11 +16,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@ui-sdk/react/select";
-import { Button } from "panelui-web/button";
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { Button } from "@/components/ui/button";
 import { GlassBackdrop } from "@/components/ui/glass";
 import { ignoreWindowBlur, popupContainer, popupEdge } from "@/components/ui/popup-container";
 import { highlightList, popupMotion } from "@/components/ui/popup-motion";
@@ -330,8 +330,7 @@ export function Pick({
                 <SelectTrigger
                     {...trigger}
                     className={cn(triggerClasses(quiet, align), className)}
-                    // The button rules in index.css key on the button's own slot, which the kit's would replace.
-                    render={(props) => <Button {...props} data-slot="button" variant={quiet ? "ghost" : "outline"} />}
+                    render={(props) => <Button {...props} look="panel" variant={quiet ? "ghost" : "outline"} />}
                 >
                     {selected?.icon}
                     <span

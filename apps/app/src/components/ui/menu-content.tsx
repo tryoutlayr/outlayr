@@ -21,7 +21,29 @@ export interface MenuHeader {
 
 /** Modal, as these menus were before the kit: the page behind neither scrolls nor takes the pointer. */
 function Menu({ modal = true, onOpenChange, ...props }: React.ComponentProps<typeof MenuRoot>) {
-    return <MenuRoot modal={modal} onOpenChange={ignoreWindowBlur(onOpenChange)} {...props} />;
+    return (
+        <MenuRoot
+            modal={modal}
+            onOpenChange={ignoreWindowBlur((open, details) => {
+                onOpenChange?.(open, details);
+                if (modal && !open && !details.canceled && details.reason === "outside-press") {
+                    returnFocus();
+                }
+            })}
+            {...props}
+        />
+    );
+}
+
+/**
+ * The kit leaves focus to whatever focusable thing an outside press hit, even when a modal menu kept that press for
+ * itself. Our `main` takes focus for the skip link, so every such press left it on the body.
+ */
+function returnFocus() {
+    const name = document.activeElement?.closest("[role=menu]")?.getAttribute("aria-labelledby");
+    const trigger = name ? document.querySelector<HTMLElement>(`#${CSS.escape(name)}`) : null;
+    // After the close, which lifts `inert` from the page.
+    setTimeout(() => trigger?.focus({ preventScroll: true }), 0);
 }
 
 function MenuContent({
