@@ -5,7 +5,8 @@ import { getCookie, getRequestHeaders } from "@tanstack/react-start/server";
 
 import { barTag } from "./bar-counts.server";
 
-const COOKIE = "outlayr-bar";
+/** One cookie a ledger, so going to a profile and back finds both. */
+const COOKIE = "outlayr-bar-";
 const KEPT_MS = 30 * 86_400_000;
 
 interface BarCounts {
@@ -25,14 +26,26 @@ export const savedBarCounts = createIsomorphicFn()
             return null;
         }
         const tag = barTag(new Headers(getRequestHeaders()), token, ledger);
-        const [of, review = "", due = ""] = (getCookie(COOKIE) ?? "").split(".");
-        const known = of === tag && /^\d{1,6}$/.test(review) && /^\d{1,6}$/.test(due);
-        return { counts: known ? { due: Number(due), review: Number(review) } : null, tag };
+        const saved = /^(\d{1,6})\.(\d{1,6})$/.exec(getCookie(COOKIE + tag) ?? "");
+        return { counts: saved ? { due: Number(saved[2]), review: Number(saved[1]) } : null, tag };
     })
     .client((_token: string, _ledger: string | undefined): SavedCounts | null => null);
 
-export function forgetBarCounts() {
-    void window.cookieStore?.delete({ name: COOKIE, path: "/" }).catch(() => undefined);
+let forgotten = false;
+
+/** After a sign-out or an erase. This page saves no more, or a count that lands late would bring them back. */
+export async function forgetBarCounts() {
+    forgotten = true;
+    try {
+        const saved = (await window.cookieStore?.getAll()) ?? [];
+        await Promise.all(
+            saved.flatMap(({ name }) =>
+                name?.startsWith(COOKIE) ? [window.cookieStore.delete({ name, path: "/" })] : []
+            )
+        );
+    } catch {
+        // A browser that refuses its cookies kept none.
+    }
 }
 
 /** The counts, or the last ones until the whole ledger is here, so nothing in the bar moves when they arrive. */
@@ -44,14 +57,14 @@ export function useBarCounts(review: number | null, due: number | null): BarCoun
     });
     const tag = saved?.tag;
     useMirror([tag, review, due], () => {
-        if (tag && review !== null && due !== null) {
+        if (tag && review !== null && due !== null && !forgotten) {
             void window.cookieStore
                 ?.set({
                     expires: Date.now() + KEPT_MS,
-                    name: COOKIE,
+                    name: COOKIE + tag,
                     path: "/",
                     sameSite: "strict",
-                    value: `${tag}.${review}.${due}`,
+                    value: `${review}.${due}`,
                 })
                 .catch(() => undefined);
         }

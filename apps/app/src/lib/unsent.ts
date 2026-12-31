@@ -93,6 +93,5 @@ export async function forgetLedger() {
     forgetUnsent();
     dropOldCopy();
     void window.cookieStore?.delete({ name: HISTORY_COOKIE, path: "/" }).catch(() => undefined);
-    forgetBarCounts();
-    await Promise.all([forgetPush(), clearLedgerCopy()]);
+    await Promise.all([forgetBarCounts(), forgetPush(), clearLedgerCopy()]);
 }

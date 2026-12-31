@@ -108,15 +108,11 @@ function SidebarProvider({
     };
 
     // Works from anywhere on the page, but not from inside a field where the letter is being typed.
-    useHotkey(
-        "Mod+B",
-        () => {
-            if (isMobile) {
-                setOpenMobile((value) => !value);
-            }
-        },
-        { ignoreDefaultPrevented: true, ignoreInputs: true }
-    );
+    useHotkey("Mod+B", () => setOpenMobile((value) => !value), {
+        enabled: isMobile,
+        ignoreDefaultPrevented: true,
+        ignoreInputs: true,
+    });
 
     const state = open ? "expanded" : "collapsed";
     const contextValue: SidebarContextProps = {

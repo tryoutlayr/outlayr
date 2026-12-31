@@ -239,8 +239,7 @@ async function finish(
     }
     const hadTraces = forgetErased(userId, gone);
     void window.cookieStore?.delete({ name: HISTORY_COOKIE, path: "/" }).catch(() => undefined);
-    forgetBarCounts();
-    await clearLedgerCopy();
+    await Promise.all([forgetBarCounts(), clearLedgerCopy()]);
     markErasure(userId, at);
     if (profileId === null) {
         if (isNews || hadTraces) {
