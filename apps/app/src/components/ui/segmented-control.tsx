@@ -12,32 +12,82 @@ import type { Selection } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 import type { Styled } from "@/lib/utils";
 
-function SegmentedControl<Value extends string>({
-    children,
-    className,
-    ...props
-}: Styled<ComponentProps<typeof SegmentedControlPrimitive<Value>>> & { children?: ReactNode }) {
-    const group = useRef<HTMLDivElement>(null);
+const TRACK =
+    "app-track rounded-app-md relative isolate inline-grid max-w-full min-w-0 [scrollbar-width:none] auto-cols-fr grid-flow-col items-stretch p-[3px] data-horizontal:not-data-fits:overflow-x-auto data-vertical:grid-flow-row data-vertical:auto-rows-fr";
+
+/** The pill behind the chosen option of a track, wherever the choice comes from. */
+function useLens<Track extends HTMLElement>(className?: string) {
+    const track = useRef<Track>(null);
     const [box, setBox] = useState<Selection | null>(null);
     useLayoutMirror([], () => {
-        if (group.current) {
-            return observeSelection(group.current, setBox);
+        if (track.current) {
+            return observeSelection(track.current, setBox);
         }
     });
+    const lens = box ? (
+        <GlassLens {...box} animated kind="selection" className={cn("rounded-app-sm", className)} />
+    ) : null;
+    return { lens, track };
+}
+
+function SegmentedControl<Value extends string>({
+    activation = "arrows",
+    children,
+    className,
+    lensClassName,
+    onKeyDownCapture,
+    onValueChange,
+    ...props
+}: Styled<ComponentProps<typeof SegmentedControlPrimitive<Value>>> & {
+    /** With "press", arrows only move focus: for a choice that swaps a form or writes the address. */
+    activation?: "arrows" | "press";
+    children?: ReactNode;
+    lensClassName?: string;
+}) {
+    const { lens, track } = useLens<HTMLDivElement>(lensClassName);
+    const press = activation === "press";
     return (
         <SegmentedControlPrimitive
-            ref={group}
-            className={cn(
-                "app-track rounded-app-md relative isolate inline-grid max-w-full min-w-0 [scrollbar-width:none] auto-cols-fr grid-flow-col items-stretch p-[3px] data-horizontal:not-data-fits:overflow-x-auto data-vertical:grid-flow-row data-vertical:auto-rows-fr",
-                className
-            )}
+            ref={track}
+            className={cn(TRACK, className)}
+            onKeyDownCapture={(event) => {
+                onKeyDownCapture?.(event);
+                // The kit submits the form on Enter. Here the focused option may not be the chosen one yet.
+                if (press && event.key === "Enter" && event.target instanceof HTMLButtonElement) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.target.click();
+                }
+            }}
+            onValueChange={(value, details) => {
+                if (press && details.reason === "list-navigation") {
+                    details.cancel();
+                    return;
+                }
+                onValueChange?.(value, details);
+            }}
             {...props}
         >
-            {box ? <GlassLens {...box} animated kind="selection" className="rounded-app-sm" /> : null}
+            {lens}
             {children}
         </SegmentedControlPrimitive>
     );
 }
+
+/** The same track for places a link leads to: options keep their address, `aria-current` marks the chosen one. */
+function SegmentedLinks({ children, className, ...props }: ComponentProps<"nav">) {
+    const { lens, track } = useLens<HTMLElement>();
+    return (
+        <nav ref={track} className={cn(TRACK, className)} data-orientation="horizontal" {...props}>
+            {lens}
+            {children}
+        </nav>
+    );
+}
+
+// The server cannot measure, so until the pill mounts the chosen option wears its exact resting look, `app-pill-rest`.
+const segmentedLinkClass =
+    "app-pill-rest text-app-ink rounded-app-sm text-app-label inline-flex min-h-7 items-center justify-center px-2.5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-(--duration-app-press) ease-(--ease-app-dissolve) focus-visible:-outline-offset-2";
 
 function SegmentedControlItem({ className, ...props }: Styled<ComponentProps<typeof SegmentedControlItemPrimitive>>) {
     return (
@@ -53,4 +103,4 @@ function SegmentedControlItem({ className, ...props }: Styled<ComponentProps<typ
     );
 }
 
-export { SegmentedControl, SegmentedControlItem };
+export { SegmentedControl, SegmentedControlItem, segmentedLinkClass, SegmentedLinks };

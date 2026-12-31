@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NumberField, useNumberDraft } from "@/components/ui/number-input";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProLocked } from "@/lib/account-state";
@@ -54,39 +55,34 @@ export const PRESET_COUNTS = [3, 4, 6, 12, 18] as const;
 export const OTHER_COUNT = "other";
 
 export function InstallmentsControl({
-    draft,
+    count,
     label,
-    onBlur,
-    onChangeDraft,
     onOther,
     onPreset,
     other,
     otherLabel,
     otherValue,
     prompt,
-    value,
 }: {
-    draft: string | null;
+    count: ReturnType<typeof useCountField>;
     label: ReactNode;
-    onBlur: () => void;
-    onChangeDraft: (text: string) => void;
     onOther: () => void;
     onPreset: (value: number) => void;
     other: boolean;
     otherLabel: ReactNode;
     otherValue: string;
     prompt: ReactNode;
-    value: number;
 }) {
-    const inputId = useId();
+    const labelId = useId();
+    const { numberRange } = useIntlayer("fields");
     const [focusInput, setFocusInput] = useState(false);
     return (
         <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-app-label text-app-ink font-medium" id={`${inputId}-label`}>
+            <span className="text-app-label text-app-ink font-medium" id={labelId}>
                 {label}
             </span>
             <SegmentedControl
-                aria-labelledby={`${inputId}-label`}
+                aria-labelledby={labelId}
                 className="w-full"
                 onValueChange={(picked) => {
                     if (picked === otherValue) {
@@ -95,15 +91,15 @@ export function InstallmentsControl({
                         return;
                     }
                     const nextCount = Number(picked);
-                    if (PRESET_COUNTS.some((count) => count === nextCount)) {
+                    if (PRESET_COUNTS.some((preset) => preset === nextCount)) {
                         onPreset(nextCount);
                     }
                 }}
-                value={other ? otherValue : String(value)}
+                value={other ? otherValue : String(count.value)}
             >
-                {PRESET_COUNTS.map((count) => (
-                    <SegmentedControlItem className="h-8 font-mono tabular-nums" key={count} value={String(count)}>
-                        {count}
+                {PRESET_COUNTS.map((preset) => (
+                    <SegmentedControlItem className="h-8 font-mono tabular-nums" key={preset} value={String(preset)}>
+                        {preset}
                     </SegmentedControlItem>
                 ))}
                 <SegmentedControlItem className="h-8" value={otherValue}>
@@ -111,26 +107,17 @@ export function InstallmentsControl({
                 </SegmentedControlItem>
             </SegmentedControl>
             {other ? (
-                <div className="mt-0.5 flex items-center justify-between gap-3">
-                    <label className="text-app-label text-app-ink font-medium" htmlFor={inputId}>
-                        {prompt}
-                    </label>
-                    <Input
-                        autoFocus={focusInput}
-                        className="h-app-control w-24 [appearance:textfield] text-right font-mono tabular-nums max-sm:w-[84px] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                        id={inputId}
-                        inputMode="numeric"
-                        max={MAX_INSTALLMENT_COUNT}
-                        min={1}
-                        onBlur={() => {
-                            setFocusInput(false);
-                            onBlur();
-                        }}
-                        onChange={(event) => onChangeDraft(event.target.value)}
-                        type="number"
-                        value={draft ?? String(value)}
-                    />
-                </div>
+                <NumberField
+                    autoFocus={focusInput}
+                    className="mt-2"
+                    error={numberRange({ max: MAX_INSTALLMENT_COUNT, min: 1 })}
+                    label={prompt}
+                    max={MAX_INSTALLMENT_COUNT}
+                    min={1}
+                    onDraft={count.draft.report}
+                    onValue={count.setValue}
+                    value={count.value}
+                />
             ) : null}
         </div>
     );
@@ -268,30 +255,10 @@ function stillScanned(
     return same ? seed : null;
 }
 
-/** The custom count's text while it is being typed; empty means no value yet, not zero. */
-function parseCount(text: string | null): number | null {
-    if (text === null || text.trim() === "") {
-        return null;
-    }
-    const value = Number(text);
-    return Number.isFinite(value) ? Math.min(MAX_INSTALLMENT_COUNT, Math.max(1, Math.round(value))) : null;
-}
-
 export function useCountField(initial: number) {
-    const [count, setCount] = useState(initial);
-    const [draft, setDraft] = useState<string | null>(null);
-    const value = parseCount(draft) ?? count;
-    const commit = () => {
-        if (draft !== null) {
-            setCount(value);
-            setDraft(null);
-        }
-    };
-    const preset = (next: number) => {
-        setCount(next);
-        setDraft(null);
-    };
-    return { commit, draft, preset, setDraft, value };
+    const [value, setValue] = useState(initial);
+    const draft = useNumberDraft();
+    return { draft, setValue, value };
 }
 
 function ImportAction({ label, onImport }: { label: ReactNode; onImport: () => void }) {
@@ -753,9 +720,16 @@ export function PurchaseForm({
     };
 
     const save = () => {
-        countField.commit();
         setAttempted(true);
-        if (pending || nameMissing || !account || !plan.schedule || blocked || plan.eachTooSmall) {
+        if (
+            countField.draft.held() ||
+            pending ||
+            nameMissing ||
+            !account ||
+            !plan.schedule ||
+            blocked ||
+            plan.eachTooSmall
+        ) {
             return;
         }
         const current = committer.current();
@@ -913,20 +887,17 @@ export function PurchaseForm({
                     />
                 ) : null}
                 <InstallmentsControl
-                    draft={countField.draft}
+                    count={countField}
                     label={purchase.count}
-                    onBlur={countField.commit}
-                    onChangeDraft={countField.setDraft}
                     onOther={() => setOther(true)}
                     onPreset={(value) => {
-                        countField.preset(value);
+                        countField.setValue(value);
                         setOther(false);
                     }}
                     other={other}
                     otherLabel={purchase.other}
                     otherValue={OTHER_COUNT}
                     prompt={copy.numberOfInstallments}
-                    value={countField.value}
                 />
                 <PurchaseAmounts
                     currency={currency}

@@ -13,9 +13,9 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { CodeInput } from "@/components/ui/otp-input";
 import { cn } from "@/lib/utils";
 
-import { CODE_LENGTH, normalizeCode } from "./code";
 import { LedgerPreview } from "./ledger-preview";
 
 const stepMotion = flowMotionFrom("auth");
@@ -154,9 +154,6 @@ export function PasswordField({
     );
 }
 
-const FIRST_SLOTS = [0, 1, 2] as const;
-const LAST_SLOTS = [3, 4, 5] as const;
-
 export function CodeField({
     disabled = false,
     error,
@@ -167,30 +164,13 @@ export function CodeField({
 }: {
     disabled?: boolean;
     error?: ReactNode;
-    inputRef?: Ref<HTMLInputElement>;
+    inputRef?: Ref<HTMLInputElement | null>;
     label?: ReactNode;
     onChange: (code: string) => void;
     value: string;
 }) {
     const copy = useIntlayer("sign-in");
     const id = useId();
-    const [focused, setFocused] = useState(false);
-    const active = Math.min(value.length, CODE_LENGTH - 1);
-    const slotTone = (slot: number) => {
-        const ring = focused && slot === active;
-        if (error) {
-            return "border-destructive";
-        }
-        return ring ? "border-input outline-app-focus outline-2 outline-offset-1" : "border-input";
-    };
-    const slot = (index: number) => (
-        <span
-            className={`bg-app-input rounded-app-md text-app-figure flex h-13 items-center justify-center border font-mono font-medium tabular-nums ${slotTone(index)}`}
-            key={index}
-        >
-            {value.charAt(index)}
-        </span>
-    );
     return (
         <div className="mb-5">
             {label ? (
@@ -198,34 +178,17 @@ export function CodeField({
                     {label}
                 </label>
             ) : null}
-            <div className={`relative ${disabled ? "text-muted-foreground opacity-60" : ""}`}>
-                <div
-                    aria-hidden="true"
-                    className="grid grid-cols-[repeat(3,minmax(0,1fr))_12px_repeat(3,minmax(0,1fr))] gap-2"
-                >
-                    {FIRST_SLOTS.map(slot)}
-                    <span className="text-muted-foreground text-app-heading flex items-center justify-center font-mono">
-                        -
-                    </span>
-                    {LAST_SLOTS.map(slot)}
-                </div>
-                <input
-                    aria-describedby={error ? `${id}-error` : undefined}
-                    aria-invalid={error ? true : undefined}
-                    aria-label={label ? undefined : copy.code.value}
-                    autoComplete="one-time-code"
-                    autoFocus
-                    id={id}
-                    className="text-app-field absolute inset-0 w-full cursor-text opacity-0 disabled:cursor-default"
-                    disabled={disabled}
-                    inputMode="numeric"
-                    onBlur={() => setFocused(false)}
-                    onChange={(event) => onChange(normalizeCode(event.target.value))}
-                    onFocus={() => setFocused(true)}
-                    ref={inputRef}
-                    value={value}
-                />
-            </div>
+            <CodeInput
+                aria-describedby={error ? `${id}-error` : undefined}
+                aria-label={label ? undefined : copy.code.value}
+                autoFocus
+                disabled={disabled}
+                id={id}
+                inputRef={inputRef}
+                invalid={Boolean(error)}
+                onChange={onChange}
+                value={value}
+            />
             {error ? (
                 <p className="text-destructive text-app-label mt-2" id={`${id}-error`} role="alert">
                     {error}

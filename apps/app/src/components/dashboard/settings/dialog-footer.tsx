@@ -172,10 +172,8 @@ export function SettingsConfirmDialog({
                         {cancel}
                     </Button>
                     <Button
-                        aria-busy={busy || undefined}
+                        action={act}
                         className={actionClassName}
-                        disabled={busy}
-                        onClick={act}
                         type="button"
                         variant={tone === "destructive" ? "destructive" : "default"}
                     >

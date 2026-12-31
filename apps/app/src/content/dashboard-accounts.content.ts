@@ -1885,19 +1885,6 @@ const dashboardAccounts = {
                 ja: "利用限度額",
                 ko: "신용 한도",
             }),
-            day: insert(
-                t({
-                    en: "Day {{day}}",
-                    de: "Tag {{day}}",
-                    es: "Día {{day}}",
-                    fr: "Jour {{day}}",
-                    pt: "Dia {{day}}",
-                    it: "Giorno {{day}}",
-                    nl: "Dag {{day}}",
-                    ja: "{{day}}日",
-                    ko: "{{day}}일",
-                })
-            ),
             deleteAccount: t({
                 en: "Delete account",
                 de: "Konto löschen",

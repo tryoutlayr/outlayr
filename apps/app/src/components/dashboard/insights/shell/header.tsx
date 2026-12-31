@@ -17,12 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { highlightList } from "@/components/ui/popup-motion";
+import { segmentedLinkClass, SegmentedLinks } from "@/components/ui/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
-import { selectionRef } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 
 import { useInsightsLayout } from "../use-wide";
@@ -157,39 +157,22 @@ function AccountControl() {
 function SectionTabs({ active }: { active: SectionId }) {
     const { sections, tabs } = useIntlayer("dashboard-insights-bar");
     return (
-        <nav
-            aria-label={sections.value}
-            className="group/sections border-app-rule relative flex min-w-0 [scrollbar-width:none] items-center gap-6 overflow-x-auto border-b"
-            ref={selectionRef}
-        >
-            {SECTIONS.map((section) => {
-                const on = section.id === active;
-                return (
-                    <Link
-                        // Otherwise the router also marks Overview as current on every section under it.
-                        activeOptions={{ exact: true }}
-                        aria-current={on ? "page" : undefined}
-                        className={cn(
-                            "text-app-body relative inline-flex h-10 shrink-0 items-center font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2",
-                            on
-                                ? "text-app-ink after:bg-app-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 group-data-measured/sections:after:hidden"
-                                : "text-muted-foreground hover:text-app-ink"
-                        )}
-                        key={section.id}
-                        search={(prev) => ({ accounts: prev.accounts, period: prev.period })}
-                        to={section.to}
-                        viewTransition={viewTransition("dissolve")}
-                    >
-                        {tabs[section.id]}
-                    </Link>
-                );
-            })}
-            <span
-                aria-hidden="true"
-                className="bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5"
-                data-underline=""
-            />
-        </nav>
+        <SegmentedLinks aria-label={sections.value} className="auto-cols-max">
+            {SECTIONS.map((section) => (
+                <Link
+                    // Otherwise the router also marks Overview as current on every section under it.
+                    activeOptions={{ exact: true }}
+                    aria-current={section.id === active ? "page" : undefined}
+                    className={segmentedLinkClass}
+                    key={section.id}
+                    search={(prev) => ({ accounts: prev.accounts, period: prev.period })}
+                    to={section.to}
+                    viewTransition={viewTransition("dissolve")}
+                >
+                    {tabs[section.id]}
+                </Link>
+            ))}
+        </SegmentedLinks>
     );
 }
 
@@ -227,7 +210,7 @@ function SectionSelect({ active }: { active: SectionId }) {
     );
 }
 
-/** The page header band: title, scope and period controls, Add entry, and the section tabs. */
+/** The page header band: title, section links, scope and period controls, and Add entry. */
 export function InsightsHeader() {
     const { phone, tab } = useInsightsLayout();
     const { nav } = useIntlayer("dashboard");
@@ -257,16 +240,19 @@ export function InsightsHeader() {
         );
     }
     return (
-        <header className="flex min-w-0 flex-col">
-            <div className="flex min-h-16 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-3">
-                <span className="text-app-heading me-auto min-w-0 truncate font-semibold">{nav.insights}</span>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <header className="@container flex min-w-0 flex-col">
+            <div className="flex min-h-16 min-w-0 flex-wrap items-center gap-x-6 gap-y-2 py-3 [reading-flow:flex-visual]">
+                <span className="text-app-heading min-w-0 truncate font-semibold">{nav.insights}</span>
+                <div className="ms-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @[84rem]:order-2">
                     <AccountControl />
                     {period}
                     <AddEntryButton />
                 </div>
+                {/* A row of their own until the title, the links and the controls fit on one line. */}
+                <div className="w-full min-w-0 @[84rem]:w-auto">
+                    <SectionTabs active={section} />
+                </div>
             </div>
-            <SectionTabs active={section} />
         </header>
     );
 }

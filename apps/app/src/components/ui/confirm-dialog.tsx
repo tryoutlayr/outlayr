@@ -33,7 +33,7 @@ export function useConfirmAction(
             return;
         }
         setBusy(true);
-        result
+        return result
             .then(() => {
                 setBusy(false);
                 onOpenChange(false);
@@ -75,10 +75,9 @@ export function ConfirmDialog({
                         {cancel}
                     </Button>
                     <Button
-                        aria-busy={busy || undefined}
+                        action={act}
                         className={actionClassName}
-                        disabled={busy || blocked}
-                        onClick={act}
+                        disabled={blocked}
                         type="button"
                         variant={tone === "destructive" ? "destructive" : "default"}
                     >

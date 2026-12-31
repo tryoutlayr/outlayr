@@ -6,7 +6,7 @@ import { useIntlayer } from "react-intlayer";
 import { QUIET_ROW } from "@/components/dashboard/accounts/fields";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import type { PickOption } from "@/components/ui/pick";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { EntryProblem, EntryValues } from "@/lib/entry-writes";
@@ -147,8 +147,7 @@ export function NoteSlot({
     );
 }
 
-const KINDS = ["expense", "income", "transfer"] as const;
-type EntryKind = (typeof KINDS)[number];
+type EntryKind = "expense" | "income" | "transfer";
 
 /** Expense or income, plus Transfer where picking it can swap in the transfer form. */
 export function KindTabs({
@@ -164,30 +163,22 @@ export function KindTabs({
 }) {
     const { kind } = useIntlayer("dashboard-transactions");
     return (
-        <Tabs
-            className="gap-0"
-            onValueChange={(next) => {
-                const picked = KINDS.find((each) => each === next);
-                if (picked) {
-                    onPick(picked);
-                }
-            }}
+        <SegmentedControl
+            // Income on the way to Transfer would clear the category, and Transfer swaps the whole form.
+            activation="press"
+            aria-label={kind.label.value}
+            className="h-app-control w-full p-1"
+            onValueChange={(next) => next && onPick(next)}
             value={value}
         >
-            <TabsList className="w-full p-1" size="input">
-                <TabsTrigger className="flex-1 px-2" disabled={disabled} value="expense">
-                    {kind.expense}
-                </TabsTrigger>
-                <TabsTrigger className="flex-1 px-2" disabled={disabled} value="income">
-                    {kind.income}
-                </TabsTrigger>
-                {transfer ? (
-                    <TabsTrigger className="flex-1 px-2" value="transfer">
-                        {kind.transfer}
-                    </TabsTrigger>
-                ) : null}
-            </TabsList>
-        </Tabs>
+            <SegmentedControlItem disabled={disabled} value="expense">
+                {kind.expense}
+            </SegmentedControlItem>
+            <SegmentedControlItem disabled={disabled} value="income">
+                {kind.income}
+            </SegmentedControlItem>
+            {transfer ? <SegmentedControlItem value="transfer">{kind.transfer}</SegmentedControlItem> : null}
+        </SegmentedControl>
     );
 }
 

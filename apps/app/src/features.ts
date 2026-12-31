@@ -28,12 +28,30 @@ const monthsAgo = (days: number) => {
     return (now.getUTCFullYear() - then.getUTCFullYear()) * 12 + now.getUTCMonth() - then.getUTCMonth();
 };
 
+const monthTitle = (back: number) => {
+    const now = new Date();
+    const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back));
+    return first.toLocaleDateString("en-US", { month: "long", timeZone: "UTC", year: "numeric" });
+};
+
 export const features = {
     navigation: {
         link: "/",
         proves: "Transactions opens the signed-in ledger from Home through the primary navigation.",
         says: ["tab bar", "sidebar", "navigation"],
         steps: [{ press: 'label="Transactions"' }, { see: "Corner coffee" }],
+    },
+    period: {
+        link: "/",
+        proves: "The period picker lists quarters without leaving the month, and picking last month moves the dashboard to it.",
+        says: ["change the month", "see last month", "quarter or year totals"],
+        steps: [
+            { press: `text="${monthTitle(0)}"` },
+            { press: 'text="Quarter"' },
+            { press: 'text="Month"' },
+            { press: `text="${monthTitle(1)}"` },
+            { see: monthTitle(1) },
+        ],
     },
     debts: {
         link: "/debts",
@@ -99,6 +117,18 @@ export const features = {
         proves: "Editing a card shows when its last statement is due, and the bank's own date can be set there.",
         says: ["this statement's due date", "the bank moved my due date", "card payment date for one month"],
         steps: [{ press: 'text="Visa Platinum"' }, { press: 'text="Edit account"' }, { see: "This statement due" }],
+    },
+    "card-days": {
+        link: "/accounts",
+        proves: "A statement day no month has is refused with the days the field takes.",
+        says: ["statement closing day", "payment due day", "when my card closes"],
+        steps: [
+            { press: 'text="Add account"' },
+            { press: 'text="Card or loan"' },
+            { press: 'text="Statement closes"' },
+            { type: "45" },
+            { see: "Enter a day from 1 to 31." },
+        ],
     },
     currency: {
         link: "/settings/currency",
@@ -209,6 +239,23 @@ export const features = {
             { see: "Payment details" },
             { press: 'text="Details"' },
             { see: "Category" },
+        ],
+    },
+    "recurring-custom": {
+        link: "/recurring",
+        proves: "A custom repeat takes a typed number of months and shows it back in the form.",
+        says: ["every two months", "custom repeat", "a bill every few weeks"],
+        steps: [
+            // Its list has no monthly row, so the form's own "Monthly" is the only one on screen.
+            { press: 'text="Paused"' },
+            { press: 'text="Add recurring"' },
+            { press: 'text="Monthly"' },
+            { press: 'text="Custom"' },
+            { press: 'text="Every"' },
+            // The tap on the label selects the 1 on a phone and leaves it on a desktop, so this is 5 or 15.
+            { type: "5" },
+            { press: 'text="Done"' },
+            { see: "5 months" },
         ],
     },
     import: {

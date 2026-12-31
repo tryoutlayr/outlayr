@@ -9,6 +9,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
+import { CODE_LENGTH } from "@/components/ui/otp-input";
 import { AuthFailure, authRequest, failureKey } from "@/lib/account";
 import type { FailureKey } from "@/lib/account";
 import { authClient } from "@/lib/auth-client";
@@ -18,7 +19,6 @@ import type { SignInMethod } from "@/lib/launch-analytics";
 import { SiteLink } from "../site-link";
 import { TextField } from "../ui/text-field";
 import { AuthHead, AuthSplit, BackLink, CodeField, Divider, PasswordField } from "./auth";
-import { CODE_LENGTH } from "./code";
 import { AppleGlyph, GoogleGlyph } from "./provider-icons";
 
 const MIN_PASSWORD_LENGTH = 8;

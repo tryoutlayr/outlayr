@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NumberField, useNumberDraft } from "@/components/ui/number-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
@@ -249,6 +250,7 @@ function CustomFields({
     locked,
     onChange,
     onEndInvalid,
+    onEveryDraft,
     onStartInvalid,
     shownAmount,
 }: {
@@ -258,13 +260,14 @@ function CustomFields({
     locked: boolean;
     onChange: (next: CustomDraft) => void;
     onEndInvalid: (invalid: boolean) => void;
+    onEveryDraft: ReturnType<typeof useNumberDraft>["report"];
     onStartInvalid: (invalid: boolean) => void;
     shownAmount: string;
 }) {
     const copy = useIntlayer("dashboard-recurring-dialogs");
     const { ledger } = useDashboard();
     const { locale } = useLocale();
-    const everyId = useId();
+    const { numberRange } = useIntlayer("fields");
     const rows = previewOf(customDraft, PREVIEW);
     const short = rows.some((row) => row.short);
     const anchor = Number(customDraft.startDay.slice(8, 10));
@@ -283,20 +286,15 @@ function CustomFields({
     return (
         <>
             <div className="grid grid-cols-2 gap-3.5">
-                <Slot htmlFor={everyId} label={copy.fields.every}>
-                    <Input
-                        className="dash-figure"
-                        id={everyId}
-                        inputMode="numeric"
-                        onChange={(event) => {
-                            const next = Number.parseInt(event.target.value, 10);
-                            if (Number.isFinite(next)) {
-                                onChange({ ...customDraft, every: Math.min(MAX_EVERY, Math.max(1, next)) });
-                            }
-                        }}
-                        value={String(customDraft.every)}
-                    />
-                </Slot>
+                <NumberField
+                    error={numberRange({ max: MAX_EVERY, min: 1 })}
+                    label={copy.fields.every}
+                    max={MAX_EVERY}
+                    min={1}
+                    onDraft={onEveryDraft}
+                    onValue={(every) => onChange({ ...customDraft, every })}
+                    value={customDraft.every}
+                />
                 <Slot label={copy.fields.unit}>
                     <Select
                         items={unitItems}
@@ -675,13 +673,15 @@ function ScheduleFooter({
         );
     }
     if (custom) {
+        // Keyed, or React turns the focused Done into the form's Save and a held Enter runs on into saving.
         return (
             <>
-                <Button onClick={leaveCustom} type="button" variant="secondary">
+                <Button key="custom-back" onClick={leaveCustom} type="button" variant="secondary">
                     {copy.form.back}
                 </Button>
                 <Button
                     disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
+                    key="custom-done"
                     onClick={applyCustom}
                     type="button"
                 >
@@ -746,6 +746,7 @@ function FormBody({
     const customStartInvalid = useRef(false);
     const [customStartShownInvalid, setCustomStartShownInvalid] = useState(false);
     const customEndInvalid = useRef(false);
+    const everyDraft = useNumberDraft();
     const [customEndShownInvalid, setCustomEndShownInvalid] = useState(false);
     const amountDraft = useAmountDraft();
     const nameId = useId();
@@ -829,6 +830,7 @@ function FormBody({
         setCustomStartShownInvalid(false);
         customEndInvalid.current = false;
         setCustomEndShownInvalid(false);
+        everyDraft.report("saveable");
         setCustom(true);
     };
     const save = () => {
@@ -841,7 +843,7 @@ function FormBody({
         }
     };
     const applyCustom = () => {
-        if (customBadEnd || customStartInvalid.current || customEndInvalid.current) {
+        if (customBadEnd || customStartInvalid.current || customEndInvalid.current || everyDraft.held()) {
             return;
         }
         setValues({ ...values, ...customDraft });
@@ -922,6 +924,7 @@ function FormBody({
             locked={schedule?.pause != null}
             onChange={setCustomDraft}
             onEndInvalid={onCustomEndInvalid}
+            onEveryDraft={everyDraft.report}
             onStartInvalid={onCustomStartInvalid}
             shownAmount={shownAmount}
         />

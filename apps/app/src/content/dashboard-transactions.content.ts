@@ -1835,6 +1835,17 @@ const dashboardTransactions = {
                 ja: "収入",
                 ko: "수입",
             }),
+            label: t({
+                en: "Type",
+                de: "Typ",
+                es: "Tipo",
+                fr: "Type",
+                pt: "Tipo",
+                it: "Tipo",
+                nl: "Type",
+                ja: "種類",
+                ko: "유형",
+            }),
             transfer: t({
                 en: "Transfer",
                 de: "Umbuchung",
