@@ -156,7 +156,7 @@
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
     --color-app-danger-text: var(--app-danger-text);
-    /* The floating sidebar stays on the dark palette in both themes. */
+    /* A phone's navigation drawer stays on the dark palette in both themes. */
     --color-sidebar: #151411;
     --color-sidebar-foreground: #fafaf9;
     --color-sidebar-primary: var(--color-app-tint);
@@ -926,10 +926,6 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
         opacity: 0;
         transform: translateY(3px) scale(0.92);
     }
-}
-
-.app-nav :is(.app-badge, [data-slot="sidebar-badge"]) {
-    animation: app-badge-tick var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 .app-nav .app-search kbd {

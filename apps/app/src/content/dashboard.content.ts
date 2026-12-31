@@ -576,17 +576,6 @@ const dashboard = {
                 ja: "メニューを閉じる",
                 ko: "메뉴 닫기",
             }),
-            collapse: t({
-                en: "Toggle sidebar",
-                de: "Seitenleiste umschalten",
-                es: "Alternar barra lateral",
-                fr: "Afficher ou masquer la barre latérale",
-                pt: "Alternar barra lateral",
-                it: "Mostra o nascondi la barra laterale",
-                nl: "Zijbalk in- of uitklappen",
-                ja: "サイドバーを切り替え",
-                ko: "사이드바 열기/닫기",
-            }),
             dashboard: t({
                 en: "Dashboard",
                 de: "Dashboard",

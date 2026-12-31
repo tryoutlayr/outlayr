@@ -115,7 +115,7 @@ export function RootPage() {
                   {
                       aside: <CommandShortcut>⌘B</CommandShortcut>,
                       icon: rowIcon(SidebarLeftIcon),
-                      label: nav.collapse.value,
+                      label: nav.open.value,
                       run: () => {
                           close();
                           sidebar.toggleSidebar();

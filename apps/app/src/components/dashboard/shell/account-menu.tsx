@@ -37,7 +37,7 @@ import {
     SheetTitle,
     SheetTrigger,
 } from "@/components/ui/sheet";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { limitsQuery, useProfile } from "@/lib/account-state";
 import { authClient } from "@/lib/auth-client";
@@ -349,7 +349,6 @@ export function UserMenu() {
     const { name, verified } = useIdentity();
     const { account } = useIntlayer("dashboard");
     const { notifications } = useIntlayer("dashboard-shell");
-    const { isMobile } = useSidebar();
     const card = useRef<HTMLButtonElement>(null);
     const panel = useNoticesOpen();
     const label =
@@ -385,7 +384,7 @@ export function UserMenu() {
                             strokeWidth={1.6}
                         />
                     </DropdownMenuTrigger>
-                    <AccountMenuContent side={isMobile ? "top" : "right"} sideOffset={isMobile ? 6 : 25} />
+                    <AccountMenuContent side="top" sideOffset={6} />
                 </DropdownMenu>
             </SidebarMenuItem>
         </SidebarMenu>
