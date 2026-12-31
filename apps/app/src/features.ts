@@ -121,8 +121,6 @@ export const features = {
             { press: 'text="Month-end rent"' },
             { press: 'text="Set category"' },
             { press: 'text="Category 5"' },
-            // On a phone the toast covers the checked row's actions.
-            { press: 'label="Close toast"' },
             { press: 'label="Actions"' },
             { press: 'label="Back"' },
             { see: "Transfer money" },

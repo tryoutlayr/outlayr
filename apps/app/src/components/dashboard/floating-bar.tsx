@@ -44,6 +44,23 @@ function follow(item: HTMLElement, start: number) {
     };
 }
 
+/** A toast at rest ends below this, phone tabs included. */
+const TOAST_REACH = 160;
+
+let toastSheet: CSSStyleSheet | undefined;
+
+/**
+ * Toasts rest above this height, see `ui/toast.css`. It has a sheet of its own because a variable on the root
+ * restyles the whole page, 40ms just as the bar starts to move.
+ */
+function raiseToasts(top: number) {
+    if (!toastSheet) {
+        toastSheet = new CSSStyleSheet();
+        document.adoptedStyleSheets.push(toastSheet);
+    }
+    toastSheet.replaceSync(`[data-slot="toast-region"]{--selection-bar:${top}px}`);
+}
+
 function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onExit: () => void) {
     let exiting = false;
     let height = node.offsetHeight;
@@ -67,11 +84,19 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     // The pill's own wrapper is as wide as the pill, so only the window can squeeze it.
     const roomOf = () => (anchor === "end" ? window.innerWidth : (node.parentElement?.offsetWidth ?? 0));
     let room = 0;
+    // Two bars are out of the toasts' way: the one in the corner, and the one a short import review leaves mid-page.
+    const clearToasts = () => {
+        if (anchor === "center" && node.parentElement) {
+            const floor = document.documentElement.clientHeight - node.parentElement.getBoundingClientRect().bottom;
+            raiseToasts(exiting || floor > TOAST_REACH ? 0 : floor + height);
+        }
+    };
     const fit = () => {
         // A resized window or a folded sidebar can rewrap or relabel the items, so nothing holds its old place.
         const resized = room !== roomOf();
         room = roomOf();
         height = node.offsetHeight;
+        clearToasts();
         const width = node.offsetWidth;
         const origin = anchor === "end" ? width : width / 2;
         const children = [...(surface.nextElementSibling?.children ?? [])].filter(
@@ -108,9 +133,12 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     return {
         show(open: boolean) {
             exiting = !open;
+            clearToasts();
             lift.to({ at: open ? 1 : 0 });
         },
         stop() {
+            exiting = true;
+            clearToasts();
             observer.disconnect();
             lift.stop();
             stretch.stop();
