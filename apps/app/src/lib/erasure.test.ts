@@ -10,6 +10,7 @@ import { switchToProfile, removeProfileAndSwitch } from "./profile-switch";
 import { reviveProfile } from "./profile-writes";
 import { fakeConvex, pulled } from "./test-convex";
 import { unsentPrefix } from "./unsent";
+import type { Unsent } from "./unsent";
 
 const ME = "k57me";
 const OTHER = "k57other";
@@ -49,14 +50,19 @@ const entry = (localId: string): PushRow => ({
 /** Each its own page: what a page knows of an erase lives as long as it does. */
 const openTab = async (profileId: string | null, rows: readonly PulledRow[] = []) => {
     vi.resetModules();
-    const [{ ledgerDependencies }, { ledgerCommitter }, { preloadLedger }, { followErasure }, { hearErasure }] =
-        await Promise.all([
-            import("./db"),
-            import("./ledger-committer"),
-            import("./ledger-db"),
-            import("./erasure"),
-            import("./erasure-mark"),
-        ]);
+    const [
+        { ledgerDependencies },
+        { ledgerCommitter },
+        { preloadLedger },
+        { followErasure, startErasure },
+        { hearErasure },
+    ] = await Promise.all([
+        import("./db"),
+        import("./ledger-committer"),
+        import("./ledger-db"),
+        import("./erasure"),
+        import("./erasure-mark"),
+    ]);
     const convex = fakeConvex({ rows });
     const push = vi.fn(convex.mutation);
     const db = new DbClient(ledgerDependencies({ ...convex, mutation: push }, profileId));
@@ -68,15 +74,24 @@ const openTab = async (profileId: string | null, rows: readonly PulledRow[] = []
             void followErasure(at, true, { categoryLabel: String, db, profileName: "Profile", userId: ME });
         },
         push,
+        startErasure,
     };
 };
 
 /** What a closed tab left, for resume() to send. */
-const leaveUnsent = (profileId: string | null) =>
+const leaveUnsent = (profileId: string | null, more: Partial<Unsent> = {}) =>
     localStorage.setItem(
         `${unsentPrefix(profileId)}left`,
-        JSON.stringify({ profileId, rows: [entry("left")], userId: ME })
+        JSON.stringify({ profileId, rows: [entry("left")], userId: ME, ...more } satisfies Unsent)
     );
+
+/** What the next load of this browser can still send. */
+const kept = () =>
+    Object.keys(localStorage)
+        .filter((key) => key.startsWith("outlayr-unsent:"))
+        // SAFETY: only a committer writes these.
+        .flatMap((key) => (JSON.parse(localStorage.getItem(key) ?? "") as { rows: PushRow[] }).rows)
+        .map((row) => row.localId);
 
 const server = ({ gone = [], isEmptied = () => true }: { gone?: string[]; isEmptied?: () => boolean } = {}) => {
     answers.query = (name) => {
@@ -106,13 +121,11 @@ test("an erase takes what the browser kept of its ledgers and nothing of the one
         `outlayr.reports.v1:${ME}`,
         `outlayr.importDraft.v1:${ME}:${HOME}`,
         "outlayr.import.moneyManager.v1:mine",
-        `outlayr-unsent:${HOME}:a`,
     ];
     const stays = [
         `outlayr.reports.v1:${ME}:${SHARED}`,
         `outlayr.reports.v1:${OTHER}`,
         "outlayr.import.moneyManager.v1:theirs",
-        `outlayr-unsent:${SHARED}:a`,
         `outlayr.onboarding.${ME}`,
         "outlayr:transactions-layout",
     ];
@@ -184,24 +197,7 @@ test("a save that had failed before the erase does not hold the page back", asyn
     follow();
     await vi.advanceTimersByTimeAsync(5000);
     expect(switchToProfile).toHaveBeenCalledWith(null);
-});
-
-test("a save that fails after the erase holds the page, also when an older change had failed before it", async () => {
-    let isEmptied = false;
-    server({ isEmptied: () => isEmptied });
-    leaveUnsent(null);
-    const { committer, follow, hearErasure, push } = await openTab(null);
-    push.mockRejectedValue(new Error("refused"));
-    void committer.resume();
-    await vi.advanceTimersByTimeAsync(100);
-    follow();
-    hearErasure(1);
-    committer.commit([entry("since")]);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(committer.getSnapshot().failed).toBe(2);
-    isEmptied = true;
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(switchToProfile).not.toHaveBeenCalled();
+    expect(kept()).toStrictEqual([]);
 });
 
 test("a change that failed between two erases does not hold the page back", async () => {
@@ -219,6 +215,7 @@ test("a change that failed between two erases does not hold the page back", asyn
     await vi.advanceTimersByTimeAsync(5000);
     expect(switchToProfile).toHaveBeenCalledWith(null);
     expect(push).toHaveBeenCalledTimes(1);
+    expect(kept()).toStrictEqual([]);
 });
 
 test("a refused change of a profile the erase left alone can go once the erase is dealt with", async () => {
@@ -228,7 +225,7 @@ test("a refused change of a profile the erase left alone can go once the erase i
     const { committer, follow, hearErasure, push } = await openTab(SHARED);
     push.mockRejectedValueOnce(new Error("refused"));
     const outcomeOf = async () => {
-        const outcomes = committer.resume();
+        const outcomes = committer.retry();
         await vi.advanceTimersByTimeAsync(5000);
         return await outcomes;
     };
@@ -245,6 +242,191 @@ test("a refused change of a profile the erase left alone can go once the erase i
     follow(2);
     await vi.advanceTimersByTimeAsync(5000);
     expect(await outcomeOf()).toStrictEqual([{ status: "saved" }]);
+});
+
+test("a save that fails before the page follows the erase it heard of is there after the reload", async () => {
+    server();
+    const { committer, follow, hearErasure, push } = await openTab(null);
+    push.mockRejectedValueOnce(new Error("refused"));
+    hearErasure(1);
+    committer.commit([entry("since")]);
+    await vi.advanceTimersByTimeAsync(100);
+    follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).toHaveBeenCalledWith(null);
+    expect(kept()).toStrictEqual(["since"]);
+});
+
+test("a save that fails while the page is already on its way out is there after the reload", async () => {
+    server();
+    const { committer, follow, push } = await openTab(null);
+    push.mockRejectedValueOnce(new Error("refused"));
+    vi.mocked(switchToProfile).mockImplementationOnce(async () => {
+        await committer.commit([entry("since")]).settled;
+    });
+    follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).toHaveBeenCalledWith(null);
+    expect(kept()).toStrictEqual(["since"]);
+});
+
+test("a second erase that is still being asked for does not let the first one restart the page", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    const { follow, startErasure } = await openTab(null);
+    follow();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "alertdialog");
+    document.body.append(dialog);
+    answers.mutation = () => Promise.race([]);
+    const asked = startErasure(ME, []);
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await asked).toBe("refused");
+    dialog.remove();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).toHaveBeenCalledWith(null);
+});
+
+test("a save that keeps failing after the erase does not hold the page back, and is there after the reload", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    const { committer, follow, push } = await openTab(null);
+    push.mockRejectedValue(new Error("refused"));
+    follow();
+    committer.commit([entry("since")]);
+    await vi.advanceTimersByTimeAsync(100);
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(switchToProfile).toHaveBeenCalledWith(null);
+    expect(kept()).toStrictEqual(["since"]);
+});
+
+test("a page stays on an erased profile for a save that failed there since", async () => {
+    let isEmptied = false;
+    server({ gone: [HOME], isEmptied: () => isEmptied });
+    const { committer, follow, push } = await openTab(HOME, [pulled("transactions", "old", 1, { deletedAt: 5 })]);
+    push.mockRejectedValue(new Error("refused"));
+    follow();
+    committer.commit([entry("since")]);
+    await vi.advanceTimersByTimeAsync(100);
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(removeProfileAndSwitch).not.toHaveBeenCalled();
+    expect(reviveProfile).toHaveBeenCalledWith(HOME, "Profile", String);
+    expect(kept()).toStrictEqual(["since"]);
+});
+
+test("a save that fails while an erased profile is being left keeps the page there", async () => {
+    server({ gone: [HOME] });
+    const { committer, follow, push } = await openTab(HOME, [pulled("transactions", "old", 1, { deletedAt: 5 })]);
+    push.mockRejectedValue(new Error("refused"));
+    const { query } = answers;
+    answers.query = (name) => {
+        if (name === "sync:currentSeq") {
+            committer.commit([entry("since")]);
+        }
+        return query(name);
+    };
+    follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(removeProfileAndSwitch).not.toHaveBeenCalled();
+    expect(kept()).toStrictEqual(["since"]);
+});
+
+test("a save from before the erase that fails after it is gone for good, also once the page has reloaded", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    const { committer, follow, push } = await openTab(null);
+    push.mockRejectedValue(new Error("refused"));
+    committer.commit([entry("before")], { holdMs: 1000 });
+    follow();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(kept()).toStrictEqual([]);
+
+    const reloaded = await openTab(null);
+    isEmptied = true;
+    reloaded.follow();
+    void reloaded.committer.retry();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(reloaded.push).not.toHaveBeenCalled();
+});
+
+test("an edit of what the erase took is not kept when it fails", async () => {
+    server({ isEmptied: () => false });
+    const { committer, follow, push } = await openTab(null, [pulled("budgetPlans", "old", 1)]);
+    push.mockRejectedValue(new Error("refused"));
+    follow();
+    committer.commit([entry("old")]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(kept()).toStrictEqual([]);
+});
+
+test("what one tab stored before the erase is not sent by another, nor after a reload in the middle", async () => {
+    let isEmptied = false;
+    server({ isEmptied: () => isEmptied });
+    leaveUnsent(null, { refused: true });
+    const [first, second] = [await openTab(null), await openTab(null)];
+    first.follow();
+    second.hearErasure(1);
+    expect(second.committer.refused()).toStrictEqual([]);
+    expect(await second.committer.retry()).toMatchObject([{ status: "failed" }]);
+    isEmptied = true;
+    await vi.advanceTimersByTimeAsync(5000);
+
+    // As a tab that wrote it back after the first one had cleaned up.
+    leaveUnsent(null, { refused: true });
+    const reloaded = await openTab(null);
+    expect(reloaded.committer.refused()).toStrictEqual([]);
+    expect(await reloaded.committer.retry()).toStrictEqual([]);
+    expect(kept()).toStrictEqual([]);
+    for (const { push } of [first, second, reloaded]) {
+        expect(push).not.toHaveBeenCalled();
+    }
+});
+
+test("a save that failed after one erase does not outlive the next", async () => {
+    server();
+    leaveUnsent(null, { madeAfter: 1, refused: true });
+    const { follow, push } = await openTab(null);
+    follow(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(kept()).toStrictEqual([]);
+    expect(push).not.toHaveBeenCalled();
+});
+
+test("a save that fails while the copies of an erased profile are cleared keeps the page there", async () => {
+    server({ gone: [HOME] });
+    const { committer, follow, push } = await openTab(HOME, [pulled("transactions", "old", 1, { deletedAt: 5 })]);
+    push.mockRejectedValue(new Error("refused"));
+    vi.stubGlobal("cookieStore", {
+        delete: async () => {
+            await committer.commit([entry("since")]).settled;
+        },
+    });
+    follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.unstubAllGlobals();
+    expect(removeProfileAndSwitch).not.toHaveBeenCalled();
+    expect(reviveProfile).toHaveBeenCalledTimes(1);
+    expect(new Set(kept())).toStrictEqual(new Set(["since"]));
+});
+
+test("a tab elsewhere leaves a save made since on an erased profile for the tab that has it open", async () => {
+    server({ gone: [HOME] });
+    leaveUnsent(HOME, { madeAfter: 1, refused: true });
+    (await openTab(null)).follow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(kept()).toStrictEqual(["left"]);
+
+    (await openTab(null)).follow(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(kept()).toStrictEqual([]);
 });
 
 test("an erase that comes while the last one is cleaned up after is cleaned up after too", async () => {

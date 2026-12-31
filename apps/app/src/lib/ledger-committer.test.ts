@@ -4,7 +4,6 @@ import { ConvexError } from "convex/values";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ledgerDependencies } from "./db";
-import { hearErasure, markErasure } from "./erasure-mark";
 import { ledgerCommitter } from "./ledger-committer";
 import { ledgerBooks, preloadLedger } from "./ledger-db";
 import { settingsRows } from "./ledger-write";
@@ -12,6 +11,7 @@ import type { LedgerPusher } from "./ledger-write";
 import { readSync } from "./sync-status";
 import { fakeConvex } from "./test-convex";
 import { forgetLedger, stopUnsentWrites, unsentPrefix } from "./unsent";
+import type { Unsent } from "./unsent";
 
 const HOLD_MS = 60_000;
 const answered = { accepted: 1, nextSeq: 1, skipped: 0, superseded: 0 };
@@ -77,7 +77,39 @@ const shown = (db: DbClient) => ledgerBooks(db).transactions.map((row) => row.lo
 
 const sentIds = (push: Push) => vi.mocked(push).mock.calls.map(([, args]) => args.rows.map((row) => row.localId));
 
+interface Options {
+    ifAvailable?: boolean;
+}
+
+type Task = (lock: { name: string } | null) => unknown;
+
 const memory = new Map<string, string>();
+
+const storeRefused = (id: string) =>
+    localStorage.setItem(
+        `${unsentPrefix(null)}${id}`,
+        JSON.stringify({ profileId: null, refused: true, rows: [entry(id)], userId: "owner" } satisfies Unsent)
+    );
+
+/** Web Locks as two tabs of one browser share them. */
+function fakeLocks() {
+    const taken = new Map<string, Promise<unknown>>();
+    const request = (name: string, ...rest: [Options, Task] | [Task]): Promise<unknown> => {
+        const [options, task] = rest.length === 1 ? [{}, rest[0]] : rest;
+        const before = taken.get(name);
+        if (before && options.ifAvailable) {
+            return Promise.resolve(task(null));
+        }
+        const run = (before ?? Promise.resolve()).then(() => task({ name }));
+        taken.set(name, run);
+        return run.finally(() => {
+            if (taken.get(name) === run) {
+                taken.delete(name);
+            }
+        });
+    };
+    return { locks: { request } };
+}
 
 const storedRows = () => [...memory.keys()].filter((key) => key.startsWith("outlayr-unsent:"));
 
@@ -98,6 +130,7 @@ describe("ledger committer", () => {
             })
         );
         vi.stubGlobal("window", new EventTarget());
+        vi.stubGlobal("navigator", fakeLocks());
     });
 
     it("sends on the next load what a closed tab left unsent", async () => {
@@ -278,23 +311,6 @@ describe("ledger committer", () => {
         expect(shown(db)).toHaveLength(100);
     });
 
-    it("saves the same rows on a retry after a failure", async () => {
-        const push = vi.fn<Push>(() => Promise.resolve(answered)).mockRejectedValueOnce(new Error("refused"));
-        const committer = ledgerCommitter(await openTab(push), "owner");
-        const outcome = await committer.commit([entry("a"), entry("b")]).settled;
-        if (outcome.status !== "failed") {
-            throw new Error("the first push was meant to fail");
-        }
-
-        expect(await outcome.retry()).toStrictEqual({ status: "saved" });
-
-        expect(sentIds(push)).toStrictEqual([
-            ["a", "b"],
-            ["a", "b"],
-        ]);
-        expect(committer.getSnapshot()).toStrictEqual({ failed: 0, held: 0, sending: 0 });
-    });
-
     it("stores and pushes a held commit when the page goes away", async () => {
         const push = vi.fn<Push>(() => Promise.resolve(answered));
         const held = ledgerCommitter(await openTab(push), "owner").commit([entry("a")], { holdMs: HOLD_MS });
@@ -406,46 +422,71 @@ describe("ledger committer", () => {
         expect(storedRows()).toHaveLength(0);
     });
 
-    it("sends a replay the server refused again on the next resume, instead of finding nothing left to send", async () => {
+    it("keeps what the server refused through reloads, and sends it again only when asked", async () => {
         const closed = await openTab(unanswered);
         ledgerCommitter(closed, "owner").commit([entry("a")]);
-        const push = vi.fn<Push>(() => Promise.resolve(answered));
-        push.mockRejectedValueOnce(new Error("Refused"));
-        const committer = ledgerCommitter(await openTab(push), "owner");
+        const refusing = vi.fn<Push>(() => Promise.reject(new Error("Refused")));
+        await ledgerCommitter(await openTab(refusing), "owner").resume();
 
-        expect(await committer.resume()).toMatchObject([{ status: "failed" }]);
-        expect(await committer.resume()).toStrictEqual([{ status: "saved" }]);
-        // With the time it was written: by that, the server keeps out what an erase in between covered.
-        expect(vi.mocked(push).mock.calls.map(([, { rows }]) => rows)).toStrictEqual([[entry("a")], [entry("a")]]);
+        const push = vi.fn<Push>(() => Promise.resolve(answered));
+        const committer = ledgerCommitter(await openTab(push), "owner");
         expect(await committer.resume()).toStrictEqual([]);
+        expect(push).not.toHaveBeenCalled();
+        expect(committer.refused()).toHaveLength(1);
+
+        expect(await committer.retry()).toStrictEqual([{ status: "saved" }]);
+        // With the time it was written: by that, the server keeps out what an erase in between covered.
+        expect(vi.mocked(push).mock.calls.map(([, { rows }]) => rows)).toStrictEqual([[entry("a")]]);
+        expect(committer.refused()).toStrictEqual([]);
+        expect(await committer.retry()).toStrictEqual([]);
     });
 
-    it("never sends again what was refused before an erase, also once the page has dealt with it", async () => {
-        const closed = await openTab(unanswered);
-        ledgerCommitter(closed, "owner").commit([entry("a")]);
-        const push = vi.fn<Push>(() => Promise.resolve(answered));
-        push.mockRejectedValueOnce(new Error("Refused"));
-        const committer = ledgerCommitter(await openTab(push), "owner");
-        await committer.resume();
+    it("drops the refused changes the person was asked about, and none that came later or is being sent", async () => {
+        for (const id of ["asked", "sending"]) {
+            storeRefused(id);
+        }
+        const push = vi.fn<Push>((_mutation, { rows }) =>
+            rows[0]?.localId === "sending" ? Promise.race([]) : Promise.resolve(answered)
+        );
+        const [here, elsewhere] = [
+            ledgerCommitter(await openTab(push), "owner"),
+            ledgerCommitter(await openTab(push), "owner"),
+        ];
+        const asked = here.refused();
+        memory.delete(`${unsentPrefix(null)}asked`);
+        void elsewhere.retry();
+        await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+        storeRefused("asked");
+        storeRefused("later");
 
-        hearErasure(1);
-        expect(await committer.resume()).toMatchObject([{ status: "failed" }]);
-        markErasure("owner", 1);
-        expect(await committer.resume()).toMatchObject([{ status: "failed" }]);
+        await here.discard(asked);
+
+        expect(storedRows().map((key) => key.split(":").at(-1))).toStrictEqual(["sending", "later"]);
+    });
+
+    it("never sends in one tab what another one dropped, nor sends it twice when both ask", async () => {
+        storeRefused("a");
+        const reply = Promise.withResolvers<typeof answered>();
+        const push = vi.fn<Push>(() => reply.promise);
+        const [first, second] = [
+            ledgerCommitter(await openTab(push), "owner"),
+            ledgerCommitter(await openTab(push), "owner"),
+        ];
+        const both = Promise.all([first.retry(), second.retry()]);
+        await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+        await turn();
+        reply.resolve(answered);
+        expect((await both).flat()).toStrictEqual([{ status: "saved" }]);
         expect(push).toHaveBeenCalledTimes(1);
-    });
 
-    it("sends again what was refused after the page heard of an erase, which waits for it", async () => {
-        const closed = await openTab(unanswered);
-        ledgerCommitter(closed, "owner").commit([entry("a")]);
-        const push = vi.fn<Push>(() => Promise.resolve(answered));
-        push.mockRejectedValueOnce(new Error("Refused"));
-        const committer = ledgerCommitter(await openTab(push), "owner");
-        hearErasure(2);
-        await committer.resume();
-
-        expect(await committer.resume()).toStrictEqual([{ status: "saved" }]);
-        expect(committer.getSnapshot().failed).toBe(0);
+        storeRefused("b");
+        const [asked] = [first.refused()];
+        const dropped = first.discard(asked);
+        const sent = second.retry();
+        await dropped;
+        expect(await sent).toStrictEqual([]);
+        expect(push).toHaveBeenCalledTimes(1);
+        expect(storedRows()).toHaveLength(0);
     });
 
     it("tells the server whose change it is, so a new sign-in on the same page cannot take it", async () => {
@@ -463,7 +504,7 @@ describe("ledger committer", () => {
         const page = await openTab(push);
         await ledgerCommitter(page, "owner").resume();
 
-        expect(await ledgerCommitter(page, "someone-else").resume()).toStrictEqual([]);
+        expect(await ledgerCommitter(page, "someone-else").retry()).toStrictEqual([]);
         expect(push).toHaveBeenCalledTimes(1);
     });
 
@@ -521,9 +562,8 @@ describe("ledger committer", () => {
         stopUnsentWrites();
 
         expect(await committer.commit([entry("a")]).settled).toStrictEqual({ status: "undone" });
-        expect(await committer.resume()).toStrictEqual([{ status: "undone" }]);
+        expect(await committer.retry()).toStrictEqual([{ status: "undone" }]);
 
         expect(sentIds(push)).toStrictEqual([["refused"]]);
-        expect(storedRows()).toHaveLength(0);
     });
 });

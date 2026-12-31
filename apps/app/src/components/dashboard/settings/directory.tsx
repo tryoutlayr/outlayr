@@ -14,13 +14,13 @@ import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useContext, useSyncExternalStore } from "react";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { useSync } from "@/components/dashboard/shell/stored-changes";
 import { bankOverviewQuery, limitsQuery } from "@/lib/account-state";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
-import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 import type { SyncStatus } from "@/lib/sync-status";
 
 export const SECTION_IDS = [
@@ -112,7 +112,7 @@ export function useSettingsLive() {
     const { currency } = useContext(LedgerSettingsContext);
     const { data: limits } = useQuery(limitsQuery);
     const { data: banks } = useQuery(bankOverviewQuery);
-    const sync = useSyncExternalStore(subscribeSync, readSync, () => INITIAL_SYNC);
+    const sync = useSync();
     const needsSignIn = useNeedsSignIn();
     const relink = banks?.accounts.filter((account) => account.status === "relink").length ?? 0;
     const hints: Partial<Record<SectionId, SettingHint>> = {};

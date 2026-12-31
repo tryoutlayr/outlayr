@@ -14,17 +14,11 @@ export const hearErasure = (at: number) => {
 /** What this page shows may be erased by now, so nothing on it can be offered back. */
 export const isErasing = () => heardOf > settledHere;
 
-/** Whether this page heard of an erase after this call. */
-export const watchErasure = () => {
-    const from = heardOf;
-    return () => heardOf !== from;
-};
-
 /** An Undo offered before an erase would bring back what went. */
 export const unlessErased = (undo: () => void) => {
-    const erasedSince = watchErasure();
+    const offeredAt = heardOf;
     return () => {
-        if (!erasedSince()) {
+        if (heardOf === offeredAt) {
             undo();
         }
     };
@@ -50,6 +44,9 @@ export function browserMark(userId: string) {
     }
 }
 
+/** The last erase known here, dealt with or not. What is written now was written after it. */
+export const lastErasure = (userId: string) => Math.max(heardOf, browserMark(userId));
+
 /** The last erase this page has dealt with. */
 export const pageMark = () => settledHere;
 
@@ -60,16 +57,26 @@ export function subscribeMarks(listener: () => void) {
     };
 }
 
+const tell = () => {
+    for (const listener of listeners) {
+        listener();
+    }
+};
+
+/** This browser cleaned up. The page still shows what went, until it starts over or settles. */
 export function markErasure(userId: string, at: number) {
-    settledHere = Math.max(settledHere, at);
     try {
         localStorage.setItem(markKey(userId), String(Math.max(browserMark(userId), at)));
     } catch {
         // Storage is off: the page still knows.
     }
-    for (const listener of listeners) {
-        listener();
-    }
+    tell();
+}
+
+/** What this page shows is what the erase left. */
+export function settleErasure(at: number) {
+    settledHere = Math.max(settledHere, at);
+    tell();
 }
 
 export const isMark = (key: string) => key.startsWith(markKey(""));

@@ -75,7 +75,7 @@ export function useLedgerCommitter(surface?: ToastSurface) {
         notify: host.show,
         pending: committer.getSnapshot,
         replayable: committer.replayable,
-        resume: committer.resume,
+        retry: committer.retry,
         subscribe: committer.subscribe,
     };
 }

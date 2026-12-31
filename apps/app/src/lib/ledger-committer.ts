@@ -2,11 +2,20 @@ import type { PushRow } from "@outlayr/backend/confect/sync";
 import { createTransaction } from "@tanstack/react-db";
 import type { DbClient } from "@tanstack/react-db";
 
-import { watchErasure } from "./erasure-mark";
+import { isErasing, lastErasure, subscribeMarks } from "./erasure-mark";
 import { ledgerCollections, ledgerSync, openTable, showMeta } from "./ledger-db";
 import { profileOf, pushRows } from "./ledger-write";
 import { limitTriggerOf, openPaywall } from "./paywall-trigger";
-import { unsentKeys, unsentPrefix, keepUnsent, onUnsentStop, unsentWritesStopped } from "./unsent";
+import {
+    dropUnsent,
+    keepUnsent,
+    onUnsentStop,
+    readUnsent,
+    unsentKeys,
+    unsentPrefix,
+    unsentWritesStopped,
+} from "./unsent";
+import type { Unsent } from "./unsent";
 
 interface ShownRow {
     deletedAt: number | null;
@@ -46,7 +55,7 @@ export type CommitRow = Extract<PushRow, { table: ShownTable }>;
 export type CommitOutcome =
     | { status: "saved"; superseded?: number }
     | { status: "undone" }
-    | { error: Error; retry: () => Promise<CommitOutcome>; status: "failed" };
+    | { error: Error; status: "failed" };
 
 export interface LedgerCommit {
     add: (rows: readonly PushRow[]) => boolean;
@@ -65,25 +74,18 @@ type Phase = keyof PendingCommits;
 
 export interface LedgerCommitter {
     commit: (rows: readonly PushRow[], policy?: { holdMs: number }) => LedgerCommit;
+    /** Forgets these refused changes, except one that is on its way again, from this tab or another. */
+    discard: (keys: readonly string[]) => Promise<void>;
     flushAll: () => Promise<boolean>;
     getSnapshot: () => PendingCommits;
-    /** Refused changes that resume() leaves alone, since an erase heard of later may cover them. */
-    heldBack: () => number;
-    /** The erase left this ledger as it was, so what was held back for it can go again. */
-    release: () => void;
+    /** The stored changes the server refused and retry() can send. */
+    refused: () => string[];
     replayable: () => number;
-    /**
-     * Sends what a closed tab or a lost connection left behind, with what the server refused of it before, and answers
-     * how each of those ended.
-     */
+    /** Sends what a closed tab or a lost connection left behind, and answers how each of those ended. */
     resume: () => Promise<CommitOutcome[]>;
+    /** As resume(), with what the server refused before. */
+    retry: () => Promise<CommitOutcome[]>;
     subscribe: (listener: () => void) => () => void;
-}
-
-interface Unsent {
-    profileId: string | null;
-    rows: PushRow[];
-    userId: string;
 }
 
 const isShown = (row: PushRow): row is CommitRow => Object.hasOwn(COLLECTED, row.table);
@@ -114,22 +116,23 @@ function showRow(db: DbClient, row: CommitRow) {
     rows.insert(inserted);
 }
 
-const readUnsent = (key: string) => {
-    try {
-        // SAFETY: only a committer writes this prefix, as JSON of an Unsent. The server validates every row it is sent.
-        return JSON.parse(localStorage.getItem(key) ?? "null") as Unsent | null;
-    } catch {
-        return null;
-    }
+const locksOf = () => (typeof navigator === "undefined" ? undefined : navigator.locks);
+
+/** One tab at a time decides what becomes of a stored change. Without locks, tabs only see what the others stored. */
+const whileHolding = (key: string, task: () => Promise<void>): Promise<void> => locksOf()?.request(key, task) ?? task();
+
+/** Leaves a change alone that a tab is sending. */
+const ifFree = async (key: string, task: () => void) => {
+    await (locksOf()?.request(key, { ifAvailable: true }, (lock) => lock && task()) ?? task());
 };
 
-const dropUnsent = (key: string) => {
-    try {
-        localStorage.removeItem(key);
-    } catch {
-        // Storage is off, so nothing was kept.
+function failure(error: Error): CommitOutcome {
+    const limit = limitTriggerOf(error);
+    if (limit !== null) {
+        openPaywall(limit, "refused");
     }
-};
+    return { error, status: "failed" };
+}
 
 function createCommitter(db: DbClient, userId: string | undefined): LedgerCommitter {
     let pending: PendingCommits = { failed: 0, held: 0, sending: 0 };
@@ -137,9 +140,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
     const heldPushes = new Map<() => void, () => void>();
     const inFlight = new Set<Promise<CommitOutcome>>();
     const sendingKeys = new Set<string>();
-    const replaying = new Set<Promise<CommitOutcome>>();
-    // A refused replay is out of storage already, so its rows live on only in its retry.
-    const refused = new Map<Extract<CommitOutcome, { status: "failed" }>, ReturnType<typeof watchErasure>>();
+    const replaying = new Set<Promise<CommitOutcome | null>>();
     let stopHeld: (() => void) | undefined;
     let watchingPageHide = false;
 
@@ -172,19 +173,17 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         (unsent.profileId ?? null) === profileId &&
         Array.isArray(unsent.rows);
 
-    /** Counts the stored commits resume() would replay, so the bar offers Retry only when it can do something. */
-    const replayable = () => {
-        if (userId === undefined) {
-            return 0;
-        }
+    /** The server tells by a clock that can be set back what an erase covers, so what it refused before one stays. */
+    const canGo = (unsent: Unsent) =>
+        !unsent.refused || (userId !== undefined && (unsent.madeAfter ?? 0) >= lastErasure(userId));
+
+    /** The stored commits retry() would send, so the bar offers Retry only when it can do something. */
+    const waiting = () => {
         const profileId = profileOf(db);
-        let count = 0;
-        for (const key of unsentKeys(profileId)) {
-            if (!sendingKeys.has(key) && matchesReplay(readUnsent(key), profileId)) {
-                count += 1;
-            }
-        }
-        return count;
+        return (userId === undefined ? [] : unsentKeys(profileId)).flatMap((key) => {
+            const unsent = sendingKeys.has(key) ? null : readUnsent(key);
+            return matchesReplay(unsent, profileId) && canGo(unsent) ? [{ key, refused: unsent.refused }] : [];
+        });
     };
 
     const cancelHeld = () => {
@@ -216,9 +215,26 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         allowed?: Promise<void>
     ): LedgerCommit => {
         const rows = [...initial];
+        const madeAfter = userId === undefined ? 0 : lastErasure(userId);
+        // Written after an erase the page has yet to start over for, and not an edit of something the erase took.
+        const isNew = (more: readonly PushRow[]) =>
+            isErasing() && !more.some((row) => isShown(row) && shownRows(db, row.table).has(row.localId));
+        let outlivesErase = isNew(rows);
         let sent: Promise<void> | undefined;
         let outcome: Promise<CommitOutcome> | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const unsent = () => ({ madeAfter, profileId: profileOf(db), rows, userId: userId ?? "" }) satisfies Unsent;
+        /** A replay stays stored for the next Retry. A new save does only when the page is about to start over. */
+        const refuse = () => {
+            const left = allowed ? readUnsent(key) : outlivesErase && unsent();
+            if (left) {
+                keepUnsent(key, JSON.stringify({ ...left, refused: true } satisfies Unsent));
+            } else {
+                dropUnsent(key);
+            }
+            sendingKeys.delete(key);
+        };
 
         let superseded = 0;
         const send = async () => {
@@ -237,11 +253,11 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                 // Batches the server accepted before the failure must be in the ledger before the optimistic rows
                 // roll back, or a caller reading the ledger (Undo) misses rows that did land.
                 await ledgerSync(db).reached(pushedSeq);
+                refuse();
                 throw error;
-            } finally {
-                sendingKeys.delete(key);
-                dropUnsent(key);
             }
+            sendingKeys.delete(key);
+            dropUnsent(key);
             await ledgerSync(db).reached(pushedSeq);
         };
         const transaction = createTransaction({ autoCommit: false, mutationFn: () => sent ?? Promise.resolve() });
@@ -257,32 +273,16 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
             });
         };
 
-        const failure = (error: Error): CommitOutcome => {
-            const limit = limitTriggerOf(error);
-            if (limit !== null) {
-                openPaywall(limit, "refused");
-            }
-            let retried: Promise<CommitOutcome> | undefined;
-            return {
-                error,
-                retry: () => {
-                    if (!retried) {
-                        move("failed", null);
-                        retried = start(rows, undefined).settled;
-                    }
-                    return retried;
-                },
-                status: "failed",
-            };
-        };
-
         const push = async (): Promise<CommitOutcome> => {
             if (transaction.state !== "pending") {
+                refuse();
                 move("sending", "failed");
                 return failure(new Error("A failed commit on the same rows rolled this one back"));
             }
             if (userId !== undefined) {
-                keepUnsent(key, JSON.stringify({ profileId: profileOf(db), rows, userId } satisfies Unsent));
+                if (!allowed) {
+                    keepUnsent(key, JSON.stringify(unsent()));
+                }
                 reserve(key);
             }
             sent = send();
@@ -379,6 +379,7 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
                 if (outcome || transaction.state !== "pending") {
                     return false;
                 }
+                outlivesErase &&= isNew(more);
                 rows.push(...more);
                 show(more);
                 return true;
@@ -389,8 +390,63 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
         };
     };
 
+    /** Answers null when the change was gone by its turn: another tab sent it or dropped it. */
+    const replay = (key: string, { rows }: Unsent): Promise<CommitOutcome | null> => {
+        let isGone = false;
+        const turn = Promise.withResolvers<undefined>();
+        const { settled } = start(rows, undefined, key, turn.promise);
+        const take = async () => {
+            await ledgerSync(db).synced();
+            await whileHolding(key, async () => {
+                const unsent = readUnsent(key);
+                if (unsent && canGo(unsent)) {
+                    turn.resolve(undefined);
+                    await settled;
+                    return;
+                }
+                isGone = true;
+                turn.reject(new Error("The change is no longer stored"));
+            });
+        };
+        void take().catch(turn.reject);
+        return settled.then((outcome) => (isGone ? null : outcome));
+    };
+
+    const replayAll = async (withRefused: boolean) => {
+        const profileId = profileOf(db);
+        const held: CommitOutcome[] = [];
+        for (const key of userId === undefined ? [] : unsentKeys(profileId)) {
+            const unsent = readUnsent(key);
+            if (sendingKeys.has(key)) {
+                continue;
+            }
+            if (!matchesReplay(unsent, profileId)) {
+                dropUnsent(key);
+            } else if (canGo(unsent)) {
+                if (withRefused || !unsent.refused) {
+                    const settled = replay(key, unsent);
+                    replaying.add(settled);
+                    void settled.then(() => replaying.delete(settled));
+                }
+            } else if (isErasing()) {
+                held.push({ error: new Error("Waits for the erase to be dealt with"), status: "failed" });
+            } else {
+                dropUnsent(key);
+            }
+        }
+        // Those of an earlier call too: whoever asks again waits for them, not only for what is new.
+        const outcomes = await Promise.all(replaying);
+        return [...held, ...outcomes.filter((outcome) => outcome !== null)];
+    };
+
     return {
         commit: (rows, policy) => start(rows, policy?.holdMs),
+        discard: async (keys) => {
+            await Promise.all(
+                keys.filter((key) => !sendingKeys.has(key)).map((key) => ifFree(key, () => dropUnsent(key)))
+            );
+            notify();
+        },
         flushAll: async () => {
             for (const flush of heldPushes.keys()) {
                 flush();
@@ -403,55 +459,22 @@ function createCommitter(db: DbClient, userId: string | undefined): LedgerCommit
             return outcomes.every((outcome) => outcome.status !== "failed");
         },
         getSnapshot: () => pending,
-        heldBack: () => [...refused.values()].filter((erasedSince) => erasedSince()).length,
-        release: () => {
-            for (const outcome of refused.keys()) {
-                refused.set(outcome, watchErasure());
-            }
-        },
-        replayable,
-        resume: () => {
-            const profileId = profileOf(db);
-            const replay = (settled: Promise<CommitOutcome>) => {
-                replaying.add(settled);
-                void settled.then((outcome) => {
-                    replaying.delete(settled);
-                    if (outcome.status === "failed") {
-                        refused.set(outcome, watchErasure());
-                    }
-                });
-            };
-            // An erase heard of since may cover them, so those stay until it turns out to have left this ledger alone.
-            // One refused after it can go: following the erase waits for that one.
-            for (const [outcome, erasedSince] of refused) {
-                if (!erasedSince()) {
-                    refused.delete(outcome);
-                    replay(outcome.retry());
-                }
-            }
-            for (const key of userId === undefined ? [] : unsentKeys(profileId)) {
-                if (!sendingKeys.has(key)) {
-                    const unsent = readUnsent(key);
-                    if (matchesReplay(unsent, profileId)) {
-                        replay(start(unsent.rows, undefined, key, ledgerSync(db).synced()).settled);
-                    } else {
-                        dropUnsent(key);
-                    }
-                }
-            }
-            // Those of an earlier call too: whoever asks again waits for them, not only for what is new.
-            return Promise.all([...refused.keys(), ...replaying]);
-        },
+        refused: () => waiting().flatMap(({ key, refused }) => (refused ? [key] : [])),
+        replayable: () => waiting().length,
+        resume: () => replayAll(false),
+        retry: () => replayAll(true),
         subscribe: (listener) => {
             listeners.add(listener);
             // Another tab can add or clear stored commits, legacy keys included.
             // Snapshots are compared, so unrelated keys cost one re-read.
             const onStorage = () => listener();
+            const stopMarks = subscribeMarks(listener);
             if (typeof window !== "undefined") {
                 window.addEventListener("storage", onStorage);
             }
             return () => {
                 listeners.delete(listener);
+                stopMarks();
                 if (typeof window !== "undefined") {
                     window.removeEventListener("storage", onStorage);
                 }

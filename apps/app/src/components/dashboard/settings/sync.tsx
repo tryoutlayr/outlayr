@@ -6,18 +6,16 @@ import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
+import { useSync } from "@/components/dashboard/shell/stored-changes";
 import { Button } from "@/components/ui/button";
 import { ChartSpan } from "@/components/ui/chart-motion";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 import type { SyncStatus } from "@/lib/sync-status";
 
 import { currentMinute, serverMinute, subscribeMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection, StatStrip, Tray } from "./parts";
 import { useSendNow } from "./sync-now";
-
-const serverSync = () => INITIAL_SYNC;
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -58,11 +56,8 @@ export function Sync() {
     const { clockTime } = useDisplayFormat();
     const sendNow = useSendNow();
     const { transactions } = useLedgerBooks();
-    const { lastSuperseded, lastSyncedAt, peak, status, waiting } = useSyncExternalStore(
-        subscribeSync,
-        readSync,
-        serverSync
-    );
+    const { sync: shell } = useIntlayer("dashboard-shell");
+    const { lastSuperseded, lastSyncedAt, peak, refused, status, waiting } = useSync();
     const now = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
 
     const syncedStat = () => {
@@ -85,8 +80,8 @@ export function Sync() {
     let replicationNote: ReactNode = null;
     if (status === "failed") {
         statusCaption = copy.failed;
-        replication = copy.unreachable;
-        replicationNote = copy.completeHere;
+        replication = refused > 0 ? shell.failedLine : copy.unreachable;
+        replicationNote = refused > 0 ? null : copy.completeHere;
     } else if (status === "syncing") {
         statusCaption = copy.inProgress;
         replication = copy.syncing;
