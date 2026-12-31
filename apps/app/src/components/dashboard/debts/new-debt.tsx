@@ -496,6 +496,7 @@ function PersonPicker({
             <ComboboxTrigger
                 aria-invalid={invalid || undefined}
                 aria-label={form.name.value}
+                data-person-trigger
                 render={
                     <Button
                         className={cn(
@@ -521,7 +522,6 @@ function PersonPicker({
                     autoFocus
                     className="border-app-rule rounded-none border-x-0 border-t-0 bg-transparent"
                     placeholder={fields.searchPeople.value}
-                    showClear={false}
                     showTrigger={false}
                 />
                 <ComboboxList className="p-[5px]">
@@ -1777,7 +1777,7 @@ function useDebtSubmit({
             if (view.planProblems.cross || view.planProblems.usd) {
                 selector = "[data-inline-input]";
             } else if (view.nameBad) {
-                selector = "[data-slot=combobox-trigger]";
+                selector = "[data-person-trigger]";
             } else if (view.categoryBad) {
                 selector = "[data-category-trigger] button";
             }
