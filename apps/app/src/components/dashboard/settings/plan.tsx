@@ -6,7 +6,6 @@ import { Link, useLoaderData, useMatch, useNavigate, useRouter, useSearch } from
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "@/components/ui/toast";
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import {
     CHECKOUT_CONFIRMED,

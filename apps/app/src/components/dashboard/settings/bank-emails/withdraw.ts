@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
+import { toast } from "@/components/ui/toast";
 import { bankEmailQuery } from "@/lib/account-state";
 import { chooseAiConsent, useAnyAiConsent } from "@/lib/ai-consent";
 import { withdrawBankEmails } from "@/lib/bank-email-consent";
@@ -34,7 +34,7 @@ export function useAiConsentSwitch() {
                 failed: () => {
                     if (setup === undefined || !NOTHING_ON.has(setup.kind)) {
                         toast.error(withdraw.failed.value, {
-                            action: { label: frame.retry.value, onClick: stop },
+                            action: { label: frame.retry.value, onAction: stop },
                             duration: Infinity,
                             id: TOAST,
                         });

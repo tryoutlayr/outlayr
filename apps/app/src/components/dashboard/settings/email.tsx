@@ -6,12 +6,12 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 import { profileQuery } from "@/lib/account-state";
 import { cacheProductNewsChoice, countryCodeOf, productNewsQuery, saveProductNews } from "@/lib/product-news";
 import type { ProductNews, ProductNewsChoice } from "@/lib/product-news";
@@ -130,7 +130,7 @@ function ProductNewsSetting() {
             toast.error(frame.saveFailedRestored.value, {
                 action: {
                     label: frame.retry.value,
-                    onClick: () => {
+                    onAction: () => {
                         save.mutate(choice);
                     },
                 },

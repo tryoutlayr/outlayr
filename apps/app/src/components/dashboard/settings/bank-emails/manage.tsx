@@ -7,11 +7,11 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "@/components/ui/toast";
 import { convexClient } from "@/lib/convex";
 import { viewTransition } from "@/lib/motion";
 

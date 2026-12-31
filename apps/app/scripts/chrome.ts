@@ -13,7 +13,8 @@ const STOP_MS = 3000;
 // react-dom tags each node it adopts with `__reactFiber$…`.
 export const HYDRATED = `[...document.body.querySelectorAll("*")].some((node) => Object.keys(node).some((key) => key.startsWith("__reactFiber$")))`;
 // Route error boundaries render the crash page silently in production; it is the only alert a fresh page shows.
-export const ALERT = `document.querySelector('[role="alert"]')?.textContent ?? null`;
+// UI SDK's live region for toasts also has the role, from the first toast on, and is skipped.
+export const ALERT = `document.querySelector('[role="alert"]:not([data-ui-sdk-announcer])')?.textContent ?? null`;
 
 type CdpParams = Record<string, unknown>;
 interface CdpReply {

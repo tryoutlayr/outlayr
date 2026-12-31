@@ -15,7 +15,6 @@ import { useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { Skeleton } from "skullet/react";
-import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "@/components/ui/toast";
 import { referralsQuery } from "@/lib/account-state";
 import { convexClient } from "@/lib/convex";
 import { redeemInvite } from "@/lib/referrals";

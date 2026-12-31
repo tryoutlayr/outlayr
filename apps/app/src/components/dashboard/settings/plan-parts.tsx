@@ -4,10 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useContext } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useRecovery } from "@/components/ui/recovery";
+import { toast } from "@/components/ui/toast";
 import type { planQuery } from "@/lib/account-state";
 import { billingDate, billingDay } from "@/lib/billing-date";
 import { convexClient } from "@/lib/convex";

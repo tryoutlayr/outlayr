@@ -5,7 +5,6 @@ import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
@@ -13,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { SwapText } from "@/components/ui/swap-text";
+import { toast } from "@/components/ui/toast";
 import { writeSettings } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";

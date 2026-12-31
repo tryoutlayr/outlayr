@@ -4,7 +4,6 @@ import { useWhen } from "@outlayr/shared/lifecycle";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { ConfirmShell, FormShell, usePhoneDialog } from "@/components/dashboard/recurring/dialog-shell";
@@ -12,6 +11,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { anyPendingDraft, useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { startOfDay } from "@/lib/dashboard-series-ledger";
 import { deletedInstallment, editedInstallment, feeRows, pendingDeletion } from "@/lib/installment-writes";
 import type { CommitRow } from "@/lib/ledger-committer";

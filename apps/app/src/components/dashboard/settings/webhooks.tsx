@@ -11,7 +11,6 @@ import { Link } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { Button } from "@/components/ui/button";
@@ -29,6 +28,7 @@ import { RecoveryStatus, useCooldown, useRecovery } from "@/components/ui/recove
 import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "@/components/ui/toast";
 import { limitsQuery, webhooksQuery } from "@/lib/account-state";
 import { convexClient, convexUrls } from "@/lib/convex";
 import { settleJob } from "@/lib/settle";

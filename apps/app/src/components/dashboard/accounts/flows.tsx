@@ -3,9 +3,9 @@ import { useRouteContext } from "@tanstack/react-router";
 import { lazy, Suspense, createContext, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { toast } from "@/components/ui/toast";
 import { warmOnIntent } from "@/lib/chunk-reload";
 import type { Notice, NoticeHost } from "@/lib/commit-notices";
 import type { EntryValues } from "@/lib/entry-writes";
@@ -101,7 +101,7 @@ function ShowToast({ onDone, notice }: { onDone: () => void; notice: Notice }) {
         const action = notice.onUndo
             ? {
                   label: undo,
-                  onClick: () => {
+                  onAction: () => {
                       notice.onUndo?.();
                       onDone();
                   },

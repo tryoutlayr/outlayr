@@ -6,12 +6,12 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Suspense, lazy } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { instantStatusText, useInstantSetting } from "@/components/dashboard/settings/instant-save";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
 import { metaFlag, useMeta } from "@/lib/ledger-settings";
 
 import packageJson from "../../../../../../native/package.json";

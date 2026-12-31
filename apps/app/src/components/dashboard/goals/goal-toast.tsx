@@ -3,10 +3,10 @@ import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMatch } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { toast } from "@/components/ui/toast";
 import { refusedByLimit } from "@/lib/commit-notices";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { ledgerCommitter } from "@/lib/ledger-committer";
@@ -31,12 +31,22 @@ function ToastMark({ tone }: { tone: "success" | "error" }) {
     );
 }
 
+/** UI SDK toasts take no icon, so the mark leads the title. */
+function markedTitle(tone: "success" | "error", text: string) {
+    return (
+        <span className="flex items-center gap-3">
+            <ToastMark tone={tone} />
+            {text}
+        </span>
+    );
+}
+
 function showGoalSuccess(text: string) {
-    return toast.success(text, { duration: TOAST_MS, icon: <ToastMark tone="success" /> });
+    return toast.success(markedTitle("success", text), { duration: TOAST_MS });
 }
 
 function showGoalError(text: string) {
-    return toast.error(text, { duration: TOAST_MS, icon: <ToastMark tone="error" /> });
+    return toast.error(markedTitle("error", text), { duration: TOAST_MS });
 }
 
 export function useGoalCommitter() {

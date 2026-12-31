@@ -3,13 +3,13 @@ import { roundMoney } from "@outlayr/money/round";
 import { useWhen } from "@outlayr/shared/lifecycle";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { FormShell } from "@/components/dashboard/recurring/dialog-shell";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { anyPendingDraft, useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { wallInstant, wallText } from "@/lib/entry-writes";
 import { freePlanPayments } from "@/lib/installment-allocations";
 import { useDisplayFormat } from "@/lib/ledger-settings";

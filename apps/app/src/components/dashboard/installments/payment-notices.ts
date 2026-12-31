@@ -1,11 +1,11 @@
 import { useMatch } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { toast } from "@/components/ui/toast";
 import { noticedCommits } from "@/lib/commit-notices";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -62,7 +62,7 @@ export function usePaymentCommit() {
                     return notify(notice);
                 }
                 const id = toast.error(notice.text, {
-                    action: { label: pay.retry.value, onClick: () => open(flow) },
+                    action: { label: pay.retry.value, onAction: () => open(flow) },
                     description: `${name} · ${paid}`,
                 });
                 return () => toast.dismiss(id);

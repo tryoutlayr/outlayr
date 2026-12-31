@@ -1,0 +1,131 @@
+/*
+ * UI SDK ships toasts unstyled and writes each one's index, offset and height. These rules stack them: three
+ * deep, 14px apart, opening into a list under the pointer.
+ */
+[data-slot="toast-region"] {
+    bottom: calc(1.5rem + var(--app-bottom-bar, 0px));
+    width: 25rem;
+    height: var(--toast-front-height);
+}
+
+@media (max-width: 600px) {
+    [data-slot="toast-region"] {
+        right: 1rem;
+        bottom: calc(1rem + var(--app-bottom-bar, 0px));
+        left: 1rem;
+        width: auto;
+        translate: none;
+    }
+}
+
+[data-slot="toast"] {
+    /* Where it rests in the stack, and how far below that it starts or ends. */
+    --toast-rest: calc(var(--toast-index, 0) * -14px);
+    --toast-away: 0px;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: calc(200 - var(--toast-index, 0) * 2);
+    height: var(--toast-height);
+    outline: none;
+    overflow-wrap: anywhere;
+    translate: var(--toast-swipe-x, 0px) calc(var(--toast-rest) + var(--toast-away) + var(--toast-swipe-y, 0px));
+    scale: calc(1 - var(--toast-index, 0) * 0.05);
+    transition-property: translate, scale, opacity, height, box-shadow;
+    transition-duration: 400ms, 400ms, 400ms, 400ms, 200ms;
+    /* The stack changes mid-flight when a toast arrives or leaves. A curve that leaves fast hides the seam. */
+    transition-timing-function: var(--ease-app-slide-soft);
+}
+
+[data-slot="toast"] > * {
+    transition: opacity 400ms;
+}
+
+[data-slot="toast"]:not([data-front], [data-expanded]) {
+    height: var(--toast-front-height);
+}
+
+/* The cards behind the front one show their edge only. */
+[data-slot="toast"]:not([data-front], [data-expanded]) > * {
+    opacity: 0;
+}
+
+[data-slot="toast"][data-expanded] {
+    --toast-rest: calc(-1 * (var(--toast-offset, 0px) + var(--toast-index, 0) * 14px));
+    scale: 1;
+}
+
+/* Open, each toast covers the gap above it, so crossing one does not close the stack. */
+[data-slot="toast"][data-expanded]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 15px;
+}
+
+/* Past the third. The wrapper makes it inert too, so nothing presses what nobody sees. */
+[data-slot="toast"][data-hidden] {
+    opacity: 0;
+}
+
+[data-slot="toast"][data-swiping] {
+    transition: none;
+}
+
+/* UI SDK leaves the offset of a swiped-away toast on the element, and a toast that reuses its id mid-exit gets it. */
+[data-slot="toast"][data-swipe-direction]:not([data-swiping], [data-ending-style]) {
+    --toast-swipe-x: 0px !important;
+    --toast-swipe-y: 0px !important;
+}
+
+[data-slot="toast"][data-starting-style] {
+    opacity: 0;
+    transition: none;
+}
+
+[data-slot="toast"][data-starting-style][data-front] {
+    --toast-away: 100%;
+}
+
+/* A leaving toast keeps its index, so it needs the extra step to stay above the one taking its place. */
+[data-slot="toast"][data-ending-style] {
+    --toast-away: 100%;
+    z-index: calc(201 - var(--toast-index, 0) * 2);
+    opacity: 0;
+}
+
+/* Behind the front one, or once a newer toast has taken the front: sink a little and fade fast. */
+[data-slot="toast"][data-ending-style]:not([data-front], [data-expanded]),
+[data-slot="toast"][data-front]:not([data-ending-style]) ~ [data-slot="toast"][data-ending-style][data-front] {
+    --toast-rest: 0px;
+    --toast-away: 40%;
+    z-index: calc(199 - var(--toast-index, 0) * 2);
+    scale: 1;
+    transition-duration: 500ms, 500ms, 200ms, 400ms, 200ms;
+}
+
+/* A leaving toast gets 200ms to clear before the ones behind it move up. */
+[data-slot="toast"][data-ending-style] ~ [data-slot="toast"]:not([data-ending-style]),
+[data-slot="toast"][data-ending-style] ~ [data-slot="toast"]:not([data-ending-style]) > * {
+    transition-delay: 200ms;
+}
+
+/* Errors warn in amber and success stays ink: red and green stay money only. */
+[data-slot="toast"]:is([data-type="error"], [data-type="warning"]) {
+    color: var(--color-app-warn);
+}
+
+/* Gray where other controls ring in the tint: toasts have always looked this way, and the look stays. */
+[data-slot="toast"]:focus-visible {
+    box-shadow:
+        0 4px 12px rgb(0 0 0 / 10%),
+        0 0 0 2px rgb(0 0 0 / 20%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-slot="toast"],
+    [data-slot="toast"] > * {
+        transition: none;
+    }
+}

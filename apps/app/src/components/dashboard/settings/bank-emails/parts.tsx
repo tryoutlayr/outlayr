@@ -6,7 +6,6 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { timeOfDay, unbroken } from "@/components/dashboard/home/format";
 import { useEntryDay } from "@/components/dashboard/import/file-parts";
@@ -16,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
+import { toast } from "@/components/ui/toast";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { logoUrl } from "@/lib/photo-src";

@@ -19,12 +19,6 @@
     scroll-padding-bottom: var(--phone-tabs, 0px);
 }
 
-/* Sonner writes both offsets inline, and picks one by its own 600px breakpoint. */
-[data-sonner-toaster] {
-    --offset-bottom: calc(1.5rem + var(--app-bottom-bar)) !important;
-    --mobile-offset-bottom: calc(1rem + var(--app-bottom-bar)) !important;
-}
-
 [data-phone-tabs] {
     pointer-events: none;
     padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));

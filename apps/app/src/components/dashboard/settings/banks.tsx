@@ -13,7 +13,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { timeOfDay } from "@/components/dashboard/home/format";
@@ -35,6 +34,7 @@ import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
+import { toast } from "@/components/ui/toast";
 import { bankOverviewQuery, bankSearchQuery } from "@/lib/account-state";
 import { BANKING_PROVIDERS, BANKING_READY } from "@/lib/banking-providers";
 import { convexClient } from "@/lib/convex";

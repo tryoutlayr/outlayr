@@ -170,13 +170,13 @@
     --app-danger-text: oklch(0.72 0.16 21);
 }
 
-:root[data-theme="dark"] :is(.app-shell, [data-sonner-toaster]) {
+:root[data-theme="dark"] :is(.app-shell, [data-slot="toast-region"]) {
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 8%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 14%, transparent);
 }
 
 .app-shell,
-[data-sonner-toaster] {
+[data-slot="toast-region"] {
     --color-background: var(--color-app-bg);
     --color-foreground: var(--color-app-ink);
     --color-border: var(--color-app-rule);
@@ -259,7 +259,7 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 @layer base {
     .app-shell,
     .app-shell *,
-    [data-sonner-toaster] * {
+    [data-slot="toast-region"] * {
         border-color: var(--color-border);
     }
 }
@@ -423,23 +423,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 [data-consent-banner] button:last-child {
     background-color: var(--color-app-tint);
     color: var(--color-app-on-tint);
-}
-
-/* Errors warn in amber and success stays ink: red and green stay money only. */
-[data-sonner-toast][data-type="error"],
-[data-sonner-toast][data-type="warning"] {
-    color: var(--color-app-warn);
-}
-
-[data-sonner-toast]:focus-visible {
-    box-shadow:
-        var(--shadow-app-popover),
-        0 0 0 2px color-mix(in oklab, var(--color-app-tint) 40%, transparent);
-}
-
-/* Styled cards are off, so keep the collapsed stack from showing the toasts behind the front one. */
-[data-sonner-toast][data-expanded="false"][data-front="false"] > * {
-    opacity: 0;
 }
 
 .app-tip {

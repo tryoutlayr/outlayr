@@ -5,13 +5,13 @@ import { Link } from "@tanstack/react-router";
 import { createContext, useContext, useDeferredValue } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useSeedName } from "@/components/dashboard/recurring/data";
 import { useAccountName, useChargeMoney, useDay } from "@/components/dashboard/recurring/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { useDisplayFormat, useMetaValue, writeSettings } from "@/lib/ledger-settings";
 import { recurringModel } from "@/lib/recurring";
 
@@ -51,7 +51,7 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
                 toast.error(failed, {
                     action: {
                         label: retry,
-                        onClick: attempt,
+                        onAction: attempt,
                     },
                     duration: 10_000,
                 });

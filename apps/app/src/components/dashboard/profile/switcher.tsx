@@ -7,7 +7,6 @@ import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { useDraftGuard } from "@/components/dashboard/settings/draft-guard";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import { useFreePlan } from "@/lib/account-state";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { activeProfileOf, profilesOf, profilesQuery } from "@/lib/profile-registry";

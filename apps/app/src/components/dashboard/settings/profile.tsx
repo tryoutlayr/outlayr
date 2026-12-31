@@ -7,7 +7,6 @@ import { useMatch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
-import { toast } from "sonner";
 
 import { figureOf, foldFees } from "@/components/dashboard/home/rows";
 import { ProfileEditor } from "@/components/dashboard/profile/editor";
@@ -15,6 +14,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
+import { toast } from "@/components/ui/toast";
 import { convexClient } from "@/lib/convex";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { authorBucket, authorId, FORMER_AUTHORS, unsentOf } from "@/lib/profile-authors";

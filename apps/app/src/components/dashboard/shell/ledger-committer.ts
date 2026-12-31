@@ -1,9 +1,9 @@
 import { useMatch } from "@tanstack/react-router";
 import { createElement } from "react";
 import { useIntlayer } from "react-intlayer";
-import { toast } from "sonner";
 
 import { UNDO_HOLD_MS, useAccountFlows, useLedgerDb } from "@/components/dashboard/accounts/flows";
+import { toast } from "@/components/ui/toast";
 import { noticedCommits } from "@/lib/commit-notices";
 import type { NoticeHost } from "@/lib/commit-notices";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
@@ -22,10 +22,10 @@ export interface ToastSurface {
 const toastHost = ({ holdMs, tone }: ToastSurface, undo: string): NoticeHost => ({
     holdMs,
     show: ({ detail, failed, onUndo, text }) => {
-        let id: string | number = "";
+        let id = "";
         const action = onUndo && {
             label: undo,
-            onClick: () => {
+            onAction: () => {
                 toast.dismiss(id);
                 onUndo();
             },
