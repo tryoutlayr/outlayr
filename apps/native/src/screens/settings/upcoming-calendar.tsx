@@ -7,7 +7,7 @@ import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useTheme } from "panelui-native/theme";
 import { createRef, use, useState } from "react";
-import type { ComponentRef, RefObject } from "react";
+import type { ComponentProps, ComponentRef, RefObject } from "react";
 import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
@@ -23,6 +23,7 @@ import { formatSpokenDay, monthAbbrevTitle, monthLongTitle, weekdayShort } from 
 import { entryTitle } from "@/domain/entry-title";
 import { formatAmount } from "@/domain/money";
 import { monthGrid } from "@/domain/month-grid";
+import { useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { PaymentTile } from "@/screens/settings/payment-tile";
@@ -47,6 +48,13 @@ const CELL_TEXT_SCALE = 1.25;
 const TITLE_TEXT_SCALE = 1.35;
 
 type DayEntries = readonly { entry: UpcomingEntry; paid: boolean }[];
+
+type CappedTextProps = ComponentProps<typeof Text> & { lineHeight: number; maxFontSizeMultiplier: number };
+
+/** Android caps the letters at `maxFontSizeMultiplier` but not their line, which then outgrows the cell. */
+function CappedText({ lineHeight, ...rest }: CappedTextProps) {
+    return <Text {...rest} style={{ lineHeight: useTitleLineHeight(lineHeight) }} />;
+}
 
 /** The first charge in front, the next two peeking out to its right; the count covers everything behind the first. */
 function DayTiles({ entries, sources }: { entries: DayEntries; sources: PaymentSources }) {
@@ -87,12 +95,13 @@ function DayTiles({ entries, sources }: { entries: DayEntries; sources: PaymentS
                     className="bg-foreground border-settings-card absolute h-4 min-w-4 items-center justify-center rounded-full border px-0.5"
                     style={{ right: -1, top: -10 }}
                 >
-                    <Text
+                    <CappedText
                         className="text-eyebrow text-background font-sans-bold tabular-nums"
+                        lineHeight={15}
                         maxFontSizeMultiplier={1}
                     >
                         {`+${entries.length - 1}`}
-                    </Text>
+                    </CappedText>
                 </View>
             ) : null}
         </View>
@@ -133,25 +142,27 @@ function DayCell({ caption, entries, label, number, onPress, past, selected, sou
                         caption && "mb-2.5"
                     )}
                 >
-                    <Text
+                    <CappedText
                         className={cn(
                             "text-body tabular-nums",
                             today && "text-background font-sans-bold",
                             !today && (past ? "text-muted" : "text-foreground")
                         )}
+                        lineHeight={22}
                         maxFontSizeMultiplier={CELL_TEXT_SCALE}
                     >
                         {number}
-                    </Text>
+                    </CappedText>
                 </View>
                 {caption ? (
-                    <Text
+                    <CappedText
                         className="text-eyebrow text-muted font-sans-bold absolute bottom-0"
+                        lineHeight={15}
                         maxFontSizeMultiplier={1}
                         numberOfLines={1}
                     >
                         {caption}
-                    </Text>
+                    </CappedText>
                 ) : null}
             </View>
         );
@@ -180,15 +191,16 @@ function DayCell({ caption, entries, label, number, onPress, past, selected, sou
                     className={cn("absolute rounded-full px-1", today ? "bg-tint" : "bg-settings-card")}
                     style={{ bottom: -2, right: -4 }}
                 >
-                    <Text
+                    <CappedText
                         className={cn(
                             "text-eyebrow font-sans-bold tabular-nums",
                             today ? "text-background" : "text-foreground"
                         )}
+                        lineHeight={15}
                         maxFontSizeMultiplier={1.1}
                     >
                         {number}
-                    </Text>
+                    </CappedText>
                 </View>
                 {/* Last and wider than the badge, or the badge cuts the ring's corner. */}
                 {selected ? (
@@ -292,27 +304,29 @@ function MonthPage({
                 {/* The arrows are drawn here so they turn with the paper; the buttons sit above every page and keep
                     focus. */}
                 <PageArrow dim={first} icon={ArrowLeft01Icon} />
-                <Text
+                <CappedText
                     accessibilityRole="header"
                     adjustsFontSizeToFit
                     className="text-subtitle font-sans-bold text-foreground flex-1 text-center"
+                    lineHeight={21}
                     maxFontSizeMultiplier={TITLE_TEXT_SCALE}
                     numberOfLines={1}
                 >
                     {title.charAt(0).toLocaleUpperCase() + title.slice(1)}
-                </Text>
+                </CappedText>
                 <PageArrow dim={last} icon={ArrowRight01Icon} />
             </View>
             <View accessibilityElementsHidden className="flex-row" importantForAccessibility="no-hide-descendants">
                 {Array.from({ length: 7 }, (_, index) => (firstWeekday - 1 + index) % 7).map((weekday) => (
-                    <Text
+                    <CappedText
                         className="text-caption text-muted font-sans-bold flex-1 text-center"
                         key={weekday}
+                        lineHeight={19}
                         maxFontSizeMultiplier={1.1}
                         numberOfLines={1}
                     >
                         {weekdayShort(weekday, language)}
-                    </Text>
+                    </CappedText>
                 ))}
             </View>
             <View className="pt-1" style={{ height: WEEKS_HEIGHT + 4 }}>

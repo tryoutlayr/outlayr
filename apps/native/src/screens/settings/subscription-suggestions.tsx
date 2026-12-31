@@ -94,6 +94,18 @@ function SuggestionRow({ suggestion, currency, disabled, showCents, onTrack, onD
             {hidden ? maskedAmount(code) : formatAmount(detection.amount, code, showCents, language)}
         </Text>
     );
+    const track = (
+        <Pressable
+            accessibilityLabel={t("settings.suggestions.track")}
+            accessibilityRole="button"
+            className={cn("active:opacity-60", disabled && "opacity-40")}
+            disabled={disabled}
+            hitSlop={8}
+            onPress={onTrack}
+        >
+            <Text className="text-subtitle text-tint font-sans-semibold">{t("settings.suggestions.track")}</Text>
+        </Pressable>
+    );
 
     return (
         <View className="border-separator flex-row items-center gap-2.5 border-t py-2">
@@ -109,18 +121,10 @@ function SuggestionRow({ suggestion, currency, disabled, showCents, onTrack, onD
                 >
                     {line.text}
                 </Text>
+                {stacked ? <View className="items-start pt-1">{track}</View> : null}
             </View>
             {stacked ? null : amount}
-            <Pressable
-                accessibilityLabel={t("settings.suggestions.track")}
-                accessibilityRole="button"
-                className={cn("active:opacity-60", disabled && "opacity-40")}
-                disabled={disabled}
-                hitSlop={8}
-                onPress={onTrack}
-            >
-                <Text className="text-subtitle text-tint font-sans-semibold">{t("settings.suggestions.track")}</Text>
-            </Pressable>
+            {stacked ? null : track}
             <Pressable
                 accessibilityLabel={t("settings.suggestions.dismiss")}
                 accessibilityRole="button"
