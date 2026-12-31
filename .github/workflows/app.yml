@@ -60,9 +60,8 @@ jobs:
                   file: deploy/self-hosting/app.Dockerfile
                   platforms: linux/amd64
                   push: true
-                  tags: |
-                      ${{ env.IMAGE }}:latest
-                      ${{ env.IMAGE }}:sha-${{ github.sha }}
+                  # deploy-web.sh moves `latest` here once it knows nothing newer is live.
+                  tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
                   labels: |
                       org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
                       org.opencontainers.image.revision=${{ github.sha }}
