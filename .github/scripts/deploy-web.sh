@@ -9,22 +9,22 @@ served=""
 compared=""
 relation=""
 
-# The registry can take a minute to show an image it was just sent.
+# Coolify runs `latest`. It moves here, never while a newer build is live, so a rerun never points it back. The
+# registry can take a minute to show an image it was just sent.
 move_latest() {
     for _ in $(seq 12); do
+        read_served
+        if ! stop_if_newer; then
+            echo "::error::Could not compare $served, which the site serves, with $GITHUB_SHA. Not deploying."
+            exit 1
+        fi
         if timeout 60 docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:sha-$GITHUB_SHA"; then return 0; fi
         sleep "$PAUSE"
     done
     return 1
 }
 
-# Coolify runs `latest`. It moves here, after the check for a newer build, so a rerun never points it back.
 deploy() {
-    read_served
-    if ! stop_if_newer; then
-        echo "::error::Could not compare $served, which the site serves, with $GITHUB_SHA. Not deploying."
-        exit 1
-    fi
     move_latest
     curl --fail-with-body --silent --show-error --max-time 60 --request POST \
         --header "Authorization: Bearer $COOLIFY_TOKEN" \
