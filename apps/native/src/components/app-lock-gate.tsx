@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createContext, useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useSetting } from "@/contexts/display-settings-context";
@@ -13,12 +13,12 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { lockEnforceableAtom } from "@/lib/app-lock-enforceable";
 import { subscribeAppState } from "@/lib/app-state";
-import { useLayoutMirror, useMirror } from "@/lib/lifecycle";
+import { useMirror } from "@/lib/lifecycle";
 import { useRelock } from "@/lib/use-relock";
 import { SILENT } from "@/state/atom-command";
 import { requestUnlockCommand } from "@/state/cloud-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { allowScreenFade } from "@/theme/screen-fade";
+import { ScreenFadeLock } from "@/theme/screen-fade";
 import { useColors } from "@/theme/use-colors";
 
 const LockOpenContext = createContext(true);
@@ -80,11 +80,6 @@ export function AppLockGate({ children }: { children: ReactNode }) {
 
     const gate = lockGate(enabled, unlocked, enforceable);
 
-    // A theme change that waited out the background can photograph the ledger before the shield commits.
-    useLayoutMirror([gate], () => {
-        allowScreenFade(gate === "open");
-    });
-
     // One automatic prompt per shut gate: re-prompting would reopen a sheet the user just dismissed.
     const prompted = useRef(false);
     useMirror([gate, enforceable], () => {
@@ -133,6 +128,7 @@ function AppLockScreen({ busy, message, onUnlock }: { busy: boolean; message: st
 
     return (
         <View className="bg-background absolute inset-0 items-center justify-center gap-4 px-8">
+            {ScreenFadeLock ? <ScreenFadeLock style={StyleSheet.absoluteFill} /> : null}
             <HugeiconsIcon color={colors.subtle} icon={SquareLock02Icon} size={56} />
             <Text className="font-sans-semibold text-foreground text-title">{t("transaction.lock.title")}</Text>
 

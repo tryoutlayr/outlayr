@@ -8,6 +8,7 @@ public class ScreenFadeModule: Module {
   private var cover: UIView?
   private var fade: UIViewPropertyAnimator?
   private var resigning: NSObjectProtocol?
+  private weak var lock: UIView?
 
   public func definition() -> ModuleDefinition {
     Name("ScreenFade")
@@ -22,13 +23,10 @@ public class ScreenFadeModule: Module {
     }
     .runOnQueue(.main)
 
-    AsyncFunction("discard") {
-      self.drop()
-    }
-    .runOnQueue(.main)
+    View(ScreenFadeLockView.self) {}
 
     OnCreate {
-      // Before the app switcher takes its card, and before the app lock can come up under the picture.
+      // Before the app switcher takes its card.
       self.resigning = NotificationCenter.default.addObserver(
         forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
       ) { [weak self] _ in
@@ -46,9 +44,16 @@ public class ScreenFadeModule: Module {
     }
   }
 
+  /// Runs as the app lock enters the window, so no frame can show the lock under a picture of what it hides.
+  func lockAppeared(_ view: UIView) {
+    lock = view
+    drop()
+  }
+
   private func hold() -> Bool {
     // The picture is taken with any earlier cover still up, so a tap mid-fade goes on from what is on screen.
-    guard !UIAccessibility.isReduceMotionEnabled,
+    guard lock?.window == nil,
+      !UIAccessibility.isReduceMotionEnabled,
       let window = activeWindow(),
       let picture = window.snapshotView(afterScreenUpdates: false)
     else {
@@ -98,5 +103,15 @@ public class ScreenFadeModule: Module {
       .compactMap { $0 as? UIWindowScene }
       .first { $0.activationState == .foregroundActive }?
       .keyWindow
+  }
+}
+
+/// Drawn by the app lock, with nothing in it: its arrival takes the picture away.
+public final class ScreenFadeLockView: ExpoView {
+  public override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil else { return }
+    let module = appContext?.moduleRegistry.get(moduleWithName: "ScreenFade") as? ScreenFadeModule
+    module?.lockAppeared(self)
   }
 }

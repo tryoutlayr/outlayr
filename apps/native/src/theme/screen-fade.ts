@@ -1,5 +1,6 @@
-import { requireOptionalNativeModule } from "expo";
+import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { useReducer, useRef, useState, useSyncExternalStore } from "react";
+import type { ViewProps } from "react-native";
 
 import { useLayoutMirror } from "@/lib/lifecycle";
 
@@ -7,19 +8,19 @@ interface ScreenFadeModule {
     /** Covers the window with a picture of itself. False when nothing is up: Reduce Motion, or no window in front. */
     hold: () => Promise<boolean>;
     release: () => Promise<void>;
-    /** Missing from the first dev builds with this module. */
-    discard?: () => Promise<void>;
 }
 
 // Absent in a build older than this module: the change then lands at once.
 const native = requireOptionalNativeModule<ScreenFadeModule>("ScreenFade");
+
+/** For the app lock to draw: while it is on screen there is no picture, which would show what the lock hides. */
+export const ScreenFadeLock = native ? requireNativeView<ViewProps>("ScreenFade") : null;
 
 /** Where the 300 ms curve crosses half opacity, and the new screen outweighs the old one. */
 const HALFWAY_MS = 60;
 
 let waiting: (() => void)[] = [];
 let latest = 0;
-let fadeAllowed = true;
 let oldScreenShows = false;
 const listeners = new Set<() => void>();
 
@@ -79,14 +80,6 @@ async function fadeScreen(screen: ScreenFadeModule, write: () => void, committed
     }, HALFWAY_MS);
 }
 
-/** While false no picture is taken and one already up goes at once: the app lock must not be drawn over. */
-export function allowScreenFade(allowed: boolean): void {
-    fadeAllowed = allowed;
-    if (!allowed) {
-        void native?.discard?.();
-    }
-}
-
 /** `value`, held back until the fade is halfway: for the system bars, which draw over the picture. */
 export function useAfterFadeTurns<Value>(value: Value): Value {
     const held = useSyncExternalStore(subscribe, () => oldScreenShows);
@@ -101,6 +94,14 @@ export function useAfterFadeTurns<Value>(value: Value): Value {
 function useCommitted(): () => Promise<void> {
     const [commit, requestCommit] = useReducer((count: number) => count + 1, 0);
     const waiters = useRef<(() => void)[]>([]);
+    const mounted = useRef(false);
+
+    useLayoutMirror([], () => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    });
 
     // Only a cleanup: it runs at the next commit and at unmount alike.
     useLayoutMirror([commit], () => () => {
@@ -113,6 +114,10 @@ function useCommitted(): () => Promise<void> {
 
     return () =>
         new Promise((resolve) => {
+            if (!mounted.current) {
+                resolve();
+                return;
+            }
             waiters.current.push(resolve);
             // Same priority as uniwind's own updates, so React commits it with them or after them.
             requestCommit();
@@ -127,10 +132,20 @@ export function useFadedWrite<Value>(value: Value, write: (value: Value) => void
     useLayoutMirror([value], () => {
         const changed = written.current !== null && !Object.is(written.current.value, value);
         written.current = { value };
-        if (changed && fadeAllowed && native !== null) {
-            void fadeScreen(native, () => write(value), committed);
-        } else {
+        if (!changed || native === null) {
             write(value);
+            return undefined;
         }
+        let current = true;
+        const writeIfCurrent = () => {
+            if (current) {
+                write(value);
+            }
+        };
+        void fadeScreen(native, writeIfCurrent, committed);
+        // A newer value, or a remounted root that already wrote its own, must not be undone by this one.
+        return () => {
+            current = false;
+        };
     });
 }

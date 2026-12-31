@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -13,10 +14,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.ImageView
+import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.views.ExpoView
+import java.lang.ref.WeakReference
 
 private const val FADE_MS = 300L
 
@@ -34,6 +38,7 @@ class ScreenFadeModule : Module() {
   private val main = Handler(Looper.getMainLooper())
   private var cover: Cover? = null
   private var inFront = true
+  private var lock = WeakReference<View>(null)
   private var holds = 0
 
   /** Set while a copy is under way: gives it up, so it can never land after the app left the screen. */
@@ -50,18 +55,15 @@ class ScreenFadeModule : Module() {
       release(promise)
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("discard") {
-      discard()
-    }.runOnQueue(Queues.MAIN)
+    View(ScreenFadeLockView::class) {}
 
     OnActivityEntersForeground {
       inFront = true
     }
 
-    // Before the app lock can come up under the picture.
     OnActivityEntersBackground {
       inFront = false
-      discard()
+      abandon()
     }
 
     OnDestroy {
@@ -69,12 +71,29 @@ class ScreenFadeModule : Module() {
     }
   }
 
+  /** Runs as the app lock enters the window, so no frame can show the lock under a picture of what it hides. */
+  internal fun lockAppeared(view: View) {
+    lock = WeakReference(view)
+    abandon()
+  }
+
+  private fun abandon() {
+    drop()
+    abandonCapture?.invoke()
+  }
+
   private fun hold(promise: Promise) {
     holds += 1
     abandonCapture?.invoke()
+    // Copying a window came with Android 8.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      promise.resolve(false)
+      return
+    }
     val window = appContext.currentActivity?.window
     val root = window?.peekDecorView() as? ViewGroup
-    if (root == null || !root.isLaidOut || !inFront || reducesMotion(root.context)) {
+    val locked = lock.get()?.isAttachedToWindow == true
+    if (root == null || !root.isLaidOut || !inFront || locked || reducesMotion(root.context)) {
       drop()
       promise.resolve(false)
       return
@@ -177,16 +196,19 @@ class ScreenFadeModule : Module() {
     }
   }
 
-  private fun discard() {
-    drop()
-    abandonCapture?.invoke()
-  }
-
   private fun drop() {
     val shown = cover ?: return
     cover = null
     main.removeCallbacks(shown.forgotten)
     shown.fade?.cancel()
     shown.root.overlay.remove(shown.picture)
+  }
+}
+
+/** Drawn by the app lock, with nothing in it: its arrival takes the picture away. */
+class ScreenFadeLockView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    appContext.registry.getModule<ScreenFadeModule>()?.lockAppeared(this)
   }
 }
