@@ -1,14 +1,13 @@
-import { version } from "@ui-sdk/core/package.json";
-
-import texts from "./web-license-texts.json";
+import texts from "./carried-license-texts.json";
+import shipped from "./web-licenses.json";
 
 /**
- * The shared list is read out of the iPhone app's bundle, so what only the web app ships is added here. The MIT two are
- * not installed: `components/ui` carries code from them, which keeps their notice due.
+ * The shared list is read out of the iPhone app's bundle, so what only the web app ships is added here. The three below
+ * are not installed: `components/ui` carries code from them, which keeps their notice due.
  */
 export const webLicenses = [
+    ...shipped,
     { license: "MIT", name: "@tanstack/charts", pod: false, text: texts.tanstackCharts, version: "1.4.0" },
-    { license: "Apache-2.0", name: "@ui-sdk/core", pod: false, text: texts.uiSdk, version },
-    { license: "Apache-2.0", name: "@ui-sdk/react", pod: false, text: texts.uiSdk, version },
     { license: "MIT", name: "panelui-web", pod: false, text: texts.panelUi, version: "0.22.0" },
+    { license: "MIT", name: "shadcn/ui", pod: false, text: texts.shadcn, version: "base-nova" },
 ];
