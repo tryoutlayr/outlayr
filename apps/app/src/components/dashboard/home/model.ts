@@ -57,11 +57,24 @@ export function monthsOf(ledger: Pick<Ledger, "firstDayOfMonth">, range: Period)
     });
 }
 
+const rangeMemo = new WeakMap<Ledger, Map<string, ReadonlyMap<string, CategoryBudget>>>();
+
+/** Kept per ledger, as Home reads one range in several places and a daily limit over years has a window a day. */
 export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string, CategoryBudget> {
-    const months = monthsOf(ledger, range);
-    return months.length > 1 && range.from <= ledger.today
+    const memo = rangeMemo.get(ledger) ?? new Map<string, ReadonlyMap<string, CategoryBudget>>();
+    rangeMemo.set(ledger, memo);
+    const key = `${range.from}|${range.to}`;
+    const kept = memo.get(key);
+    if (kept) {
+        return kept;
+    }
+    const months = monthsOf(ledger, range).filter((month) => month.from <= ledger.today);
+    const crosses = range.to > (months[0]?.to ?? range.to);
+    const standings = crosses
         ? categoryBudgetsOver(ledger, range, months)
         : categoryBudgets(ledger, months[0] ?? range);
+    memo.set(key, standings);
+    return standings;
 }
 
 /**

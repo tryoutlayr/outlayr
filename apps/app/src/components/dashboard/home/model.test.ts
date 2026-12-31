@@ -295,10 +295,40 @@ describe("rangeBudgets", () => {
     });
 
     it("counts the running week through today, and the week holding the end of a range none starts in", () => {
-        const read = prepareLedger(weekly, NOW);
+        const spent = [...books.transactions, entry(4, "2026-10-06", "food", 9), entry(5, "2026-10-11", "food", 40)];
+        const read = prepareLedger({ ...weekly, transactions: spent }, NOW);
         const over = (key: string) => rangeBudgets(read, periodOf(key, 1)).get("food");
-        expect(over("2026-12/quarter")).toMatchObject({ from: "2026-10-05", limit: 100, spent: 0, to: "2026-10-11" });
+        expect(over("2026-12/quarter")).toMatchObject({ from: "2026-10-05", limit: 100, spent: 9, to: "2026-10-11" });
         expect(over("2026-09-30..2026-10-02")).toMatchObject({ from: "2026-09-28", limit: 100, spent: 30 });
+    });
+
+    // Stepping on from the 28th that February leaves gave March two windows and the range a fourth limit.
+    it("counts a month once when its budget opens on the 31st", () => {
+        const monthEnd = {
+            ...books,
+            budgets: books.budgets.map((row) => ({ ...row, startDate: Date.parse("2026-03-31T00:00:00Z") })),
+        };
+        const read = rangeBudgets(prepareLedger(monthEnd, NOW), periodOf("2026-01-01..2026-04-28", 1));
+        expect(read.get("food")).toMatchObject({ limit: 300 });
+    });
+
+    // Santiago's clocks skip midnight on September 6, 2026, so that day opens at 01:00.
+    it("keeps a late purchase in its own range when the next day has no midnight", () => {
+        const at = Date.parse("2026-09-06T03:30:00Z");
+        const daily = {
+            ...books,
+            appMeta: [{ key: "timeZone", value: "America/Santiago" }],
+            budgets: books.budgets.map((row) => ({
+                ...row,
+                startDate: Date.parse("2026-08-01T04:00:00Z"),
+                type: BUDGET_TYPE.day,
+            })),
+            transactions: [{ ...entry(1, "2026-09-05", "food", 12), date: at }],
+        };
+        const read = prepareLedger(daily, NOW);
+        const over = (key: string) => rangeBudgets(read, periodOf(key, 1)).get("food");
+        expect(over("2026-08-01..2026-09-05")).toMatchObject({ limit: 3600, spent: 12, to: "2026-09-05" });
+        expect(over("2026-09-06..2026-10-02")).toMatchObject({ from: "2026-09-06", limit: 2700, spent: 0 });
     });
 
     // Each month's own limit already holds what the month before left, so summing them counted it again.
