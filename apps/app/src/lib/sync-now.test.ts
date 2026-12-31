@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { archiveExport } from "@/components/dashboard/settings/data/archive-export";
 
+import { leaveSession } from "./leave-session";
 import type { CommitOutcome } from "./ledger-committer";
 import { syncNow } from "./sync-now";
 import { ConnectionLost, watchSync } from "./sync-status";
@@ -92,5 +93,17 @@ describe("the runs a person waits on", () => {
         tell(OFFLINE);
         await vi.advanceTimersByTimeAsync(LONG_MS);
         expect((await run).error).toBeInstanceOf(ConnectionLost);
+    });
+
+    // Last, because a session that is being left stays so until the page loads again.
+    it("does not leave the archive on the device of someone who signed out while it was read", async () => {
+        const read = Promise.withResolvers<never[]>();
+        pullRows.mockReturnValueOnce(read.promise);
+        const run = archiveExport.start();
+        await vi.advanceTimersByTimeAsync(0);
+        leaveSession();
+        read.resolve([]);
+        expect((await run).status).toBe("failed");
+        expect(download).not.toHaveBeenCalled();
     });
 });

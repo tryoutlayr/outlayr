@@ -12,6 +12,7 @@ import { useIntlayer } from "react-intlayer";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Button } from "@/components/ui/button";
 import { useOnline } from "@/hooks/use-online";
+import { isLeavingSession } from "@/lib/leave-session";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { createSpring } from "@/lib/spring";
@@ -104,12 +105,6 @@ export function SyncCard() {
     );
 }
 
-let leaving = false;
-
-export const leaveSession = () => {
-    leaving = true;
-};
-
 function Bar({
     children,
     className,
@@ -157,7 +152,7 @@ export function StatusBarsProvider({ children }: { children: ReactNode }) {
     }
     const onRise = () => setRisen(true);
     let bar: ReactNode = null;
-    if (seen && !isLoading && !isAuthenticated && !leaving) {
+    if (seen && !isLoading && !isAuthenticated && !isLeavingSession()) {
         bar = (
             <Bar onRise={onRise} risen={risen}>
                 <HugeiconsIcon className="text-app-warn shrink-0" icon={LockKeyIcon} size={16} />

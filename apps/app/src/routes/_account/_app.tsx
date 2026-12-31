@@ -1,6 +1,6 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
-import { useEventListener, useMirror, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useEventListener, useMirror, useOnMount, useOnUnmount, useTimers } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -33,7 +33,7 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { usePaletteClaim } from "@/components/dashboard/shell/palette-claim";
 import { setPaletteOpen, usePaletteOpening } from "@/components/dashboard/shell/palette-open";
 import { DashboardShell } from "@/components/dashboard/shell/shell";
-import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboard/shell/status";
+import { StatusBarsProvider, SyncCard } from "@/components/dashboard/shell/status";
 import { Brand } from "@/components/logo-mark";
 import { useCanGoBack } from "@/components/slot-error";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,7 @@ import { serverSeeds } from "@/lib/db";
 import { ERASE_UNKNOWN, browserMark, hearErasure, pageMark, subscribeMarks } from "@/lib/erasure-mark";
 import { errorRef, failedAt } from "@/lib/error-ref";
 import { watchKeyboardInset } from "@/lib/keyboard-inset";
+import { leaveSession } from "@/lib/leave-session";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import {
@@ -508,6 +509,8 @@ function Palette() {
     const { open } = usePaletteOpening();
     const [opened, setOpened] = useState(open);
     useOnMount(() => warmOnIntent(loadCommandPalette));
+    // Left while it loads, it would keep the keys of the next page for a field that never comes.
+    useOnUnmount(closePalette);
     if (open && !opened) {
         setOpened(true);
     }

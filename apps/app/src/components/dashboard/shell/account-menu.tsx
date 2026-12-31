@@ -42,12 +42,12 @@ import { Switch } from "@/components/ui/switch";
 import { limitsQuery, useProfile } from "@/lib/account-state";
 import { authClient } from "@/lib/auth-client";
 import { followSession } from "@/lib/launch-analytics";
+import { leaveSession } from "@/lib/leave-session";
 import { switchProfileCookie } from "@/lib/profile-cookie";
 import { announceSessionChange } from "@/lib/session";
 import { forgetLedger } from "@/lib/unsent";
 
 import { NoticeList, NoticesSettingsLink, UnreadChip, UnreadDot, useNotices } from "./notifications";
-import { leaveSession } from "./status";
 
 export async function signOut() {
     leaveSession();

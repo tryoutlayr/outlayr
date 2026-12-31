@@ -464,16 +464,16 @@ function ExportTab() {
                 today={today}
             />
             <ExportActions
-                busy={exporting.status === "running"}
+                busy={isArchive && exporting.status === "running"}
                 count={csv.count}
                 disabled={disabled}
-                error={exporting.error}
-                failure={recovery.failure}
+                error={isArchive ? exporting.error : undefined}
+                failure={isArchive ? recovery.failure : null}
                 isArchive={isArchive}
                 now={now}
                 onRetry={save}
                 onSave={save}
-                recoveryBlocked={recovery.limited || recovery.failure?.kind === "unavailable"}
+                recoveryBlocked={isArchive && (recovery.limited || recovery.failure?.kind === "unavailable")}
             />
             {isArchive ? null : (
                 <SettingsSection title={copy.notInFile}>
