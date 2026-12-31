@@ -1,8 +1,8 @@
-import { Table } from "panelui-web/table";
 import { useId } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Radio, RadioGroup } from "@/components/ui/radio";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { categoryOf, skipConditionOf, tagsOf } from "@/lib/rules";
 import type { Conflict, ConflictChoice } from "@/lib/rules";
@@ -81,30 +81,36 @@ function ConflictBlock({
                     {conflicts.or({ first: nameOf(firstCategory), second: nameOf(secondCategory) })}
                 </span>
             </div>
-            <Table className="w-full table-fixed" containerClassName="overflow-hidden">
-                <Table.Header>
-                    <Table.Row className="hover:bg-transparent">
-                        <Table.Head className={`${HEAD} w-20 max-sm:hidden`}>{columns.date}</Table.Head>
-                        <Table.Head className={HEAD}>{columns.description}</Table.Head>
-                        <Table.Head align="end" className={`${HEAD} w-40 max-sm:hidden`}>
+            <Table className="w-full table-fixed" containerClassName="overflow-hidden" variant="flush">
+                <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                        <TableHead className={`${HEAD} w-20 max-sm:hidden`} scope="col">
+                            {columns.date}
+                        </TableHead>
+                        <TableHead className={HEAD} scope="col">
+                            {columns.description}
+                        </TableHead>
+                        <TableHead align="end" className={`${HEAD} w-40 max-sm:hidden`} scope="col">
                             {columns.amount}
-                        </Table.Head>
-                        <Table.Head className={`${HEAD} hidden w-[17%] xl:table-cell`}>
+                        </TableHead>
+                        <TableHead className={`${HEAD} hidden w-[17%] xl:table-cell`} scope="col">
                             {position(first.id)} · {first.name}
-                        </Table.Head>
-                        <Table.Head className={`${HEAD} hidden w-[17%] xl:table-cell`}>
+                        </TableHead>
+                        <TableHead className={`${HEAD} hidden w-[17%] xl:table-cell`} scope="col">
                             {position(second.id)} · {second.name}
-                        </Table.Head>
-                        <Table.Head className={`${HEAD} w-[38%] sm:w-[24%]`}>{columns.result}</Table.Head>
-                    </Table.Row>
-                </Table.Header>
-                <Table.Body>
+                        </TableHead>
+                        <TableHead className={`${HEAD} w-[38%] sm:w-[24%]`} scope="col">
+                            {columns.result}
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
                     {entries.map((entry) => (
-                        <Table.Row className="hover:bg-transparent" key={entry.id}>
-                            <Table.Cell className={`${CELL} ${FIGURE} text-muted-foreground max-sm:hidden`}>
+                        <TableRow className="hover:bg-transparent" key={entry.id}>
+                            <TableCell className={`${CELL} ${FIGURE} text-muted-foreground max-sm:hidden`}>
                                 <span className="text-app-body">{shortDay(entry.day)}</span>
-                            </Table.Cell>
-                            <Table.Cell className={CELL}>
+                            </TableCell>
+                            <TableCell className={CELL}>
                                 <span className="text-app-body block min-w-0 wrap-anywhere">
                                     {entry.details || entry.note}
                                 </span>
@@ -117,35 +123,35 @@ function ConflictBlock({
                                         {money(entry.income ? entry.amount : -entry.amount, entry.currency)}
                                     </span>
                                 </span>
-                            </Table.Cell>
-                            <Table.Cell align="end" className={`${CELL} ${FIGURE} max-sm:hidden`}>
+                            </TableCell>
+                            <TableCell align="end" className={`${CELL} ${FIGURE} max-sm:hidden`}>
                                 <span
                                     className={`text-app-body ${entry.income ? "text-app-income" : "text-app-spend"}`}
                                 >
                                     {money(entry.income ? entry.amount : -entry.amount, entry.currency)}
                                 </span>
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} hidden xl:table-cell`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} hidden xl:table-cell`}>
                                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                                     <CategoryBadge id={firstCategory} />
                                     <TagMarks ids={tagsOf(first)} names={data.tagNames} />
                                 </span>
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} hidden xl:table-cell`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} hidden xl:table-cell`}>
                                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                                     <CategoryBadge id={secondCategory} />
                                     <TagMarks ids={tagsOf(second)} names={data.tagNames} />
                                 </span>
-                            </Table.Cell>
-                            <Table.Cell className={CELL}>
+                            </TableCell>
+                            <TableCell className={CELL}>
                                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                                     <CategoryBadge id={firstCategory} />
                                     <TagMarks ids={tags} names={data.tagNames} />
                                 </span>
-                            </Table.Cell>
-                        </Table.Row>
+                            </TableCell>
+                        </TableRow>
                     ))}
-                </Table.Body>
+                </TableBody>
             </Table>
             <RadioGroup
                 className="gap-0"

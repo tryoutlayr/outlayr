@@ -1,7 +1,6 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { Table } from "panelui-web/table";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -14,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Empty } from "../dashboard/home/empty";
 import { RecoveryMessage, useQueryRecovery } from "./recovery";
 import type { RecoveryFailure } from "./recovery";
+import { TableCell, TableRow } from "./table";
 
 function useWhen() {
     const { locale } = useLocale();
@@ -232,9 +232,9 @@ export function LoadError({
     return (
         <Empty action={controls} body={works} kind={kind} messageClassName="app-rise-in" messageLive title={shownTitle}>
             {kind === "row" && details ? (
-                <Table.Row className="border-b-0 hover:bg-transparent">
-                    <Table.Cell className="p-0">{details}</Table.Cell>
-                </Table.Row>
+                <TableRow className="border-b-0 hover:bg-transparent">
+                    <TableCell className="py-1.5 first:ps-4 last:pe-4">{details}</TableCell>
+                </TableRow>
             ) : (
                 details
             )}

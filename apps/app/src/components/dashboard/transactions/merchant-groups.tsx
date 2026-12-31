@@ -4,7 +4,6 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import HelpCircleIcon from "@hugeicons/core-free-icons/HelpCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Table } from "panelui-web/table";
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -14,6 +13,7 @@ import { MerchantTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -77,7 +77,7 @@ function SortHead({ active, align = "start", children, className = "", desc, lab
     const copy = useIntlayer("dashboard-merchant-groups");
     const direction = desc ? "descending" : "ascending";
     return (
-        <Table.Head align={align} aria-sort={active ? direction : "none"} className={className} scope="col">
+        <TableHead align={align} aria-sort={active ? direction : "none"} className={className} scope="col">
             <button
                 aria-label={copy.sortBy({ column: label }).value}
                 className={SORT_BUTTON}
@@ -93,7 +93,7 @@ function SortHead({ active, align = "start", children, className = "", desc, lab
                     strokeWidth={2}
                 />
             </button>
-        </Table.Head>
+        </TableHead>
     );
 }
 
@@ -226,14 +226,14 @@ export function MerchantGroups({
                 aria-label={copy.tableLabel.value}
                 className="table-auto @5xl:table-fixed @max-xl:[&_td]:px-1.5! [&_th]:h-[37px]! [&_th]:py-0! @max-xl:[&_th]:px-1.5!"
                 containerClassName="overflow-visible"
-                framed={false}
+                variant="flush"
             >
-                <Table.Header>
-                    <Table.Row>
-                        <Table.Head scope="col">{copy.merchant}</Table.Head>
-                        <Table.Head className={`${HIDE.category} ${WIDTH.category}`} scope="col">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead scope="col">{copy.merchant}</TableHead>
+                        <TableHead className={`${HIDE.category} ${WIDTH.category}`} scope="col">
                             {copy.category}
-                        </Table.Head>
+                        </TableHead>
                         <SortHead
                             active={sort.by === "frequency"}
                             className={`${HIDE.charges} ${WIDTH.charges}`}
@@ -262,21 +262,21 @@ export function MerchantGroups({
                         >
                             {copy.spent}
                         </SortHead>
-                        <Table.Head className={`${HIDE.share} ${WIDTH.share}`} scope="col">
+                        <TableHead className={`${HIDE.share} ${WIDTH.share}`} scope="col">
                             {copy.share}
-                        </Table.Head>
-                        <Table.Head className={WIDTH.trailing} scope="col" />
-                    </Table.Row>
-                </Table.Header>
-                <Table.Body>
+                        </TableHead>
+                        <TableHead className={WIDTH.trailing} scope="col" />
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
                     {shown.flatMap((group) => {
                         const isOpen = expanded.has(group.key);
                         const label = group.unlabelled ? copy.noMerchant.value : group.name;
                         const categoryName = list.names.category(group.categoryId);
                         const latest = date.day(group.latestDay);
                         const groupRow = (
-                            <Table.Row className={ROW} key={`g:${group.key}`}>
-                                <Table.Cell className="max-w-0">
+                            <TableRow className={ROW} key={`g:${group.key}`}>
+                                <TableCell className="max-w-0">
                                     <button
                                         aria-expanded={isOpen}
                                         aria-label={copy.chargesAt({ name: label }).value}
@@ -321,8 +321,8 @@ export function MerchantGroups({
                                             </span>
                                         </span>
                                     </button>
-                                </Table.Cell>
-                                <Table.Cell className={`max-w-0 ${HIDE.category}`}>
+                                </TableCell>
+                                <TableCell className={`max-w-0 ${HIDE.category}`}>
                                     <span className="flex min-w-0 items-center gap-1.5">
                                         <span
                                             className={`wrap-anywhere whitespace-normal ${group.categoryId === UNCATEGORIZED_ID ? "text-app-warn" : ""}`}
@@ -343,18 +343,18 @@ export function MerchantGroups({
                                             </span>
                                         ) : null}
                                     </span>
-                                </Table.Cell>
-                                <Table.Cell className={`${FIGURE} ${HIDE.charges}`}>{count(group.charges)}</Table.Cell>
-                                <Table.Cell className={`${FIGURE} ${MUTED} ${HIDE.latest}`}>{latest}</Table.Cell>
-                                <Table.Cell align="end" className={`${FIGURE} ${WIDTH.spent}`}>
+                                </TableCell>
+                                <TableCell className={`${FIGURE} ${HIDE.charges}`}>{count(group.charges)}</TableCell>
+                                <TableCell className={`${FIGURE} ${MUTED} ${HIDE.latest}`}>{latest}</TableCell>
+                                <TableCell align="end" className={`${FIGURE} ${WIDTH.spent}`}>
                                     {money(group.spent, ledger.currency)}
                                     <span className="text-muted-foreground text-app-caption block whitespace-normal @xl:hidden">
                                         {group.charges === 1
                                             ? copy.expenseOne
                                             : copy.expenses({ count: count(group.charges) })}
                                     </span>
-                                </Table.Cell>
-                                <Table.Cell className={HIDE.share}>
+                                </TableCell>
+                                <TableCell className={HIDE.share}>
                                     <span className="flex w-full items-center gap-2.5">
                                         <span
                                             aria-hidden
@@ -374,9 +374,9 @@ export function MerchantGroups({
                                             {percent.format(group.share)}
                                         </span>
                                     </span>
-                                </Table.Cell>
-                                <Table.Cell className={WIDTH.trailing} />
-                            </Table.Row>
+                                </TableCell>
+                                <TableCell className={WIDTH.trailing} />
+                            </TableRow>
                         );
                         if (!isOpen) {
                             return [groupRow];
@@ -449,14 +449,14 @@ export function MerchantGroups({
                         );
                         return [
                             groupRow,
-                            <Table.Row className="hover:bg-transparent" key={`c:${group.key}`}>
-                                <Table.Cell className="p-0!" colSpan={7}>
+                            <TableRow className="hover:bg-transparent" key={`c:${group.key}`}>
+                                <TableCell className="p-0!" colSpan={7}>
                                     {charges}
-                                </Table.Cell>
-                            </Table.Row>,
+                                </TableCell>
+                            </TableRow>,
                         ];
                     })}
-                </Table.Body>
+                </TableBody>
             </Table>
             <footer
                 className={`${MUTED} text-app-label flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-1.5`}

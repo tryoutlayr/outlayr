@@ -1,6 +1,6 @@
-import { Table } from "panelui-web/table";
 import type { ReactNode } from "react";
 
+import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 export interface EmptyProps {
@@ -52,8 +52,8 @@ export function Empty({ children, flush = false, kind = "panel", messageClassNam
     if (kind === "row") {
         return (
             <>
-                <Table.Row className="border-b-0 hover:bg-transparent">
-                    <Table.Cell className="py-8" colSpan={span}>
+                <TableRow className="border-b-0 hover:bg-transparent">
+                    <TableCell className="py-1.5 first:ps-4 last:pe-4" colSpan={span}>
                         {/* The table scrolls sideways on a phone, so the message pins to the screen. */}
                         <Message
                             {...message}
@@ -62,8 +62,8 @@ export function Empty({ children, flush = false, kind = "panel", messageClassNam
                                 messageClassName
                             )}
                         />
-                    </Table.Cell>
-                </Table.Row>
+                    </TableCell>
+                </TableRow>
                 {children}
             </>
         );

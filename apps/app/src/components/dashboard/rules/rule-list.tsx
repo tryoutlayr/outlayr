@@ -9,7 +9,6 @@ import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import TestTubeIcon from "@hugeicons/core-free-icons/TestTubeIcon";
 import { useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
-import { Table } from "panelui-web/table";
 import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -19,6 +18,7 @@ import { restingUnder } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu-content";
 import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { categoryOf, tagsOf } from "@/lib/rules";
 import type { Rule } from "@/lib/rules";
 
@@ -230,21 +230,31 @@ export function RuleList({
     // The rows make room while the rule is held, and dropping it only saves what is already on screen.
     const order = drag && held ? rules.toSpliced(from, 1).toSpliced(slotOf(from, drag.gap), 0, held) : rules;
     return (
-        <Table className="w-full table-fixed" containerClassName="overflow-hidden">
-            <Table.Header className="max-sm:hidden">
-                <Table.Row className="border-0 hover:bg-transparent">
-                    <Table.Head className={`${HEAD} w-14 sm:w-28`}>{columns.order}</Table.Head>
-                    <Table.Head className={HEAD}>{columns.rule}</Table.Head>
-                    <Table.Head className={`${HEAD} max-md:hidden md:w-[24%]`}>{columns.when}</Table.Head>
-                    <Table.Head className={`${HEAD} max-md:hidden md:w-[20%]`}>{columns.outcome}</Table.Head>
-                    <Table.Head align="end" className={`${HEAD} max-md:hidden md:w-[7%]`}>
+        <Table className="w-full table-fixed" containerClassName="overflow-hidden" variant="flush">
+            <TableHeader className="max-sm:hidden">
+                <TableRow className="border-0 hover:bg-transparent">
+                    <TableHead className={`${HEAD} w-14 sm:w-28`} scope="col">
+                        {columns.order}
+                    </TableHead>
+                    <TableHead className={HEAD} scope="col">
+                        {columns.rule}
+                    </TableHead>
+                    <TableHead className={`${HEAD} max-md:hidden md:w-[24%]`} scope="col">
+                        {columns.when}
+                    </TableHead>
+                    <TableHead className={`${HEAD} max-md:hidden md:w-[20%]`} scope="col">
+                        {columns.outcome}
+                    </TableHead>
+                    <TableHead align="end" className={`${HEAD} max-md:hidden md:w-[7%]`} scope="col">
                         {columns.matches}
-                    </Table.Head>
-                    <Table.Head className={`${HEAD} w-12 px-1!`}>{columns.on}</Table.Head>
-                    <Table.Head className={`${HEAD} w-9 pe-2!`} />
-                </Table.Row>
-            </Table.Header>
-            <Table.Body data-flow-group>
+                    </TableHead>
+                    <TableHead className={`${HEAD} w-12 px-1!`} scope="col">
+                        {columns.on}
+                    </TableHead>
+                    <TableHead className={`${HEAD} w-9 pe-2!`} scope="col" />
+                </TableRow>
+            </TableHeader>
+            <TableBody data-flow-group>
                 {order.map((rule, index) => {
                     const stat = data.stats.byRule.get(rule.id);
                     const categoryId = categoryOf(rule);
@@ -252,12 +262,12 @@ export function RuleList({
                     const lit = editing === rule.id || menuFor === rule.id;
                     const dim = rule.on ? "" : DIMMED;
                     return (
-                        <Table.Row
+                        <TableRow
                             className={`relative ${lit ? LIT : "hover:bg-app-hover"} ${lifted ? "bg-app-fill hover:bg-app-fill z-1" : ""}`}
                             data-rule-id={rule.id}
                             key={rule.id}
                         >
-                            <Table.Cell
+                            <TableCell
                                 className={`${CELL} max-sm:w-10 max-sm:px-2! ${filtered ? "max-sm:hidden" : ""}`}
                             >
                                 <div className="flex items-center gap-1.5">
@@ -277,8 +287,8 @@ export function RuleList({
                                         {drag ? index + 1 : (positions.get(rule.id) ?? index + 1)}
                                     </span>
                                 </div>
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} min-w-0 max-sm:px-1`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} min-w-0 max-sm:px-1`}>
                                 <span className="flex min-w-0 flex-col gap-0.5">
                                     <span className="flex min-w-0 items-start gap-1.5">
                                         <button
@@ -299,28 +309,28 @@ export function RuleList({
                                         <ConditionList conditions={rule.conditions} />
                                     </span>
                                 </span>
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} max-md:hidden ${dim}`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} max-md:hidden ${dim}`}>
                                 <ConditionList conditions={rule.conditions} />
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} max-md:hidden ${dim}`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} max-md:hidden ${dim}`}>
                                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                                     {categoryId === null ? null : <CategoryBadge id={categoryId} />}
                                     <TagMarks ids={tagsOf(rule)} names={data.tagNames} />
                                 </span>
-                            </Table.Cell>
-                            <Table.Cell align="end" className={`${CELL} ${FIGURE} max-md:hidden`}>
+                            </TableCell>
+                            <TableCell align="end" className={`${CELL} ${FIGURE} max-md:hidden`}>
                                 <span className={`text-app-body ${dim}`}>{stat?.count ?? 0}</span>
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} w-12 px-1!`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} w-12 px-1!`}>
                                 <Switch
                                     aria-label={menu.toggle({ name: rule.name }).value}
                                     checked={rule.on}
                                     className={OVER}
                                     onCheckedChange={(on) => actions.onToggle(rule, on)}
                                 />
-                            </Table.Cell>
-                            <Table.Cell className={`${CELL} w-10 ps-0!`}>
+                            </TableCell>
+                            <TableCell className={`${CELL} w-10 ps-0!`}>
                                 <RowMenu
                                     actions={actions}
                                     onOpenChange={(open) =>
@@ -333,11 +343,11 @@ export function RuleList({
                                     }
                                     rule={rule}
                                 />
-                            </Table.Cell>
-                        </Table.Row>
+                            </TableCell>
+                        </TableRow>
                     );
                 })}
-            </Table.Body>
+            </TableBody>
         </Table>
     );
 }
