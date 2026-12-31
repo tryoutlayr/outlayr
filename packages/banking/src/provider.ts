@@ -8,6 +8,11 @@ import * as Schema from "effect/Schema";
 export const BankingProviderName = Schema.Literals(["stripe", "plaid"]);
 export type BankingProviderName = typeof BankingProviderName.Type;
 
+// Everything that files through a bank row. Mercado Pago has its own module and is never offered or shown as a bank,
+// so the name above leaves it out and a row must be narrowed before any bank code can take it.
+export const BankFeedName = Schema.Literals([...BankingProviderName.literals, "mercadopago"]);
+export type BankFeedName = typeof BankFeedName.Type;
+
 export const BankAccountKind = Schema.Literals(["cash", "credit", "investment", "other"]);
 export type BankAccountKind = typeof BankAccountKind.Type;
 

@@ -189,6 +189,11 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 titleKey: "settings.wallet.guide.title",
             },
             { chrome: "titled", name: "settings/integrations/index", titleKey: "nav.settings.integrations" },
+            {
+                chrome: "contentSheet",
+                name: "settings/integrations/mercado-pago",
+                titleKey: "settings.mercadoPago.title",
+            },
             { chrome: "titled", name: "settings/integrations/messages", titleKey: "settings.wallet.messages" },
             { chrome: "titled", name: "settings/integrations/wallet", titleKey: "nav.settings.wallet" },
             {

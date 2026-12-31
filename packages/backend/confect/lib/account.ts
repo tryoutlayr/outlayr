@@ -82,6 +82,8 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         "inboundWrites",
         "convertedPayments",
         "bankEntries",
+        "mercadopagoLinks",
+        "mercadopagoSignIns",
         "emailEntries",
         "merchantRules",
         "mcpCreateRequests",

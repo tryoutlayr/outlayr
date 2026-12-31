@@ -1,4 +1,5 @@
 import { Table } from "@confect/core";
+import { MovementKind } from "@outlayr/banking/mercadopago/transform";
 import { BankTransactionStatus } from "@outlayr/banking/provider";
 import * as Schema from "effect/Schema";
 
@@ -14,6 +15,8 @@ export default Table.make(() =>
         // Set when the user says the two entries are not a payment, so the pair is never suggested again.
         dismissedAt: Schema.optional(Schema.Number),
         key: Schema.String,
+        // Mercado Pago only, for its list of recent entries.
+        kind: Schema.optional(MovementKind),
         localId: Schema.String,
         note: Schema.String,
         // The conversion stamp: the transfer's updatedAt when the pair became a transfer, compared before undoing

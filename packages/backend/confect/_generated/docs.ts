@@ -303,6 +303,20 @@ export type McpCreateRequestsDoc = Document.Document<typeof schemaDefinition, "m
  */
 export type McpPhotoLinksDoc = Document.Document<typeof schemaDefinition, "mcpPhotoLinks">;
 /**
+ * Decoded document from `mercadopagoLinks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type MercadopagoLinksDoc = Document.Document<typeof schemaDefinition, "mercadopagoLinks">;
+/**
+ * Decoded document from `mercadopagoSignIns`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type MercadopagoSignInsDoc = Document.Document<typeof schemaDefinition, "mercadopagoSignIns">;
+/**
  * Decoded document from `merchantKnowledge`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -654,6 +668,8 @@ export interface Docs {
   mainBudget: MainBudgetDoc;
   mcpCreateRequests: McpCreateRequestsDoc;
   mcpPhotoLinks: McpPhotoLinksDoc;
+  mercadopagoLinks: MercadopagoLinksDoc;
+  mercadopagoSignIns: MercadopagoSignInsDoc;
   merchantKnowledge: MerchantKnowledgeDoc;
   merchantRules: MerchantRulesDoc;
   openStats: OpenStatsDoc;

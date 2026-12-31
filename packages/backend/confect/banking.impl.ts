@@ -15,7 +15,7 @@ import type {
 import { isPerson, toAccountKind } from "@outlayr/money/account-kind";
 import { decimalsFor } from "@outlayr/money/currency";
 import { entryRow } from "@outlayr/money/entry-row";
-import { DAY_MS, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { DAY_MS, isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { containsTokens } from "@outlayr/money/match-card-account";
 import { merchantKey } from "@outlayr/money/merchant-key";
@@ -30,7 +30,6 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
 import type { QueryCtx as ConvexQueryCtx } from "../convex/_generated/server";
@@ -61,14 +60,14 @@ import syncStateTable from "./_generated/tables/syncState";
 import transactionsTable from "./_generated/tables/transactions";
 import transfersTable from "./_generated/tables/transfers";
 import bankGrantsSpec from "./bankGrants.spec";
-import { configuredClients, isAlreadyDisconnected, toBankEntry } from "./banking";
+import { configuredClients, isAlreadyDisconnected, isBankRow, toBankEntry } from "./banking";
 import type { BankEntry } from "./banking";
 import spec from "./banking.spec";
 import { PURGE_BATCH } from "./lib/account";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById, sessionUser } from "./lib/authUser";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
-import { convexSiteUrl, revenueCatSecretKey } from "./lib/config";
+import { convexSiteUrl } from "./lib/config";
 import { dieAsConvexError, providerFailure } from "./lib/convexError";
 import { editedLocally, restoreStamp, surveyRead } from "./lib/entryEdits";
 import type { SurveyReads } from "./lib/entryEdits";
@@ -77,6 +76,7 @@ import type { FilingCategory, Remembered } from "./lib/filingCategory";
 import { BANK_DEVICE_ID, EMAIL_DEVICE_ID } from "./lib/filingDevices";
 import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
+import { refreshMirror } from "./lib/refreshMirror";
 import { refsTo } from "./lib/refsTo";
 import { alertReviewQueue } from "./lib/reviewAlert";
 import { needsReview } from "./lib/reviewPush";
@@ -86,13 +86,11 @@ import { emitEntriesFiled } from "./lib/webhookEvents";
 import type { FiledEntry } from "./lib/webhookEvents";
 import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
-import { hasBanking, storeSubscriber } from "./revenuecat";
-import revenuecatSpec from "./revenuecat.spec";
+import { hasBanking } from "./revenuecat";
 
 const refs = refsTo({
     bankGrants: bankGrantsSpec,
     banking: spec,
-    revenuecat: revenuecatSpec,
 });
 
 type Entitled = Parameters<typeof hasBanking>[0];
@@ -118,6 +116,8 @@ const CARD_PAYMENT_LIMIT = 20;
 const TRANSFER_LEG_ROWS = 500;
 // A page files 100 entries, so each may read only a few rows' link status before the index-read budget runs out.
 const LINK_READS_PER_ENTRY = 8;
+// Rows read around one Mercado Pago entry; a busier stretch, like a shop's sales, files it without a match.
+const WALLET_LINK_ROWS = 200;
 const SUBSCRIPTION_PRICE_BAND = { max: 2, min: 0.5 } as const;
 const INSTITUTION_PAGE = 200;
 const INSTITUTION_SEARCH_LIMIT = 50;
@@ -365,7 +365,7 @@ const overviewFor = Effect.fn("Banking.overviewFor")(function* overviewFor(ctx: 
         .index("by_userId", (q) => q.eq("userId", userId))
         .collect();
     const accounts = yield* Effect.all(
-        rows.map((row) =>
+        rows.filter(isBankRow).map((row) =>
             Effect.gen(function* accountView() {
                 const balance = row.balance ?? null;
                 const pending = yield* reader
@@ -466,7 +466,7 @@ const refreshBalances = FunctionImpl.make(
                 .collect();
             let scheduled = 0;
             for (const row of rows) {
-                if (row.status !== "active" || row.balances !== true) {
+                if (!isBankRow(row) || row.status !== "active" || row.balances !== true) {
                     continue;
                 }
                 if (row.balanceRequestedAt !== undefined && now - row.balanceRequestedAt < BALANCE_REFRESH_MS) {
@@ -1285,7 +1285,7 @@ const setFilesInto = FunctionImpl.make(
             const userId = yield* requireUserId(yield* MutationCtx);
             const reader = yield* DatabaseReader;
             const row = yield* getById(reader.table(bankAccountsTable).get(id));
-            if (row === null || row.userId !== userId) {
+            if (row === null || row.userId !== userId || !isBankRow(row)) {
                 return false;
             }
             if (accountId !== null) {
@@ -1309,7 +1309,7 @@ const pullTarget = FunctionImpl.make(
     "pullTarget",
     Effect.fn("Banking.pullTarget")(function* pullTarget({ id }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        if (row === null) {
+        if (row === null || !isBankRow(row)) {
             return null;
         }
         return {
@@ -1335,7 +1335,7 @@ const accountsOf = FunctionImpl.make(
             .table(bankAccountsTable)
             .index("by_userId", (q) => q.eq("userId", userId))
             .collect();
-        return rows.map((row) => ({
+        return rows.filter(isBankRow).map((row) => ({
             accountId: row.accountId,
             connection: row.connection ?? null,
             grant: row.grant ?? null,
@@ -1381,6 +1381,8 @@ interface Filing {
     categories: FilingCategory[];
     filed: FilingCount;
     filesInto: string | null;
+    // Mercado Pago: no ledger account says whose rows are whose, so an equal amount alone is weak evidence.
+    isWallet: boolean;
     ledgerCurrency: string;
     linkedIds: Map<string, boolean>;
     lookup: RateLookup;
@@ -1589,28 +1591,27 @@ const emailedTransfer = Effect.fn("Banking.emailedTransfer")(function* emailedTr
 
 const linkTarget = Effect.fn("Banking.linkTarget")(function* linkTarget(filing: Filing, entry: BankEntry) {
     const reader = yield* DatabaseReader;
-    const rows = yield* reader
-        .table(transactionsTable)
-        .index("by_user_and_deletedAt_and_date", (q) =>
-            q
-                .eq("userId", filing.userId)
-                .eq("deletedAt", null)
-                .gte("date", entry.date - LINK_SPAN_MS)
-                .lte("date", entry.date + LINK_SPAN_MS)
-        )
-        .collect();
+    const nearbyRows = reader.table(transactionsTable).index("by_user_and_deletedAt_and_date", (q) =>
+        q
+            .eq("userId", filing.userId)
+            .eq("deletedAt", null)
+            .gte("date", entry.date - LINK_SPAN_MS)
+            .lte("date", entry.date + LINK_SPAN_MS)
+    );
+    const rows = yield* filing.isWallet ? nearbyRows.take(WALLET_LINK_ROWS) : nearbyRows.collect();
     // A split expense's rows hold only my share; the bank charges the whole table. One bounded read per new
     // entry, since each entry has its own window and the filing has no ledger copy to cache.
-    const loans = yield* reader
-        .table(transfersTable)
-        .index("by_user_and_deletedAt_and_date", (q) =>
-            q
-                .eq("userId", filing.userId)
-                .eq("deletedAt", null)
-                .gte("date", entry.date - LINK_SPAN_MS)
-                .lte("date", entry.date + LINK_SPAN_MS)
-        )
-        .collect();
+    const nearbyLoans = reader.table(transfersTable).index("by_user_and_deletedAt_and_date", (q) =>
+        q
+            .eq("userId", filing.userId)
+            .eq("deletedAt", null)
+            .gte("date", entry.date - LINK_SPAN_MS)
+            .lte("date", entry.date + LINK_SPAN_MS)
+    );
+    const loans = yield* filing.isWallet ? nearbyLoans.take(WALLET_LINK_ROWS) : nearbyLoans.collect();
+    if (filing.isWallet && Math.max(rows.length, loans.length) >= WALLET_LINK_ROWS) {
+        return null;
+    }
     const lentByEntry = new Map<string, number>();
     for (const loan of loans) {
         if (loan.splitForId == null) {
@@ -1618,6 +1619,9 @@ const linkTarget = Effect.fn("Banking.linkTarget")(function* linkTarget(filing: 
         }
         lentByEntry.set(loan.splitForId, (lentByEntry.get(loan.splitForId) ?? 0) + loan.fromAmount);
     }
+    const dayOf = (instant: number) => isoDay(instant, filing.offsetAt(instant));
+    const isLikely = (row: TransactionsDoc) =>
+        !filing.isWallet || sameMerchant(row.note, entry.note) || dayOf(row.date) === dayOf(entry.date);
     const paidAmount = (row: TransactionsDoc) => row.amount + (lentByEntry.get(row.localId) ?? 0);
     const candidates = rows.filter((row) => {
         if (row.income !== entry.income || row.currency !== entry.currency) {
@@ -1652,7 +1656,8 @@ const linkTarget = Effect.fn("Banking.linkTarget")(function* linkTarget(filing: 
             const span = row.onceRecurring ? LINK_SPAN_MS : EXACT_SPAN_MS;
             return (
                 Math.abs(paidAmount(row) - entry.amount) <= LINK_AMOUNT_EPSILON &&
-                Math.abs(row.date - entry.date) <= span
+                Math.abs(row.date - entry.date) <= span &&
+                isLikely(row)
             );
         })
         .sort(
@@ -2058,12 +2063,15 @@ const surveyCardPayments = Effect.fn("Banking.surveyCardPayments")(function* sur
 ) {
     const reader = yield* DatabaseReader;
     const reads: SurveyReads = { exhausted: false, reads: 0 };
-    const bankRows = yield* reader
-        .table(bankAccountsTable)
-        .index("by_userId", (q) => q.eq("userId", userId))
-        .take(CARD_PAYMENT_BANKS);
+    const bankRows = yield* (
+        reader
+            .table(bankAccountsTable)
+            .index("by_userId", (q) => q.eq("userId", userId))
+            // One more for Mercado Pago's row, which pairs with nothing.
+            .take(CARD_PAYMENT_BANKS + 1)
+    );
     // The account page filled: a link it left out could change any pair, so no suggestion is safe.
-    if (bankRows.length >= CARD_PAYMENT_BANKS) {
+    if (bankRows.filter(isBankRow).length >= CARD_PAYMENT_BANKS) {
         return [];
     }
     const accountRows = yield* reader
@@ -2512,6 +2520,7 @@ const fileTransactions = FunctionImpl.make(
             categories,
             filed: { entries: [], flagged: 0, instants: [], written: 0 },
             filesInto: into?.localId ?? null,
+            isWallet: !isBankRow(row),
             ledgerCurrency: (yield* setting(row.userId, "currency")) ?? "USD",
             linkedIds: new Map<string, boolean>(),
             lookup: (quote, rateType, day) =>
@@ -2908,26 +2917,6 @@ const refreshAccount = FunctionImpl.make(
     )
 );
 
-const encodeSubscriber = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-
-// False when RevenueCat is set up but did not answer, so the mirror may predate `banking`.
-const refreshMirror = Effect.fn("Banking.refreshMirror")(function* refreshMirror(userId: string) {
-    if (Option.isNone(yield* revenueCatSecretKey)) {
-        return true;
-    }
-    const subscriber = yield* storeSubscriber(userId);
-    if (subscriber === null) {
-        yield* Console.error(`[banking] ${userId} was not re-mirrored`);
-        return false;
-    }
-    const { runMutation } = yield* MutationRunner;
-    yield* runMutation(refs.internal.revenuecat.mirrorSubscriber, {
-        appUserId: userId,
-        subscriber: encodeSubscriber(subscriber),
-    });
-    return true;
-});
-
 const requestBalance = FunctionImpl.make(
     spec,
     "requestBalance",
@@ -2995,7 +2984,7 @@ const lapsed = FunctionImpl.make(
         const allowedByUser = new Map<string, boolean>();
         const ids = [];
         for (const row of page.page) {
-            if (row.status === "disconnected") {
+            if (row.status === "disconnected" || !isBankRow(row)) {
                 continue;
             }
             const known = allowedByUser.get(row.userId);
@@ -3075,7 +3064,9 @@ const linkedUsers = FunctionImpl.make(
             .table(bankAccountsTable)
             .index("by_creation_time")
             .paginate({ cursor, numItems: LAPSED_SCAN });
-        const linked = page.page.filter((row) => row.status !== "disconnected").map((row) => row.userId);
+        const linked = page.page
+            .filter((row) => isBankRow(row) && row.status !== "disconnected")
+            .map((row) => row.userId);
         return { cursor: page.isDone ? null : page.continueCursor, userIds: [...new Set(linked)] };
     }, Effect.orDie)
 );

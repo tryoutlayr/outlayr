@@ -44,6 +44,8 @@ import mailStateTable from "./tables/mailState";
 import mainBudgetTable from "./tables/mainBudget";
 import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
 import mcpPhotoLinksTable from "./tables/mcpPhotoLinks";
+import mercadopagoLinksTable from "./tables/mercadopagoLinks";
+import mercadopagoSignInsTable from "./tables/mercadopagoSignIns";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
@@ -143,6 +145,8 @@ export default defineSchema_({
   mainBudget: Table_.tableDefinition(mainBudgetTable),
   mcpCreateRequests: Table_.tableDefinition(mcpCreateRequestsTable),
   mcpPhotoLinks: Table_.tableDefinition(mcpPhotoLinksTable),
+  mercadopagoLinks: Table_.tableDefinition(mercadopagoLinksTable),
+  mercadopagoSignIns: Table_.tableDefinition(mercadopagoSignInsTable),
   merchantKnowledge: Table_.tableDefinition(merchantKnowledgeTable),
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),

@@ -1,5 +1,11 @@
 import { BankingProviderName, BankTransactionStatus } from "@outlayr/banking/provider";
-import type { BankingClient, BankingError, BankingProvider, BankTransaction } from "@outlayr/banking/provider";
+import type {
+    BankFeedName,
+    BankingClient,
+    BankingError,
+    BankingProvider,
+    BankTransaction,
+} from "@outlayr/banking/provider";
 import { bankingProviders } from "@outlayr/banking/registry";
 import { decimalsFor } from "@outlayr/money/currency";
 import { fromWall, wallNoon } from "@outlayr/money/ledger-zone";
@@ -15,6 +21,13 @@ import { outboundHttp } from "./lib/http";
 
 // The registry may not carry a provider the contract names yet, so a missing one reads as unconfigured.
 const providers: Partial<Record<BankingProviderName, BankingProvider>> = bankingProviders;
+
+const isBankProvider = Schema.is(BankingProviderName);
+
+/** False for the row Mercado Pago files through, which no bank screen, pull or sweep may touch. */
+export const isBankRow = <Row extends { readonly provider: BankFeedName }>(
+    row: Row
+): row is Row & { readonly provider: BankingProviderName } => isBankProvider(row.provider);
 
 export const BankEntry = Schema.Struct({
     amount: Schema.Number,
@@ -39,11 +52,9 @@ const ledgerDay = (day: string | undefined, fallback: number, offsetAt: OffsetAt
     return Number.isNaN(noon) ? fallback : fromWall(noon, offsetAt);
 };
 
-export const toBankEntry = (
-    provider: BankingProviderName,
-    tx: BankTransaction,
-    offsetAt: OffsetAt
-): BankEntry | null => {
+export const bankEntryKey = (provider: BankFeedName, id: string) => `bank:${provider}:${id}`;
+
+export const toBankEntry = (provider: BankFeedName, tx: BankTransaction, offsetAt: OffsetAt): BankEntry | null => {
     // A void must reach the ledger even at zero so it can delete the entry.
     if (tx.amountMinor === 0 && tx.status !== "void") {
         return null;
@@ -53,7 +64,7 @@ export const toBankEntry = (
         currency: tx.currency,
         date: ledgerDay(tx.transactedDay, tx.transactedAt, offsetAt),
         income: tx.amountMinor > 0,
-        key: `bank:${provider}:${tx.id}`,
+        key: bankEntryKey(provider, tx.id),
         note: tx.description,
         status: tx.status,
     };

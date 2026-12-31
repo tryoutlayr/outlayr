@@ -1,6 +1,7 @@
 import * as Config from "effect/Config";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 const text = (name: string) => Config.String(name).pipe(Config.option);
@@ -11,6 +12,8 @@ const MIN_WEBHOOK_AUTH_LENGTH = 32;
 const DEFAULT_SITE_URL = "http://localhost:3000";
 const DEFAULT_NATIVE_APP_URL = "outlayr://";
 const DEFAULT_MCP_CONSENT_URL = "https://app.tryoutlayr.com/connect";
+
+export const MERCADO_PAGO_CALLBACK_PATH = "/mercadopago/callback";
 
 export const convexSiteUrl = text("CONVEX_SITE_URL");
 
@@ -66,6 +69,17 @@ export const googleConfig = googleCredentials.pipe(Config.map(Option.all));
 export const notionConfig = Config.all({
     clientId: text("NOTION_CLIENT_ID"),
     clientSecret: secret("NOTION_CLIENT_SECRET"),
+}).pipe(Config.map(Option.all));
+
+// The address Mercado Pago sends people back to must match the one registered there, so it follows the deployment.
+export const mercadoPagoConfig = Config.all({
+    clientId: text("MERCADOPAGO_CLIENT_ID").pipe(Config.map(Option.filter((value) => value !== ""))),
+    clientSecret: secret("MERCADOPAGO_CLIENT_SECRET").pipe(
+        Config.map(Option.filter((value) => Redacted.value(value) !== ""))
+    ),
+    redirectUri: convexSiteUrl.pipe(
+        Config.map(Option.map((url) => `${url.replace(/\/+$/, "")}${MERCADO_PAGO_CALLBACK_PATH}`))
+    ),
 }).pipe(Config.map(Option.all));
 
 export const revenueCatSecretKey = secret("REVENUECAT_SECRET_KEY");
