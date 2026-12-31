@@ -66,7 +66,7 @@ const Count = ({ children }: { children: ReactNode }) => (
 );
 
 export function RootPage() {
-    const { close, page, query: typed } = usePalette();
+    const { close, leave, page, query: typed } = usePalette();
     const claim = usePaletteClaim();
     const { ledger } = useDashboard();
     const flows = useAccountFlows();
@@ -148,8 +148,9 @@ export function RootPage() {
         icon: rowIcon(icon),
         label,
         run: () => {
-            close();
-            void navigate({ to });
+            leave(() => {
+                void navigate({ to });
+            });
         },
         value: `nav-${to}`,
         verb: "go" as const,
@@ -333,8 +334,9 @@ export function RootPage() {
         (group) => group.rows.length > 0 || Boolean(group.note)
     );
     const seeAll = () => {
-        close();
-        void navigate({ search: (prev) => ({ accounts: prev.accounts, q: query.trim() }), to: "/transactions" });
+        leave(() => {
+            void navigate({ search: (prev) => ({ accounts: prev.accounts, q: query.trim() }), to: "/transactions" });
+        });
     };
     return (
         <PaletteList

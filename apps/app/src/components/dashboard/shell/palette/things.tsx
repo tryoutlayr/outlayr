@@ -21,7 +21,7 @@ import { matching, PaletteList, rowIcon } from "./list";
 import { usePalette } from "./pages";
 
 export function AccountPage({ id }: { id: string }) {
-    const { close, query } = usePalette();
+    const { close, leave, query } = usePalette();
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const flows = useAccountFlows();
@@ -49,11 +49,12 @@ export function AccountPage({ id }: { id: string }) {
                                       icon: rowIcon(ArrowUpRight01Icon),
                                       label: shell.open.value,
                                       run: () => {
-                                          close();
-                                          void navigate({
-                                              params: { accountId: id },
-                                              to: "/accounts/$accountId",
-                                              viewTransition: viewTransition("push-left"),
+                                          leave(() => {
+                                              void navigate({
+                                                  params: { accountId: id },
+                                                  to: "/accounts/$accountId",
+                                                  viewTransition: viewTransition("push-left"),
+                                              });
                                           });
                                       },
                                       value: "account-open",
@@ -99,7 +100,7 @@ export function AccountPage({ id }: { id: string }) {
 }
 
 export function CategoryPage({ id }: { id: string }) {
-    const { close, query } = usePalette();
+    const { leave, query } = usePalette();
     const { ledger } = useDashboard();
     const navigate = useNavigate();
     const copy = useIntlayer("dashboard-palette");
@@ -115,10 +116,11 @@ export function CategoryPage({ id }: { id: string }) {
                                 icon: rowIcon(TransactionsIcon),
                                 label: copy.seeEntries.value,
                                 run: () => {
-                                    close();
-                                    void navigate({
-                                        search: (prev) => ({ accounts: prev.accounts, category: id }),
-                                        to: "/transactions",
+                                    leave(() => {
+                                        void navigate({
+                                            search: (prev) => ({ accounts: prev.accounts, category: id }),
+                                            to: "/transactions",
+                                        });
                                     });
                                 },
                                 value: "category-entries",
@@ -130,11 +132,12 @@ export function CategoryPage({ id }: { id: string }) {
                                           icon: rowIcon(BudgetsIcon),
                                           label: copy.viewBudget.value,
                                           run: () => {
-                                              close();
-                                              void navigate({
-                                                  params: { categoryId: id },
-                                                  to: "/budgets/$categoryId",
-                                                  viewTransition: viewTransition("push-left"),
+                                              leave(() => {
+                                                  void navigate({
+                                                      params: { categoryId: id },
+                                                      to: "/budgets/$categoryId",
+                                                      viewTransition: viewTransition("push-left"),
+                                                  });
                                               });
                                           },
                                           value: "category-budget",
@@ -152,7 +155,7 @@ export function CategoryPage({ id }: { id: string }) {
 }
 
 export function MerchantPage({ name }: { name: string }) {
-    const { close, createRule, query } = usePalette();
+    const { close, createRule, leave, query } = usePalette();
     const { ledger } = useDashboard();
     const navigate = useNavigate();
     const copy = useIntlayer("dashboard-palette");
@@ -169,10 +172,11 @@ export function MerchantPage({ name }: { name: string }) {
                                 icon: rowIcon(TransactionsIcon),
                                 label: copy.seeEntries.value,
                                 run: () => {
-                                    close();
-                                    void navigate({
-                                        search: (prev) => ({ accounts: prev.accounts, q: name }),
-                                        to: "/transactions",
+                                    leave(() => {
+                                        void navigate({
+                                            search: (prev) => ({ accounts: prev.accounts, q: name }),
+                                            to: "/transactions",
+                                        });
                                     });
                                 },
                                 value: "merchant-entries",

@@ -137,7 +137,7 @@ function SheetContent({
                     render={<div {...focus.surface} />}
                     {...props}
                 >
-                    <OverlayHotkeys>{children}</OverlayHotkeys>
+                    <OverlayHotkeys palette>{children}</OverlayHotkeys>
                 </DialogContentPart>
             </>
         );
@@ -189,7 +189,7 @@ function SheetContent({
                             </svg>
                         </DrawerClose>
                     ) : null}
-                    <OverlayHotkeys>{children}</OverlayHotkeys>
+                    <OverlayHotkeys palette>{children}</OverlayHotkeys>
                 </div>
             </DrawerContentPart>
         </>

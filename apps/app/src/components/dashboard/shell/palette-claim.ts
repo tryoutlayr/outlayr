@@ -19,10 +19,12 @@ export interface CheckedRows extends Selection {
 
 interface Claim {
     entry: OpenEntry | null;
+    /** A new entry being typed: it closes and then goes, or asks first when that would lose it. */
+    leave: ((go: () => void) => void) | null;
     selection: CheckedRows | null;
 }
 
-const NONE: Claim = { entry: null, selection: null };
+const NONE: Claim = { entry: null, leave: null, selection: null };
 let claim: Claim = NONE;
 const listeners = new Set<() => void>();
 

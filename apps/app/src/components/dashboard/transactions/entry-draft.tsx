@@ -12,6 +12,7 @@ import { useIntlayer } from "react-intlayer";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
+import { claimPalette } from "@/components/dashboard/shell/palette-claim";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DateTimeField } from "@/components/ui/date-time-field";
@@ -102,7 +103,8 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     const [feePending, setFeePending] = useState(false);
     const [ratePending, setRatePending] = useState(false);
     const [addAnother, setAddAnother] = useState(false);
-    const [confirming, setConfirming] = useState(false);
+    // Set while it asks whether to discard, with where to go after if the palette asked to leave.
+    const [leaving, setLeaving] = useState<{ go?: () => void } | null>(null);
     const timers = useTimers();
     const accounts = openAccounts(ledger.books);
     const account = ledger.books.accounts.find((row) => row.localId === values.accountId);
@@ -123,16 +125,18 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     };
     // On its way out it can still be clicked, and a second save would add a second entry.
     const sliding = shown === false;
-    const requestCancel = useHandler(() => {
+    const requestCancel = useHandler((go?: () => void) => {
         if (sliding) {
             return;
         }
         if (dirty) {
-            setConfirming(true);
+            setLeaving({ go });
             return;
         }
         onClose();
+        go?.();
     });
+    useWhen(!sliding, () => claimPalette("leave", requestCancel));
     const focusAmount = () =>
         amountBox.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: mode === "sheet" });
     useOnMount(() => {
@@ -298,7 +302,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                     {form.addAnother}
                 </label>
             ) : null}
-            <Button onClick={requestCancel} size="sm" type="button" variant="secondary">
+            <Button onClick={() => requestCancel()} size="sm" type="button" variant="secondary">
                 {record.cancel}
             </Button>
             <Button onClick={submit} size="sm" type="button">
@@ -498,11 +502,12 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 body={discard.discardBody}
                 cancel={discard.keepEditing}
                 onAction={() => {
-                    setConfirming(false);
+                    setLeaving(null);
                     onClose();
+                    leaving?.go?.();
                 }}
-                onOpenChange={setConfirming}
-                open={confirming}
+                onOpenChange={(next) => (next ? undefined : setLeaving(null))}
+                open={leaving !== null}
                 title={discard.discardTitle}
             />
         </>
@@ -510,7 +515,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
     if (mode !== "sheet") {
         return (
             <div className="flex min-h-0 flex-1 flex-col">
-                {confirming ? null : <DraftEscape onEscape={requestCancel} />}
+                {leaving ? null : <DraftEscape onEscape={() => requestCancel()} />}
                 {dialog}
             </div>
         );
@@ -534,7 +539,7 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
                 <div className="border-border flex min-h-[54px] shrink-0 items-center gap-2 border-b px-2">
                     <Button
                         aria-label={detail.hints.close.value}
-                        onClick={requestCancel}
+                        onClick={() => requestCancel()}
                         size="icon-sm"
                         type="button"
                         variant="ghost"

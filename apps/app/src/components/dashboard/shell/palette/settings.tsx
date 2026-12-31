@@ -8,16 +8,17 @@ import { SECTION_GROUPS, SECTION_META } from "@/components/dashboard/settings/di
 import { matchesSearch, useSettingsRegistry } from "@/components/dashboard/settings/registry";
 import type { SearchEntry } from "@/components/dashboard/settings/registry";
 import { announceSettingTarget, requestSettingTarget } from "@/components/dashboard/settings/search-target";
+import { matchesCommand } from "@/components/ui/command";
 import { viewTransition } from "@/lib/motion";
 
 import { useJobRows } from "./jobs";
-import { matching, PaletteList, rowIcon } from "./list";
+import { PaletteList, rowIcon } from "./list";
 import type { PaletteGroup, PaletteRow } from "./list";
 import { usePalette } from "./pages";
 
 /** Every section and field of Settings, with the two commands that live there. */
 export function SettingsPage() {
-    const { close, query } = usePalette();
+    const { leave, query } = usePalette();
     const copy = useIntlayer("dashboard-settings");
     const { palette: shell } = useIntlayer("dashboard-shell");
     const { destinations, fields } = useSettingsRegistry();
@@ -38,17 +39,18 @@ export function SettingsPage() {
             icon: rowIcon(icon),
             label: entry.label,
             run: () => {
-                close();
-                requestSettingTarget({
-                    fieldId: entry.kind === "field" ? entry.id : undefined,
-                    label: entry.label,
-                    section: entry.section,
+                leave(() => {
+                    requestSettingTarget({
+                        fieldId: entry.kind === "field" ? entry.id : undefined,
+                        label: entry.label,
+                        section: entry.section,
+                    });
+                    void navigate({
+                        search: entry.search,
+                        to: entry.route,
+                        viewTransition: viewTransition("instant"),
+                    }).then(announceSettingTarget);
                 });
-                void navigate({
-                    search: entry.search,
-                    to: entry.route,
-                    viewTransition: viewTransition("instant"),
-                }).then(announceSettingTarget);
             },
             value: entry.id,
             verb: "go",
@@ -68,8 +70,9 @@ export function SettingsPage() {
                     icon: rowIcon(ArrowUpRight01Icon),
                     label: shell.open.value,
                     run: () => {
-                        close();
-                        void navigate({ to: "/settings" });
+                        leave(() => {
+                            void navigate({ to: "/settings" });
+                        });
                     },
                     value: "settings-open",
                     verb: "go",
@@ -91,13 +94,19 @@ export function SettingsPage() {
     const found = (): PaletteGroup[] => {
         const needle = query.trim();
         const matches = (entry: SearchEntry) => matchesSearch(needle, entry.label, entry.aliases);
-        const commands = matching([{ heading: copy.sections.data, key: "commands", rows: [exportRow] }], needle);
+        const commands = [exportRow].filter((row) => matchesCommand(row.label, needle));
+        const sections = SECTION_GROUPS.flat();
+        // A command that matches comes first, with its section.
+        const ordered =
+            commands.length > 0 ? ["data" as const, ...sections.filter((each) => each !== "data")] : sections;
         return [
-            ...commands,
-            ...SECTION_GROUPS.flat().map((section) => ({
+            ...ordered.map((section) => ({
                 heading: copy.sections[section],
                 key: section,
-                rows: fields.filter((entry) => entry.section === section && matches(entry)).map(rowOf),
+                rows: [
+                    ...(section === "data" ? commands : []),
+                    ...fields.filter((entry) => entry.section === section && matches(entry)).map(rowOf),
+                ],
             })),
             { heading: copy.frame.sectionsGroup, key: "sections", rows: destinations.filter(matches).map(rowOf) },
         ].filter((group) => group.rows.length > 0);

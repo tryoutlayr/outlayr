@@ -49,7 +49,7 @@ export function useEntryName() {
 
 /** What can be done to an entry, open on the screen or not. */
 export function useEntryRows() {
-    const { close, createRule } = usePalette();
+    const { close, createRule, leave } = usePalette();
     const { ledger } = useDashboard();
     const navigate = useNavigate();
     const claim = usePaletteClaim();
@@ -67,8 +67,9 @@ export function useEntryRows() {
     const isOpen = (id: string) => claim.entry?.row.id === id;
     return {
         open: (id: string) => {
-            close();
-            void open(id);
+            leave(() => {
+                void open(id);
+            });
         },
         rows: (row: FoldedRow): PaletteRow[] => {
             const { id } = row;

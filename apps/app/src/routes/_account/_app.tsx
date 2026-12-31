@@ -1,7 +1,7 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { useEventListener, useMirror, useOnMount, useOnUnmount, useTimers } from "@outlayr/shared/lifecycle";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import {
     Navigate,
@@ -38,7 +38,7 @@ import { Brand } from "@/components/logo-mark";
 import { useCanGoBack } from "@/components/slot-error";
 import { Button } from "@/components/ui/button";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
-import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { OverlayHotkeys, PALETTE_SCOPE } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
 import { Table, TableBody } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
@@ -695,7 +695,9 @@ function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books
                                 />
                             ) : null}
                             {content}
-                            <PaletteHotkey />
+                            <HotkeysProvider scope={PALETTE_SCOPE}>
+                                <PaletteHotkey />
+                            </HotkeysProvider>
                             <LimitPaywallHost />
                             <Palette />
                             <SyncCard />

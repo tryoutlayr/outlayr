@@ -21,6 +21,7 @@ import { Kbd } from "@/components/ui/kbd";
 import type { BankInstitution } from "@/lib/linked-banks";
 import { syncNow } from "@/lib/sync-now";
 
+import { usePaletteClaim } from "./palette-claim";
 import { setPaletteOpen, takeTyped, usePaletteOpening } from "./palette-open";
 import { paletteAccounts } from "./palette/accounts";
 import { EntryCategoryPage, entryOf, EntryPage, useEntryName } from "./palette/entry";
@@ -222,6 +223,7 @@ function PaletteBody({
     const { palette: copy } = useIntlayer("dashboard-shell");
     const more = useIntlayer("dashboard-palette");
     const wordsOf = usePageWords();
+    const claim = usePaletteClaim();
     const { mark, page, query } = trail.at(-1) ?? step(null);
     const draft = useQuickExpense(page === null ? query : "");
     const rows = shown.page === page ? shown.rows : [];
@@ -246,12 +248,21 @@ function PaletteBody({
     const search = (text: string) =>
         change((last) => (last.query === text ? last : { ...last, mark: null, query: text }));
     const moveTo = (value: string | null) => change((last) => (last.mark === value ? last : { ...last, mark: value }));
+    const leave = (go: () => void) => {
+        close();
+        if (claim.leave) {
+            claim.leave(go);
+        } else {
+            go();
+        }
+    };
     const palette = {
         active: active?.value ?? null,
         clear: () => search(""),
         close,
         connectBank,
         createRule,
+        leave,
         mark: moveTo,
         page,
         query,
@@ -363,10 +374,11 @@ function PaletteBody({
                             variant="ghost"
                             className="w-full justify-start"
                             onClick={() => {
-                                close();
-                                void navigate({
-                                    search: (prev) => ({ accounts: prev.accounts, q: query.trim() }),
-                                    to: "/transactions",
+                                leave(() => {
+                                    void navigate({
+                                        search: (prev) => ({ accounts: prev.accounts, q: query.trim() }),
+                                        to: "/transactions",
+                                    });
                                 });
                             }}
                         >

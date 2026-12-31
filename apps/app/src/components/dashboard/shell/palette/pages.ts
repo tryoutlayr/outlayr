@@ -32,6 +32,8 @@ export interface Palette {
     close: () => void;
     connectBank: (institution: BankInstitution) => void;
     createRule: (picked: readonly FoldedRow[], onCreated?: () => void) => void;
+    /** Closes to go to another place, which an unsaved entry can hold back. */
+    leave: (go: () => void) => void;
     /** Moves the highlight. Null gives it back to the first row. */
     mark: (value: string | null) => void;
     page: string | null;
