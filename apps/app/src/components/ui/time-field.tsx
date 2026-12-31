@@ -179,7 +179,22 @@ export function TimeField({
     const [trackList] = useState(() => (node: HTMLDivElement | null) => {
         const stop = highlightList(node);
         list.current = node;
+        let height = 0;
+        // The first tap opens the list and the keyboard, which then takes room and would cut the marked time off.
+        const room = new ResizeObserver(() => {
+            const shrunk = node !== null && node.clientHeight < height;
+            height = node?.clientHeight ?? 0;
+            const marked = shrunk ? node.querySelector("[data-highlighted]") : null;
+            if (node && marked) {
+                const cut = marked.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom;
+                node.scrollTop += Math.max(0, cut);
+            }
+        });
+        if (node) {
+            room.observe(node);
+        }
         return () => {
+            room.disconnect();
             list.current = null;
             stop?.();
         };
@@ -466,7 +481,7 @@ export function TimeField({
                 )}
                 <ComboboxContent
                     align="start"
-                    className="app-shell app-glass ph-no-capture flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col p-1"
+                    className="app-shell app-glass ph-no-capture flex max-h-[min(18rem,var(--room-height))] w-[max(var(--anchor-width),12rem)] flex-col p-1"
                     collisionPadding={popupEdge}
                     container={popupContainer}
                     sideOffset={4}
