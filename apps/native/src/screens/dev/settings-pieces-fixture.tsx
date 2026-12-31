@@ -70,9 +70,10 @@ export default function SettingsPiecesFixture() {
     const [on, setOn] = useState(true);
     const [segment, setSegment] = useState(0);
     const [choice, setChoice] = useState("claude");
+    const bankLabel = long ? "Banknachrichten" : "Notificaciones del banco";
     const logos = MARKS.map(([id, label]) => ({
         id,
-        label: long && id === "codex" ? "Banknachrichten" : label,
+        label: id === "codex" ? bankLabel : label,
         logo: <Mark id={id} size={40} />,
         onPress: noop,
     }));

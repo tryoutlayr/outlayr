@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import type { DimensionValue } from "react-native";
 
 import { Text } from "@/components/text";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
@@ -15,7 +14,7 @@ export interface LogoGridItem {
 }
 
 export interface LogoGridProps {
-    /** At most. A word too long for its column gets fewer, and one too long for three lists the items by line. */
+    /** At most. A label shrinks a little to keep its longest word whole, then the grid drops to as few as three. */
     columns?: 3 | 4 | 5;
     items: readonly LogoGridItem[];
     /** `rail` is one row that scrolls sideways past the card's edge. The largest text sizes list either one by line. */
@@ -25,7 +24,8 @@ export interface LogoGridProps {
 /** `text-label` and `text-subtitle`. */
 const LABEL_SIZE = 12;
 const LINE_SIZE = 15;
-const CELL_PADDING = 4;
+/** How far a label shrinks before the grid drops a column. */
+const SMALLEST = 0.85;
 const RAIL_CELL = 74;
 /** The logo and the gap after it. */
 const LINE_LOGO = 52;
@@ -47,7 +47,13 @@ function longestWord(label: string): number {
     return Math.max(...label.split(/[\s-]+/).map((word) => [...word].reduce((sum, l) => sum + letterWidth(l), 0)));
 }
 
+/** `size`, or the largest one that keeps every word whole in `room`. */
+function fittingSize(label: string, size: number, room: number, fontScale: number): number {
+    return Math.min(size, room / (longestWord(label) * fontScale));
+}
+
 function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
+    const { fontScale } = useWindowDimensions();
     return (
         <Pressable
             accessibilityLabel={item.label}
@@ -58,7 +64,7 @@ function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
             {item.logo}
             <Text
                 className="text-subtitle font-sans-semibold text-foreground flex-1"
-                maxFontSizeMultiplier={Math.max(1, (width - LINE_LOGO) / (longestWord(item.label) * LINE_SIZE))}
+                style={{ fontSize: fittingSize(item.label, LINE_SIZE, width - LINE_LOGO, fontScale) }}
             >
                 {item.label}
             </Text>
@@ -66,17 +72,22 @@ function LogoLine({ item, width }: { item: LogoGridItem; width: number }) {
     );
 }
 
-function LogoButton({ item, width }: { item: LogoGridItem; width: DimensionValue }) {
+function LogoButton({ item, width }: { item: LogoGridItem; width: number }) {
+    const { fontScale } = useWindowDimensions();
     return (
         <Pressable
             accessibilityLabel={item.label}
             accessibilityRole="button"
-            className="items-center gap-1.5 px-0.5 py-1.5 active:opacity-60"
+            className="items-center gap-1.5 py-1.5 active:opacity-60"
             onPress={item.onPress}
             style={{ width }}
         >
             {item.logo}
-            <Text className="text-label font-sans-semibold text-foreground text-center" numberOfLines={3}>
+            <Text
+                className="text-label font-sans-semibold text-foreground text-center"
+                numberOfLines={3}
+                style={{ fontSize: fittingSize(item.label, LABEL_SIZE, width, fontScale) }}
+            >
                 {item.label}
             </Text>
         </Pressable>
@@ -88,8 +99,7 @@ export function LogoGrid({ columns = 4, items, layout = "grid" }: LogoGridProps)
     const largeText = useAccessibilityTextSize();
     const { fontScale, width: windowWidth } = useWindowDimensions();
     const [width, setWidth] = useState(windowWidth - AROUND_GRID);
-    const cell = Math.max(...items.map(({ label }) => longestWord(label))) * LABEL_SIZE * fontScale + CELL_PADDING;
-    const fitting = ([5, 4, 3] as const).find((count) => count <= columns && cell * count <= width);
+    const word = Math.max(...items.map(({ label }) => longestWord(label))) * LABEL_SIZE * fontScale;
     if (layout === "rail" && !largeText) {
         return (
             <ScrollView
@@ -99,22 +109,22 @@ export function LogoGrid({ columns = 4, items, layout = "grid" }: LogoGridProps)
                 showsHorizontalScrollIndicator={false}
             >
                 {items.map((item) => (
-                    <LogoButton item={item} key={item.id} width={Math.max(RAIL_CELL, Math.ceil(cell))} />
+                    <LogoButton item={item} key={item.id} width={Math.max(RAIL_CELL, Math.ceil(word))} />
                 ))}
             </ScrollView>
         );
     }
-    const byLine = largeText || fitting === undefined;
+    const count = ([5, 4, 3] as const).find((n) => n <= columns && width / n >= word * SMALLEST) ?? 3;
     return (
         <View
-            className={byLine ? "py-1" : "flex-row flex-wrap py-2"}
+            className={largeText ? "py-1" : "flex-row flex-wrap py-2"}
             onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
         >
             {items.map((item) =>
-                byLine ? (
+                largeText ? (
                     <LogoLine item={item} key={item.id} width={width} />
                 ) : (
-                    <LogoButton item={item} key={item.id} width={`${100 / fitting}%`} />
+                    <LogoButton item={item} key={item.id} width={Math.floor(width / count)} />
                 )
             )}
         </View>
