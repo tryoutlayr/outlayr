@@ -37,7 +37,6 @@ import FingerprintPatternIcon from "@hugeicons-pro/core-solid-rounded/Fingerprin
 import FlaskConicalIcon from "@hugeicons-pro/core-solid-rounded/FlaskConicalIcon";
 import GiftIcon from "@hugeicons-pro/core-solid-rounded/GiftIcon";
 import GlobeIcon from "@hugeicons-pro/core-solid-rounded/GlobeIcon";
-import HandIcon from "@hugeicons-pro/core-solid-rounded/HandIcon";
 import HelpCircleIcon from "@hugeicons-pro/core-solid-rounded/HelpCircleIcon";
 import HistoryIcon from "@hugeicons-pro/core-solid-rounded/HistoryIcon";
 import InformationCircleIcon from "@hugeicons-pro/core-solid-rounded/InformationCircleIcon";
@@ -141,7 +140,6 @@ const SOLID = {
     FlaskConical: { glyph: FlaskConicalIcon, tint: "purple" },
     Gift: { glyph: GiftIcon, tint: "pink" },
     Globe: { glyph: GlobeIcon, tint: "blue" },
-    Hand: { glyph: HandIcon, tint: "pink" },
     HelpCircle: { glyph: HelpCircleIcon, tint: "blue" },
     History: { glyph: HistoryIcon, tint: "teal" },
     InformationCircle: { glyph: InformationCircleIcon, tint: "stone" },

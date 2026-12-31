@@ -37,7 +37,6 @@ import FingerprintPatternIcon from "@hugeicons-pro/core-stroke-rounded/Fingerpri
 import FlaskConicalIcon from "@hugeicons-pro/core-stroke-rounded/FlaskConicalIcon";
 import GiftIcon from "@hugeicons-pro/core-stroke-rounded/GiftIcon";
 import GlobeIcon from "@hugeicons-pro/core-stroke-rounded/GlobeIcon";
-import HandIcon from "@hugeicons-pro/core-stroke-rounded/HandIcon";
 import HelpCircleIcon from "@hugeicons-pro/core-stroke-rounded/HelpCircleIcon";
 import HistoryIcon from "@hugeicons-pro/core-stroke-rounded/HistoryIcon";
 import InformationCircleIcon from "@hugeicons-pro/core-stroke-rounded/InformationCircleIcon";
@@ -144,7 +143,6 @@ const REGISTRY = {
     FlaskConical: FlaskConicalIcon,
     Gift: GiftIcon,
     Globe: GlobeIcon,
-    Hand: HandIcon,
     History: HistoryIcon,
     Key01: Key01Icon,
     Landmark: LandmarkIcon,

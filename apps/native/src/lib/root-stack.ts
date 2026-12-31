@@ -134,6 +134,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "settings/export", titleKey: "nav.settings.export" },
             { chrome: "titled", name: "settings/feature-lab", titleKey: "nav.settings.featureLab" },
             { chrome: "contentSheet", name: "settings/goal", titleKey: "settings.money.goal" },
+            { chrome: "contentSheet", name: "settings/haptics", titleKey: "settings.row.haptics" },
             { chrome: "titled", name: "settings/help", titleKey: "settings.section.help" },
             {
                 chrome: "sheet",

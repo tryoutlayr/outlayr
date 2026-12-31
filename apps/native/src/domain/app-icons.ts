@@ -154,10 +154,12 @@ export const APP_ICONS = [
     },
 ] as const satisfies readonly AppIconChoice[];
 
-/** Literal, so `app/settings/app-icon.tsx` fails to compile when a slug lacks a preview. */
-export type AppIconSlug = (typeof APP_ICONS)[number]["slug"];
+export type OfferedAppIcon = (typeof APP_ICONS)[number];
 
-export function appIconChoice(active: string | null): AppIconChoice {
+/** Literal, so `components/settings/app-icon-preview.tsx` fails to compile when a slug lacks a preview. */
+export type AppIconSlug = OfferedAppIcon["slug"];
+
+export function appIconChoice(active: string | null): OfferedAppIcon {
     return APP_ICONS.find((icon) => icon.name === active) ?? APP_ICONS[0];
 }
 
