@@ -30,7 +30,7 @@ import { useViewport } from "@/lib/viewport";
 import { PageHeader, ParentRow, StatStrip, Tray, SettingsSection } from "../parts";
 import { CategoryEditor } from "./editor";
 import type { EditorTarget } from "./editor";
-import { categoryFigures } from "./model";
+import { categoryFigures, limitFigures } from "./model";
 
 const ENTRIES_SHOWN = 10;
 const CELL = "whitespace-nowrap";
@@ -161,10 +161,11 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const shown = figures.rows.slice(0, ENTRIES_SHOWN);
     const names = ledger.categories;
     const todayShare = budget ? todayShareOf(budget, ledger.today, period) : null;
-    const budgetAmount = budget ? money(Math.abs(budget.remaining), ledger.currency) : "";
+    const limits = budget ? limitFigures(budget, ledger.currency) : null;
     let limitCaption: ReactNode = undefined;
-    if (budget) {
-        limitCaption = budget.overBudget ? copy.over({ amount: budgetAmount }) : copy.under({ amount: budgetAmount });
+    if (budget && limits && limits.left !== null) {
+        const amount = money(Math.abs(limits.left), ledger.currency);
+        limitCaption = budget.overBudget ? copy.over({ amount }) : copy.under({ amount });
     }
     const editButton = (
         <span className="inline-flex" data-setting-field="categories.edit">
@@ -235,8 +236,8 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                             {
                                 caption: limitCaption,
                                 label: copy.limit,
-                                value: budget ? (
-                                    <Money>{money(budget.limit, ledger.currency)}</Money>
+                                value: limits ? (
+                                    <Money>{money(limits.limit.amount, limits.limit.currency)}</Money>
                                 ) : (
                                     <span className="text-app-muted font-normal">{copy.noLimit}</span>
                                 ),

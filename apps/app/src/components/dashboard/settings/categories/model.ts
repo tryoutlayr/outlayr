@@ -3,6 +3,7 @@ import { capitalizeCategoryName, detectCategoryCollision } from "@outlayr/money/
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { deletionOf, liveCategories } from "../../../../lib/category-writes";
+import type { CategoryBudget } from "../../../../lib/dashboard-series";
 import { foldParts, partsOf, rowsOf, total, UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf, shiftPeriodKey } from "../../../../lib/dashboard-series-period";
@@ -104,6 +105,12 @@ export function categoryFigures(ledger: Ledger, category: Category, period: Peri
             compared.length === 0 ? null : compared.reduce((sum, month) => sum + month.amount, 0) / compared.length,
     };
 }
+
+/** What a category's limit reads: as it was set, with nothing left to say, when no rate converts it. */
+export const limitFigures = (budget: CategoryBudget, currency: string) =>
+    budget.ownLimit
+        ? { left: null, limit: budget.ownLimit }
+        : { left: budget.remaining, limit: { amount: budget.limit, currency } };
 
 export interface CategoryLine {
     entries: number;
