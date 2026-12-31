@@ -742,7 +742,6 @@ function DayPopover({
             </PopoverTrigger>
             <PopoverContent align={align} className="w-fit gap-0 p-0" sideOffset={6}>
                 <SingleCalendar
-                    focusToken={0}
                     max={max}
                     min={min}
                     month={month}
