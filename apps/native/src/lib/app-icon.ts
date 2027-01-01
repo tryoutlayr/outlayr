@@ -86,8 +86,14 @@ export function useAppIcon(): AppIconControl {
         setAppIconCommand,
         {
             onFailure: (cause) => {
+                const asked = currentState().pending;
+                const reported = readAppIconName();
+                apply({ kind: "rejected", reported });
+                // iOS can report a failure after the change, as when a link opens over its own alert.
+                if (asked?.name === reported) {
+                    return;
+                }
                 console.error("App icon change failed", Cause.squash(cause));
-                apply({ kind: "rejected", reported: readAppIconName() });
                 notifyFailure({
                     body: translateNow("settings.appIcon.failedBody"),
                     title: translateNow("settings.appIcon.failedTitle"),

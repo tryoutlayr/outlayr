@@ -52,7 +52,7 @@ export function AppIconRail({ active, choose }: AppIconControl) {
             <Pressable
                 accessibilityLabel={`${title}, ${label}`}
                 accessibilityRole="button"
-                className="-mt-2 -mb-1 min-h-11 flex-row flex-wrap items-center justify-between gap-x-3 px-1 active:opacity-60"
+                className="-mt-2.5 -mb-1.5 min-h-11 flex-row flex-wrap content-center items-center justify-between gap-x-3 px-1 active:opacity-60"
                 onPress={() => router.push("/settings/app-icon")}
             >
                 <Text className="text-caption font-sans-bold text-muted">{title}</Text>

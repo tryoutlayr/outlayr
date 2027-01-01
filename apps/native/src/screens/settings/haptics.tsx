@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { View } from "react-native";
 
 import { ChoiceRow } from "@/components/list/list-row";
 import { SettingsCard } from "@/components/settings/settings-card";
@@ -18,20 +19,23 @@ export function HapticsSheet() {
     const chosen = useAppSettings().state.get("haptics");
     return (
         <CalculatorSheet title={t("settings.row.haptics")}>
-            <SettingsCard>
-                {HAPTICS_OPTIONS.map(({ label, note, value }) => (
-                    <ChoiceRow
-                        detail={t(note)}
-                        key={value}
-                        label={t(label)}
-                        onPress={() => {
-                            setNumber({ db, key: "haptics", value });
-                            router.back();
-                        }}
-                        selected={value === chosen}
-                    />
-                ))}
-            </SettingsCard>
+            {/* iOS blurs what starts right under the sheet's title. */}
+            <View className="ios:pt-5">
+                <SettingsCard>
+                    {HAPTICS_OPTIONS.map(({ label, note, value }) => (
+                        <ChoiceRow
+                            detail={t(note)}
+                            key={value}
+                            label={t(label)}
+                            onPress={() => {
+                                setNumber({ db, key: "haptics", value });
+                                router.back();
+                            }}
+                            selected={value === chosen}
+                        />
+                    ))}
+                </SettingsCard>
+            </View>
         </CalculatorSheet>
     );
 }
