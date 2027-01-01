@@ -2,10 +2,10 @@ import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import * as Cause from "effect/Cause";
 import { useNavigation } from "expo-router";
 import { useContext, useState } from "react";
-import { AccessibilityInfo, Alert, Pressable } from "react-native";
-import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
+import { AccessibilityInfo, Alert, Pressable, View } from "react-native";
 
 import { BusyText } from "@/components/busy-text";
+import { CardRow } from "@/components/list/card-row";
 import { RowShell } from "@/components/list/row-shell";
 import { BankLogo } from "@/components/settings/connection-logo";
 import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
@@ -24,11 +24,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { deleteKeptBankCommand } from "@/state/banking-commands";
 import { fireAtomCommand } from "@/state/use-atom-action";
-import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
-
-const LEAVE = FadeOut.duration(160);
-const CLOSE_UP = LinearTransition.duration(220).easing(EASE_OUT);
 
 type Deletion = "deleting" | "refused";
 
@@ -129,20 +125,20 @@ export function KeptBanks({ accounts, deletion, planBack, title }: KeptBanksProp
     }
 
     return (
-        <Animated.View className={title ? "pt-2.5" : "pt-5"} exiting={LEAVE}>
-            <SettingsCard footer={footer} title={title}>
+        <View className={title ? "pt-2.5" : "pt-5"}>
+            <SettingsCard footer={footer} leaves title={title}>
                 {rows.map((row) => (
-                    <Animated.View exiting={LEAVE} key={row.account.id} layout={CLOSE_UP}>
+                    <CardRow key={row.account.id}>
                         <KeptRow
                             account={row.account}
                             date={mixed ? row.date : null}
                             deletion={deletion.deletions.get(row.account.id)}
                             onDelete={() => deletion.ask(row.account)}
                         />
-                    </Animated.View>
+                    </CardRow>
                 ))}
             </SettingsCard>
-        </Animated.View>
+        </View>
     );
 }
 

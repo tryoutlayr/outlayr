@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 export type Cleanup = () => void;
@@ -43,6 +43,11 @@ export function useLayoutMirror<const Values extends readonly unknown[]>(
 ): void {
     const run = useLatest(write);
     useLayoutEffect(() => run.current(values), values);
+}
+
+/** Runs while React commits, before the host views change. It cannot set state, and `run` must not change. */
+export function useCommitMirror(run: Start): void {
+    useInsertionEffect(run, [run]);
 }
 
 export function useOnChange<const Values extends readonly unknown[]>(

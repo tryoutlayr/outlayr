@@ -1,6 +1,7 @@
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useRouter } from "expo-router";
 import { Platform, View } from "react-native";
+import { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseToolbar } from "@/components/close-toolbar";
@@ -16,14 +17,15 @@ import { formatDayTitle } from "@/domain/dates";
 import { useLongWait } from "@/hooks/use-long-wait";
 import type { OriChat, OriChats } from "@/hooks/use-ori-chats";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { EASE_OUT } from "@/theme/motion";
 
 import { ChatRow } from "./chat-row";
 import { dayRows } from "./day-rows";
 import type { DayRow } from "./day-rows";
 import { openOriChat, useOpenOriChat } from "./open-chat";
-import { ROWS_CLOSE } from "./rows-motion";
 import { useChatDeletion } from "./use-chat-deletion";
 
+const ROWS_CLOSE = LinearTransition.duration(220).easing(EASE_OUT);
 /** Android lays the sheet out at its full height, so centred text would sit behind the navigation bar at rest. */
 const TOP_ON_ANDROID = "android:justify-start android:pt-14";
 

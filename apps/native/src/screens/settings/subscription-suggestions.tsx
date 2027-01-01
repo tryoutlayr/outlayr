@@ -5,9 +5,9 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { DetectedSubscription } from "@outlayr/money/subscription-detect";
 import { use, useState } from "react";
 import { Pressable, View } from "react-native";
-import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
 
 import { AmountsHiddenContext } from "@/components/amount-text";
+import { CardRow } from "@/components/list/card-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SubscriptionSuggestionTile } from "@/components/subscription-suggestion-tile";
 import { Text } from "@/components/text";
@@ -167,11 +167,11 @@ export function SubscriptionSuggestions({
     const begin = (key: string) => setPending((current) => new Set(current).add(key));
 
     return (
-        <SettingsCard title={t("settings.suggestions.title")}>
+        <SettingsCard leaves title={t("settings.suggestions.title")}>
             {suggestions.map((suggestion) => {
                 const { key } = suggestion.detection;
                 return (
-                    <Animated.View exiting={FadeOut.duration(160)} key={key} layout={LinearTransition}>
+                    <CardRow key={key}>
                         <SuggestionRow
                             currency={currency}
                             disabled={pending.has(key)}
@@ -204,7 +204,7 @@ export function SubscriptionSuggestions({
                             showCents={showCents}
                             suggestion={suggestion}
                         />
-                    </Animated.View>
+                    </CardRow>
                 );
             })}
         </SettingsCard>

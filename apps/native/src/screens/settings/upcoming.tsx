@@ -4,13 +4,7 @@ import { useRouter } from "expo-router";
 import { use, useState } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
-import Animated, {
-    FadeIn,
-    FadeInDown,
-    FadeOut,
-    LayoutAnimationConfig,
-    LinearTransition,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 
 import receipt from "@/assets/images/receipt-tile.webp";
 import { AmountsHiddenContext } from "@/components/amount-text";
@@ -56,7 +50,8 @@ const ROW_STAGGER_MS = 28;
 const STAGGERED_ROWS = 8;
 const LEAVE_MS = 160;
 
-const settle = LinearTransition.duration(280).easing(EASE_OUT);
+// The pace of a card's own edge, which these move with.
+const settle = LinearTransition.duration(220).easing(EASE_OUT);
 
 const ART = 62;
 const art = (
@@ -343,8 +338,8 @@ export function Upcoming() {
                             </SettingsCard>
                         )}
                         {later.length > 0 && day === null ? (
-                            <Animated.View exiting={FadeOut.duration(LEAVE_MS)} layout={settle}>
-                                <SettingsCard title={t("settings.upcoming.later")}>
+                            <Animated.View layout={settle}>
+                                <SettingsCard leaves title={t("settings.upcoming.later")}>
                                     {later.map((entry) => (
                                         <View key={entry.id}>{row(entry, { dated: true })}</View>
                                     ))}

@@ -1,11 +1,13 @@
 import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { RowAmount } from "@/components/amount-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { CompactRowsContext } from "@/components/compact-rows";
+import { AFTER_CARD } from "@/components/list/card-motion";
+import { CardRow } from "@/components/list/card-row";
 import { RowShell } from "@/components/list/row-shell";
 import { AreaPicture } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
@@ -33,10 +35,6 @@ import type { Language } from "@/i18n/languages";
 import { SILENT } from "@/state/atom-command";
 import { restoreTransactionCommand } from "@/state/ledger-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { EASE_OUT } from "@/theme/motion";
-
-const LEAVE = FadeOut.duration(160);
-const CLOSE_UP = LinearTransition.duration(280).easing(EASE_OUT);
 
 export function RecentlyDeleted() {
     const db = useDatabase();
@@ -61,27 +59,31 @@ export function RecentlyDeleted() {
             title={t("settings.deleted.navTitle")}
         >
             <FailureCard failure={failure} />
-            {rows.length === 0 ? (
-                <Text className="text-subtitle text-foreground px-1 pt-1">{t("settings.deleted.empty")}</Text>
-            ) : (
-                <SettingsCard footer={t("settings.deleted.footer")}>
-                    {rows.map((row) => (
-                        <Animated.View exiting={LEAVE} key={row.id} layout={CLOSE_UP}>
-                            <DeletedRow
-                                currency={currency}
-                                onFailure={() =>
-                                    fail({
-                                        body: t("settings.deleted.failedBody"),
-                                        title: t("settings.deleted.failedTitle"),
-                                    })
-                                }
-                                onStart={clear}
-                                row={row}
-                            />
-                        </Animated.View>
-                    ))}
-                </SettingsCard>
-            )}
+            <LayoutAnimationConfig skipEntering>
+                {rows.length === 0 ? (
+                    <Animated.View entering={AFTER_CARD}>
+                        <Text className="text-subtitle text-foreground px-1 pt-1">{t("settings.deleted.empty")}</Text>
+                    </Animated.View>
+                ) : (
+                    <SettingsCard footer={t("settings.deleted.footer")} leaves>
+                        {rows.map((row) => (
+                            <CardRow key={row.id}>
+                                <DeletedRow
+                                    currency={currency}
+                                    onFailure={() =>
+                                        fail({
+                                            body: t("settings.deleted.failedBody"),
+                                            title: t("settings.deleted.failedTitle"),
+                                        })
+                                    }
+                                    onStart={clear}
+                                    row={row}
+                                />
+                            </CardRow>
+                        ))}
+                    </SettingsCard>
+                )}
+            </LayoutAnimationConfig>
         </AreaPage>
     );
 }

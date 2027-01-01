@@ -3,19 +3,15 @@ import { Stack } from "expo-router";
 import { use, useRef } from "react";
 import { View } from "react-native";
 import type { ViewInstance } from "react-native";
-import Animated, {
-    FadeIn,
-    FadeOut,
-    LayoutAnimationConfig,
-    LinearTransition,
-    ReduceMotion,
-} from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { ActionMenu } from "@/components/action-menu";
 import type { ActionMenuItem } from "@/components/action-menu";
 import { AddedWash } from "@/components/added-wash";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { CategoryTile } from "@/components/category-tile";
+import { ROW_ARRIVES, ROW_LEAVES, rowsClose } from "@/components/list/card-motion";
+import { CardRow } from "@/components/list/card-row";
 import { LinkRow } from "@/components/list/list-row";
 import { useArea } from "@/components/settings/area-context";
 import { AreaAmount } from "@/components/settings/area-header";
@@ -31,7 +27,6 @@ import { formatAmount, maskedAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { addedCategoryAtom } from "@/state/category-added";
-import { DISSOLVE_MS, EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 import type { ThemeColors } from "@/theme/use-colors";
 
@@ -40,9 +35,6 @@ import { SuggestedRow } from "./suggested-row";
 import { useCategoryList } from "./use-category-list";
 import { useReveal } from "./use-reveal";
 
-const ROW_LAYOUT = LinearTransition.duration(DISSOLVE_MS).easing(EASE_OUT).reduceMotion(ReduceMotion.System);
-const ROW_IN = FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE).reduceMotion(ReduceMotion.System);
-const ROW_OUT = FadeOut.duration(DISSOLVE_MS).easing(EASE_DISSOLVE).reduceMotion(ReduceMotion.System);
 // Cancels the card's padding: the swipe clips its row, which has to slide out from under the card's own edge.
 const EDGE_TO_EDGE = { marginHorizontal: -12 };
 
@@ -146,51 +138,53 @@ export function Categories({ income, onIncomeChange }: CategoriesProps) {
                             value={income ? 1 : 0}
                         />
                     </View>
-                    {parents.length === 0 ? (
-                        <SettingsCard>
-                            <CategoriesEmpty colors={colors} income={income} />
-                        </SettingsCard>
-                    ) : (
-                        <SettingsCard footer={census}>
-                            <LayoutAnimationConfig key={income ? "income" : "expense"} skipEntering>
-                                {parents.map((parent) => (
-                                    <Animated.View
-                                        entering={ROW_IN}
-                                        exiting={ROW_OUT}
-                                        key={parent.id}
-                                        layout={ROW_LAYOUT}
-                                        style={EDGE_TO_EDGE}
-                                    >
-                                        <CategoryRow
-                                            added={added !== null && (added.parentId ?? added.id) === parent.id}
-                                            category={parent}
-                                            currency={currency}
-                                            onAddChild={goToNewChild}
-                                            onDelete={deleteCategory}
-                                            onEdit={goToEdit}
-                                            onReveal={(row) => {
-                                                if (added?.scroll) {
-                                                    void reveal(row);
-                                                }
-                                            }}
-                                            tileColor={tileColor(parent)}
-                                            total={totals.get(parent.id) ?? 0}
+                    <SettingsCard footer={parents.length === 0 ? undefined : census}>
+                        <LayoutAnimationConfig key={income ? "income" : "expense"} skipEntering>
+                            {parents.length === 0 ? (
+                                <CardRow key="empty">
+                                    <CategoriesEmpty colors={colors} income={income} />
+                                </CardRow>
+                            ) : null}
+                            {parents.map((parent) => (
+                                <Animated.View
+                                    entering={ROW_ARRIVES}
+                                    exiting={ROW_LEAVES}
+                                    key={parent.id}
+                                    layout={rowsClose}
+                                    style={EDGE_TO_EDGE}
+                                >
+                                    <CategoryRow
+                                        added={added !== null && (added.parentId ?? added.id) === parent.id}
+                                        category={parent}
+                                        currency={currency}
+                                        onAddChild={goToNewChild}
+                                        onDelete={deleteCategory}
+                                        onEdit={goToEdit}
+                                        onReveal={(row) => {
+                                            if (added?.scroll) {
+                                                void reveal(row);
+                                            }
+                                        }}
+                                        tileColor={tileColor(parent)}
+                                        total={totals.get(parent.id) ?? 0}
+                                    />
+                                </Animated.View>
+                            ))}
+                        </LayoutAnimationConfig>
+                    </SettingsCard>
+                    {showSuggestions && suggestions.length > 0 ? (
+                        <SettingsCard leaves title={t("categories.suggestions")}>
+                            <LayoutAnimationConfig key={income ? "income" : "expense"} skipEntering skipExiting>
+                                {suggestions.map((preset) => (
+                                    <CardRow key={`${preset.name}:${preset.icon}`}>
+                                        <SuggestedRow
+                                            color={income ? colors.income : preset.color}
+                                            onAdd={addSuggested}
+                                            preset={preset}
                                         />
-                                    </Animated.View>
+                                    </CardRow>
                                 ))}
                             </LayoutAnimationConfig>
-                        </SettingsCard>
-                    )}
-                    {showSuggestions && suggestions.length > 0 ? (
-                        <SettingsCard title={t("categories.suggestions")}>
-                            {suggestions.map((preset) => (
-                                <SuggestedRow
-                                    color={income ? colors.income : preset.color}
-                                    key={`${preset.name}:${preset.icon}`}
-                                    onAdd={addSuggested}
-                                    preset={preset}
-                                />
-                            ))}
                         </SettingsCard>
                     ) : null}
                 </AreaPage>
