@@ -22,6 +22,7 @@ import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
+import { isPad } from "@/lib/is-pad";
 import { legalUrl } from "@/lib/legal-url";
 import { useOnMount, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
@@ -30,6 +31,8 @@ import { useAtomAction } from "@/state/use-atom-action";
 
 const ORI_SIZE = 44;
 const SHEET_BOTTOM = 28;
+/** An iPad form sheet grows no taller, however tall the window is. */
+const PAD_SHEET_HEIGHT = 720;
 
 function useAppCovered(): boolean {
     const lockOpen = useAppLockOpen();
@@ -103,6 +106,8 @@ function QuestionSheet({ id }: { id: string }) {
     const covered = useAppCovered();
     const title = t(details ? "aiConsent.details" : "settings.privacy.ai");
     const header = Platform.OS === "android" ? SHEET_HEADER_HEIGHT : headerHeight;
+    const room = height - insets.top - SHEET_CARD_GAP;
+    const sheetHeight = isPad ? Math.min(room, PAD_SHEET_HEIGHT) : room;
 
     // However the sheet closes, the question goes with it, unless the lock is what closed it.
     useOnUnmount(() => setQuestion((question) => (question?.id === id && !question.suspended ? null : question)));
@@ -129,7 +134,7 @@ function QuestionSheet({ id }: { id: string }) {
                 contentInsetAdjustmentBehavior="never"
                 nestedScrollEnabled
                 showsVerticalScrollIndicator={false}
-                style={{ maxHeight: height - insets.top - SHEET_CARD_GAP - header - actionsHeight }}
+                style={{ maxHeight: sheetHeight - header - actionsHeight }}
             >
                 {details ? <WhatIsSent /> : <Question onDetails={() => setDetails(true)} />}
             </ScrollView>

@@ -20,6 +20,7 @@ import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAiConsent } from "@/data/settings";
 import type { Database } from "@/db/client";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
@@ -169,9 +170,11 @@ function AiConsentPromptBody({ ask }: { ask: AiConsentAsk }) {
 
 export function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswer: (allowed: boolean) => void }) {
     const t = useTranslation();
+    const stacked = useAccessibilityTextSize();
+    const slot = stacked ? undefined : "flex-1";
     return (
-        <View className="flex-row gap-2.5">
-            <View className="flex-1">
+        <View className={stacked ? "gap-2.5" : "flex-row gap-2.5"}>
+            <View className={slot}>
                 <Button
                     className="rounded-full"
                     fullWidth
@@ -182,7 +185,7 @@ export function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswe
                     {t("aiConsent.notNow")}
                 </Button>
             </View>
-            <View className="flex-1">
+            <View className={slot}>
                 <Button className="rounded-full" fullWidth onPress={() => onAnswer(true)} size="md" variant="primary">
                     {t(ASK_COPY[ask].accept)}
                 </Button>
