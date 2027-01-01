@@ -18,6 +18,7 @@ import { SettingsAction } from "@/components/settings/settings-action";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import type { ImportFlowEvent } from "@/domain/import-flow";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -471,6 +472,7 @@ interface DatabaseRowProps {
 function DatabaseRow({ columns, ledger, onToggle, selected, title }: DatabaseRowProps) {
     const t = useTranslation();
     const colors = useColors();
+    const lines = useAccessibilityTextSize() ? undefined : 1;
     const detail = ledger ? columns.slice(0, COLUMN_PREVIEW).join(" · ") : t("appImport.notion.noLedgerColumns");
     return (
         <Pressable
@@ -487,10 +489,10 @@ function DatabaseRow({ columns, ledger, onToggle, selected, title }: DatabaseRow
                 size={22}
             />
             <View className="flex-1 gap-0.5">
-                <Text className="text-body font-sans-medium text-foreground" numberOfLines={1}>
+                <Text className="text-body font-sans-medium text-foreground" numberOfLines={lines}>
                     {title}
                 </Text>
-                <MonoLabel numberOfLines={1}>{detail}</MonoLabel>
+                <MonoLabel numberOfLines={lines}>{detail}</MonoLabel>
             </View>
         </Pressable>
     );

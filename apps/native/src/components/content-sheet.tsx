@@ -8,6 +8,11 @@ import { CloseToolbar } from "@/components/close-toolbar";
 import { SHEET_CARD_GAP } from "@/components/currency-picker-sheet";
 import { SheetHeader } from "@/components/sheet-header";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
+import { isPad } from "@/lib/is-pad";
+
+/** An iPad form sheet stops at this height, and at this far from a shorter window, or its last buttons get cut. */
+const PAD_SHEET_HEIGHT = 720;
+const PAD_SHEET_MARGIN = 112;
 
 interface ContentSheetProps {
     children: ReactNode;
@@ -26,17 +31,19 @@ export function ContentSheet({ children, closePlacement, footer, title }: Conten
     const sheetBottom = useSheetBottomPadding(28);
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
+    const room = isPad ? Math.min(height - PAD_SHEET_MARGIN, PAD_SHEET_HEIGHT) : height - insets.top - SHEET_CARD_GAP;
     return (
-        <View style={{ maxHeight: height - insets.top - SHEET_CARD_GAP }}>
+        <View collapsable={false} style={{ maxHeight: room }}>
             <SheetHeader title={title} />
             <CloseToolbar placement={closePlacement} />
+            {/* Also keeps the list off the first-child chain, where react-native-screens stretches it to the sheet. */}
+            <View collapsable={false} style={{ height: Platform.OS === "ios" ? headerHeight : 0 }} />
             <ScrollView
                 automaticallyAdjustKeyboardInsets
                 contentContainerClassName="gap-4"
                 contentContainerStyle={{
                     paddingBottom: footer ? 16 : sheetBottom,
                     paddingHorizontal: 20,
-                    paddingTop: Platform.OS === "ios" ? headerHeight : 0,
                 }}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
