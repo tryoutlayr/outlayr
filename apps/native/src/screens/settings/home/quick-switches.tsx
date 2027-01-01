@@ -127,8 +127,10 @@ export function QuickSwitches() {
     const { showCents } = useDisplaySettings().state;
     const reminders = useAppSettings().state.get("showNotifications");
     return (
+        // Without the key they keep their stacked widths when the text gets smaller, as `AreaTilePair` does.
         <View
             className={cn("bg-settings-card mt-2 rounded-[20px]", largeText ? "px-3 py-2" : "flex-row px-1")}
+            key={largeText ? "stacked" : "row"}
             style={{ borderCurve: "continuous" }}
         >
             <Slot>

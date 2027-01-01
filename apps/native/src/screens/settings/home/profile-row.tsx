@@ -63,6 +63,7 @@ export function ProfileCard({ onPress, view }: { onPress: () => void; view: Prof
     const { badge, detail, failed, title } = view;
     const badgeText = badge === null ? null : t(BADGE_TEXT[badge]);
     return (
+        // Without the key the row keeps its stacked widths when the text gets smaller, as `AreaTilePair` does.
         <Pressable
             accessibilityLabel={[title, detail, badgeText].filter(Boolean).join(", ")}
             accessibilityRole="button"
@@ -70,6 +71,7 @@ export function ProfileCard({ onPress, view }: { onPress: () => void; view: Prof
                 "min-h-[52px] gap-3 py-1 active:opacity-60",
                 largeText ? "items-start" : "flex-row items-center"
             )}
+            key={largeText ? "stacked" : "row"}
             onPress={onPress}
             testID="settings-profile"
         >
