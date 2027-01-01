@@ -23,7 +23,7 @@ export interface CurrencyPickerChromeProps {
  * Without a handle the sheet drops its top padding, so the bar sits where a form sheet's does, under the grabber. The
  * list runs under the home indicator as in any sheet, and the navigation bar's own insets keep the search above it.
  */
-export const CURRENCY_PICKER_SHEET: Pick<BottomSheetProps, "handleComponent" | "modifiers"> = {
+export const CURRENCY_PICKER_SHEET: Pick<BottomSheetProps, "handleComponent" | "modifiers" | "snapPoints"> = {
     handleComponent: null,
     modifiers: [presentationDragIndicator("visible"), ignoreSafeArea({ edges: "bottom", regions: "container" })],
 };

@@ -56,6 +56,9 @@ const TICK_ARRIVES = ZoomIn.duration(240).easing(EASE_OUT.factory()).reduceMotio
 // composites the preview over the row beneath.
 const ROW_SURFACE = "flex-row items-center gap-3 bg-background py-3";
 
+export const onSurface = (surface: string | undefined) =>
+    surface === undefined ? undefined : { backgroundColor: surface };
+
 const ROW_RULE = "border-border border-b";
 
 const HELD_BACK = { opacity: 0 } as const;
@@ -201,9 +204,9 @@ function CurrencyRowFace({
     );
 }
 
-export function CurrencyRowCopy({ code, selected }: { code: CurrencyCode; selected: boolean }) {
+export function CurrencyRowCopy({ code, selected, surface }: Pick<CurrencyRowProps, "code" | "selected" | "surface">) {
     return (
-        <View className={ROW_SURFACE}>
+        <View className={ROW_SURFACE} style={onSurface(surface)}>
             <CurrencyRowFace code={code} selected={selected} tickEnters={false} />
         </View>
     );
@@ -228,6 +231,8 @@ interface CurrencyRowProps {
     /** On Android a row outlives its search and its currency, and a touch on it must not pass to the next one. */
     query: string;
     selected: boolean;
+    /** Replaces the screen's background, and stays opaque. */
+    surface?: string;
     /** Held back while the list flies a copy of this row to its new section. */
     travelling: boolean;
 }
@@ -238,6 +243,7 @@ export function CurrencyRow({
     last,
     selected,
     full,
+    surface,
     travelling,
     onPress,
     onToggleFavourite,
@@ -390,6 +396,7 @@ export function CurrencyRow({
                         setTouched(true);
                         pressedAt.current = nativeEvent.pageX;
                     }}
+                    style={onSurface(surface)}
                 >
                     <CurrencyRowFace code={code} selected={selected} tickEnters />
                 </Pressable>

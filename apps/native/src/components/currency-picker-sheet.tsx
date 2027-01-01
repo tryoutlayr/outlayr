@@ -7,11 +7,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useLocalData } from "@/contexts/local-data-context";
 import { useFavouriteCurrencies } from "@/data/favourite-currencies";
+import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useToggleFavouriteCurrency } from "@/hooks/use-toggle-favourite-currency";
 import { useTranslation } from "@/i18n/context";
 import { mergeRefs } from "@/lib/merge-refs";
 import { WIDE_MIN_WIDTH } from "@/navigation/screen-frame";
-import { useColors } from "@/theme/use-colors";
 
 import { CURRENCY_PICKER_SHEET, CurrencyPickerChrome } from "./currency-picker-chrome";
 import { CurrencyPickerList } from "./currency-picker-list";
@@ -32,11 +32,11 @@ export const SHEET_TOP_PADDING = 16;
 export const SHEET_CARD_GAP = 10;
 
 export function CurrencyPickerSheet({ selected, onSelect, ref }: CurrencyPickerSheetProps) {
-    const colors = useColors();
+    const surface = useSheetSurface();
     const { height, width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     // The window, not the host's column: the modal presents over the whole screen.
-    // Android's Compose sheet keeps its own partial height, so only iOS grows.
+    // Android's sheet has one height, the full one, so only iOS grows.
     const wide = Platform.OS === "ios" && width >= WIDE_MIN_WIDTH;
     const detent = wide ? Math.min(1, Math.max(SHORT_DETENT, WIDE_PICKER_HEIGHT / height)) : SHORT_DETENT;
     // A fraction detent is a fraction of the sheet's own height, not the window's, so this errs under: too tall hangs
@@ -58,7 +58,7 @@ export function CurrencyPickerSheet({ selected, onSelect, ref }: CurrencyPickerS
     return (
         <BottomSheetModal
             // Solid, not the default translucent material: the rows are opaque and no solid colour can match a blur.
-            backgroundStyle={{ backgroundColor: colors.background }}
+            backgroundStyle={{ backgroundColor: surface }}
             enableDynamicSizing={false}
             enablePanDownToClose
             onDismiss={() => {
@@ -88,6 +88,7 @@ export function CurrencyPickerSheet({ selected, onSelect, ref }: CurrencyPickerS
                         onToggleFavourite={db === null ? null : onToggleFavourite}
                         query={query}
                         selected={selected}
+                        surface={surface}
                     />
                 </CurrencyPickerChrome>
             </SheetGestureRoot>

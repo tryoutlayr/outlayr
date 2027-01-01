@@ -1310,7 +1310,7 @@ export const features = {
         proves: "The currency sheet's search finds the peso by its symbol, and picking it changes the payday's currency.",
         says: ["search for a currency", "find my currency", "currency picker search"],
         steps: [
-            { press: 'label="Currency"' },
+            { press: 'label="Currency" || label="Currency, USD"' },
             { fill: ['label="Search currencies" || text="Search currencies"', "mx$"] },
             { press: 'label="Mexican Peso, MXN, MX$"' },
             { see: "MXN" },

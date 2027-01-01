@@ -9,8 +9,8 @@ import { SheetHeader } from "./sheet-header";
 
 export type { CurrencyPickerChromeProps } from "./currency-picker-chrome";
 
-/** `SheetHeader` draws the handle. */
-export const CURRENCY_PICKER_SHEET: typeof CurrencyPickerSheetBase = { handleComponent: null };
+/** `SheetHeader` draws the handle. Full height only: at half, the keyboard covers every result and half the search. */
+export const CURRENCY_PICKER_SHEET: typeof CurrencyPickerSheetBase = { handleComponent: null, snapPoints: ["100%"] };
 
 export const CurrencyPickerChrome: typeof CurrencyPickerChromeBase = ({
     children,
