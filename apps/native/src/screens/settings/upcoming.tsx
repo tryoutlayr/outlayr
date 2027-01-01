@@ -3,11 +3,12 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { use, useState } from "react";
 import type { ReactNode } from "react";
-import { AccessibilityInfo, Pressable, View } from "react-native";
+import { AccessibilityInfo, Pressable } from "react-native";
 import Animated, { FadeIn, FadeInDown, LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 
 import receipt from "@/assets/images/receipt-tile.webp";
 import { AmountsHiddenContext } from "@/components/amount-text";
+import { CardRow } from "@/components/list/card-row";
 import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { dueHref } from "@/components/ori/ori-today";
 import { AreaAmount } from "@/components/settings/area-header";
@@ -341,7 +342,7 @@ export function Upcoming() {
                             <Animated.View layout={settle}>
                                 <SettingsCard leaves title={t("settings.upcoming.later")}>
                                     {later.map((entry) => (
-                                        <View key={entry.id}>{row(entry, { dated: true })}</View>
+                                        <CardRow key={entry.id}>{row(entry, { dated: true })}</CardRow>
                                     ))}
                                 </SettingsCard>
                             </Animated.View>
@@ -365,14 +366,16 @@ export function Upcoming() {
                             value={alertsOn}
                         />
                         {alertsOn ? (
-                            <LinkRow
-                                icon="Clock01"
-                                onPress={() => router.push("/settings/notifications")}
-                                title={t("settings.notifications.whenSection")}
-                                value={t("settings.upcoming.alertWhen", {
-                                    time: formatTimeOfDay(time, use24Hour, language),
-                                })}
-                            />
+                            <CardRow>
+                                <LinkRow
+                                    icon="Clock01"
+                                    onPress={() => router.push("/settings/notifications")}
+                                    title={t("settings.notifications.whenSection")}
+                                    value={t("settings.upcoming.alertWhen", {
+                                        time: formatTimeOfDay(time, use24Hour, language),
+                                    })}
+                                />
+                            </CardRow>
                         ) : null}
                     </SettingsCard>
 

@@ -1,4 +1,5 @@
 import { Dimensions } from "react-native";
+import type { ScaledSize } from "react-native";
 import { FadeIn, FadeOut, ReduceMotion, withTiming } from "react-native-reanimated";
 import type { ExitAnimationsValues, LayoutAnimationsValues } from "react-native-reanimated";
 import { createSynchronizable } from "react-native-worklets";
@@ -34,7 +35,9 @@ export function rowsClose(values: LayoutAnimationsValues) {
         originY: values.targetOriginY,
         width: values.targetWidth,
     };
-    if (Date.now() > movesUntil.getBlocking() || values.currentWidth !== values.targetWidth) {
+    // Above the limit, the clock went back since.
+    const left = movesUntil.getBlocking() - Date.now();
+    if (left < 0 || left > START_MS || values.currentWidth !== values.targetWidth) {
         return { animations: target, initialValues: target };
     }
     return {
@@ -62,13 +65,18 @@ export function cardLeaves({ currentHeight }: ExitAnimationsValues) {
     };
 }
 
+/** By value: iOS sends the same size again as a new object, after a system prompt for one. */
+function sameWindow(a: ScaledSize, b: ScaledSize) {
+    return a.width === b.width && a.height === b.height && a.scale === b.scale && a.fontScale === b.fontScale;
+}
+
 /** Tells a card's rows coming and going from the card itself coming, going or being laid out again. */
 export function createCardWatch() {
     let settlesAt = Number.POSITIVE_INFINITY;
     let laidOutIn = Dimensions.get("window");
     const moveCards = () => {
         // A new text size or a rotation swaps the parts of a row before the card hears of it.
-        if (Date.now() > settlesAt && laidOutIn === Dimensions.get("window")) {
+        if (Date.now() > settlesAt && sameWindow(laidOutIn, Dimensions.get("window"))) {
             movesUntil.setBlocking(Date.now() + START_MS);
         }
     };

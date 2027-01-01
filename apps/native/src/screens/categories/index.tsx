@@ -175,15 +175,18 @@ export function Categories({ income, onIncomeChange }: CategoriesProps) {
                     {showSuggestions && suggestions.length > 0 ? (
                         <SettingsCard leaves title={t("categories.suggestions")}>
                             <LayoutAnimationConfig key={income ? "income" : "expense"} skipEntering skipExiting>
-                                {suggestions.map((preset) => (
-                                    <CardRow key={`${preset.name}:${preset.icon}`}>
-                                        <SuggestedRow
-                                            color={income ? colors.income : preset.color}
-                                            onAdd={addSuggested}
-                                            preset={preset}
-                                        />
-                                    </CardRow>
-                                ))}
+                                {/* One view, or the config also stops the fade of a single row. */}
+                                <View collapsable={false}>
+                                    {suggestions.map((preset) => (
+                                        <CardRow key={`${preset.name}:${preset.icon}`}>
+                                            <SuggestedRow
+                                                color={income ? colors.income : preset.color}
+                                                onAdd={addSuggested}
+                                                preset={preset}
+                                            />
+                                        </CardRow>
+                                    ))}
+                                </View>
                             </LayoutAnimationConfig>
                         </SettingsCard>
                     ) : null}
