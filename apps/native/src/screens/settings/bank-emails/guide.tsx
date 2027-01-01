@@ -1,4 +1,4 @@
-import { Redirect, useIsFocused, useLocalSearchParams } from "expo-router";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -12,7 +12,7 @@ import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-
 import { useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useWhen } from "@/lib/lifecycle";
-import { usePageRouter } from "@/navigation/page-router";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { withAlpha } from "@/theme/shade";
 
 import { DrawnAddAddress, DrawnForwardTo, DrawnQuickSettings, DrawnSearchOptions, DrawnVerify } from "./drawn-gmail";
@@ -226,7 +226,7 @@ function GmailStep({ setup, step }: StepProps) {
         return <GmailConfirm next={next} page={page} setup={setup} />;
     }
     if (senders.length === 0) {
-        return <Redirect href="/settings/integrations/emails/senders?service=gmail" />;
+        return <PageRedirect href="/settings/integrations/emails/senders?service=gmail" />;
     }
     if (step === 4) {
         return (
@@ -352,7 +352,7 @@ function OutlookStep({ setup, step }: StepProps) {
         );
     }
     if (senders.length === 0) {
-        return <Redirect href="/settings/integrations/emails/senders?service=outlook" />;
+        return <PageRedirect href="/settings/integrations/emails/senders?service=outlook" />;
     }
     if (step === 2) {
         return (

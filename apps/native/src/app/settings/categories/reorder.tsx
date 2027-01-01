@@ -1,12 +1,13 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { Platform } from "react-native";
 
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { CategoryReorder } from "@/screens/categories/reorder";
 
 export default function CategoryReorderScreen() {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const params = useLocalSearchParams<{ income?: string }>();
 

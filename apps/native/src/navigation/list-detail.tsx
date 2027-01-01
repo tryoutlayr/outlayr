@@ -39,7 +39,8 @@ export function ListDetail({
 }: {
     detail: ReactNode;
     list: ReactNode;
-    selection: ListSelection;
+    /** Left out by a list whose rows mark themselves. */
+    selection?: ListSelection;
 }) {
     const { separator } = useColors();
     return (
@@ -50,7 +51,7 @@ export function ListDetail({
             </ScreenPane>
             <View style={[styles.separator, { backgroundColor: separator }]} />
             <ScreenPane style={styles.list} width={LIST_WIDTH}>
-                <ListSelectionContext value={selection}>{list}</ListSelectionContext>
+                <ListSelectionContext value={selection ?? null}>{list}</ListSelectionContext>
             </ScreenPane>
         </View>
     );

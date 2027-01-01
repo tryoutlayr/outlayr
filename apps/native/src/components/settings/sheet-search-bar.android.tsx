@@ -13,7 +13,7 @@ import type { SheetSearchBar as SheetSearchBarBase } from "./sheet-search-bar";
 export type { SheetSearchBarProps } from "./sheet-search-bar";
 
 /** The width Material gives the input. A bar stretched well past it has an end that ignores taps. */
-const INPUT_WIDTH = 360;
+const INPUT = { maxWidth: 360, width: "100%" } as const;
 
 /**
  * Material's own search bar. It holds its text itself and takes none from us, so clearing it means a new one, and a
@@ -26,7 +26,7 @@ export const SheetSearchBar: typeof SheetSearchBarBase = ({ onChangeText, placeh
     const typed = useRef("");
     const [generation, setGeneration] = useState(0);
     return (
-        <MaterialHost matchContents={{ vertical: true }} style={wide ? { width: INPUT_WIDTH } : undefined}>
+        <MaterialHost matchContents={{ vertical: true }} style={wide ? INPUT : undefined}>
             <Box modifiers={[fillMaxWidth()]}>
                 <DockedSearchBar
                     key={generation}

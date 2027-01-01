@@ -1,7 +1,6 @@
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
@@ -29,6 +28,7 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { useColors } from "@/theme/use-colors";
 
 import { useMailWhen } from "./mail-when";
@@ -194,9 +194,6 @@ function TransferTile() {
     );
 }
 
-const openReview = (start: string) =>
-    router.push({ params: { start }, pathname: "/settings/integrations/emails/review" });
-
 export function EmailQuestions({
     db,
     onOpen,
@@ -227,20 +224,16 @@ export function EmailQuestions({
     );
 }
 
-export function MailItemRow({
-    db,
-    item,
-    review = openReview,
-}: {
-    db: Database;
-    item: MailItem;
-    review?: (start: string) => void;
-}) {
+export function MailItemRow({ db, item, review }: { db: Database; item: MailItem; review?: (start: string) => void }) {
     const t = useTranslation();
+    const router = usePageRouter();
     const showCents = useSetting("showCents");
     const currency = useGlobalCurrency(db);
     const accounts = useAccounts(db);
     const when = useMailWhen()(item.at);
+    const openReview =
+        review ??
+        ((start: string) => router.push({ params: { start }, pathname: "/settings/integrations/emails/review" }));
 
     if (item.kind === "entry") {
         const { row, source } = item;
@@ -258,7 +251,7 @@ export function MailItemRow({
                 }
                 detail={`${account} · ${when}`}
                 leading={<RowBank name={source.bank} />}
-                onPress={() => (row.unreviewed ? review(row.id) : router.push(`/transactions/${row.id}`))}
+                onPress={() => (row.unreviewed ? openReview(row.id) : router.push(`/transactions/${row.id}`))}
                 title={entryTitle(t, row, source.card)}
             />
         );
@@ -308,7 +301,7 @@ export function MailItemRow({
                 }
                 detail={`${when} · ${t("settings.bankEmails.needsDetails")}`}
                 leading={<RowBank name={question.bank} />}
-                onPress={() => review(question.id)}
+                onPress={() => openReview(question.id)}
                 title={row === null ? unfiled : entryTitle(t, row, false)}
             />
         );

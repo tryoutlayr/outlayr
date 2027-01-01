@@ -1,5 +1,4 @@
 import * as Cause from "effect/Cause";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 
@@ -19,7 +18,7 @@ import { useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
 import { residueStores } from "@/lib/erase-residue";
-import { useInDetailPane } from "@/navigation/list-detail";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { eraseDataCommand, eraseEverythingCommand } from "@/state/lifecycle-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -33,10 +32,9 @@ function footerOf(owned: boolean, inPersonal: boolean): TranslationKey {
 
 export function EraseData() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { accountId, billingId } = useAuthSession();
-    const inDetailPane = useInDetailPane();
     const count = useTransactionCount(db);
     const owned = ownsActiveLedger();
     const inPersonal = activeProfileId() === undefined;
@@ -52,12 +50,7 @@ export function EraseData() {
             });
         },
         onSettled: () => setErasing(null),
-        onSuccess: () => {
-            // A detail pane has no screen to pop: it stays, with the counts it now shows.
-            if (!inDetailPane) {
-                router.back();
-            }
-        },
+        onSuccess: () => router.back(),
     };
     const eraseData = useAtomAction(eraseDataCommand, outcome, SILENT);
     const eraseEverything = useAtomAction(eraseEverythingCommand, outcome, SILENT);

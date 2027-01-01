@@ -19,6 +19,8 @@ export const BAR_GAP = 12;
 
 /** What UIKit reserves for its own tab bar, and stops reserving once that bar is hidden. */
 const BAR_INSET = { bottom: 50 };
+/** What an iPad's floating tab bar takes under the status bar. */
+const PAD_TABS_ROW = 64;
 const TRAVEL = 16;
 const SPRING = { dampingRatio: 1, duration: 300 };
 
@@ -132,6 +134,19 @@ export function useTabScroll(tab: TabName, scrollTo: (y: number) => void): TabSc
         // Without it `scrollTo` stops at 0, which is under the header.
         scrollToOverflowEnabled: true,
     };
+}
+
+/**
+ * Where a tab screen without a header starts. UIKit reserves the tab bar's row only for a screen whose header was
+ * hidden from the start, and after a push from one with a header it forgets until the next rotation.
+ */
+export function useTabsBottom(): number {
+    const { top } = useSafeAreaInsets();
+    if (!isPad) {
+        return 0;
+    }
+    // A status bar alone is well under the row's height.
+    return top < PAD_TABS_ROW ? top + PAD_TABS_ROW : top;
 }
 
 export const InTabContext = createContext(false);

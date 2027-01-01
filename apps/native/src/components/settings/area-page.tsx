@@ -1,3 +1,4 @@
+import { Stack } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useContext, useImperativeHandle, useState } from "react";
 import type { ReactNode, Ref } from "react";
@@ -19,14 +20,14 @@ import { scheduleOnRN } from "react-native-worklets";
 import { Text } from "@/components/text";
 import { AreaChrome } from "@/navigation/area-chrome";
 import { ScreenChrome, useInDetailPane } from "@/navigation/list-detail";
-import { useReadableGutter } from "@/navigation/screen-frame";
+import { CARDS_WIDTH, useReadableGutter } from "@/navigation/screen-frame";
 import { useAreaColors } from "@/theme/use-area-colors";
 import type { SettingsArea } from "@/theme/use-area-colors";
 
 import { AreaContext } from "./area-context";
 import { SettingsScreen } from "./settings-screen";
 
-/** The page's margin. Android's `SettingsScreen` has the same one at every width. */
+/** The page's margin, the same one `SettingsScreen` keeps. */
 const CARD_GUTTER = 16;
 const RADIUS = 28;
 /** From the header's words to the edge of the screen: the cards' margin and a little more. */
@@ -44,6 +45,9 @@ const WORDS = 48;
 /** How far below the title the header starts to fade. */
 const FADE_FROM = 20;
 
+/** In a pane the card names the page. A view, not an empty string, so the system's back menu keeps the name. */
+const NO_TITLE = { headerTitle: () => <View /> };
+
 /** Measured from the header, because inside a sheet there is no status bar above it. */
 function useTitleBottom(): number {
     return (useContext(HeaderHeightContext) ?? 0) - BELOW_TITLE;
@@ -58,7 +62,7 @@ export interface AreaPageProps {
     keyboardShouldPersistTaps?: "always" | "handled" | "never";
     onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
     scrollRef?: Ref<ScrollViewInstance | null>;
-    /** The route's own title. Drawn only in a detail pane, which has no header to show it. */
+    /** The route's own title. Drawn only in a detail pane, on the card. */
     title: string;
 }
 
@@ -76,6 +80,7 @@ export function AreaPage({
     scrollRef,
     title,
 }: AreaPageProps) {
+    const inPane = useInDetailPane();
     const { top } = useSafeAreaInsets();
     const titleBottom = useTitleBottom();
     const scroller = useAnimatedRef<ScrollViewInstance>();
@@ -115,6 +120,7 @@ export function AreaPage({
     );
     return (
         <>
+            {inPane ? <Stack.Screen options={NO_TITLE} /> : null}
             <ScreenChrome>
                 <AreaChrome
                     area={area}
@@ -156,8 +162,7 @@ interface AreaTopProps {
 
 function AreaTop({ area, children, offset, onLayout, scrolled, title }: AreaTopProps) {
     const { ground, ink } = useAreaColors(area);
-    const readable = useReadableGutter(CARD_GUTTER);
-    const gutter = Platform.OS === "ios" ? readable : CARD_GUTTER;
+    const gutter = useReadableGutter(CARD_GUTTER, CARDS_WIDTH);
     const inPane = useInDetailPane();
     if (inPane) {
         return (

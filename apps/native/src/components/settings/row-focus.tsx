@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useInCard } from "@/components/list/card-rows";
 import { cn } from "@/components/tw";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
-import { useInDetailPane } from "@/navigation/list-detail";
 import { useBarInset } from "@/navigation/tab-bar";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
@@ -22,9 +21,6 @@ const FLASH_FADE_MS = 300;
 const SETTLED_MS = 400;
 /** How far down the page a row lands when the page has to scroll to it. */
 const LANDS_AT = 0.35;
-
-/** The row a search result asked for, when its page opens in a detail pane, which has no route params of its own. */
-export const PaneRowContext = createContext<string | undefined>(undefined);
 
 const RowFocusContext = createContext<{
     flashing: boolean;
@@ -92,10 +88,7 @@ export function useRowReveal() {
 
 /** Wraps a page whose rows Settings search can land on: it scrolls to the `RowAnchor` in `?focus=` and flashes it. */
 export function RowFocus({ children }: { children: (scroll: RowFocusScroll) => ReactNode }) {
-    const inPane = useInDetailPane();
-    const paneRow = use(PaneRowContext);
-    const { focus } = useLocalSearchParams<{ focus?: string }>();
-    const id = inPane ? paneRow : focus;
+    const { focus: id } = useLocalSearchParams<{ focus?: string }>();
     const node = useRef<ViewInstance>(null);
     const [flashing, setFlashing] = useState(false);
     const timers = useTimers();

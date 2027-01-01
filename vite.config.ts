@@ -413,6 +413,7 @@ export default defineConfig({
             },
             {
                 files: [
+                    "apps/native/src/app/settings/**",
                     "apps/native/src/components/settings/**",
                     "apps/native/src/screens/categories/**",
                     "apps/native/src/screens/settings/**",
@@ -425,9 +426,9 @@ export default defineConfig({
                             paths: [
                                 ...NATIVE_RESTRICTED_IMPORTS,
                                 {
-                                    importNames: ["useRouter"],
+                                    importNames: ["Redirect", "useRouter"],
                                     message:
-                                        "Use usePageRouter from @/navigation/page-router: on a wide screen a page opens in the pane, not over it.",
+                                        "Use PageRedirect or usePageRouter from @/navigation/page-router: on a wide screen a page opens in the pane, not over it.",
                                     name: "expo-router",
                                 },
                             ],

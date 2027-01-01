@@ -3,7 +3,7 @@ import { ScrollView } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from "react-native";
 
 import { Text } from "@/components/text";
-import { useReadableGutter } from "@/navigation/screen-frame";
+import { CARDS_WIDTH, useReadableGutter } from "@/navigation/screen-frame";
 import { useBarInset } from "@/navigation/tab-bar";
 
 interface SettingsScreenProps {
@@ -24,7 +24,7 @@ export function SettingsScreen({
     onScroll,
     scrollRef,
 }: SettingsScreenProps) {
-    const paddingHorizontal = useReadableGutter(gutter);
+    const paddingHorizontal = useReadableGutter(gutter, CARDS_WIDTH);
     const barInset = useBarInset();
     return (
         <ScrollView

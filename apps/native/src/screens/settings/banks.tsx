@@ -6,7 +6,7 @@ import { merchantKey } from "@outlayr/money/merchant-key";
 import type { InstitutionGroup } from "@outlayr/shared/linked-banks";
 import { useQueries } from "convex/react";
 import { Image } from "expo-image";
-import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { Fragment, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Keyboard, Platform, View } from "react-native";
@@ -64,7 +64,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { BANKING_READY, institutionSearchArgs, repairProviders } from "@/lib/banking-providers";
 import { legalUrl } from "@/lib/legal-url";
 import { ScreenChrome } from "@/navigation/list-detail";
-import { usePageRouter } from "@/navigation/page-router";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { useWaitedOffline } from "@/screens/transaction/use-ori-thread";
 import { useColors } from "@/theme/use-colors";
 
@@ -203,7 +203,7 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
     );
 
     if (screen.kind === "hidden") {
-        return <Redirect href="/settings/integrations" />;
+        return <PageRedirect href="/settings/integrations" />;
     }
     if (linking && ready !== null && repairing.kind === "missing") {
         return (

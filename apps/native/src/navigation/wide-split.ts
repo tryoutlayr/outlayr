@@ -1,10 +1,17 @@
 import { Platform } from "react-native";
 
-import { useTablet, useWideScreen } from "./screen-frame";
+import { useTablet, useWideScreen, useWideWindow } from "./screen-frame";
 
 /** Lists split beside their detail on a wide iOS screen or an Android tablet (sw600dp, open foldables included). */
 export function useWideSplit(): boolean {
     const wide = useWideScreen();
+    const tablet = useTablet();
+    return wide && (Platform.OS === "ios" || tablet);
+}
+
+/** The same answer for a screen under another one, which iOS does not lay out again until it shows. */
+export function useWindowSplit(): boolean {
+    const wide = useWideWindow();
     const tablet = useTablet();
     return wide && (Platform.OS === "ios" || tablet);
 }

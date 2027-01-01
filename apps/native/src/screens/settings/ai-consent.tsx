@@ -1,7 +1,7 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
 import * as Atom from "effect/reactivity/Atom";
 import { randomUUID } from "expo-crypto";
-import { Redirect, Stack, useIsFocused, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
 import { HeaderHeightContext, StackActions } from "expo-router/react-navigation";
 import { useContext, useId, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ScrollView, View } from "react-native";
@@ -24,7 +24,7 @@ import { openInAppBrowser } from "@/lib/app-handoff";
 import { legalUrl } from "@/lib/legal-url";
 import { useOnMount, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
-import { usePageRouter } from "@/navigation/page-router";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { saveAiConsentCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -83,7 +83,7 @@ export function AiConsentSheet() {
     const { question: id } = useLocalSearchParams<{ question?: string }>();
     const question = useAtomValue(questionAtom);
     const [asked] = useState(() => question !== null && !question.suspended && question.id === id);
-    return asked && id !== undefined ? <QuestionSheet id={id} /> : <Redirect href="/settings/privacy" />;
+    return asked && id !== undefined ? <QuestionSheet id={id} /> : <PageRedirect href="/settings/privacy" />;
 }
 
 /** What the AI features send, asked before any of it is turned on. Closing it any way but Yes saves nothing. */

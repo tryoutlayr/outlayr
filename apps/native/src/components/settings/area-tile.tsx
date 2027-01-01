@@ -14,6 +14,7 @@ import type { SettingsArea } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
 import { AreaContext, useArea } from "./area-context";
+import { AreaRow } from "./area-row";
 import { fittingSize, longestWord, textWidth } from "./fitting-size";
 import { IconTile } from "./icon-tile";
 import type { SettingsIconName } from "./settings-icons";
@@ -42,6 +43,10 @@ export interface AreaTileProps extends Omit<PressScaleProps, "children" | "class
     art?: ReactNode;
     detail?: string;
     icon: SettingsIconName;
+    /** Whether `art` says something about the area, as its logos do, so a row in the list of a wide screen keeps it. */
+    artInRow?: boolean;
+    /** Set beside its page on a wide screen, which draws the area as a row of a list: whether that page is open. */
+    selected?: boolean;
     /** An `AreaTileBadge` in the place of `art`, spoken with the title. */
     status?: { label: string; on: boolean };
     title: string;
@@ -50,7 +55,15 @@ export interface AreaTileProps extends Omit<PressScaleProps, "children" | "class
 }
 
 /** An area on the Settings home. Every other prop reaches the Pressable, so it can be the child of a `Link asChild`. */
-export function AreaTile({
+export function AreaTile({ artInRow = false, selected, ...tile }: AreaTileProps) {
+    if (selected === undefined) {
+        return <Tile {...tile} />;
+    }
+    const { art, status: _, wide: __, ...row } = tile;
+    return <AreaRow {...row} art={artInRow ? art : undefined} selected={selected} />;
+}
+
+function Tile({
     amount,
     area,
     art,
@@ -60,7 +73,7 @@ export function AreaTile({
     title,
     wide = false,
     ...pressable
-}: AreaTileProps) {
+}: Omit<AreaTileProps, "artInRow" | "selected">) {
     const { ground, ink } = useAreaColors(area);
     const largeText = useAccessibilityTextSize();
     const { fontScale } = useWindowDimensions();

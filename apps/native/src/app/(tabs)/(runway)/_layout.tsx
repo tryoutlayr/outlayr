@@ -36,8 +36,9 @@ export default function RunwayTabLayout() {
                 </Stack.Screen>
                 <Stack.Screen name="debts" options={{ title: t("debts.title") }} />
                 <Stack.Screen name="installments" options={{ title: t("accounts.installments.title") }} />
+                {/* On a wide screen each column brings a header. Hidden here, so it never shows on the way in. */}
                 <Stack.Screen name="settings">
-                    <Stack.Header transparent />
+                    <Stack.Header hidden={wideSplit} transparent />
                     <Stack.Screen.Title>{t("settings.screenTitle")}</Stack.Screen.Title>
                 </Stack.Screen>
             </Stack>

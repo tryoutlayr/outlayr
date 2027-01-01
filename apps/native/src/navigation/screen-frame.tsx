@@ -18,6 +18,8 @@ export const WIDE_MIN_WIDTH = 600;
 
 /** The widest a list of rows reads well: past it, a row's amount drifts too far from its name. */
 const READABLE_WIDTH = 720;
+/** The same for the cards of Settings, whose switches and values sit at their far end. */
+export const CARDS_WIDTH = 680;
 const TABLET_MIN_SIDE = 600;
 
 export interface ScreenSize {
@@ -34,9 +36,19 @@ const InPaneContext = createContext(false);
  */
 export function useScreenSize(): ScreenSize {
     const measured = use(ScreenSizeContext);
-    const window = useWindowDimensions();
+    const window = useWindowRoom();
+    return measured ?? window;
+}
+
+/** What the window leaves between its side bars. */
+function useWindowRoom(): ScreenSize {
+    const { height, width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    return measured ?? { height: window.height, width: window.width - insets.left - insets.right };
+    return { height, width: width - insets.left - insets.right };
+}
+
+export function useWideWindow(): boolean {
+    return useWindowRoom().width >= WIDE_MIN_WIDTH;
 }
 
 /** Whether the screen has room to lay out side by side, as on the unfolded iPhone Duo. */
@@ -54,9 +66,9 @@ export function useTablet(): boolean {
 }
 
 /** Side padding that centers a scroll view's content on a tablet. Padding, so the margins still scroll. */
-export function useReadableGutter(min: number): number {
+export function useReadableGutter(min: number, widest = READABLE_WIDTH): number {
     const { width } = useScreenSize();
-    return useTablet() ? Math.max(min, (width - READABLE_WIDTH) / 2) : min;
+    return useTablet() ? Math.max(min, (width - widest) / 2) : min;
 }
 
 function useMeasuredSize(initial: () => ScreenSize | null = () => null) {

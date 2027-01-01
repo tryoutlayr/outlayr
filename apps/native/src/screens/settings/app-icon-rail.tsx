@@ -1,6 +1,5 @@
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppIconPreview } from "@/components/settings/app-icon-preview";
@@ -10,7 +9,8 @@ import type { AppIconSlug } from "@/domain/app-icons";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import type { AppIconControl } from "@/lib/app-icon";
-import { useReadableGutter } from "@/navigation/screen-frame";
+import { usePageRouter } from "@/navigation/page-router";
+import { CARDS_WIDTH, useReadableGutter } from "@/navigation/screen-frame";
 import { useColors } from "@/theme/use-colors";
 
 const ICON = 54;
@@ -40,11 +40,11 @@ const RAIL = [
 
 /** Every icon in one row that scrolls past the page's edges. Its title opens the page with their names. */
 export function AppIconRail({ active, choose }: AppIconControl) {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const colors = useColors();
     const largeText = useAccessibilityTextSize();
-    const gutter = useReadableGutter(16);
+    const gutter = useReadableGutter(16, CARDS_WIDTH);
     const title = t("settings.row.appIcon");
     const label = t(appIconLabel(active));
     return (
