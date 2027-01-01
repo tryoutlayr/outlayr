@@ -24,6 +24,7 @@ import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { RECOGNIZED_BANKS } from "@/domain/bank-email-guide";
 import type { MailService } from "@/domain/bank-email-guide";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useMerchantMark } from "@/hooks/use-merchant-mark";
 import { useTranslation } from "@/i18n/context";
@@ -236,11 +237,19 @@ export function CardText({ detail, title }: { detail?: string; title: string }) 
     );
 }
 
-export function CenteredLink({ destructive = false, label, onPress, web = false }: LinkAction) {
+export function CenteredLink({
+    destructive = false,
+    disabled = false,
+    label,
+    onPress,
+    web = false,
+}: LinkAction & { disabled?: boolean }) {
     return (
         <Pressable
             accessibilityRole={web ? "link" : "button"}
-            className="items-center justify-center self-center px-3 active:opacity-60"
+            accessibilityState={{ disabled }}
+            className={cn("items-center justify-center self-center px-3 active:opacity-60", disabled && "opacity-40")}
+            disabled={disabled}
             onPress={onPress}
             style={{ minHeight: 44 }}
         >
@@ -262,12 +271,12 @@ export function SectionLink({ disabled = false, label, onPress }: LinkAction & {
         <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled }}
-            className={cn("active:opacity-60", disabled && "opacity-40")}
+            className={cn("shrink active:opacity-60", disabled && "opacity-40")}
             disabled={disabled}
             hitSlop={14}
             onPress={onPress}
         >
-            <Text className={cn("text-caption font-sans-semibold", ACTION_CLASS)}>{label}</Text>
+            <Text className={cn("text-caption font-sans-semibold text-right", ACTION_CLASS)}>{label}</Text>
         </Pressable>
     );
 }
@@ -277,6 +286,7 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
     const t = useTranslation();
     const haptics = useHaptics();
     const timers = useTimers();
+    const largeText = useAccessibilityTextSize();
     const [copied, setCopied] = useState(false);
     const reset = useRef<(() => void) | null>(null);
     return (
@@ -284,7 +294,10 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
             accessibilityHint={t("common.copy")}
             accessibilityLabel={copied ? t("common.copied") : `${label}, ${value}`}
             accessibilityRole="button"
-            className="border-separator flex-row flex-wrap items-center gap-x-3 border-t py-2.5 active:opacity-60"
+            className={cn(
+                "border-separator border-t py-2.5 active:opacity-60",
+                largeText ? "items-start gap-1" : "flex-row flex-wrap content-center items-center gap-x-3"
+            )}
             onPress={() => {
                 Clipboard.setString(value);
                 haptics("success");
@@ -294,7 +307,7 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
             }}
             style={{ minHeight: 56 }}
         >
-            <Text className="text-foreground text-subtitle shrink grow">{value}</Text>
+            <Text className={cn("text-foreground text-subtitle", largeText || "shrink grow")}>{value}</Text>
             <Text className={cn("text-caption font-sans-semibold", copied ? "text-income" : ACTION_CLASS)}>
                 {t(copied ? "common.copied" : "common.copy")}
             </Text>

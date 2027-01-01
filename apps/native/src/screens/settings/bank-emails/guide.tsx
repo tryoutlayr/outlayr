@@ -24,6 +24,8 @@ import { serviceOf } from "./senders";
 
 /** The steps still ahead, on the progress line. */
 const AHEAD_ALPHA = 0.24;
+/** The cap `AreaPicture` has on its own caption, so a line never outgrows the title beside it. */
+const LARGEST_LINE_FONT_SCALE = 2;
 
 const GMAIL_URL = "https://mail.google.com/mail/u/0/#settings/fwdandpop";
 
@@ -44,7 +46,11 @@ function StepTop({ body, service, step, title }: Pick<GuidePageProps, "body" | "
         <View>
             <View className="flex-row items-start gap-3">
                 <View className="flex-1 gap-0.5">
-                    <Text className="text-footnote font-sans-bold" style={{ color: ink }}>
+                    <Text
+                        className="text-footnote font-sans-bold"
+                        maxFontSizeMultiplier={LARGEST_LINE_FONT_SCALE}
+                        style={{ color: ink }}
+                    >
                         {t("settings.bankEmails.stepOf", { step, total })}
                     </Text>
                     <Text
@@ -62,7 +68,11 @@ function StepTop({ body, service, step, title }: Pick<GuidePageProps, "body" | "
                     </View>
                 )}
             </View>
-            <Text className="text-caption font-sans-semibold pt-1" style={{ color: ink }}>
+            <Text
+                className="text-caption font-sans-semibold pt-1"
+                maxFontSizeMultiplier={LARGEST_LINE_FONT_SCALE}
+                style={{ color: ink }}
+            >
                 {body}
             </Text>
             <View

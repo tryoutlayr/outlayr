@@ -14,7 +14,7 @@ import { AreaPicture } from "@/components/settings/area-header";
 import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { LogoTile } from "@/components/settings/logo-tile";
 import { SettingsCard } from "@/components/settings/settings-card";
-import { Text } from "@/components/text";
+import { FontScaleCapContext, Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -26,7 +26,7 @@ import type { BankEmailOn } from "@/domain/bank-email";
 import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
 import { formatAmount } from "@/domain/money";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_STANDARD_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProEntitled } from "@/hooks/use-pro-locked";
@@ -158,29 +158,31 @@ function ExampleTop() {
     const { language } = useLanguage();
     const { amount, bank, currency, shop } = EXAMPLE;
     return (
-        <View className="gap-3 pb-1">
-            <ExampleCard className="mr-12">
-                <BankTile name={bank} />
-                <Text className="text-foreground text-caption flex-1">
-                    {t("settings.bankEmails.pro.alert", {
-                        amount: formatAmount(amount, currency, true, language),
-                        shop,
-                    })}
-                </Text>
-            </ExampleCard>
-            <ExampleCard className="ml-8">
-                <LogoTile background={SHOP_GREEN} size={CONNECTION_ROW_LOGO}>
-                    <HugeiconsIcon color="#ffffff" icon={ShoppingCart01Icon} size={18} />
-                </LogoTile>
-                <View className="flex-1">
-                    <Text className="text-foreground text-caption font-sans-bold">{shop}</Text>
-                    <Text className="text-muted text-footnote">{t("settings.bankEmails.pro.ready")}</Text>
-                </View>
-                <CompactRowsContext value>
-                    <RowAmount amount={amount} code={currency} income={false} isFuture={false} showCents />
-                </CompactRowsContext>
-            </ExampleCard>
-        </View>
+        <FontScaleCapContext value={LARGEST_STANDARD_FONT_SCALE}>
+            <View className="gap-3 pb-1">
+                <ExampleCard className="mr-12">
+                    <BankTile name={bank} />
+                    <Text className="text-foreground text-caption flex-1">
+                        {t("settings.bankEmails.pro.alert", {
+                            amount: formatAmount(amount, currency, true, language),
+                            shop,
+                        })}
+                    </Text>
+                </ExampleCard>
+                <ExampleCard className="ml-8">
+                    <LogoTile background={SHOP_GREEN} size={CONNECTION_ROW_LOGO}>
+                        <HugeiconsIcon color="#ffffff" icon={ShoppingCart01Icon} size={18} />
+                    </LogoTile>
+                    <View className="flex-1">
+                        <Text className="text-foreground text-caption font-sans-bold">{shop}</Text>
+                        <Text className="text-muted text-footnote">{t("settings.bankEmails.pro.ready")}</Text>
+                    </View>
+                    <CompactRowsContext value>
+                        <RowAmount amount={amount} code={currency} income={false} isFuture={false} showCents />
+                    </CompactRowsContext>
+                </ExampleCard>
+            </View>
+        </FontScaleCapContext>
     );
 }
 
@@ -443,14 +445,17 @@ function useReplaceAddress() {
 function AddressCard({ footer, setup }: { footer?: string; setup: BankEmailOn }) {
     const t = useTranslation();
     const { ask, busy, failure } = useReplaceAddress();
+    const largeText = useAccessibilityTextSize();
+    const change = { disabled: busy, label: t("settings.bankEmails.change.action"), onPress: ask };
     return (
         <>
             <CopyCard
-                accessory={<SectionLink disabled={busy} label={t("settings.bankEmails.change.action")} onPress={ask} />}
+                accessory={largeText ? undefined : <SectionLink {...change} />}
                 footer={footer}
                 label={t("settings.bankEmails.address")}
                 value={setup.address}
             />
+            {largeText ? <CenteredLink {...change} /> : null}
             <InlineFailure message={failure} />
         </>
     );
