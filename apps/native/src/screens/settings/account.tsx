@@ -59,7 +59,7 @@ const FAILURE_COPY = {
 
 const MAKE_ROOM = LinearTransition.duration(220).easing(EASE_OUT);
 
-const openLedger = () => router.replace("/");
+const openLedger = () => router.dismissTo("/");
 const stay = () => undefined;
 
 const resumeDeletionAtom = appRuntime
