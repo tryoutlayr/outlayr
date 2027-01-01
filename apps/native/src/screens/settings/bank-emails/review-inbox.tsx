@@ -39,6 +39,8 @@ export function ReviewInbox() {
                         title={t(anyWaiting ? "settings.bankEmails.toReview" : "settings.bankEmails.recent")}
                     />
                 }
+                // A link here while a step is open reuses its screen, and with it the step's "1 of 3".
+                title={t("nav.settings.bankEmails")}
             >
                 {anyWaiting ? (
                     <SettingsCard>
