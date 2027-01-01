@@ -7453,14 +7453,14 @@ describe("bank relink under new ids", () => {
             }
         );
 
-        it("brings in the rest of a history that is still half after a day, when no webhook comes", async () => {
+        it("asks for the rest of a first history once an hour, whatever webhooks come, until it is whole", async () => {
             const t = setup();
             const { userId } = await unlinked(t, [charge("a", "2027-01-01")]);
-            const cursors: (string | null)[] = [];
+            let pulls = 0;
+            let isWhole = false;
             const restore = overrideProvider("plaid", {
-                transactions: (_, cursor) => {
-                    cursors.push(Option.getOrNull(cursor));
-                    const isWhole = cursors.length > 2;
+                transactions: () => {
+                    pulls += 1;
                     return Effect.succeed({
                         cursor: Option.some(isWhole ? "whole" : "half"),
                         historyComplete: isWhole,
@@ -7469,16 +7469,53 @@ describe("bank relink under new ids", () => {
                     });
                 },
             });
+            const pullsIn = async (hours: number) => {
+                const before = pulls;
+                await passHours(t, hours);
+                return pulls - before;
+            };
             try {
-                await linkAgain(t, userId);
-                await passHours(t, 50);
+                const id = await linkAgain(t, userId);
+                // The link's own pull, the one after the wait, and its first retry.
+                await expect(pullsIn(25)).resolves.toBe(3);
+                for (let webhook = 0; webhook < 3; webhook += 1) {
+                    await t.action(internal.banking.pull, { id });
+                }
+                await expect(pullsIn(4)).resolves.toBe(4);
+                isWhole = true;
+                await expect(pullsIn(20)).resolves.toBe(1);
             } finally {
                 restore();
             }
 
             await expect(live(t)).resolves.toStrictEqual(["2026-11-01 Coffee -12.34", "2027-01-01 Coffee -12.34"]);
-            // Nothing keeps asking once the history is whole.
-            expect(cursors).toStrictEqual([null, "half", "half"]);
+        });
+
+        it("gives up on a first history that never gets whole a day after the wait", async () => {
+            const t = setup();
+            const { userId } = await unlinked(t, []);
+            let pulls = 0;
+            const restore = overrideProvider("plaid", {
+                transactions: () => {
+                    pulls += 1;
+                    return Effect.succeed({
+                        cursor: Option.some("half"),
+                        historyComplete: false,
+                        refreshedAt: Option.some(NOW),
+                        transactions: [],
+                    });
+                },
+            });
+            try {
+                await linkAgain(t, userId);
+                await passHours(t, 50);
+                const asked = pulls;
+                expect(asked).toBeGreaterThan(20);
+                await passHours(t, 10);
+                expect(pulls).toBe(asked);
+            } finally {
+                restore();
+            }
         });
 
         it.each([

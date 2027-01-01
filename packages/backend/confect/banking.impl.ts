@@ -134,7 +134,8 @@ const LEFT_ROWS = 2000;
 // Plaid usually has a new link's whole history within minutes.
 const RELINK_WAIT_MS = DAY_MS;
 const MINUTE_MS = 60 * 1000;
-// How long a continued account keeps asking, once an hour, when that wait did not bring the whole history.
+// How long a continued account, or a first history over an unlinked bank's entries, keeps asking, once an hour, when
+// that wait did not bring the whole history.
 const RELINK_RETRY_MS = DAY_MS;
 // The passes half a history can answer: "unproven" needs all of it, to see an equal charge the other way.
 const SURE_PASSES = ["kept", "same"] as const;
@@ -1281,11 +1282,11 @@ const endedRowsFor = (
 // The provider's word that the history is whole can get lost, and nothing else may ask again.
 const pullAfterWait = Effect.fn("Banking.pullAfterWait")(function* pullAfterWait(
     id: Id<"bankAccounts">,
-    historySince: number
+    relinkedAt: number
 ) {
     yield* (yield* Scheduler).runAfter(Duration.millis(RELINK_WAIT_MS + MINUTE_MS), refs.internal.banking.pull, {
-        historySince,
         id,
+        relinkedAt,
     });
 });
 
@@ -3727,7 +3728,7 @@ const pull = FunctionImpl.make(
             }
             if (relinkedAt !== undefined) {
                 // The history came, or a newer link asks for its own.
-                if (target.relinkedAt !== relinkedAt) {
+                if ((target.relinkedAt ?? target.firstHistoryAt) !== relinkedAt) {
                     return null;
                 }
                 // Nothing else may ask again, so the next try is set before this one can fail. Only these pulls set
@@ -3804,10 +3805,6 @@ const pull = FunctionImpl.make(
                             }
                         }
                     }
-                }
-                // A charge held back is shown, and the rest of a first history filed, only by a pull that lists them.
-                if (!isWhole) {
-                    yield* askAgain(id, held.firstHistoryAt);
                 }
                 const unsure =
                     held.firstHistoryAt === null

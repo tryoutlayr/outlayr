@@ -583,7 +583,7 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalAction({
-            // `relinkedAt` is the link a scheduled retry belongs to.
+            // The `relinkedAt` or `firstHistoryAt` a scheduled retry belongs to.
             args: () => ({ ...AccountRef, relinkedAt: Schema.optional(Schema.Number) }),
             name: "pull",
             returns: () => Schema.Null,
