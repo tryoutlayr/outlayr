@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
+import { ContentSheet } from "@/components/content-sheet";
 import { ChoiceRow } from "@/components/list/list-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { useAppSettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { HAPTICS_OPTIONS } from "@/data/settings-core";
 import { useTranslation } from "@/i18n/context";
-import { CalculatorSheet } from "@/screens/calculator/sheet-body";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -18,7 +18,7 @@ export function HapticsSheet() {
     const setNumber = useAtomAction(setNumberSettingCommand);
     const chosen = useAppSettings().state.get("haptics");
     return (
-        <CalculatorSheet title={t("settings.row.haptics")}>
+        <ContentSheet closePlacement="right" title={t("settings.row.haptics")}>
             {/* iOS blurs what starts right under the sheet's title. */}
             <View className="ios:pt-5">
                 <SettingsCard>
@@ -36,6 +36,6 @@ export function HapticsSheet() {
                     ))}
                 </SettingsCard>
             </View>
-        </CalculatorSheet>
+        </ContentSheet>
     );
 }

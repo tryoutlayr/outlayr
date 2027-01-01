@@ -1,6 +1,7 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { View } from "react-native";
 
+import { ContentSheet } from "@/components/content-sheet";
 import { MonthDayGrid } from "@/components/settings/month-day-grid";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { useAppSettings } from "@/contexts/display-settings-context";
@@ -10,7 +11,6 @@ import { useNow } from "@/data/use-now";
 import { formatDayRange } from "@/domain/dates";
 import { currentPeriod } from "@/domain/period-range";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { CalculatorSheet } from "@/screens/calculator/sheet-body";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -27,7 +27,7 @@ export function MonthStart() {
     const { last, start } = currentPeriod(useNow(), BUDGET_TYPE.month, calendar, zone);
     const range = formatDayRange(start, last, language, zone);
     return (
-        <CalculatorSheet title={t("settings.time.month")}>
+        <ContentSheet closePlacement="right" title={t("settings.time.month")}>
             <SettingsCard
                 footer={t("settings.time.monthNote", { range: `${range.charAt(0).toLowerCase()}${range.slice(1)}` })}
             >
@@ -40,6 +40,6 @@ export function MonthStart() {
                     />
                 </View>
             </SettingsCard>
-        </CalculatorSheet>
+        </ContentSheet>
     );
 }
