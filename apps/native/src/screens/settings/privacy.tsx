@@ -27,15 +27,17 @@ export function PrivacySettings() {
     const { ask, asking } = useAiConsentQuestion();
     const { language } = useLanguage();
     const { state: settings } = useAppSettings();
+    // The header states a fact, so it waits for the saved lock; the switch already moves while the phone asks.
+    const locked = settings.get("biometricLock");
     const lockWords =
         biometricName === null
             ? {
                   row: t("settings.privacy.askFingerprint"),
-                  status: t(lock.on ? "settings.privacy.onFingerprint" : "settings.privacy.offFingerprint"),
+                  status: t(locked ? "settings.privacy.onFingerprint" : "settings.privacy.offFingerprint"),
               }
             : {
                   row: t("settings.privacy.ask", { name: biometricName }),
-                  status: t(lock.on ? "settings.privacy.on" : "settings.privacy.off", { name: biometricName }),
+                  status: t(locked ? "settings.privacy.on" : "settings.privacy.off", { name: biometricName }),
               };
     const fingerprint = biometricName !== "Face ID";
     return (
@@ -46,7 +48,7 @@ export function PrivacySettings() {
                     area="privacy"
                     header={
                         <AreaCentered title={lockWords.status}>
-                            <LockMark fingerprint={fingerprint} on={lock.on} />
+                            <LockMark fingerprint={fingerprint} on={locked} />
                         </AreaCentered>
                     }
                     title={t("settings.section.privacy")}
