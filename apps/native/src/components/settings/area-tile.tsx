@@ -169,7 +169,8 @@ export function AreaTilePair({ children }: { children: readonly [ReactNode, Reac
     const [first, second] = children;
     const largeText = useAccessibilityTextSize();
     return (
-        <View className={cn("gap-2.5", !largeText && "flex-row")}>
+        // Without the key, tiles already on screen keep their stacked width when the text gets smaller, and run off it.
+        <View className={cn("gap-2.5", !largeText && "flex-row")} key={largeText ? "stacked" : "paired"}>
             <View className={largeText ? undefined : "flex-1"}>{first}</View>
             <View className={largeText ? undefined : "flex-1"}>{second}</View>
         </View>
