@@ -7214,6 +7214,7 @@ describe("bank relink under new ids", () => {
                 charge("a", "2027-01-01"),
                 charge("b", "2027-01-02", { amountMinor: 5000, description: "Salary" }),
                 charge("c", "2027-01-03", { description: "ACME*Coffee" }),
+                charge("d", "2027-01-03", { description: "ACME*Bakery" }),
             ]);
             const before = await t.run((ctx) => ctx.db.query("transactions").collect());
             const id = await linkAgain(t, userId);
@@ -7221,8 +7222,9 @@ describe("bank relink under new ids", () => {
             await pullPage(t, id, [
                 charge("new_a", "2027-01-01"),
                 charge("new_b", "2027-01-02", { amountMinor: 5000, description: "Salary" }),
-                // The bank may reword it, or settle it a day later.
+                // The bank may reword it, and settle it a day later.
                 charge("new_c", "2027-01-04"),
+                charge("new_d", "2027-01-03", { description: "Bakery" }),
             ]);
 
             await expect(t.run((ctx) => ctx.db.query("transactions").collect())).resolves.toStrictEqual(before);
@@ -7509,20 +7511,18 @@ describe("bank relink under new ids", () => {
             await expect(bankRecord(t, userId, "bank:plaid:new")).resolves.toMatchObject({ localId: "typed" });
         });
 
-        it("prefers the entry with the charge's own text over another name of the same merchant", async () => {
+        it("keeps an edit on its own charge when another name of the merchant comes first", async () => {
             const t = setup();
-            const { userId } = await unlinked(t, [
-                charge("bar", "2027-01-02", { description: "Coffee Bar" }),
-                charge("a", "2027-01-02"),
-            ]);
+            const { userId } = await unlinked(t, [charge("bar", "2027-01-02", { description: "Coffee Bar" })]);
             await editRow(t, userId, "bar", { categoryId: "salary", deviceId: "phone" });
             const id = await linkAgain(t, userId);
 
             await pullPage(t, id, [
+                charge("new", "2027-01-02", { transactedAt: at("2027-01-02T08:00:00Z") }),
                 charge("new_bar", "2027-01-02", { description: "Coffee Bar" }),
-                charge("new_a", "2027-01-02"),
             ]);
 
+            await expect(live(t)).resolves.toHaveLength(2);
             await expect(bankRecord(t, userId, "bank:plaid:new_bar")).resolves.toMatchObject({
                 localId: await localIdOf(userId, "bank:plaid:bar"),
             });

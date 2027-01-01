@@ -212,8 +212,9 @@ export const BankHolderRow = Schema.Struct({ holder: Schema.String, provider: Ba
 export const ClaimPass = Schema.Literals(["kept", "same", "unproven", "merchant", "renamed", "settled"]);
 
 // How a first history is matched to the entries an unlink left without a record. "own" finds the charges whose id still
-// names one, "sameDay" and "dayApart" claim one each, and "unsure" finds what "dayApart" would claim.
-export const RowPass = Schema.Literals(["own", "sameDay", "dayApart", "unsure"]);
+// names one. "sameText" (on the same day), "sameDay" and "dayApart" claim one each, from sure to looser, and "unsure"
+// finds what "dayApart" would claim.
+export const RowPass = Schema.Literals(["own", "sameText", "sameDay", "dayApart", "unsure"]);
 
 const AccountRef = { id: Id("bankAccounts") };
 

@@ -3090,7 +3090,7 @@ const claimRows = FunctionImpl.make(
                 continue;
             }
             const midnight = wallMidnight(isoDay(entry.date, offsetAt(entry.date)));
-            const isSameDay = pass === "sameDay";
+            const isSameDay = pass === "sameText" || pass === "sameDay";
             const near = isSameDay
                 ? yield* rowsOn(midnight)
                 : [...(yield* rowsOn(midnight - DAY_MS)), ...(yield* rowsOn(midnight + DAY_MS))];
@@ -3102,11 +3102,10 @@ const claimRows = FunctionImpl.make(
                         Math.abs(row.amount - entry.amount) <= LINK_AMOUNT_EPSILON &&
                         // `linkTarget` already reaches further for a typed row, and for one edited on a phone.
                         (isSameDay || row.deviceId === BANK_DEVICE_ID) &&
-                        sameMerchant(row.note, entry.note)
+                        (pass === "sameText" ? row.note === entry.note : sameMerchant(row.note, entry.note))
                 )
                 .sort(
                     (a, b) =>
-                        Number(b.note === entry.note) - Number(a.note === entry.note) ||
                         // A typed row can still be linked once the first history is over, and this one cannot.
                         Number(b.deviceId === BANK_DEVICE_ID) - Number(a.deviceId === BANK_DEVICE_ID) ||
                         Math.abs(a.date - entry.date) - Math.abs(b.date - entry.date)
@@ -3702,8 +3701,11 @@ const matchLeftRows = Effect.fn("Banking.matchLeftRows")(function* matchLeftRows
         .toSorted(
             (a, b) => Number(a.status === "pending") - Number(b.status === "pending") || a.transactedAt - b.transactedAt
         );
-    if ((yield* claim("sameDay", reported)) === null) {
-        return null;
+    // Exact text first, or another name of the same merchant could take an entry, and the edits on it.
+    for (const pass of ["sameText", "sameDay"] as const) {
+        if ((yield* claim(pass, reported)) === null) {
+            return null;
+        }
     }
     if (isWhole) {
         return (yield* claim("dayApart", reported)) === null ? null : new Set<string>();
