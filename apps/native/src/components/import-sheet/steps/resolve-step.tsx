@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { ThinkingOrb } from "@/components/thinking-orb/thinking-orb";
+import { useAppSettings } from "@/contexts/display-settings-context";
 import type { UnavailableReason } from "@/domain/import-flow";
 import { useCsvImport } from "@/hooks/use-csv-import";
 import type { ImportReviewResult } from "@/hooks/use-import-review";
@@ -97,15 +98,25 @@ function StageDetail({ children }: { children: React.ReactNode }) {
     return <Text className="text-footnote text-muted font-mono tabular-nums">{children}</Text>;
 }
 
+/** Suggestions need both switches: consent on Security and privacy, and Smart fill on Integrations. */
+export type AiSwitchPage = "/settings/integrations" | "/settings/privacy";
+
+const AI_SWITCH_PAGE_NAME = {
+    "/settings/integrations": "nav.settings.integrations",
+    "/settings/privacy": "settings.section.privacy",
+} satisfies Record<AiSwitchPage, TranslationKey>;
+
 interface ResolveStepProps {
-    onOpenPrivacy: () => void;
+    onOpenSettings: (page: AiSwitchPage) => void;
     onSeePro: () => void;
     review: ImportReviewResult;
 }
 
-export function ResolveStep({ review, onOpenPrivacy, onSeePro }: ResolveStepProps) {
+export function ResolveStep({ review, onOpenSettings, onSeePro }: ResolveStepProps) {
     const t = useTranslation();
     const { flow } = useImportDraft();
+    const { state: settings } = useAppSettings();
+    const switchPage: AiSwitchPage = settings.get("aiConsentV2") ? "/settings/integrations" : "/settings/privacy";
     const { running, stage, outcome, reason, totalLabels, tier1Matched, tier2Sent, run, retry } = useCsvImport();
 
     useWhen(!running && outcome === null, () => {
@@ -147,8 +158,10 @@ export function ResolveStep({ review, onOpenPrivacy, onSeePro }: ResolveStepProp
                     ) : null}
                 </View>
                 {reason == null ? (
-                    <Pressable accessibilityRole="button" onPress={onOpenPrivacy}>
-                        <Text className="font-sans-medium text-body text-tint">{t("import.openPrivacy")}</Text>
+                    <Pressable accessibilityRole="button" onPress={() => onOpenSettings(switchPage)}>
+                        <Text className="font-sans-medium text-body text-tint">
+                            {t("import.openSettingsPage", { page: t(AI_SWITCH_PAGE_NAME[switchPage]) })}
+                        </Text>
                     </Pressable>
                 ) : (
                     <UnavailableAction onRetry={retry} onSeePro={onSeePro} reason={reason} />

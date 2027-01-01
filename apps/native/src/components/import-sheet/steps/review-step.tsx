@@ -19,6 +19,7 @@ import { tc } from "@/domain/app-import/count-labels";
 import { formatDayHeader, formatSentenceDate } from "@/domain/dates";
 import { importCurrencyEntry, importOutTotals } from "@/domain/import-totals";
 import { FALLBACK_IDENTITY_COLOR } from "@/domain/transaction-identity";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { ImportReviewResult, ReviewCategoryTile, ReviewNewCategory, ReviewRow } from "@/hooks/use-import-review";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useReviewEnrichment } from "@/hooks/use-review-enrichment";
@@ -100,6 +101,7 @@ export function EntryRow({
     const t = useTranslation();
     const { language } = useLanguage();
     const colors = useColors();
+    const largeText = useAccessibilityTextSize();
     const { showCents } = useDisplaySettings().state;
     const onPress = () => {
         onToggle(entry.row);
@@ -117,6 +119,23 @@ export function EntryRow({
         </Text>
     ) : (
         categoryCaption
+    );
+
+    // Beside letters this large, the amount leaves the name no width.
+    const amount = (
+        <View className={cn("gap-0.5", !largeText && "items-end")}>
+            <RowAmount
+                amount={entry.amount}
+                code={entry.currency ?? currency}
+                income={entry.income}
+                isFuture={false}
+                showCents={showCents}
+                struck={!checked}
+            />
+            <Text className="text-footnote text-subtle" numberOfLines={1}>
+                {formatSentenceDate(entry.date, language)}
+            </Text>
+        </View>
     );
 
     return (
@@ -147,25 +166,14 @@ export function EntryRow({
             <View className="flex-1 gap-0.5">
                 <Text
                     className={cn("font-sans-medium text-callout text-foreground", !checked && "line-through")}
-                    numberOfLines={1}
+                    numberOfLines={largeText ? undefined : 1}
                 >
                     {displayName}
                 </Text>
                 {caption}
+                {largeText ? amount : null}
             </View>
-            <View className="items-end gap-0.5">
-                <RowAmount
-                    amount={entry.amount}
-                    code={entry.currency ?? currency}
-                    income={entry.income}
-                    isFuture={false}
-                    showCents={showCents}
-                    struck={!checked}
-                />
-                <Text className="text-footnote text-subtle" numberOfLines={1}>
-                    {formatSentenceDate(entry.date, language)}
-                </Text>
-            </View>
+            {largeText ? null : amount}
         </Pressable>
     );
 }
@@ -173,9 +181,10 @@ export function EntryRow({
 function DayHeader({ day, totals, first }: { day: Date; first: boolean; totals: readonly CurrencyBucket[] }) {
     const { showCents } = useDisplaySettings().state;
     const { language } = useLanguage();
+    const largeText = useAccessibilityTextSize();
     return (
         <View className={first ? "gap-1.25 pt-2.5" : "gap-1.25 pt-7"}>
-            <View className="flex-row items-baseline justify-between gap-2">
+            <View className={cn("flex-row items-baseline justify-between gap-2", largeText && "flex-wrap")}>
                 <MonoLabel>{formatDayHeader(day, undefined, language)}</MonoLabel>
                 <DayTotal showCents={showCents} totals={totals} />
             </View>
@@ -441,6 +450,7 @@ function ReviewList({ entryRows, review, sections, skippedRows }: ReviewListProp
         review.proCategoryCount === 0 ? newCategoriesHeader : <ProCategoriesRow count={review.proCategoryCount} />;
 
     const writing = review.commit.phase === "writing";
+    const largeText = useAccessibilityTextSize();
     const failed = review.commit.phase === "failed";
 
     // The sheet sizes to content, so flex heights are inert; cap the list so it scrolls instead of clipping.
@@ -502,6 +512,8 @@ function ReviewList({ entryRows, review, sections, skippedRows }: ReviewListProp
                         showSkipped,
                     }}
                     keyExtractor={keyOf}
+                    // At these sizes the whole step scrolls too, and Android would hand it every swipe.
+                    nestedScrollEnabled={largeText}
                     ListFooterComponent={skippedFooter}
                     ListHeaderComponent={listHeader}
                     // Rows hold toggle state; a recycled container would flash the previous row's checked look.

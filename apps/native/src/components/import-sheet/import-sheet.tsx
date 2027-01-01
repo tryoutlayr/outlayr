@@ -22,6 +22,7 @@ import { SheetHeader, titleEntering } from "./sheet-header";
 import { DoneStep } from "./steps/done-step";
 import { FileStep } from "./steps/file-step";
 import { ResolveStep } from "./steps/resolve-step";
+import type { AiSwitchPage } from "./steps/resolve-step";
 import { ReviewStep } from "./steps/review-step";
 import { SourceStep } from "./steps/source-step";
 import { useChooseImportFile } from "./use-choose-import-file";
@@ -70,11 +71,11 @@ export interface ImportSheetHandle {
 
 interface StepBodyProps {
     onDone: () => void;
-    onOpenPrivacy: () => void;
+    onOpenSettings: (page: AiSwitchPage) => void;
     step: ImportStep;
 }
 
-function StepBody({ step, onOpenPrivacy, onDone }: StepBodyProps) {
+function StepBody({ step, onOpenSettings, onDone }: StepBodyProps) {
     const review = useImportReview();
     const { status, choose } = useChooseImportFile();
 
@@ -86,7 +87,7 @@ function StepBody({ step, onOpenPrivacy, onDone }: StepBodyProps) {
             return <FileStep busy={status === "loading"} onChoose={choose} onSeePro={openPaywall} />;
         }
         case "resolve": {
-            return <ResolveStep onOpenPrivacy={onOpenPrivacy} onSeePro={openPaywall} review={review} />;
+            return <ResolveStep onOpenSettings={onOpenSettings} onSeePro={openPaywall} review={review} />;
         }
         case "review": {
             return <ReviewStep review={review} />;
@@ -110,9 +111,11 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
     const t = useTranslation();
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const largeText = useAccessibilityTextSize();
+    const accessibilityText = useAccessibilityTextSize();
+    // Kept as it was on opening: changing the wrapper mid-read would remount the step and allow a second read.
+    const [largeText, setLargeText] = useState(accessibilityText);
     const sheetRef = useRef<BottomSheetModal>(null);
-    const toPrivacy = useRef(false);
+    const toSettings = useRef<AiSwitchPage | null>(null);
     const [presented, setPresented] = useState(false);
     // SAFETY: declared in global.css for both schemes, as in `outlayr-mark`.
     const backgroundColor = useCSSVariable("--background") as string;
@@ -126,6 +129,7 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
             sheetRef.current?.dismiss();
         },
         present() {
+            setLargeText(accessibilityText);
             setPresented(true);
             sheetRef.current?.present();
         },
@@ -152,15 +156,16 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
             return;
         }
         importDraftStore.commitDismissal();
-        if (toPrivacy.current) {
-            toPrivacy.current = false;
-            router[overSheet ? "replace" : "push"]("/settings/privacy");
+        const page = toSettings.current;
+        if (page !== null) {
+            toSettings.current = null;
+            router[overSheet ? "replace" : "push"](page);
         }
     };
 
     // Moves on once this sheet has left: the one under it cannot close while it does.
-    const onOpenPrivacy = () => {
-        toPrivacy.current = true;
+    const onOpenSettings = (page: AiSwitchPage) => {
+        toSettings.current = page;
         dismiss();
     };
 
@@ -171,7 +176,7 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
         <>
             {draft.ui.resumed ? <ResumeNotice onStartOver={() => importDraftStore.clear()} /> : null}
             <Animated.View entering={titleEntering(forward)} key={step}>
-                <StepBody onDone={dismiss} onOpenPrivacy={onOpenPrivacy} step={step} />
+                <StepBody onDone={dismiss} onOpenSettings={onOpenSettings} step={step} />
             </Animated.View>
         </>
     );
@@ -203,6 +208,7 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
                             <BottomSheetScrollView
                                 contentContainerStyle={{ gap: 16 }}
                                 key={step}
+                                nestedScrollEnabled
                                 style={{
                                     flexGrow: 0,
                                     maxHeight: height - insets.top - insets.bottom - LARGE_TEXT_CHROME_HEIGHT,
