@@ -1530,6 +1530,7 @@ export const features = {
             { see: "4 entries logged this month" },
             { see: "Reconnect" },
             { see: "Paused" },
+            { scroll: "down" },
             { see: "4 of 10" },
             { press: 'label="Gemini"' },
             { see: "Gemini, Active" },
