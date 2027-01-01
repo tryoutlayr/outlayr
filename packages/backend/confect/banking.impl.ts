@@ -77,7 +77,7 @@ import type { FilingCategory, Remembered } from "./lib/filingCategory";
 import { BANK_DEVICE_ID, EMAIL_DEVICE_ID } from "./lib/filingDevices";
 import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
-import { refreshMirror } from "./lib/refreshMirror";
+import { latestSubscriber, refreshMirror } from "./lib/refreshMirror";
 import { refsTo } from "./lib/refsTo";
 import { alertReviewQueue } from "./lib/reviewAlert";
 import { needsReview } from "./lib/reviewPush";
@@ -88,10 +88,12 @@ import type { FiledEntry } from "./lib/webhookEvents";
 import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
 import { hasBanking } from "./revenuecat";
+import revenuecatSpec from "./revenuecat.spec";
 
 const refs = refsTo({
     bankGrants: bankGrantsSpec,
     banking: spec,
+    revenuecat: revenuecatSpec,
 });
 
 type Entitled = Parameters<typeof hasBanking>[0];
@@ -1238,6 +1240,10 @@ const endedRowsFor = (
         if (only === undefined || candidates.length > 1 || isRivaled || only.status !== "disconnected") {
             continue;
         }
+        // It came back under its own id, so this one only looks like it.
+        if (accounts.some((other) => other.id === only.accountId)) {
+            continue;
+        }
         // Another live feed took over its ledger account, and the two would file the same stretch twice.
         if (fed.has(only.filesInto ?? "")) {
             continue;
@@ -1352,11 +1358,13 @@ const saveAccounts = FunctionImpl.make(
             .collect();
         const fed = fedAccounts(linkedRows.filter((row) => row.status !== "disconnected"));
         const providerRows = linkedRows.filter((row) => row.provider === provider);
+        // A repair speaks for a sign-in it did not replace, so it continues nothing.
+        const relinked = repair ? [] : accounts;
         const continued = new Map([
-            ...endedRowsFor(repair ? [] : accounts, providerRows, fed),
+            ...endedRowsFor(relinked, providerRows, fed),
             // The plan's end dropped the old link whole, so even an account back under its own id starts over.
             ...providerRows
-                .filter((row) => isLapsed(row) && accounts.some(({ id }) => id === row.accountId))
+                .filter((row) => isLapsed(row) && relinked.some(({ id }) => id === row.accountId))
                 .map((row) => [row.accountId, row] as const),
         ]);
         // Claimed before any account is matched by name, or a sibling listed first would take the ledger account.
@@ -1378,8 +1386,9 @@ const saveAccounts = FunctionImpl.make(
             if (existing !== null && existing.userId !== userId) {
                 continue;
             }
-            // A repair replays the whole Item, so an account the user unlinked must not be brought back.
-            if (repair && existing === null) {
+            // A repair replays the whole Item, so an account the user unlinked must not be brought back, nor one whose
+            // sign-in the plan's end closed while the repair was open.
+            if (repair && (existing === null || isLapsed(existing))) {
                 continue;
             }
             const access = { balances: account.balances, status: account.status };
@@ -3258,6 +3267,13 @@ const lapseAccount = FunctionImpl.make(
         if (row === null || row.accountId !== accountId || isLapsed(row)) {
             return false;
         }
+        // The plan came back meanwhile. The row may already hold a new link's key, so the provider says what it is now.
+        if ((yield* accessForUser(yield* MutationCtx, row.userId, yield* configuredClients())) !== "plan") {
+            if (isReleased) {
+                yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.banking.refreshAccount, { id });
+            }
+            return false;
+        }
         // Plaid bills a sign-in until its key ends it, even when its accounts are gone.
         const mayHoldConnection = row.status !== "disconnected" || row.grant !== undefined;
         if (!isReleased && mayHoldConnection && (yield* holdsConnectionAlone(row))) {
@@ -3280,15 +3296,22 @@ const lapseAccount = FunctionImpl.make(
 );
 
 // Reads the plan and the row itself, so a payment or a new link that lands after the sweep listed it keeps the records.
+// A plan already back wins over `subscriber`, which RevenueCat may have answered before the payment.
 const settleLapsed = FunctionImpl.make(
     spec,
     "settleLapsed",
-    Effect.fn("Banking.settleLapsed")(function* settleLapsed({ id }) {
+    Effect.fn("Banking.settleLapsed")(function* settleLapsed({ id, subscriber }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
         if (row === null || !isLapsed(row)) {
             return null;
         }
-        const access = yield* accessForUser(yield* MutationCtx, row.userId, yield* configuredClients());
+        const readAccess = accessForUser(yield* MutationCtx, row.userId, yield* configuredClients());
+        let access = yield* readAccess;
+        if (access === "plan" && subscriber !== null) {
+            const { runMutation } = yield* MutationRunner;
+            yield* runMutation(refs.internal.revenuecat.mirrorSubscriber, { appUserId: row.userId, subscriber });
+            access = yield* readAccess;
+        }
         const now = yield* Clock.currentTimeMillis;
         const step = lapsedStep(row, access, now);
         const table = (yield* DatabaseWriter).table(bankAccountsTable);
@@ -3657,14 +3680,17 @@ const sweep = FunctionImpl.make(
                 if (target === null) {
                     continue;
                 }
+                if (target.isLapsed) {
+                    const latest = yield* latestSubscriber(target.userId);
+                    if (latest !== null) {
+                        yield* runMutation(refs.internal.banking.settleLapsed, { id, ...latest });
+                    }
+                    continue;
+                }
                 // A renewal between lapsed and sweep, or a mirror that predates `banking`, must not cost a link.
                 const fresh = refreshed.get(target.userId) ?? (yield* refreshMirror(target.userId));
                 refreshed.set(target.userId, fresh);
                 if (!fresh) {
-                    continue;
-                }
-                if (target.isLapsed) {
-                    yield* runMutation(refs.internal.banking.settleLapsed, { id });
                     continue;
                 }
                 if ((yield* runQuery(refs.internal.banking.accessFor, { userId: target.userId })) !== "plan") {

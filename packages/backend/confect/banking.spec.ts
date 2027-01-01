@@ -508,7 +508,8 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => AccountRef,
+            // `subscriber` is RevenueCat's own answer, null where none is set up.
+            args: () => ({ ...AccountRef, subscriber: Schema.NullOr(Schema.String) }),
             name: "settleLapsed",
             returns: () => Schema.Null,
         })
