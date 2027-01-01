@@ -7,6 +7,7 @@ import { View } from "react-native";
 
 import { Text } from "@/components/text";
 import type { ImportSourceId } from "@/domain/import-sources";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useRegionCode } from "@/hooks/use-region-code";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation, useLanguage } from "@/i18n/context";
@@ -69,6 +70,7 @@ function ChooseDifferentFile({ onChoose }: { onChoose: () => void }) {
 
 export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
     const t = useTranslation();
+    const lines = useAccessibilityTextSize() ? undefined : 1;
     const { language } = useLanguage();
     const regionCode = useRegionCode();
     const colors = useColors();
@@ -140,10 +142,10 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
                         <HugeiconsIcon color={colors.foreground} icon={File02Icon} size={20} strokeWidth={1.9} />
                     </View>
                     <View className="flex-1 gap-0.5">
-                        <Text className="font-sans-medium text-body text-foreground" numberOfLines={1}>
+                        <Text className="font-sans-medium text-body text-foreground" numberOfLines={lines}>
                             {state.file?.name}
                         </Text>
-                        <Text className="text-muted text-subtitle" numberOfLines={1}>
+                        <Text className="text-muted text-subtitle" numberOfLines={lines}>
                             {t(statement ? "import.fileReadByAi" : "import.fileReadOnDevice")}
                         </Text>
                     </View>
@@ -208,10 +210,10 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
                     <HugeiconsIcon color={colors.subtle} icon={File02Icon} size={20} strokeWidth={1.9} />
                 </View>
                 <View className="flex-1 gap-0.5">
-                    <Text className="font-sans-medium text-body text-muted" numberOfLines={1}>
+                    <Text className="font-sans-medium text-body text-muted" numberOfLines={lines}>
                         {t("import.fileEmptyCaption")}
                     </Text>
-                    <Text className="text-muted text-subtitle" numberOfLines={1}>
+                    <Text className="text-muted text-subtitle" numberOfLines={lines}>
                         {t(statement ? "import.fileAiNote" : "import.fileOnDeviceNote")}
                     </Text>
                 </View>

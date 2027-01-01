@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { IMPORT_SOURCES } from "@/domain/import-sources";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { importDraftStore } from "@/lib/import-draft-store";
 import { SourceLogo } from "@/screens/import/components/parts";
@@ -14,6 +15,7 @@ const ICON_TILE_SIZE = 30;
 
 export function SourceStep() {
     const t = useTranslation();
+    const lines = useAccessibilityTextSize() ? undefined : 1;
     const colors = useColors();
 
     return (
@@ -47,10 +49,10 @@ export function SourceStep() {
                         )}
                     </View>
                     <View className="flex-1 gap-0.5">
-                        <Text className="font-sans-medium text-callout text-foreground" numberOfLines={1}>
+                        <Text className="font-sans-medium text-callout text-foreground" numberOfLines={lines}>
                             {t(source.titleKey)}
                         </Text>
-                        <Text className="text-muted text-subtitle" numberOfLines={1}>
+                        <Text className="text-muted text-subtitle" numberOfLines={lines}>
                             {t(source.subtitleKey)}
                         </Text>
                     </View>
