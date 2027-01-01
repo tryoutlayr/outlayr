@@ -211,13 +211,6 @@ const common = {
             pt: "Salvar",
             "pt-PT": "Guardar",
         }),
-        "common.shown": t({
-            en: "Shown",
-            de: "Eingeblendet",
-            es: "Visible",
-            fr: "Affiché",
-            pt: "Visível",
-        }),
         "common.today": t({
             en: "Today",
             de: "Heute",

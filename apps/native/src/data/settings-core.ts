@@ -75,10 +75,6 @@ export function onOffLabel(value: boolean): TranslationKey {
     return value ? "common.on" : "common.off";
 }
 
-export function shownHiddenLabel(value: boolean): TranslationKey {
-    return value ? "common.shown" : "common.hidden";
-}
-
 export const readRemoteEnrichment = Effect.fn("Settings.readRemoteEnrichment")(function* readRemoteEnrichment(
     db: Database
 ) {
