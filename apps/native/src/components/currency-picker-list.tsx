@@ -2,20 +2,24 @@ import { LegendList } from "@legendapp/list/react-native";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { FAVOURITE_CURRENCY_LIMIT } from "@outlayr/money/favourite-currencies";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import type { HostInstance, StyleProp, ViewInstance, ViewStyle } from "react-native";
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { currencyPickerRows } from "@/domain/currency-picker-rows";
 import type { CurrencyCode, CurrencyPickerRow } from "@/domain/currency-picker-rows";
-import { useMirror, useTimers } from "@/lib/lifecycle";
+import { useMirror, useOnChange, useTimers } from "@/lib/lifecycle";
 import { EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 
 import { CurrencyHint, CurrencyRow, CurrencyRowCopy, CurrencySectionHeader } from "./currency-picker-row";
 
 // One fade keyed on the query, not one per row: a per-row fade also fires on every row scrolling into view.
 const RESULTS_SETTLE = FadeIn.duration(180).easing(EASE_DISSOLVE.factory()).reduceMotion(ReduceMotion.System);
+
+// Android keeps one list for every query, without the fade: in a Compose sheet, a list removed on each quick keystroke
+// crashes the draw.
+const KEEPS_LIST = Platform.OS === "android";
 
 const TRAVEL = {
     duration: 260,
@@ -72,6 +76,15 @@ export function CurrencyPickerList({
     const [travel, setTravel] = useState<Travel | null>(null);
     const travelled = useSharedValue(0);
     const timers = useTimers();
+
+    // What a new list would have reset; a row swiped open closes itself.
+    useOnChange([query], () => {
+        if (!KEEPS_LIST) {
+            return;
+        }
+        setTravel(null);
+        void listRef.current?.scrollToOffset({ animated: false, offset: 0 });
+    });
 
     const travelStyle = useAnimatedStyle(() => ({
         transform: [{ translateY: travelled.value }],
@@ -146,7 +159,11 @@ export function CurrencyPickerList({
 
     return (
         <View className="bg-background flex-1" ref={wrapperRef} style={style}>
-            <Animated.View className="flex-1" entering={RESULTS_SETTLE} key={query}>
+            <Animated.View
+                className="flex-1"
+                entering={KEEPS_LIST ? undefined : RESULTS_SETTLE}
+                key={KEEPS_LIST ? undefined : query}
+            >
                 <LegendList
                     contentContainerStyle={contentContainerStyle}
                     contentInsetAdjustmentBehavior="automatic"
@@ -185,6 +202,7 @@ export function CurrencyPickerList({
                                 onToggleFavourite={
                                     toggleFavourite === null ? null : () => toggleFavourite(row.code, row.favourite)
                                 }
+                                query={query}
                                 selected={row.code === selected}
                                 travelling={row.code === travel?.code}
                             />

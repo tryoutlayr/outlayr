@@ -23,6 +23,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import type { CurrencyCode } from "@/domain/currency-picker-rows";
 import { useTranslation } from "@/i18n/context";
+import { useOnChange } from "@/lib/lifecycle";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useHaptics } from "@/lib/use-haptics";
 import { useScreenSize } from "@/navigation/screen-frame";
@@ -202,6 +203,8 @@ interface CurrencyRowProps {
     onPress: () => void;
     /** `null` while no database is open, so favouriting is absent rather than dead. */
     onToggleFavourite: (() => void) | null;
+    /** On Android a row outlives the search it was swiped in, so a new search closes it. */
+    query: string;
     selected: boolean;
     /** Held back while the list flies a copy of this row to its new section. */
     travelling: boolean;
@@ -216,13 +219,23 @@ export function CurrencyRow({
     travelling,
     onPress,
     onToggleFavourite,
+    query,
 }: CurrencyRowProps) {
     const colors = useColors();
     const haptics = useHaptics();
     const t = useTranslation();
     const swipeRef = useRef<SwipeableMethods>(null);
     const armedFullSwipe = useRef(false);
+    const swiped = useRef(false);
     const { name, symbol } = CURRENCY_META[code];
+
+    useOnChange([query], () => {
+        if (swiped.current) {
+            swiped.current = false;
+            swipeRef.current?.close();
+        }
+        return undefined;
+    });
 
     const refuses = !favourite && full;
     const fullLabel = t("settings.currency.favouritesFull", {
@@ -299,6 +312,9 @@ export function CurrencyRow({
             containerStyle={travelling ? HELD_BACK : undefined}
             {...swipeActivation}
             friction={1}
+            onSwipeableOpenStartDrag={() => {
+                swiped.current = true;
+            }}
             // On release rather than mid-drag: see `SwipeAction`.
             onSwipeableWillOpen={() => {
                 if (!armedFullSwipe.current) {
