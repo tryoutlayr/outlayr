@@ -18,13 +18,6 @@ const settingsAccount = {
             pt: "Neste celular",
             "pt-PT": "Neste telemóvel",
         }),
-        "settings.usage.used": t({
-            en: "{used} of {count} used",
-            de: "{used} von {count} genutzt",
-            es: "{used} de {count} usados",
-            fr: "{used} sur {count} utilisés",
-            pt: "{used} de {count} usados",
-        }),
         "settings.usage.empty": t({
             en: "You’ve used all {count} automatic entries.",
             de: "Du hast alle {count} automatischen Einträge genutzt.",
