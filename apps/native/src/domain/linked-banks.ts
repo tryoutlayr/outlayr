@@ -3,6 +3,7 @@ import type {
     BankOverview,
     FinishedLink,
     InstitutionView,
+    LapsedBankAccountView,
 } from "@outlayr/backend/confect/banking.spec";
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
@@ -10,6 +11,8 @@ import { roundMoney } from "@outlayr/money/round";
 export type BankOverviewView = typeof BankOverview.Type;
 export type BankInstitution = typeof InstitutionView.Type;
 export type LinkedBankAccount = typeof BankAccountView.Type;
+/** Disconnected because the plan ended, with its records kept so that linking the bank again repeats no charge. */
+export type KeptBankAccount = typeof LapsedBankAccountView.Type;
 
 /** The link flow: the banks list and the Accounts add menu both push it. */
 export const BANK_LINK_ROUTE = "/settings/integrations/banks/link";
@@ -25,7 +28,7 @@ export type BankOverviewResult =
     | { kind: "loading" }
     | { kind: "ready"; overview: BankOverviewView };
 
-export type BankGate = "free" | "personal" | "sync";
+export type BankGate = "free" | "lapsed" | "personal" | "sync";
 
 export type BanksScreen =
     | { kind: "entry" }
@@ -60,7 +63,7 @@ export function banksScreen({
     if (overview.kind !== "ready") {
         return overview.kind === "error" ? { kind: "failed" } : { kind: "loading" };
     }
-    const { access, accounts } = overview.overview;
+    const { access, accounts, lapsed = [] } = overview.overview;
     if (access === "unavailable") {
         return { kind: "hidden" };
     }
@@ -68,7 +71,7 @@ export function banksScreen({
         return { accounts, kind: "list" };
     }
     if (access === "plan") {
-        return { gate: "free", kind: "gate" };
+        return { gate: mode === "list" && lapsed.length > 0 ? "lapsed" : "free", kind: "gate" };
     }
     if (!syncOn) {
         return { gate: "sync", kind: "gate" };
@@ -86,6 +89,12 @@ export function bankEntryShown(overview: BankOverviewResult, bankingReady: boole
 
 export function accountTitle({ last4, name }: Pick<LinkedBankAccount, "last4" | "name">): string {
     return last4 === null ? name : `${name} ••${last4}`;
+}
+
+/** Names the bank too, unless the account's own name starts with it, as in "RBC Chequing". */
+export function keptAccountTitle({ institution, last4, name }: KeptBankAccount): string {
+    const named = name.toLowerCase().startsWith(institution.toLowerCase());
+    return accountTitle({ last4, name: named ? name : `${institution} ${name}` });
 }
 
 export function bankAmount({ currency, currentMinor }: NonNullable<LinkedBankAccount["balance"]>): number {

@@ -2,9 +2,9 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Effect from "effect/Effect";
 import { Platform } from "react-native";
 
-import type { BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
+import type { BankInstitution, KeptBankAccount, LinkedBankAccount } from "@/domain/linked-banks";
 import { duringHandoff } from "@/lib/app-handoff";
-import { cloudAction, cloudMutation } from "@/lib/convex";
+import { cloudAction, cloudMutation, reachableUserId } from "@/lib/convex";
 import { openPlaidLink } from "@/lib/plaid-link";
 import { posthog } from "@/lib/posthog";
 import { collectBankAccounts } from "@/lib/stripe-link";
@@ -117,6 +117,13 @@ export const linkBankCommand = createCommand({
 export const unlinkBankCommand = createCommand({
     execute: ({ id }: { id: LinkedBankAccount["id"] }) => cloudAction(api.banking.unlink, { id }),
     label: "banking:unlink",
+});
+
+/** Refused offline: a call left waiting would delete whenever the signal came back. */
+export const deleteKeptBankCommand = createCommand({
+    execute: ({ id }: { id: KeptBankAccount["id"] }) =>
+        reachableUserId() === null ? Effect.succeed(false) : cloudAction(api.banking.unlink, { id }),
+    label: "banking:deleteKept",
 });
 
 export const setFilesIntoCommand = createCommand({
