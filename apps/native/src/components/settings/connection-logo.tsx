@@ -3,6 +3,7 @@ import Wallet01Icon from "@hugeicons-pro/core-solid-rounded/Wallet01Icon";
 import WebhookIcon from "@hugeicons-pro/core-stroke-rounded/WebhookIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
+import { merchantKey } from "@outlayr/money/merchant-key";
 import { Image } from "expo-image";
 import type { ImageRequireSource } from "react-native";
 import { View } from "react-native";
@@ -108,7 +109,7 @@ export function ConnectionLogo({ id, size = GRID_SIZE }: ConnectionLogoProps) {
 /** One bank's own logo, or a bank glyph while it has none. */
 export function BankLogo({ institution, size = GRID_SIZE }: { institution: string; size?: number }) {
     const colors = useColors();
-    const uri = useMerchantMark(null, resolveInstitutionDomain(institution));
+    const uri = useMerchantMark(null, resolveInstitutionDomain(merchantKey(institution)));
     return uri === null ? (
         <LogoTile background={colors.border} size={size}>
             <HugeiconsIcon color={colors.foreground} icon={BankIcon} size={Math.round(size * 0.55)} />
