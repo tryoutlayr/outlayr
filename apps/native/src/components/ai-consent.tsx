@@ -64,7 +64,7 @@ const INTRO_MAX_SCREEN_SHARE = 0.6;
 
 // panelui sizes a native sheet to the window, but the open iPhone Duo draws it as a 653pt card.
 const CARD_WIDTH = 653;
-const SHEET_FIT = "max-w-[653px]";
+const SHEET_FIT = "ios:max-w-[653px]";
 
 // The folded Duo centers the sheet's content in the safe area, which pushes a window-wide sheet off its left edge.
 function useSheetShift() {

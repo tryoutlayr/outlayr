@@ -6,6 +6,7 @@ import { Button } from "panelui-native/components/button";
 import { View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { ZonedDatePicker } from "@/components/zoned-date-picker";
@@ -41,7 +42,7 @@ export function OriDateSheet({ onChange, onClose, open, range, value, zone }: Or
             open={open}
         >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
+                <NativeSheetContent>
                     <View className="flex-row items-center justify-between py-1">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
                             {t("transaction.field.date")}
@@ -60,7 +61,7 @@ export function OriDateSheet({ onChange, onClose, open, range, value, zone }: Or
                             zone={zone}
                         />
                     </Host>
-                </BottomSheet.Content>
+                </NativeSheetContent>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );
