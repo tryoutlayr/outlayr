@@ -19,6 +19,7 @@ import Animated, {
     LinearTransition,
     useAnimatedStyle,
     useSharedValue,
+    withDelay,
     withTiming,
 } from "react-native-reanimated";
 
@@ -48,6 +49,8 @@ const LINK_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-tint";
 const APPEAR = FadeIn.duration(180);
 const MAKE_ROOM = LinearTransition.duration(220).easing(EASE_OUT);
 const KEYBOARD_GAP = 12;
+/** Longer than either platform's own animated scroll. */
+const SCROLL_BACK_MS = 400;
 const NO_CODE = "···· ····";
 
 export function InviteFriends() {
@@ -61,8 +64,16 @@ function InvitePage({ children }: { children?: ReactNode }) {
     const scroller = useRef<ScrollViewInstance>(null);
     const body = useRef<ViewInstance>(null);
     const keyboardTop = useRef<number | null>(null);
+    const restedAt = useRef<number | null>(null);
     const room = useSharedValue(0);
     const roomStyle = useAnimatedStyle(() => ({ height: room.get() }));
+
+    const withOffset = (use: (offset: number, scroll: ScrollViewInstance) => void) => {
+        const scroll = scroller.current;
+        scroll?.measureInWindow((_x, top) => {
+            scroll.getInnerViewRef()?.measureInWindow((_contentX, contentTop) => use(top - contentTop, scroll));
+        });
+    };
 
     // Room at the end of the page, not `KeyboardAvoidingView`: that one cuts the page off where the keyboard will be
     // before it gets there, and snaps the page back after it has gone.
@@ -73,24 +84,30 @@ function InvitePage({ children }: { children?: ReactNode }) {
         }
     });
     useKeyboardEvent(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => {
+        const rest = restedAt.current;
         keyboardTop.current = null;
-        room.set(withTiming(0, { duration: 250, easing: EASE_OUT }));
+        restedAt.current = null;
+        if (rest !== null) {
+            withOffset((offset, scroll) => scroll.scrollTo({ y: Math.min(offset, rest) }));
+        }
+        // Gone only once the page has scrolled back, or the page would snap to its new end.
+        room.set(withDelay(SCROLL_BACK_MS, withTiming(0, { duration: 0 })));
     });
 
     // The code form ends the page, so its button is the last thing to clear the keyboard.
     const revealForm = () => {
         const top = keyboardTop.current;
-        const scroll = scroller.current;
-        if (top === null || scroll === null) {
+        if (top === null) {
             return;
         }
         body.current?.measureInWindow((_x, bodyTop, _width, bodyHeight) => {
             const hidden = bodyTop + bodyHeight + KEYBOARD_GAP - top;
             if (hidden > 0) {
-                scroll.measureInWindow((_scrollX, scrollTop) => {
-                    scroll.getInnerViewRef()?.measureInWindow((_contentX, contentTop) => {
-                        scroll.scrollTo({ y: scrollTop - contentTop + hidden });
-                    });
+                withOffset((offset, scroll) => {
+                    if (restedAt.current === null) {
+                        restedAt.current = offset;
+                    }
+                    scroll.scrollTo({ y: offset + hidden });
                 });
             }
         });
