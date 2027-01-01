@@ -13,6 +13,8 @@ import { useBarInset } from "@/navigation/tab-bar";
 import { measureInWindow } from "@/tour/measure";
 
 const FLASH_MS = 1000;
+/** Native controls above a row can still grow after the first landing, and push it out of view. */
+const SETTLED_MS = 400;
 /** How far down the page a row lands when the page has to scroll to it. */
 const LANDS_AT = 0.35;
 
@@ -95,11 +97,15 @@ export function RowFocus({ children }: { children: (scroll: RowFocusScroll) => R
     const { reveal, scrollRef } = useRowReveal();
 
     useOnMount(() => {
-        if (id === undefined || node.current === null) {
+        const row = node.current;
+        if (id === undefined || row === null) {
             return;
         }
-        void reveal(node.current).then(() => {
+        void reveal(row).then(() => {
             setFlashing(true);
+            timers.after(SETTLED_MS, () => {
+                void reveal(row);
+            });
             timers.after(FLASH_MS, () => setFlashing(false));
         });
     });
