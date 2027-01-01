@@ -121,12 +121,14 @@ const LINK_READS_PER_ENTRY = 8;
 const WALLET_LINK_ROWS = 200;
 // Banks take up to a week to post a pending charge, and may then report it on the later day.
 const SETTLE_SPAN_MS = 7 * DAY_MS;
-// How far back a new link's history is taken to reach on an account too quiet to show it: Plaid's first batch alone
-// covers 30 days, and Stripe lists up to 180.
-const SHORTEST_HISTORY_MS = 30 * DAY_MS;
+// How far back a new link's whole history reaches even on an account too quiet to show it. Plaid's first batch alone
+// covers 30 days; Stripe promises no minimum, so there only a charge it reports proves the reach.
+const SHORTEST_HISTORY_MS: Partial<Record<BankingProviderName, number>> = { plaid: 30 * DAY_MS };
 // Plaid usually has a new link's whole history within minutes.
 const RELINK_WAIT_MS = DAY_MS;
-const SURE_PASSES = ["kept", "same", "unproven"] as const;
+const MINUTE_MS = 60 * 1000;
+// The passes half a history can answer: "unproven" needs all of it, to see an equal charge the other way.
+const SURE_PASSES = ["kept", "same"] as const;
 const SUBSCRIPTION_PRICE_BAND = { max: 2, min: 0.5 } as const;
 const INSTITUTION_PAGE = 200;
 const INSTITUTION_SEARCH_LIMIT = 50;
@@ -1408,6 +1410,10 @@ const saveAccounts = FunctionImpl.make(
             }
             if (ended !== undefined) {
                 yield* continueRow(ended, account.id, now);
+                // The provider's word that the history is whole can get lost, and nothing else may ask again.
+                yield* scheduler.runAfter(Duration.millis(RELINK_WAIT_MS + MINUTE_MS), refs.internal.banking.pull, {
+                    id,
+                });
             }
             // Claim it now, or a second account of this link matches the same ledger account.
             if (filesInto !== null && account.status !== "disconnected") {
@@ -2665,7 +2671,11 @@ const standsFor = (
     const isSameMerchant = sameMerchant(record.note, entry.note);
     const isHidden = row === null || row.deletedAt !== null;
     if (pass === "settled") {
-        return record.status === "pending" && (isHidden ? isSameDay && isSameMerchant : isSameDay || isSameMerchant);
+        // A hold can vanish, so a hidden one also needs the very same moment: an equal sale later that day is new.
+        return (
+            record.status === "pending" &&
+            (isHidden ? record.date === entry.date && isSameMerchant : isSameDay || isSameMerchant)
+        );
     }
     if (record.status !== entry.status || !isSameDay) {
         return false;
@@ -2691,13 +2701,34 @@ const claimRecords = FunctionImpl.make(
         const { relinkedAt, userId } = bank;
         const offsetAt = yield* zoneOffset(userId, yield* Clock.currentTimeMillis);
         const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
-        // Equal charges share their candidates, so each ledger row is read once however many of them ask.
-        const rows = new Map<string, TransactionsDoc | null>();
-        for (const tx of txs) {
+        const entries = txs.flatMap((tx) => {
             const entry = toBankEntry(bank.provider, tx, offsetAt);
-            if (entry === null || entry.status === "void") {
-                continue;
+            return entry === null || entry.status === "void" ? [] : [entry];
+        });
+        // Equal charges share their candidates, so each record and ledger row is read once however many of them ask.
+        const rows = new Map<string, TransactionsDoc | null>();
+        const records = new Map<number, readonly BankEntriesDoc[]>();
+        const claimed = new Set<Id<"bankEntries">>();
+        const recordsOf = Effect.fn("Banking.recordsOf")(function* recordsOf(amount: number) {
+            const known = records.get(amount);
+            if (known !== undefined) {
+                return known;
             }
+            const dates = entries.filter((entry) => entry.amount === amount).map((entry) => entry.date);
+            const found = yield* reader
+                .table(bankEntriesTable)
+                .index("by_bankAccountId_and_amount_and_date", (q) =>
+                    q
+                        .eq("bankAccountId", id)
+                        .eq("amount", amount)
+                        .gte("date", Math.min(...dates) - SETTLE_SPAN_MS)
+                        .lte("date", Math.max(...dates) + DAY_MS)
+                )
+                .collect();
+            records.set(amount, found);
+            return found;
+        });
+        for (const entry of entries) {
             const filed = yield* getByIndex(reader.table(bankEntriesTable).get("by_userId", userId, entry.key));
             if (pass === "kept" && filed?.bankAccountId === id) {
                 yield* (yield* DatabaseWriter).table(bankEntriesTable).patch(filed._id, { relinkedAt });
@@ -2705,20 +2736,13 @@ const claimRecords = FunctionImpl.make(
             if (pass === "kept" || filed !== null) {
                 continue;
             }
-            const nearby = yield* reader
-                .table(bankEntriesTable)
-                .index("by_bankAccountId_and_amount_and_date", (q) =>
-                    q
-                        .eq("bankAccountId", id)
-                        .eq("amount", entry.amount)
-                        .gte("date", entry.date - SETTLE_SPAN_MS)
-                        .lte("date", entry.date + DAY_MS)
-                )
-                .collect();
-            const candidates = nearby
+            const candidates = (yield* recordsOf(entry.amount))
                 .filter(
                     (record) =>
                         record.relinkedAt !== relinkedAt &&
+                        !claimed.has(record._id) &&
+                        record.date >= entry.date - SETTLE_SPAN_MS &&
+                        record.date <= entry.date + DAY_MS &&
                         // A voided charge never happened, and one that posted cannot go back to pending.
                         (record.status === entry.status || (record.status === "pending" && entry.status === "posted"))
                 )
@@ -2741,6 +2765,7 @@ const claimRecords = FunctionImpl.make(
                     dayOf(record.date) === dayOf(entry.date) ||
                     (record.postedAt !== undefined && record.postedAt === entry.postedAt);
                 if (standsFor(pass, record, row, entry, isSameDay)) {
+                    claimed.add(record._id);
                     yield* (yield* DatabaseWriter).table(bankEntriesTable).patch(record._id, {
                         currency: entry.currency,
                         income: entry.income,
@@ -2783,6 +2808,19 @@ const droppedCharges = FunctionImpl.make(
             }));
     }, Effect.orDie)
 );
+
+// The ledger row a charge without a record files into. A continued account may have given the row under the charge's
+// own id to another charge, and two charges in one row would hide a purchase.
+const newLocalId = Effect.fn("Banking.newLocalId")(function* newLocalId(filing: Filing, key: string) {
+    const own = yield* keyedLocalId(filing.userId, key);
+    if (filing.relinkedAt === undefined) {
+        return own;
+    }
+    const holder = yield* getByIndex(
+        (yield* DatabaseReader).table(bankEntriesTable).get("by_userId_and_localId", filing.userId, own)
+    );
+    return holder === null ? own : yield* keyedLocalId(filing.userId, `${key}:${filing.relinkedAt}`);
+});
 
 const fileTransactions = FunctionImpl.make(
     spec,
@@ -2870,7 +2908,7 @@ const fileTransactions = FunctionImpl.make(
                 continue;
             }
             // A linked record names the user's own row; only a row the server filed lives under the key's id.
-            const localId = record === null ? yield* keyedLocalId(row.userId, entry.key) : record.localId;
+            const localId = record === null ? yield* newLocalId(filing, entry.key) : record.localId;
             let existing = yield* getByIndex(
                 reader.table(transactionsTable).get("by_user_and_localId", row.userId, localId)
             );
@@ -3070,11 +3108,15 @@ const detachAccount = FunctionImpl.make(
     Effect.fn("Banking.detachAccount")(function* detachAccount({ accountId, id }) {
         const reader = yield* DatabaseReader;
         const row = yield* getById(reader.table(bankAccountsTable).get(id));
-        // A new link took the row over and sees to the old connection, which an account still linked may be using.
-        if (row !== null && accountId !== undefined && row.accountId !== accountId) {
+        // Whoever removed the row saw to its connection, which another account may still be using.
+        if (row === null) {
+            return false;
+        }
+        // A new link took the row over and sees to the old connection, for the same reason.
+        if (accountId !== undefined && row.accountId !== accountId) {
             return null;
         }
-        if (row === null || row.connection === undefined) {
+        if (row.connection === undefined) {
             return true;
         }
         const siblings = yield* reader
@@ -3224,13 +3266,14 @@ const pull = FunctionImpl.make(
                         }
                     }
                 }
+                const reach = SHORTEST_HISTORY_MS[held.provider];
                 const dropped =
                     held.relinkedAt !== null && isWhole && transactions.length > 0
                         ? yield* runQuery(refs.internal.banking.droppedCharges, {
                               id,
                               since: transactions.reduce(
                                   (first, tx) => Math.min(first, tx.transactedAt),
-                                  now - SHORTEST_HISTORY_MS
+                                  reach === undefined ? now : now - reach
                               ),
                           })
                         : [];
@@ -3246,7 +3289,9 @@ const pull = FunctionImpl.make(
                     id,
                     lease,
                     refreshedAt: Option.getOrNull(outcome.page.refreshedAt),
-                    to: Option.getOrNull(outcome.page.cursor),
+                    // The looser passes still need every charge, not only what changed since, so half a history
+                    // leaves no cursor and the next pull lists it all again.
+                    to: held.relinkedAt !== null && !isWhole ? null : Option.getOrNull(outcome.page.cursor),
                 });
                 return null;
             }).pipe(

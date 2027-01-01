@@ -5157,9 +5157,15 @@ describe("bank relink under new ids", () => {
     const save = (t: TestClient, userId: string, accounts: BankAccount[] = [fresh()], grant: string | null = null) =>
         t.mutation(internal.banking.saveAccounts, { accounts, grant, provider: "plaid", repair: false, userId });
 
-    const pullPage = async (t: TestClient, id: Doc<"bankAccounts">["_id"], transactions: Tx[], whole = true) => {
+    const pullPage = async (
+        t: TestClient,
+        id: Doc<"bankAccounts">["_id"],
+        transactions: Tx[],
+        whole = true,
+        provider: BankingProviderName = "plaid"
+    ) => {
         const cursors: (string | null)[] = [];
-        const restore = overrideProvider("plaid", {
+        const restore = overrideProvider(provider, {
             transactions: (_, cursor) => {
                 cursors.push(Option.getOrNull(cursor));
                 return Effect.succeed({
@@ -5423,6 +5429,180 @@ describe("bank relink under new ids", () => {
         await pullPage(t, id, page, false);
 
         await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34", "2027-01-04 Coffee -12.34"]);
+    });
+
+    it("asks for the history again after a day even when no webhook ever comes", async () => {
+        const t = setup();
+        const { userId } = await endedLink(t);
+        let pulls = 0;
+        const restore = overrideProvider("plaid", {
+            transactions: () => {
+                pulls += 1;
+                return Effect.succeed({
+                    cursor: Option.some("half"),
+                    historyComplete: false,
+                    refreshedAt: Option.some(NOW),
+                    transactions: [charge("gap", "2027-01-04")],
+                });
+            },
+        });
+        try {
+            await save(t, userId);
+            await t.finishAllScheduledFunctions(vi.runAllTimers);
+        } finally {
+            restore();
+        }
+
+        expect(pulls).toBe(2);
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-04 Coffee -12.34"]);
+    });
+
+    it("does not match a charge of unknown direction while half the history may hide its opposite", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("a", "2027-01-02")]);
+        await editRow(t, userId, "a", { deletedAt: NOW });
+        await forgetSides(t);
+        await save(t, userId);
+        vi.setSystemTime(NOW + DAY_MS + 60_000);
+
+        await pullPage(t, id, [charge("refund", "2027-01-02", { amountMinor: 1234 })], false);
+
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee 12.34"]);
+    });
+
+    it("lists everything again once the history is whole, so a hold filed twice in the meantime goes", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("hold", "2027-01-02", { status: "pending" })]);
+        await save(t, userId);
+        vi.setSystemTime(NOW + DAY_MS + 60_000);
+        const page = [charge("posted", "2027-01-02")];
+
+        await pullPage(t, id, page, false);
+        await expect(live(t)).resolves.toHaveLength(2);
+        const cursors = await pullPage(t, id, page);
+
+        expect(cursors).toStrictEqual([null]);
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34"]);
+    });
+
+    it("keeps both charges when a retained id comes back after a new one took its row", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("a", "2027-01-02")]);
+        await save(t, userId);
+        vi.setSystemTime(NOW + DAY_MS + 60_000);
+
+        await pullPage(t, id, [charge("new", "2027-01-02")], false);
+        await pullPage(t, id, [charge("new", "2027-01-02"), charge("a", "2027-01-02")]);
+
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34", "2027-01-02 Coffee -12.34"]);
+    });
+
+    it("keeps a new hold that took the row of one the bank voids under its old id", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("a", "2027-01-02", { status: "pending" })]);
+        await save(t, userId);
+
+        await pullPage(t, id, [
+            charge("a", "2027-01-02", { amountMinor: 0, status: "void" }),
+            charge("new", "2027-01-02", { status: "pending" }),
+        ]);
+
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34"]);
+    });
+
+    it("files an equal purchase made later on the day of a deleted hold", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [
+            charge("a", "2027-01-02", { status: "pending", transactedAt: at("2027-01-02T10:00:00Z") }),
+        ]);
+        await editRow(t, userId, "a", { deletedAt: NOW });
+        await save(t, userId);
+
+        await pullPage(t, id, [charge("sale", "2027-01-02", { transactedAt: at("2027-01-02T19:00:00Z") })]);
+
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34"]);
+    });
+
+    it("keeps an old hold when Stripe's history may not reach back to it", async () => {
+        configureStripe();
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("hold", "2026-12-20", { status: "pending" })], {
+            provider: "stripe",
+        });
+        await t.mutation(internal.banking.saveAccounts, {
+            accounts: [fresh()],
+            grant: null,
+            provider: "stripe",
+            repair: false,
+            userId,
+        });
+
+        await pullPage(t, id, [charge("new", "2027-01-04", { description: "Lunch" })], true, "stripe");
+
+        await expect(live(t)).resolves.toStrictEqual(["2026-12-20 Coffee -12.34", "2027-01-04 Lunch -12.34"]);
+    });
+
+    it("gives every equal purchase a record of its own when the new link reports them all again", async () => {
+        const t = setup();
+        // More than there are passes, or a later pass would make up for a record given away twice.
+        const rides = (name: string) =>
+            Array.from({ length: 8 }, (_, index) => charge(`${name}_${index}`, "2027-01-02"));
+        const { id, userId } = await endedLink(t, rides("old"));
+        await save(t, userId);
+
+        await pullPage(t, id, rides("new"));
+
+        await expect(live(t)).resolves.toHaveLength(8);
+    });
+
+    it("does not settle a hold weeks later because an equal charge beside it is in the same batch", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("hold", "2026-12-10", { status: "pending" })]);
+        await editRow(t, userId, "hold", { amount: 7 });
+        await save(t, userId);
+
+        await pullPage(t, id, [
+            charge("bakery", "2026-12-14", { description: "Bakery" }),
+            charge("coffee", "2027-01-04"),
+        ]);
+
+        await expect(live(t)).resolves.toStrictEqual(["2026-12-14 Bakery -12.34", "2027-01-04 Coffee -12.34"]);
+    });
+
+    it("reads equal charges once per batch, so hundreds of them fit the database's scan limit", async () => {
+        const t = convexTest({ modules, schema, transactionLimits: true });
+        mcpTest.register(t);
+        revenuecatTest.register(t);
+        const { id, userId } = await endedLink(t, [charge("a", "2027-01-02")]);
+        await t.run(async (ctx) => {
+            const seed = (await ctx.db.query("bankEntries").first()) ?? fail("expected the filed record");
+            const { _creationTime, _id, ...record } = seed;
+            await Promise.all(
+                Array.from({ length: 329 }, (_, index) =>
+                    ctx.db.insert("bankEntries", { ...record, key: `bank:plaid:seed_${index}` })
+                )
+            );
+        });
+        await save(t, userId);
+        const credits = Array.from({ length: 100 }, (_, index) =>
+            charge(`in_${index}`, "2027-01-02", { amountMinor: 1234 })
+        );
+
+        const lease = await claimLease(t, id);
+        await expect(
+            t.mutation(internal.banking.claimRecords, { id, lease, pass: "same", txs: credits })
+        ).resolves.toBeTruthy();
+    });
+
+    it("does not end a connection a live account shares when the unlinked row is already gone", async () => {
+        const t = setup();
+        const { id } = await endedLink(t);
+        await t.mutation(internal.banking.removeAccount, { id });
+
+        const last = await t.mutation(internal.banking.detachAccount, { accountId: "acct_1", id });
+
+        // Null would read as replaced, and the unlink would report a failure.
+        expect({ last }).toStrictEqual({ last: false });
     });
 
     it("gets through a day of equal charges within the database's read limits", async () => {

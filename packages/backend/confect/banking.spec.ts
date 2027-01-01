@@ -480,7 +480,8 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => RemovalTarget,
             name: "detachAccount",
-            // True when nothing else uses the connection, null when a new link already replaced the account.
+            // True when the connection is the caller's to end, false when the row is gone and it is not, null when a
+            // new link already replaced the account.
             returns: () => Schema.NullOr(Schema.Boolean),
         })
     )
