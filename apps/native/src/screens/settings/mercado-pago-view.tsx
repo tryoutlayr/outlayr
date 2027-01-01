@@ -36,8 +36,9 @@ const HERO_LOGO = 50;
 const SHEET_BOTTOM = 28;
 /** Below this, in split screen, the buttons and a failure would leave no room to scroll. */
 const PINNED_MIN_HEIGHT = 560;
-/** An iPad form sheet stops here however tall the window is, which left the last buttons out of reach. */
+/** An iPad form sheet stops at this height, and at this far from a shorter window, or its last buttons get cut. */
 const PAD_SHEET_HEIGHT = 720;
+const PAD_SHEET_MARGIN = 112;
 
 export type ConnectGate = "personal" | "pro" | "sync";
 
@@ -71,9 +72,9 @@ export function MercadoPagoFrame({ children }: { children: ReactNode }) {
     const t = useTranslation();
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const room = height - insets.top - SHEET_CARD_GAP;
+    const room = isPad ? Math.min(height - PAD_SHEET_MARGIN, PAD_SHEET_HEIGHT) : height - insets.top - SHEET_CARD_GAP;
     return (
-        <View collapsable={false} style={{ maxHeight: isPad ? Math.min(room, PAD_SHEET_HEIGHT) : room }}>
+        <View collapsable={false} style={{ maxHeight: room }}>
             <SheetHeader title={t("settings.mercadoPago.title")} />
             <CloseToolbar placement="left" />
             {children}
