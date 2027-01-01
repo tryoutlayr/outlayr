@@ -6,7 +6,6 @@ import type { ThemeColors } from "@/theme/use-colors";
 // Exports the same names as the Android sibling; the SwiftUI row-name type lives in `category-list-swift.ts`.
 
 export const PARENT_TILE = 34;
-export const CHILD_TILE = 28;
 
 // `family` is the PostScript name `Font.custom` resolves through CoreText: the expo-font alias only works on RN's own
 // lookup path. `textStyle` opts the custom font into Dynamic Type.

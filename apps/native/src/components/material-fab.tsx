@@ -10,14 +10,6 @@ import { useMaterialColors } from "@/theme/use-material-colors";
 const SIZE = 56;
 const MARGIN = 16;
 
-/**
- * The FAB floats above the system bar, so a list's end padding grows with the bottom inset:
- * about 48dp more with 3-button navigation.
- */
-export function useFabClearance(): number {
-    return SIZE + MARGIN * 2 + useSafeAreaInsets().bottom;
-}
-
 export function MaterialFab({ label, onPress }: { label: string; onPress: () => void }) {
     const m3 = useMaterialColors();
     const insets = useSafeAreaInsets();
