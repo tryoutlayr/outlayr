@@ -40,8 +40,10 @@ function Face({ icon, label, on, tint }: FaceProps) {
     const off = Platform.OS === "android" ? m3.outlineVariant : colors.border;
     return (
         <View className={largeText ? "flex-row items-center gap-3 py-1.5" : "min-w-[68px] items-center gap-1.5 py-2.5"}>
+            {/* Only a switch dissolves: a new theme's color starts over, under the whole screen's crossfade. */}
             <Animated.View
                 className="items-center justify-center rounded-full"
+                key={off}
                 style={{
                     backgroundColor: on ? ICON_TINTS[tint] : off,
                     height: DISC,
