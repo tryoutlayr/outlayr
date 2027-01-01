@@ -110,7 +110,7 @@ function AccessCard({ access, entitled }: { access: ConnectionAccess; entitled: 
             />
             {access.changesCategories ? (
                 <AccessRow
-                    detail={managed.length === 0 ? undefined : managed.join(" ")}
+                    detail={managed.length === 0 ? undefined : managed.join(". ")}
                     grant={changes}
                     icon="DashboardSquare01"
                     title={t("settings.assistants.access.manage")}
@@ -147,10 +147,12 @@ function AlsoOn({ app, onOpen }: { app: ConnectedApp; onOpen: (surface: string) 
 
 function DisconnectCard({
     connection,
+    footer,
     label,
     revoke,
 }: {
     connection: McpConnection;
+    footer: string;
     label: string;
     revoke: RevokeMcpConnection;
 }) {
@@ -170,7 +172,7 @@ function DisconnectCard({
     });
     return (
         <View style={busy ? { opacity: 0.4 } : undefined}>
-            <SettingsCard>
+            <SettingsCard footer={footer}>
                 <LinkRow
                     destructive
                     icon="Unlink01"
@@ -235,7 +237,8 @@ export function ConnectedAssistantPage({ connectionId, entitled, result, revoke 
     }
     const shown = app ?? opened;
     const assistant = shown?.assistant ?? null;
-    const [first, ...more] = app?.connections ?? [];
+    const single = app?.connections.length === 1 ? app.connections[0] : undefined;
+    const footer = t("settings.assistants.footer");
     const title = shown === undefined ? t("settings.assistants.title") : shown.label || t("settings.hub.unnamedApp");
     const caption = () => {
         if (app !== undefined) {
@@ -257,7 +260,6 @@ export function ConnectedAssistantPage({ connectionId, entitled, result, revoke 
             <Stack.Screen.Title>{title}</Stack.Screen.Title>
             <AreaPage
                 area="automation"
-                footer={t("settings.assistants.footer")}
                 header={
                     <AreaCentered caption={caption()}>
                         <ConnectedLogos
@@ -270,13 +272,13 @@ export function ConnectedAssistantPage({ connectionId, entitled, result, revoke 
                 <InlineFailure message={result.kind === "error" ? t("settings.assistants.loadFailed") : null} />
                 {app === undefined ? null : <Connected app={app} entitled={entitled} onOpen={open} revoke={revoke} />}
                 {result.kind === "loading" ? null : (
-                    <SettingsCard>
+                    <SettingsCard footer={single === undefined ? footer : undefined}>
                         <LinkRow icon="Link01" onPress={setUp} title={t("settings.assistants.setupSteps")} />
                     </SettingsCard>
                 )}
-                {first !== undefined && more.length === 0 ? (
-                    <DisconnectCard connection={first} label={title} revoke={revoke} />
-                ) : null}
+                {single === undefined ? null : (
+                    <DisconnectCard connection={single} footer={footer} label={title} revoke={revoke} />
+                )}
             </AreaPage>
         </>
     );

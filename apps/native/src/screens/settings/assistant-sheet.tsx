@@ -354,7 +354,14 @@ function CopyLine({ disabled, link = false, value }: { disabled: boolean; link?:
     const largeText = useAccessibilityTextSize();
     const [copied, copy] = useCopy();
     return (
-        <View className={cn("gap-x-3", largeText ? "py-1" : "flex-row items-center")}>
+        // A linked address rises into the slack of the 44 pt Copy target, to sit right under its step.
+        <View
+            className={cn(
+                "gap-x-3",
+                largeText ? "py-1" : "flex-row items-center",
+                link && !largeText && "-mt-2 mb-1.5"
+            )}
+        >
             <Text
                 className={cn(
                     "text-footnote",
