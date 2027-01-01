@@ -93,6 +93,7 @@ export function SuggestedSubscriptions() {
                 <ScrollView
                     contentContainerStyle={{ paddingBottom: 24, paddingHorizontal: 20 }}
                     contentInsetAdjustmentBehavior="automatic"
+                    nestedScrollEnabled
                 >
                     <View className="border-border border-t">
                         {suggestions.map((suggestion) => {

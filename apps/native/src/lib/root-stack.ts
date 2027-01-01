@@ -25,7 +25,7 @@ type Row<Kind extends keyof StackChrome, Fields = unknown> = Fields & {
 export type RootScreen =
     | Row<"bareModal" | "entrySheet" | "firstRunStep" | "fullModal" | "headless" | "paywall" | "pushed">
     | Row<"contentSheet" | "fitSheet" | "modal" | "search" | "titled", { titleKey: TranslationKey }>
-    | Row<"sheet", { detent: number | "guide"; titleKey: TranslationKey }>
+    | Row<"sheet", { detent: number | "guide"; pinned?: true; titleKey: TranslationKey }>
     | Row<"editor", { detent: number; titleKey: TranslationKey }>
     /** Sized from the window height when the stack renders. */
     | Row<"identityPicker" | "pickerSheet">;
@@ -85,6 +85,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 chrome: "sheet",
                 detent: "guide",
                 name: "onboarding/auto-log-guide",
+                pinned: true,
                 titleKey: "settings.wallet.guide.title",
             },
             { chrome: "titled", name: "onboarding/bank-link", titleKey: "settings.banks.linkTitle" },
@@ -186,6 +187,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 chrome: "sheet",
                 detent: "guide",
                 name: "settings/integrations/guide",
+                pinned: true,
                 titleKey: "settings.wallet.guide.title",
             },
             { chrome: "titled", name: "settings/integrations/index", titleKey: "nav.settings.integrations" },
@@ -262,6 +264,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 chrome: "sheet",
                 detent: SUBSCRIPTION_SUGGESTIONS_DETENT,
                 name: "subscriptions/suggested",
+                pinned: true,
                 titleKey: "subscriptions.sheet.title",
             },
             {

@@ -59,7 +59,11 @@ function stackChrome(m3: MaterialRoleColors): StackChrome {
         pickerSheet,
         pushed: appBar,
         search: (title) => ({ ...appBar, animation: "slide_from_bottom", presentation: "modal", title }),
-        sheet: ({ title, detent }) => ({ ...sheet, sheetAllowedDetents: [detent, 1], title }),
+        sheet: ({ title, detent, pinned }) => ({
+            ...sheet,
+            sheetAllowedDetents: pinned ? [detent] : [detent, 1],
+            title,
+        }),
         titled: (title) => ({ ...appBar, title }),
     };
 }
