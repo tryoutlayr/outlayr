@@ -158,7 +158,8 @@ export function ImportSheet({ ref }: ImportSheetProps) {
             onDismiss={onDismiss}
             ref={sheetRef}
         >
-            <View className="flex-1" testID="import-sheet-root">
+            {/* No `flex-1` here or in a step: the sheet measures this content, and iOS then lays text out flat. */}
+            <View testID="import-sheet-root">
                 {presented ? (
                     <View
                         className="gap-4"
@@ -171,7 +172,7 @@ export function ImportSheet({ ref }: ImportSheetProps) {
                         <SheetHeader forward={forward} onBack={onBack} onClose={dismiss} title={t(STEP_TITLE[step])} />
 
                         {draft.ui.resumed ? <ResumeNotice onStartOver={() => importDraftStore.clear()} /> : null}
-                        <Animated.View className="flex-1" entering={titleEntering(forward)} key={step}>
+                        <Animated.View entering={titleEntering(forward)} key={step}>
                             <StepBody onDone={dismiss} onOpenFeatureLab={onOpenFeatureLab} step={step} />
                         </Animated.View>
                     </View>

@@ -448,7 +448,7 @@ function ReviewList({ entryRows, review, sections, skippedRows }: ReviewListProp
         (failed ? COMMIT_FAILED_NOTICE_HEIGHT : 0);
 
     return (
-        <View className="flex-1 gap-3">
+        <View className="gap-3">
             {failed ? (
                 <View className="border-border mx-5 gap-1 border-y py-3" testID="review-commit-failed">
                     <Text className="font-sans-medium text-body text-danger">

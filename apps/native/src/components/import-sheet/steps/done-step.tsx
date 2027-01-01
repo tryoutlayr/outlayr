@@ -32,7 +32,7 @@ export function DoneStep({ review, onDone }: DoneStepProps) {
     const month = review.plan.latest == null ? null : monthLongTitle(review.plan.latest, language);
 
     return (
-        <View className="flex-1 gap-6 px-5 pt-4">
+        <View className="gap-6 px-5 pt-4">
             <View className="min-h-48 items-center justify-center gap-4">
                 <View
                     className="px-4 py-2"

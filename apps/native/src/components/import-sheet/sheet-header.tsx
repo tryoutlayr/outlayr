@@ -7,6 +7,7 @@ import Animated, { FadeInLeft, FadeInRight, Keyframe, ReduceMotion } from "react
 
 import { Text } from "@/components/text";
 import { useTranslation } from "@/i18n/context";
+import { useColors } from "@/theme/use-colors";
 
 const TRANSITION_MS = 200;
 
@@ -29,6 +30,7 @@ interface SheetHeaderProps {
 }
 
 export function SheetHeader({ title, forward = true, onBack, onClose }: SheetHeaderProps) {
+    const colors = useColors();
     const t = useTranslation();
 
     return (
@@ -55,7 +57,7 @@ export function SheetHeader({ title, forward = true, onBack, onClose }: SheetHea
                         testID="import-sheet-back"
                         variant="secondary"
                     >
-                        <HugeiconsIcon icon={ArrowLeft01Icon} size={22} />
+                        <HugeiconsIcon color={colors.foreground} icon={ArrowLeft01Icon} size={22} />
                     </Button>
                 </Animated.View>
             ) : null}
@@ -74,7 +76,7 @@ export function SheetHeader({ title, forward = true, onBack, onClose }: SheetHea
                     testID="import-sheet-close"
                     variant="secondary"
                 >
-                    <HugeiconsIcon icon={Cancel01Icon} size={22} />
+                    <HugeiconsIcon color={colors.foreground} icon={Cancel01Icon} size={22} />
                 </Button>
             </Animated.View>
         </View>

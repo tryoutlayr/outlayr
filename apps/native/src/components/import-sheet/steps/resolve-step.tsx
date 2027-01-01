@@ -134,7 +134,7 @@ export function ResolveStep({ review, onOpenFeatureLab, onSeePro }: ResolveStepP
 
     if ((outcome === "unavailable" && reason != null) || outcome === "declined") {
         return (
-            <View className="flex-1 gap-4 px-5 pt-4">
+            <View className="gap-4 px-5 pt-4">
                 <View className="border-border gap-2 border-y py-3">
                     <Text className="font-sans-medium text-callout text-foreground">
                         {t("import.unavailableTitle")}
@@ -163,7 +163,7 @@ export function ResolveStep({ review, onOpenFeatureLab, onSeePro }: ResolveStepP
     const settledStage: CsvImportStage = outcome == null ? stage : "settled";
 
     return (
-        <View className="flex-1 gap-4 px-5 pt-2">
+        <View className="gap-4 px-5 pt-2">
             <View>
                 <StageTask label={t("import.resolveRunningReadFile")} status="complete">
                     <Task.Item>

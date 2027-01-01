@@ -17,7 +17,7 @@ export function SourceStep() {
     const colors = useColors();
 
     return (
-        <View className="flex-1 px-5">
+        <View className="px-5">
             <View className="gap-1.25">
                 <MonoLabel numberOfLines={1}>{t("import.sourceEyebrow")}</MonoLabel>
                 <View className="bg-border h-px" />
