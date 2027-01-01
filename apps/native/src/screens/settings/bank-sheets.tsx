@@ -32,6 +32,7 @@ import { useOnMount } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
+import { useWaitedOffline } from "@/screens/transaction/use-ori-thread";
 import { SILENT } from "@/state/atom-command";
 import { unlinkBankCommand } from "@/state/banking-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -73,13 +74,17 @@ function BankSheet({ children, title }: { children: ReactNode; title: string }) 
 
 function useOverviewAccounts() {
     const overview = useBankOverview();
-    return overview.kind === "ready" ? overview.overview.accounts : null;
+    const offline = useWaitedOffline(overview.kind === "loading");
+    return {
+        accounts: overview.kind === "ready" ? overview.overview.accounts : null,
+        failed: offline || overview.kind === "error",
+    };
 }
 
 export function BankAccountSheet() {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const t = useTranslation();
-    const accounts = useOverviewAccounts();
+    const { accounts, failed } = useOverviewAccounts();
     const found = accounts?.find((account) => account.id === id);
     // An unlinked account leaves the overview before the sheet has closed.
     const [kept, setKept] = useState(found);
@@ -89,7 +94,8 @@ export function BankAccountSheet() {
     if (kept !== undefined) {
         return <AccountDetail account={kept} gone={accounts !== null && found === undefined} />;
     }
-    return <AccountGone message={accounts === null ? null : t("settings.banks.detail.gone")} />;
+    const missing = failed ? t("settings.banks.failed") : null;
+    return <AccountGone message={accounts === null ? missing : t("settings.banks.detail.gone")} />;
 }
 
 function AccountGone({ message }: { message: string | null }) {
@@ -265,7 +271,8 @@ function Unlink({
 export function BankLinkedSheet() {
     const { ids = "" } = useLocalSearchParams<{ ids?: string }>();
     const added = new Set(ids.split(","));
-    return <LinkedAccounts accounts={(useOverviewAccounts() ?? NO_ACCOUNTS).filter(({ id }) => added.has(id))} />;
+    const { accounts } = useOverviewAccounts();
+    return <LinkedAccounts accounts={(accounts ?? NO_ACCOUNTS).filter(({ id }) => added.has(id))} />;
 }
 
 export function LinkedAccounts({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
