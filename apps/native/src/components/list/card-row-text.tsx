@@ -30,7 +30,7 @@ export function CardRowText({ children, lineHeight, size, ...text }: CardRowText
             {...text}
             onLayout={({ nativeEvent: { layout } }) => {
                 // Most words fit, and those rows must not draw twice.
-                if (Math.min(layout.width, room) < word * size * fontScale) {
+                if (fittingSize(size, word, Math.min(layout.width, room), fontScale) < size) {
                     setRoom(layout.width);
                 }
             }}

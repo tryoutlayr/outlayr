@@ -1,3 +1,5 @@
+import { PixelRatio, Platform } from "react-native";
+
 function letterWidth(letter: string): number {
     if (letter === " ") {
         return 0.28;
@@ -23,5 +25,12 @@ export function longestWord(text: string): number {
 
 /** `size`, or the largest one that keeps `width` em inside `room`. */
 export function fittingSize(size: number, width: number, room: number, fontScale: number): number {
-    return Math.min(size, room / (width * fontScale));
+    if (Platform.OS !== "android") {
+        return Math.min(size, room / (width * fontScale));
+    }
+    // Android rounds letters up to a whole pixel, which alone can push a word that just fits out of its room.
+    const density = PixelRatio.get();
+    const largest = (room * density) / width;
+    const pixels = fontScale * density;
+    return Math.ceil(size * pixels) <= largest ? size : (Math.floor(largest) - 0.5) / pixels;
 }
