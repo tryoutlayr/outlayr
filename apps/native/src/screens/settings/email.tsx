@@ -2,7 +2,8 @@ import ViewIcon from "@hugeicons-pro/core-solid-rounded/ViewIcon";
 import ViewOffSlashIcon from "@hugeicons-pro/core-solid-rounded/ViewOffSlashIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { router, useFocusEffect, useNavigation } from "expo-router";
-import { useRef, useState } from "react";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { use, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import type { TextInputInstance } from "react-native";
@@ -55,6 +56,8 @@ export function SettingsEmail() {
             }
         }
     });
+    // Android's page starts below the app bar, which the keyboard's height does not count.
+    const headerHeight = use(HeaderHeightContext) ?? 0;
     if (current === null) {
         return null;
     }
@@ -68,7 +71,11 @@ export function SettingsEmail() {
         verify: <VerifyStep {...flow} />,
     };
     return (
-        <KeyboardAvoidingView behavior="padding" className="flex-1">
+        <KeyboardAvoidingView
+            behavior="padding"
+            className="flex-1"
+            keyboardVerticalOffset={Platform.OS === "android" ? headerHeight : 0}
+        >
             {steps[step]}
         </KeyboardAvoidingView>
     );
