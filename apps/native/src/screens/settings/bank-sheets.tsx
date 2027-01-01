@@ -1,3 +1,4 @@
+import { merchantKey } from "@outlayr/money/merchant-key";
 import * as Cause from "effect/Cause";
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -49,14 +50,18 @@ function BankSheet({ children, title }: { children: ReactNode; title: string }) 
     const paddingBottom = useSheetBottomPadding(SHEET_BOTTOM);
     const { height } = useWindowDimensions();
     const { top } = useSafeAreaInsets();
+    const [scrolled, setScrolled] = useState(false);
     return (
         <View>
             <SheetHeader title={title} />
+            {/* The body pads for the header itself, so UIKit never sees it at rest and would blur its first line. */}
+            {ANDROID ? null : <Stack.Screen options={{ scrollEdgeEffects: { top: scrolled ? "soft" : "hidden" } }} />}
             {ANDROID ? null : <Stack.Screen.Title>{title}</Stack.Screen.Title>}
             <CloseToolbar placement="right" />
             <ScrollView
                 contentContainerStyle={{ paddingBottom, paddingHorizontal: 16, paddingTop: ANDROID ? 0 : headerHeight }}
                 contentInsetAdjustmentBehavior="never"
+                onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}
                 showsVerticalScrollIndicator={false}
                 style={{ maxHeight: height - top - SHEET_CARD_GAP - (ANDROID ? SHEET_HEADER_HEIGHT : 0) }}
             >
@@ -278,7 +283,7 @@ export function LinkedAccounts({ accounts }: { accounts: readonly LinkedBankAcco
                         db={db}
                         detail={kindLabel(t, account.kind)}
                         key={account.id}
-                        leading={<BankLogo institution={account.institution} size={CONNECTION_ROW_LOGO} />}
+                        leading={<BankLogo institution={merchantKey(account.institution)} size={CONNECTION_ROW_LOGO} />}
                         title={accountTitle(account)}
                     />
                 ))}

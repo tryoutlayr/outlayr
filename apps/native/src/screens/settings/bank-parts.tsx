@@ -1,6 +1,7 @@
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
+import { merchantKey } from "@outlayr/money/merchant-key";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useIsFocused, useNavigation, useRouter } from "expo-router";
@@ -65,7 +66,7 @@ export function BankGlyph({ size = 28 }: { size?: number }) {
 }
 
 export function BankMark({ institution, size = 28 }: { institution: string; size?: number }) {
-    const domain = resolveInstitutionDomain(institution);
+    const domain = resolveInstitutionDomain(merchantKey(institution));
     const colors = useColors();
     const uri = useMerchantMark(null, domain);
     if (uri === null) {

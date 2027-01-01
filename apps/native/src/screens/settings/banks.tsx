@@ -2,6 +2,7 @@ import MoreHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/MoreHorizonta
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
+import { merchantKey } from "@outlayr/money/merchant-key";
 import type { InstitutionGroup } from "@outlayr/shared/linked-banks";
 import { useQueries } from "convex/react";
 import { Image } from "expo-image";
@@ -251,7 +252,12 @@ export function OnboardingLinkBank() {
 
 const SHOWN_BANKS = (["Chase", "bofa", "wells"] as const).map((id) => ({
     id,
-    logo: id === "Chase" ? <BankLogo institution={id} size={PICTURE} /> : <ConnectionLogo id={id} size={PICTURE} />,
+    logo:
+        id === "Chase" ? (
+            <BankLogo institution={merchantKey(id)} size={PICTURE} />
+        ) : (
+            <ConnectionLogo id={id} size={PICTURE} />
+        ),
 }));
 
 /** The area's words over a statement, for a gate that needs a plan. */
@@ -569,14 +575,14 @@ function LinkAnother({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
     const colors = useColors();
     const region = useRegionCode();
     const consent = useBankConsent();
-    const linked = new Set(accounts.map((account) => resolveInstitutionDomain(account.institution)));
+    const linked = new Set(accounts.map((account) => resolveInstitutionDomain(merchantKey(account.institution))));
     const banks: readonly string[] = region?.toUpperCase() === "CA" ? GRID_BANKS.CA : GRID_BANKS.US;
     const items = banks
-        .filter((bank) => !linked.has(resolveInstitutionDomain(bank)))
+        .filter((bank) => !linked.has(resolveInstitutionDomain(merchantKey(bank))))
         .map((bank) => ({
             id: bank,
             label: bank,
-            logo: <BankLogo institution={bank} />,
+            logo: <BankLogo institution={merchantKey(bank)} />,
             onPress: () => router.push({ params: { q: bank }, pathname: BANK_LINK_ROUTE }),
         }));
     return (
@@ -620,7 +626,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
                     <LogoStack
                         logos={groups.slice(0, 3).map(({ institution }) => ({
                             id: institution,
-                            logo: <BankLogo institution={institution} size={PICTURE} />,
+                            logo: <BankLogo institution={merchantKey(institution)} size={PICTURE} />,
                         }))}
                         size={PICTURE}
                     />
@@ -638,7 +644,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
         return (
             <AreaAmount
                 amount={total.amount}
-                art={<BankLogo institution={institution} size={BESIDE_AMOUNT} />}
+                art={<BankLogo institution={merchantKey(institution)} size={BESIDE_AMOUNT} />}
                 caption={t("settings.banks.balanceIn", {
                     bank: institution,
                     when: dayInWords(total.asOf, now, t, language),
@@ -649,7 +655,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
     }
     return (
         <AreaPicture
-            art={<BankLogo institution={institution} />}
+            art={<BankLogo institution={merchantKey(institution)} />}
             caption={
                 accounts.every(({ status }) => status === "disconnected")
                     ? t("settings.banks.ended")
@@ -774,7 +780,7 @@ function BankAccountRow({ account, total }: { account: LinkedBankAccount; total:
                 value !== undefined && hidden ? `${title}, ${detail}, ${t("log.amounts.hidden")}` : undefined
             }
             detail={detail}
-            leading={<BankLogo institution={institution} size={CONNECTION_ROW_LOGO} />}
+            leading={<BankLogo institution={merchantKey(institution)} size={CONNECTION_ROW_LOGO} />}
             onPress={() => router.push({ params: { id }, pathname: "/settings/integrations/banks/account" })}
             title={title}
             value={value}
