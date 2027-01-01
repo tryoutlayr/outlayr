@@ -23,16 +23,22 @@ const AMOUNT_SIZE = 38;
 const ADVANCE = 0.62;
 /** Bold text this size counts as large, which is all the dimmed cents have the contrast for. */
 const LARGE_TEXT = 18.67;
-/** Keeps a 14pt caption under a 20pt title at its own cap. A centred title has no cap, so its caption needs none. */
+/** Keeps a 14pt caption under a 20pt title at its own cap. Under the smaller centred title it takes the title's. */
 const LARGEST_CAPTION_FONT_SCALE = 2;
 
-function Caption({ centered = false, children }: { centered?: boolean; children: string }) {
+interface CaptionProps {
+    centered?: boolean;
+    children: string;
+    largest?: number;
+}
+
+function Caption({ centered = false, children, largest }: CaptionProps) {
     const { ink } = useArea();
     const lineHeight = useTitleLineHeight(19);
     return (
         <Text
             className={centered ? "text-caption font-sans-semibold text-center" : "text-caption font-sans-semibold"}
-            maxFontSizeMultiplier={centered ? undefined : LARGEST_CAPTION_FONT_SCALE}
+            maxFontSizeMultiplier={largest}
             style={{ color: ink, lineHeight }}
         >
             {children}
@@ -120,7 +126,7 @@ export function AreaAmount({ amount, art, caption, code, showCents }: AreaAmount
             {caption ? (
                 // Rolling digits fade out past their own line, so the caption covers what reaches it.
                 <View style={{ backgroundColor: ground }}>
-                    <Caption>{caption}</Caption>
+                    <Caption largest={LARGEST_CAPTION_FONT_SCALE}>{caption}</Caption>
                 </View>
             ) : null}
         </BesideArt>
@@ -150,7 +156,7 @@ export function AreaPicture({ art, caption, size, title }: AreaPictureProps) {
             >
                 {title}
             </Text>
-            {caption ? <Caption>{caption}</Caption> : null}
+            {caption ? <Caption largest={LARGEST_CAPTION_FONT_SCALE}>{caption}</Caption> : null}
         </BesideArt>
     );
 }
@@ -165,6 +171,7 @@ export interface AreaCenteredProps {
 /** A picture over one centred line. */
 export function AreaCentered({ caption, children, title }: AreaCenteredProps) {
     const { ink } = useArea();
+    const lineHeight = useTitleLineHeight(22);
     return (
         <View className="items-center gap-2">
             {children}
@@ -174,12 +181,17 @@ export function AreaCentered({ caption, children, title }: AreaCenteredProps) {
                         <Text
                             accessibilityRole="header"
                             className="text-body font-sans-bold text-center"
-                            style={{ color: ink }}
+                            maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                            style={{ color: ink, lineHeight }}
                         >
                             {title}
                         </Text>
                     ) : null}
-                    {caption ? <Caption centered>{caption}</Caption> : null}
+                    {caption ? (
+                        <Caption centered largest={title ? LARGEST_TITLE_FONT_SCALE : undefined}>
+                            {caption}
+                        </Caption>
+                    ) : null}
                 </View>
             ) : null}
         </View>

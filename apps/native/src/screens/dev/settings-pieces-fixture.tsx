@@ -48,7 +48,7 @@ const point = <Image accessible={false} contentFit="contain" source={oriPoint} s
 
 const HEADERS = {
     centered: (
-        <AreaCentered caption="Unlock Outlayr with Face ID" title="Face ID">
+        <AreaCentered caption="Unlock Outlayr with Face ID" title="Predeterminado">
             <IconTile icon="Shield01" size={64} />
         </AreaCentered>
     ),
