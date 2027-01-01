@@ -63,7 +63,6 @@ function CardRowShell({
             <CardRowText
                 className={cn("text-subtitle font-sans-semibold", destructive ? "text-danger" : "text-foreground")}
                 lineHeight={21}
-                numberOfLines={largeText ? undefined : 2}
                 size={15}
             >
                 {title}
