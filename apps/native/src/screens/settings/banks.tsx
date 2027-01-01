@@ -69,7 +69,7 @@ import { useColors } from "@/theme/use-colors";
 
 import { BankButton, BankGlyph, bankStatusLine, CardAction, kindLabel, useBankLink } from "./bank-parts";
 import { dayInWords } from "./connections";
-import { KeptBanks } from "./kept-banks";
+import { KeptBanks, useKeptDeletion } from "./kept-banks";
 
 const NO_ACCOUNTS: readonly LinkedBankAccount[] = [];
 const NO_KEPT: readonly KeptBankAccount[] = [];
@@ -169,6 +169,8 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
     const syncOn = useSyncStatus(db).enabled;
     const overview = useBankOverview();
     const ready = overview.kind === "ready" ? overview.overview : null;
+    const keptAccounts = ready?.lapsed ?? NO_KEPT;
+    const deletion = useKeptDeletion(keptAccounts);
     // Offline, Convex keeps a query waiting with no error.
     const offline = useWaitedOffline(overview.kind === "loading");
     const linking = mode === "link";
@@ -191,7 +193,12 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
 
     const lapsed = screen.kind === "gate" && screen.gate === "lapsed";
     const kept = linking ? null : (
-        <KeptBanks accounts={ready?.lapsed ?? NO_KEPT} title={lapsed ? undefined : t("settings.banks.kept.title")} />
+        <KeptBanks
+            accounts={keptAccounts}
+            deletion={deletion}
+            planBack={ready?.access === "allowed"}
+            title={lapsed ? undefined : t("settings.banks.kept.title")}
+        />
     );
 
     if (screen.kind === "hidden") {

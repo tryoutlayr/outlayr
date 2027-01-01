@@ -156,6 +156,15 @@ const settingsBanks = {
             "pt-PT":
                 "Guardamos os dados de cada conta até à data dela. Se voltar a vincular o banco, os seus débitos não se repetem.",
         }),
+        "settings.banks.kept.footerYear": t({
+            en: "We keep this data for 12 months after your plan ends. If you link the bank again, your charges won't repeat.",
+            de: "Wir speichern diese Daten noch 12 Monate nach dem Ende deines Plans. Wenn du die Bank wieder verknüpfst, kommen deine Umsätze nicht doppelt an.",
+            es: "Guardamos estos datos por 12 meses después de que termine tu plan. Si vuelves a vincular el banco, tus cargos no se repiten.",
+            fr: "Nous gardons ces données pendant 12 mois après la fin de votre formule. Si vous liez à nouveau la banque, vos opérations ne se répètent pas.",
+            pt: "Guardamos estes dados por 12 meses depois que seu plano termina. Se você vincular o banco de novo, suas cobranças não se repetem.",
+            "pt-PT":
+                "Guardamos estes dados durante 12 meses depois de o seu plano terminar. Se voltar a vincular o banco, os seus débitos não se repetem.",
+        }),
         "settings.banks.kept.footerBack": t({
             en: "Link the bank again and the account continues where it stopped. Your charges won't repeat.",
             de: "Verknüpfe die Bank wieder, dann macht das Konto dort weiter, wo es aufgehört hat. Deine Umsätze kommen nicht doppelt an.",
@@ -202,12 +211,12 @@ const settingsBanks = {
             "pt-PT": "Os dados da conta e de cada débito serão apagados. Os seus registos ficam onde estão.",
         }),
         "settings.banks.kept.failed": t({
-            en: "Not deleted. Check your connection and try again.",
-            de: "Nicht gelöscht. Prüfe deine Verbindung und versuch es noch mal.",
-            es: "No se eliminó. Revisa tu conexión e inténtalo de nuevo.",
-            fr: "Rien n'a été supprimé. Vérifiez votre connexion et réessayez.",
-            pt: "Nada foi apagado. Verifique sua conexão e tente de novo.",
-            "pt-PT": "Nada foi apagado. Verifique a sua ligação e tente de novo.",
+            en: "Couldn't delete it. Check your connection and try again.",
+            de: "Löschen hat nicht geklappt. Prüfe deine Verbindung und versuch es noch mal.",
+            es: "No se pudo eliminar. Revisa tu conexión e inténtalo de nuevo.",
+            fr: "La suppression a échoué. Vérifiez votre connexion et réessayez.",
+            pt: "Não foi possível apagar. Verifique sua conexão e tente de novo.",
+            "pt-PT": "Não foi possível apagar. Verifique a sua ligação e tente de novo.",
         }),
         "settings.banks.seeMore": t({
             en: "See more",

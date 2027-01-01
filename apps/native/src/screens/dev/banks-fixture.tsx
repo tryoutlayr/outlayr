@@ -9,7 +9,7 @@ import { useNow } from "@/data/use-now";
 import type { BankInstitution } from "@/domain/linked-banks";
 import { useTranslation } from "@/i18n/context";
 import { BankEntry, BankGateView, BanksList } from "@/screens/settings/banks";
-import { KeptBanks } from "@/screens/settings/kept-banks";
+import { KeptBanks, useKeptDeletion } from "@/screens/settings/kept-banks";
 import { createCommand } from "@/state/atom-command";
 import type { deleteKeptBankCommand } from "@/state/banking-commands";
 
@@ -59,9 +59,15 @@ function Kept({ now, refuses, state }: { now: number; refuses: boolean; state: K
             }).pipe(Effect.delay(DELETE_MS)),
         label: "fixture:deleteKept",
     });
+    const deletion = useKeptDeletion(accounts, remove);
     const ended = state === "lapsed" || state === "lapsed-dates";
     const kept = (
-        <KeptBanks accounts={accounts} remove={remove} title={ended ? undefined : t("settings.banks.kept.title")} />
+        <KeptBanks
+            accounts={accounts}
+            deletion={deletion}
+            planBack={!ended}
+            title={ended ? undefined : t("settings.banks.kept.title")}
+        />
     );
     if (ended) {
         return <BankGateView gate={accounts.length > 0 ? "lapsed" : "free"} kept={kept} />;
