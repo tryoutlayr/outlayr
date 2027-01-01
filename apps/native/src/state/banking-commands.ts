@@ -1,5 +1,7 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { ConvexError } from "convex/values";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { Platform } from "react-native";
 
 import type { BankInstitution, KeptBankAccount, LinkedBankAccount } from "@/domain/linked-banks";
@@ -119,10 +121,26 @@ export const unlinkBankCommand = createCommand({
     label: "banking:unlink",
 });
 
+export type KeptBankDelete = "deleted" | "linkedAgain" | "refused";
+
+const isLinkedAgain = Schema.is(Schema.Struct({ code: Schema.Literal("BANK_LINKED_AGAIN") }));
+
 /** Refused offline: a call left waiting would delete whenever the signal came back. */
 export const deleteKeptBankCommand = createCommand({
-    execute: ({ id }: { id: KeptBankAccount["id"] }) =>
-        reachableUserId() === null ? Effect.succeed(false) : cloudAction(api.banking.unlink, { id }),
+    execute: Effect.fn("Banking.deleteKept")(function* deleteKept({ id }: { id: KeptBankAccount["id"] }) {
+        if (reachableUserId() === null) {
+            return "refused" satisfies KeptBankDelete;
+        }
+        return yield* cloudAction(api.banking.unlink, { id, onlyIfLapsed: true }).pipe(
+            Effect.map((deleted): KeptBankDelete => (deleted ? "deleted" : "refused")),
+            Effect.catchTags({
+                CloudError: (error) =>
+                    error.cause instanceof ConvexError && isLinkedAgain(error.cause.data)
+                        ? Effect.succeed<KeptBankDelete>("linkedAgain")
+                        : Effect.fail(error),
+            })
+        );
+    }),
     label: "banking:deleteKept",
 });
 

@@ -62,10 +62,6 @@ export function useKeptDeletion(accounts: readonly KeptBankAccount[], remove = d
     };
 
     const start = (account: KeptBankAccount) => {
-        // Linked again while the alert was up, the same id would now unlink a working bank.
-        if (!latest.current.some(({ id }) => id === account.id)) {
-            return;
-        }
         mark(account.id, "deleting");
         AccessibilityInfo.announceForAccessibility(t("settings.banks.kept.deleting"));
         fireAtomCommand(
@@ -77,12 +73,12 @@ export function useKeptDeletion(accounts: readonly KeptBankAccount[], remove = d
                     console.warn("[outlayr] kept bank delete failed", Cause.pretty(cause));
                     refuse(account);
                 },
-                // Still deleting until the overview drops the account, which takes its row with it.
-                onSuccess: (deleted) => {
-                    if (deleted) {
-                        haptics("success");
-                    } else {
+                // Deleted or linked again, the row waits for the overview, which drops it or lists it as linked.
+                onSuccess: (outcome) => {
+                    if (outcome === "refused") {
                         refuse(account);
+                    } else if (outcome === "deleted") {
+                        haptics("success");
                     }
                 },
             },
