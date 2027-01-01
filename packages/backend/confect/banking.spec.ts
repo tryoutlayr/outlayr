@@ -217,8 +217,13 @@ export const RowPass = Schema.Literals(["own", "sameDay", "dayApart", "unsure"])
 
 const AccountRef = { id: Id("bankAccounts") };
 
-// `accountId` is what the caller read before it waited on the provider; a row since given to a new link stays.
-const RemovalTarget = { ...AccountRef, accountId: Schema.optional(Schema.String) };
+// `accountId` and `linkSeq` are what the caller read before it waited on the provider; a row since given to a new link
+// stays, even when that link kept the account's id.
+const RemovalTarget = {
+    ...AccountRef,
+    accountId: Schema.optional(Schema.String),
+    linkSeq: Schema.optional(Schema.Number),
+};
 
 const SweepPage = { cursor: Schema.NullOr(Cursor.Cursor) };
 

@@ -884,6 +884,7 @@ const unlink = FunctionImpl.make(
             const last = yield* runMutation(refs.internal.banking.detachAccount, {
                 accountId: target.accountId,
                 id,
+                linkSeq: target.linkSeq,
                 onlyIfLapsed,
             });
             if (last === null && onlyIfLapsed === true) {
@@ -910,7 +911,11 @@ const unlink = FunctionImpl.make(
             if (!disconnected) {
                 return false;
             }
-            return yield* runMutation(refs.internal.banking.removeAccount, { accountId: target.accountId, id });
+            return yield* runMutation(refs.internal.banking.removeAccount, {
+                accountId: target.accountId,
+                id,
+                linkSeq: target.linkSeq,
+            });
         },
         Effect.provide(outboundHttp),
         Effect.orDie
@@ -3409,14 +3414,18 @@ const dropBankEntries = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const isRelinkedSince = (row: BankAccountsDoc, asked: { accountId?: string; linkSeq?: number }) =>
+    (asked.accountId !== undefined && row.accountId !== asked.accountId) ||
+    (asked.linkSeq !== undefined && (row.linkSeq ?? 0) !== asked.linkSeq);
+
 const removeAccount = FunctionImpl.make(
     spec,
     "removeAccount",
-    Effect.fn("Banking.removeAccount")(function* removeAccount({ accountId, id }) {
+    Effect.fn("Banking.removeAccount")(function* removeAccount({ id, ...asked }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
         if (row !== null) {
             // A new link took the row over while the old one was being ended at the provider.
-            if (accountId !== undefined && row.accountId !== accountId) {
+            if (isRelinkedSince(row, asked)) {
                 return false;
             }
             yield* (yield* DatabaseWriter).table(bankAccountsTable).delete(id);
@@ -3446,7 +3455,7 @@ const holdsConnectionAlone = Effect.fn("Banking.holdsConnectionAlone")(function*
 const detachAccount = FunctionImpl.make(
     spec,
     "detachAccount",
-    Effect.fn("Banking.detachAccount")(function* detachAccount({ accountId, id, onlyIfLapsed }) {
+    Effect.fn("Banking.detachAccount")(function* detachAccount({ id, onlyIfLapsed, ...asked }) {
         const reader = yield* DatabaseReader;
         const row = yield* getById(reader.table(bankAccountsTable).get(id));
         // Whoever removed the row saw to its connection, which another account may still be using.
@@ -3454,7 +3463,7 @@ const detachAccount = FunctionImpl.make(
             return false;
         }
         // A new link took the row over and sees to the old connection, for the same reason.
-        if (accountId !== undefined && row.accountId !== accountId) {
+        if (isRelinkedSince(row, asked)) {
             return null;
         }
         // The person meant to delete the records of an ended link, not the one they made since.
@@ -3794,8 +3803,8 @@ const pull = FunctionImpl.make(
                         }
                     }
                 }
-                // The provider has nothing to list yet, and a charge held back is shown only by a pull that lists it.
-                if (Option.isNone(outcome.page.cursor)) {
+                // A charge held back is shown, and the rest of a first history filed, only by a pull that lists them.
+                if (!isWhole) {
                     yield* askAgain(id, held.firstHistoryAt);
                 }
                 const unsure =

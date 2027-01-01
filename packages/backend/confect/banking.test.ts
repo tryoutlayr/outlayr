@@ -6306,6 +6306,26 @@ describe("bank relink under new ids", () => {
         await expect(bankRecord(t, userId, "bank:plaid:a")).resolves.not.toBeNull();
     });
 
+    it("keeps an account linked again under its own id while the unlink was still running", async () => {
+        const t = setup();
+        const { id, owner, userId } = await endedLink(t, [charge("a", "2027-01-02")]);
+        await t.run((ctx) => ctx.db.patch(id, { status: "active" }));
+        const late = { accountId: "acct_1", id, linkSeq: 0 };
+        const restore = overrideProvider("plaid", {
+            disconnect: () => Effect.promise(() => save(t, userId, [fresh({ id: "acct_1" })])).pipe(Effect.asVoid),
+        });
+        try {
+            await expect(authenticatedAs(t, owner).action(api.banking.unlink, { id })).resolves.toBeFalsy();
+        } finally {
+            restore();
+        }
+
+        // The same, when the new link lands just before the unlink's first step.
+        await expect(t.mutation(internal.banking.detachAccount, late)).resolves.toBeNull();
+        await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, status: "active" }]);
+        await expect(bankRecord(t, userId, "bank:plaid:a")).resolves.not.toBeNull();
+    });
+
     it("does not end a connection a live account shares when the unlinked row was just replaced", async () => {
         const t = setup();
         const { id, userId } = await endedLink(t);
@@ -7385,6 +7405,16 @@ describe("bank relink under new ids", () => {
             ]);
         });
 
+        // Hour by hour: running every timer at once would jump past the wait before the first pull ends.
+        const passHours = async (t: TestClient, hours: number) => {
+            vi.advanceTimersByTime(60_000);
+            await t.finishInProgressScheduledFunctions();
+            for (let hour = 0; hour < hours; hour += 1) {
+                vi.advanceTimersByTime(60 * 60_000);
+                await t.finishInProgressScheduledFunctions();
+            }
+        };
+
         it.each(["fails", "has nothing ready"])(
             "shows a charge held back after a day, even when the bank %s then",
             async (then) => {
@@ -7410,15 +7440,44 @@ describe("bank relink under new ids", () => {
                 });
                 try {
                     await linkAgain(t, userId);
-                    await t.finishAllScheduledFunctions(vi.runAllTimers);
+                    await passHours(t, 23);
+                    await expect(live(t)).resolves.toStrictEqual(["2027-01-01 Coffee -12.34"]);
+                    await passHours(t, 3);
                 } finally {
                     restore();
                 }
 
-                expect(pulls).toBe(3);
                 await expect(live(t)).resolves.toStrictEqual(["2027-01-01 Coffee -12.34", "2027-01-02 Coffee -12.34"]);
             }
         );
+
+        it("brings in the rest of a history that is still half after a day, when no webhook comes", async () => {
+            const t = setup();
+            const { userId } = await unlinked(t, [charge("a", "2027-01-01")]);
+            const cursors: (string | null)[] = [];
+            const restore = overrideProvider("plaid", {
+                transactions: (_, cursor) => {
+                    cursors.push(Option.getOrNull(cursor));
+                    const isWhole = cursors.length > 2;
+                    return Effect.succeed({
+                        cursor: Option.some(isWhole ? "whole" : "half"),
+                        historyComplete: isWhole,
+                        refreshedAt: Option.some(NOW),
+                        transactions: isWhole ? [charge("old", "2026-11-01")] : [charge("new_a", "2027-01-01")],
+                    });
+                },
+            });
+            try {
+                await linkAgain(t, userId);
+                await passHours(t, 50);
+            } finally {
+                restore();
+            }
+
+            await expect(live(t)).resolves.toStrictEqual(["2026-11-01 Coffee -12.34", "2027-01-01 Coffee -12.34"]);
+            // Nothing keeps asking once the history is whole.
+            expect(cursors).toStrictEqual([null, "half", "half"]);
+        });
 
         it.each([
             { owner: "the bank filed", typed: false },
