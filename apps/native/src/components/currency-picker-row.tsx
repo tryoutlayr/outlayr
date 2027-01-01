@@ -60,6 +60,9 @@ const ROW_RULE = "border-border border-b";
 
 const HELD_BACK = { opacity: 0 } as const;
 
+/** How far Gesture Handler lets a finger drift sideways before it is a swipe. */
+const SWIPE_START = 10;
+
 // An SVG's first draw in an Android sheet can close the app if React is also updating the screen: the sheet is its own
 // window, and Reanimated's check for that (#11151, fixed in 4.8.1) sees only the activity's. So a search draws no icon.
 const DRAWS_LANE_ICON = Platform.OS !== "android";
@@ -249,6 +252,7 @@ export function CurrencyRow({
     const [renewed, setRenewed] = useState(0);
     const shows = `${code} ${query}`;
     const [shown, setShown] = useState(shows);
+    const pressedAt = useRef<number | null>(null);
     const { language } = useLanguage();
 
     // Drawn anew, a row drops the press, swipe or menu it was in the middle of. Here and not in an effect, so none of
@@ -372,8 +376,20 @@ export function CurrencyRow({
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     className={cn(ROW_SURFACE, last ? undefined : ROW_RULE, "active:opacity-60")}
-                    onPress={onPress}
-                    onPressIn={() => setTouched(true)}
+                    onPress={({ nativeEvent }) => {
+                        // `@expo/ui`'s iOS sheet has no React root for Gesture Handler to cancel the press in, so a
+                        // swipe for the star would also pick the currency.
+                        const travelled = nativeEvent.pageX - (pressedAt.current ?? nativeEvent.pageX);
+                        pressedAt.current = null;
+                        if (Math.abs(travelled) > SWIPE_START) {
+                            return;
+                        }
+                        onPress();
+                    }}
+                    onPressIn={({ nativeEvent }) => {
+                        setTouched(true);
+                        pressedAt.current = nativeEvent.pageX;
+                    }}
                 >
                     <CurrencyRowFace code={code} selected={selected} tickEnters />
                 </Pressable>

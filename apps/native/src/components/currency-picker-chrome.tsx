@@ -1,5 +1,5 @@
 import type { BottomSheetProps } from "@expo/ui/community/bottom-sheet";
-import { presentationDragIndicator } from "@expo/ui/swift-ui/modifiers";
+import { ignoreSafeArea, presentationDragIndicator } from "@expo/ui/swift-ui/modifiers";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
@@ -19,10 +19,13 @@ export interface CurrencyPickerChromeProps {
     value: string;
 }
 
-/** Without a handle the sheet drops its top padding, so the bar sits where a form sheet's does, under the grabber. */
+/**
+ * Without a handle the sheet drops its top padding, so the bar sits where a form sheet's does, under the grabber. The
+ * list runs under the home indicator as in any sheet, and the navigation bar's own insets keep the search above it.
+ */
 export const CURRENCY_PICKER_SHEET: Pick<BottomSheetProps, "handleComponent" | "modifiers"> = {
     handleComponent: null,
-    modifiers: [presentationDragIndicator("visible")],
+    modifiers: [presentationDragIndicator("visible"), ignoreSafeArea({ edges: "bottom", regions: "container" })],
 };
 
 /**
