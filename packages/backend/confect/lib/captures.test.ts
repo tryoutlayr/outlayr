@@ -85,7 +85,8 @@ describe(admitCapture, () => {
     });
 
     it("a spent bucket written while it held 10 refills to the whole allowance next window", async () => {
-        vi.useFakeTimers({ toFake: ["Date"] });
+        // The pool resets by calendar month, so 30 days on from the 1st of a long month is still the same window.
+        vi.useFakeTimers({ now: Date.UTC(2026, 5, 15), toFake: ["Date"] });
         const t = harness();
         const identity = await caller(t, await seedAuthUser(t));
         await spend(t, identity.tokenIdentifier, 10, { ...FREE_CAPTURE_CONFIG, rate: 10 });
