@@ -158,12 +158,6 @@ export function CurrencyPickerList({
         });
     });
 
-    useMirror([query], () => {
-        if (KEEPS_LIST) {
-            void listRef.current?.scrollToOffset({ animated: false, offset: 0 });
-        }
-    });
-
     const toggleFavourite =
         onToggleFavourite === null
             ? null
@@ -189,7 +183,7 @@ export function CurrencyPickerList({
                     data={rows as CurrencyPickerRow[]}
                     // A container re-renders only on its own item or `extraData`, so without this the departed row is
                     // never told the copy has landed and stays held back, and the tick stays where it was.
-                    extraData={`${travel?.code} ${selected}`}
+                    extraData={`${surface} ${travel?.code} ${selected}`}
                     // Separate pools: recycling across header, hint and row layouts is what makes a mixed list stutter.
                     getItemType={(row: CurrencyPickerRow) => row.kind}
                     keyboardDismissMode="on-drag"
