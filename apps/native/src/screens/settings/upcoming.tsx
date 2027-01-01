@@ -3,11 +3,12 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { use, useState } from "react";
 import type { ReactNode } from "react";
-import { AccessibilityInfo, Pressable } from "react-native";
-import Animated, { FadeIn, FadeInDown, LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
+import { AccessibilityInfo, Pressable, View } from "react-native";
+import Animated, { FadeInDown, LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 
 import receipt from "@/assets/images/receipt-tile.webp";
 import { AmountsHiddenContext } from "@/components/amount-text";
+import { AFTER_CARD, ROW_LEAVES, rowsClose } from "@/components/list/card-motion";
 import { CardRow } from "@/components/list/card-row";
 import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { dueHref } from "@/components/ori/ori-today";
@@ -43,7 +44,7 @@ import { UpcomingCalendar } from "@/screens/settings/upcoming-calendar";
 import { setBoolSettingCommand } from "@/state/settings-commands";
 import { setPaymentAlertsCommand } from "@/state/surfaces-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { DISSOLVE_MS, EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
+import { EASE_OUT } from "@/theme/motion";
 
 /** The current month and the year ahead, so a yearly charge is always on some page. */
 const MONTHS = 13;
@@ -99,10 +100,12 @@ function MonthTotal({ currency, empty, month }: { currency: string; empty: boole
 /** Rows that arrive one after another when the month or the day they belong to changes. */
 function EntryRows({
     children,
+    entries,
     leaving,
     listKey,
 }: {
-    children: readonly ReactNode[];
+    children: (entry: UpcomingEntry) => ReactNode;
+    entries: readonly UpcomingEntry[];
     leaving: boolean;
     listKey: string;
 }) {
@@ -116,18 +119,24 @@ function EntryRows({
                     transitionProperty: "opacity",
                 }}
             >
-                {children.map((row, index) => (
-                    <Animated.View
-                        entering={FadeInDown.duration(260)
-                            .delay(Math.min(index, STAGGERED_ROWS) * ROW_STAGGER_MS)
-                            .easing(EASE_OUT)
-                            .withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] })}
-                        // Rows have no identity across months: the same charge returns on every page.
-                        key={`${listKey}:${index}`}
-                    >
-                        {row}
-                    </Animated.View>
-                ))}
+                {/* The last month's rows go with their list, without fading over the next one's. */}
+                <LayoutAnimationConfig skipExiting>
+                    <View collapsable={false}>
+                        {entries.map((entry, index) => (
+                            <Animated.View
+                                entering={FadeInDown.duration(260)
+                                    .delay(Math.min(index, STAGGERED_ROWS) * ROW_STAGGER_MS)
+                                    .easing(EASE_OUT)
+                                    .withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] })}
+                                exiting={ROW_LEAVES}
+                                key={entry.id}
+                                layout={rowsClose}
+                            >
+                                {children(entry)}
+                            </Animated.View>
+                        ))}
+                    </View>
+                </LayoutAnimationConfig>
             </Animated.View>
         </LayoutAnimationConfig>
     );
@@ -136,9 +145,48 @@ function EntryRows({
 /** What the page says in place of a list with nothing in it. */
 function EmptyLine({ children }: { children: string }) {
     return (
-        <Animated.View entering={FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE)}>
+        <Animated.View entering={AFTER_CARD}>
             <Text className="text-caption text-foreground px-1 pt-1.5 pb-3">{children}</Text>
         </Animated.View>
+    );
+}
+
+/** What is still to pay in a month, and the money it only moves. A card closes with its last payment. */
+function MonthCards({
+    children,
+    empty,
+    entries,
+    leaving,
+    listKey,
+}: {
+    children: (entry: UpcomingEntry) => ReactNode;
+    empty: string;
+    entries: readonly UpcomingEntry[];
+    leaving: boolean;
+    listKey: string;
+}) {
+    const t = useTranslation();
+    const toPay = entries.filter(isToPay);
+    const moves = entries.filter((entry) => !isToPay(entry));
+    return (
+        <>
+            {toPay.length > 0 ? (
+                <SettingsCard leaves title={t("settings.upcoming.due")}>
+                    <EntryRows entries={toPay} leaving={leaving} listKey={listKey}>
+                        {children}
+                    </EntryRows>
+                </SettingsCard>
+            ) : (
+                <EmptyLine>{empty}</EmptyLine>
+            )}
+            {moves.length > 0 ? (
+                <SettingsCard leaves title={t("settings.upcoming.moves")}>
+                    <EntryRows entries={moves} leaving={leaving} listKey={listKey}>
+                        {children}
+                    </EntryRows>
+                </SettingsCard>
+            ) : null}
+        </>
     );
 }
 
@@ -259,12 +307,7 @@ export function Upcoming() {
     );
 
     const monthName = month === undefined ? "" : monthLongTitle(month.month, language, zone);
-    const toPay = month?.entries.filter(isToPay) ?? [];
-    const moves = month?.entries.filter((entry) => !isToPay(entry)) ?? [];
-    const ofDay = [
-        ...(month?.paid.filter(isPicked).map((entry) => row(entry, { settled: true })) ?? []),
-        ...(month?.entries.filter(isPicked).map((entry) => row(entry)) ?? []),
-    ];
+    const ofDay = [...(month?.paid.filter(isPicked) ?? []), ...(month?.entries.filter(isPicked) ?? [])];
     const leaving = figured !== shown;
 
     return (
@@ -279,7 +322,8 @@ export function Upcoming() {
                 title={t("settings.row.upcoming")}
             >
                 {hasEntries && month !== undefined ? (
-                    <>
+                    // Or Android fades each page of the calendar by itself, and the next one shows through.
+                    <Animated.View exiting={ROW_LEAVES} needsOffscreenAlphaCompositing>
                         <UpcomingCalendar
                             accountsById={accountsById}
                             currency={currency}
@@ -298,25 +342,24 @@ export function Upcoming() {
                             showCents={showCents}
                             zone={zone}
                         />
+                    </Animated.View>
+                ) : null}
+                {/* A picked day's card takes the place of the month's at once. */}
+                <LayoutAnimationConfig key={day === null ? "month" : "day"} skipExiting>
+                    <Animated.View collapsable={false} layout={rowsClose}>
                         {picked === undefined ? (
-                            <>
-                                {toPay.length > 0 ? (
-                                    <SettingsCard title={t("settings.upcoming.due")}>
-                                        <EntryRows leaving={leaving} listKey={`${shown}:`}>
-                                            {toPay.map((entry) => row(entry))}
-                                        </EntryRows>
-                                    </SettingsCard>
-                                ) : (
-                                    <EmptyLine>{t("settings.upcoming.emptyMonth", { month: monthName })}</EmptyLine>
-                                )}
-                                {moves.length > 0 ? (
-                                    <SettingsCard title={t("settings.upcoming.moves")}>
-                                        <EntryRows leaving={leaving} listKey={`${shown}:moves`}>
-                                            {moves.map((entry) => row(entry))}
-                                        </EntryRows>
-                                    </SettingsCard>
-                                ) : null}
-                            </>
+                            <MonthCards
+                                empty={
+                                    hasEntries
+                                        ? t("settings.upcoming.emptyMonth", { month: monthName })
+                                        : t("settings.upcoming.empty")
+                                }
+                                entries={month?.entries ?? []}
+                                leaving={leaving}
+                                listKey={`${shown}:`}
+                            >
+                                {(entry) => row(entry)}
+                            </MonthCards>
                         ) : (
                             <SettingsCard
                                 accessory={
@@ -333,24 +376,22 @@ export function Upcoming() {
                                 }
                                 title={formatSentenceDate(picked.date, language, zone)}
                             >
-                                <EntryRows leaving={leaving} listKey={`${shown}:${day}`}>
-                                    {ofDay}
+                                <EntryRows entries={ofDay} leaving={leaving} listKey={`${shown}:${day}`}>
+                                    {(entry) => row(entry, { settled: month?.paid.includes(entry) })}
                                 </EntryRows>
                             </SettingsCard>
                         )}
-                        {later.length > 0 && day === null ? (
-                            <Animated.View layout={settle}>
-                                <SettingsCard leaves title={t("settings.upcoming.later")}>
-                                    {later.map((entry) => (
-                                        <CardRow key={entry.id}>{row(entry, { dated: true })}</CardRow>
-                                    ))}
-                                </SettingsCard>
-                            </Animated.View>
-                        ) : null}
-                    </>
-                ) : (
-                    <EmptyLine>{t("settings.upcoming.empty")}</EmptyLine>
-                )}
+                    </Animated.View>
+                </LayoutAnimationConfig>
+                {later.length > 0 && day === null ? (
+                    <Animated.View layout={settle}>
+                        <SettingsCard leaves title={t("settings.upcoming.later")}>
+                            {later.map((entry) => (
+                                <CardRow key={entry.id}>{row(entry, { dated: true })}</CardRow>
+                            ))}
+                        </SettingsCard>
+                    </Animated.View>
+                ) : null}
 
                 <Animated.View layout={settle}>
                     <SubscriptionSuggestions currency={currency} showCents={showCents} suggestions={suggestions} />

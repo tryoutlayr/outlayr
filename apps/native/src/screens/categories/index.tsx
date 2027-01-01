@@ -151,6 +151,8 @@ export function Categories({ income, onIncomeChange }: CategoriesProps) {
                                     exiting={ROW_LEAVES}
                                     key={parent.id}
                                     layout={rowsClose}
+                                    // Or the Delete behind the row shows through on Android while it fades.
+                                    needsOffscreenAlphaCompositing
                                     style={EDGE_TO_EDGE}
                                 >
                                     <CategoryRow
