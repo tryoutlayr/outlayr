@@ -14,7 +14,7 @@ import { Button } from "panelui-native/components/button";
 import { use, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, Share, TextInput as NativeTextInput, View } from "react-native";
-import type { ScrollViewInstance } from "react-native";
+import type { ScrollViewInstance, ViewInstance } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -41,6 +41,7 @@ import { AccountOri } from "./account-ori";
 const LINK_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-tint";
 const APPEAR = FadeIn.duration(180);
 const MAKE_ROOM = LinearTransition.duration(220).easing(EASE_OUT);
+const KEYBOARD_GAP = 12;
 const NO_CODE = "···· ····";
 
 export function InviteFriends() {
@@ -50,8 +51,29 @@ export function InviteFriends() {
 
 function InvitePage({ children }: { children?: ReactNode }) {
     const t = useTranslation();
-    const scroller = useRef<ScrollViewInstance>(null);
     const headerHeight = use(HeaderHeightContext) ?? 0;
+    const frame = useRef<ViewInstance>(null);
+    const scroller = useRef<ScrollViewInstance>(null);
+    const body = useRef<ViewInstance>(null);
+
+    // The code form ends the page, where the keyboard covers it if the text runs long. Not `scrollToEnd`: while the
+    // frame shrinks, iOS still measures the old one and stops short.
+    const revealForm = () => {
+        if (!NativeTextInput.State.currentlyFocusedInput()) {
+            return;
+        }
+        frame.current?.measureInWindow((_x, frameTop, _width, frameHeight) => {
+            body.current?.measureInWindow((_bodyX, bodyTop, _bodyWidth, bodyHeight) => {
+                const hidden = bodyTop + bodyHeight + KEYBOARD_GAP - (frameTop + frameHeight);
+                if (hidden > 0) {
+                    scroller.current?.getInnerViewRef()?.measureInWindow((_contentX, contentTop) => {
+                        scroller.current?.scrollTo({ y: frameTop - contentTop + hidden });
+                    });
+                }
+            });
+        });
+    };
+
     return (
         <KeyboardAvoidingView
             behavior="padding"
@@ -59,15 +81,7 @@ function InvitePage({ children }: { children?: ReactNode }) {
             // Android's page starts below the app bar, iOS's runs up under it.
             keyboardVerticalOffset={Platform.OS === "android" ? headerHeight : 0}
         >
-            <View
-                className="flex-1"
-                // The code form ends the page, where the keyboard covers it if the text runs long.
-                onLayout={() => {
-                    if (NativeTextInput.State.currentlyFocusedInput()) {
-                        scroller.current?.scrollToEnd();
-                    }
-                }}
-            >
+            <View className="flex-1" onLayout={revealForm} ref={frame}>
                 <AreaPage
                     area="account"
                     header={<AreaPicture art={<AccountOri size="medium" />} title={t("referrals.headline")} />}
@@ -75,7 +89,9 @@ function InvitePage({ children }: { children?: ReactNode }) {
                     scrollRef={scroller}
                     title={t("referrals.title")}
                 >
-                    {children}
+                    <View onLayout={revealForm} ref={body}>
+                        {children}
+                    </View>
                 </AreaPage>
             </View>
         </KeyboardAvoidingView>
