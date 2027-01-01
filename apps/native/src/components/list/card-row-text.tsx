@@ -4,10 +4,10 @@ import { useWindowDimensions } from "react-native";
 
 import { fittingSize, longestWord } from "@/components/settings/fitting-size";
 import { Text } from "@/components/text";
-import { useAccessibilityTextSize, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
+import { useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import { useScreenSize } from "@/navigation/screen-frame";
 
-/** The page's margins and the card's padding, which is all there is beside a row's text at the largest sizes. */
+/** The page's margins and the card's padding: what is beside the text at the largest sizes, until it is measured. */
 const AROUND_TEXT = 56;
 
 interface CardRowTextProps extends Omit<ComponentProps<typeof Text>, "children" | "onLayout" | "style"> {
@@ -17,19 +17,23 @@ interface CardRowTextProps extends Omit<ComponentProps<typeof Text>, "children" 
     size: number;
 }
 
-/** Text that shrinks at the accessibility sizes instead of breaking a word. An address has no words and may break. */
+/** Text that shrinks instead of breaking a word. An address has no words and may break. */
 export function CardRowText({ children, lineHeight, size, ...text }: CardRowTextProps) {
-    const largeText = useAccessibilityTextSize();
     const { fontScale } = useWindowDimensions();
     const screen = useScreenSize();
     const [room, setRoom] = useState(screen.width - AROUND_TEXT);
-    const fontSize =
-        largeText && !children.includes("@") ? fittingSize(size, longestWord(children), room, fontScale) : size;
+    const word = children.includes("@") ? 0 : longestWord(children);
+    const fontSize = fittingSize(size, word, room, fontScale);
     const fittedLine = useTitleLineHeight((lineHeight * fontSize) / size);
     return (
         <Text
             {...text}
-            onLayout={largeText ? ({ nativeEvent }) => setRoom(nativeEvent.layout.width) : undefined}
+            onLayout={({ nativeEvent: { layout } }) => {
+                // Most words fit, and those rows must not draw twice.
+                if (Math.min(layout.width, room) < word * size * fontScale) {
+                    setRoom(layout.width);
+                }
+            }}
             style={fontSize < size ? { fontSize, lineHeight: fittedLine } : undefined}
         >
             {children}
