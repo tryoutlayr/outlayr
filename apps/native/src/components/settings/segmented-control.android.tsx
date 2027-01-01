@@ -12,7 +12,7 @@ import { CardRowText } from "@/components/list/card-row-text";
 import { MaterialHost } from "@/components/material-host";
 import { useScreenSize } from "@/navigation/screen-frame";
 
-import { fittingSize, longestWord } from "./fitting-size";
+import { fittingSize, textWidth } from "./fitting-size";
 import type { SegmentedControlProps } from "./segmented-control";
 
 export type { SegmentedControlProps } from "./segmented-control";
@@ -30,8 +30,9 @@ export function SegmentedControl({ onChange, options, value }: SegmentedControlP
     const { fontScale } = useWindowDimensions();
     const screen = useScreenSize();
     const [width, setWidth] = useState(screen.width - AROUND_CONTROL);
-    const word = Math.max(...options.map((option) => longestWord(option.label)));
-    const fontSize = fittingSize(LABEL_SIZE, word, width / options.length - AROUND_LABEL, fontScale);
+    // The whole label: on two lines it makes its button taller than the others, and the check mark sticks out.
+    const label = Math.max(...options.map((option) => textWidth(option.label)));
+    const fontSize = fittingSize(LABEL_SIZE, label, width / options.length - AROUND_LABEL, fontScale);
     return (
         <View onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
             {fontSize < LABEL_SIZE * SMALLEST ? (
