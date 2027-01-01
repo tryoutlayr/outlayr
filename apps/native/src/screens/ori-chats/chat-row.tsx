@@ -130,10 +130,7 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
                         accessibilityRole="button"
                         accessibilityState={{ busy: deleting, disabled: deleting, selected: open }}
                         // The menu snapshots this row into its preview, so the row carries its own ground.
-                        className={cn(
-                            "active:opacity-60",
-                            inCard ? "bg-settings-card px-3" : "border-border border-b py-3.5"
-                        )}
+                        className={inCard ? "bg-settings-card px-3" : "border-border border-b py-3.5"}
                         disabled={deleting}
                         onAccessibilityAction={({ nativeEvent }) => {
                             if (nativeEvent.actionName === DELETE_ACTION) {
@@ -148,7 +145,12 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
                         }}
                         style={inCard ? undefined : { backgroundColor: sheetSurface }}
                     >
-                        <Face line={line} open={open} problem={problem !== null} time={time} title={title} />
+                        {({ pressed }) => (
+                            // Only the words dim: a see-through row would show Delete behind it during a swipe.
+                            <View className={pressed ? "opacity-60" : undefined}>
+                                <Face line={line} open={open} problem={problem !== null} time={time} title={title} />
+                            </View>
+                        )}
                     </Pressable>
                 </ActionMenu>
             </ReanimatedSwipeable>
