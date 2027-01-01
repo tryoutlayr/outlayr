@@ -38,8 +38,6 @@ import type { ShownSecret, WebhookSession } from "./webhook-session";
 
 const ANDROID = Platform.OS === "android";
 const SHEET_BOTTOM = 28;
-/** About how many letters of an address the title shows on the narrowest phone. */
-const TITLE_FITS = 24;
 
 /** `fitToContents` measures the body, so nothing here takes `flex-1`. */
 function WebhookSheet({ children, title }: { children: ReactNode; title: string }) {
@@ -342,7 +340,7 @@ function AddressActions({ endpoint, session }: { endpoint: WebhookEndpoint; sess
             <Stack.Screen options={{ gestureEnabled: !busy }} />
             <InlineFailure message={error} />
             {/* The title cuts a long address before the end that tells it from another. */}
-            <SettingsCard footer={address.length > TITLE_FITS ? address : undefined}>
+            <SettingsCard footer={address}>
                 {canManage ? (
                     <>
                         <WebhookAction

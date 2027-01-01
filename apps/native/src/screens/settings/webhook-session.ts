@@ -53,6 +53,10 @@ class WebhookSession {
 
     /** The secret, for the first sheet that is on screen to show it. */
     claim(route: string) {
+        // A link can open the sheet before there is a secret: it must not keep the next one from its own sheet.
+        if (this.value === null) {
+            return null;
+        }
         this.shownBy ??= route;
         return this.shownBy === route ? this.value : null;
     }
