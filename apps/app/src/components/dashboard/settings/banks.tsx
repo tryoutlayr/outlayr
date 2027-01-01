@@ -41,6 +41,7 @@ import { bankOverviewQuery, bankSearchQuery } from "@/lib/account-state";
 import { BANKING_PROVIDERS, BANKING_READY } from "@/lib/banking-providers";
 import { convexClient } from "@/lib/convex";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { errorCode } from "@/lib/error-ref";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { BANK_PROVIDER_NAMES, byInstitution, linkBank } from "@/lib/linked-banks";
 import type {
@@ -905,6 +906,8 @@ function useUnlink() {
         try {
             const unlinked = await convexClient().action(api.banking.unlink, {
                 id: account.id,
+                // Left out of a normal unlink, because a server from before this argument refuses it.
+                onlyIfLapsed: removal.kept ? true : undefined,
                 recoveryErrors: true,
             });
             if (unlinked) {
@@ -914,6 +917,12 @@ function useUnlink() {
             restore();
             toast.error(failedText.value);
         } catch (cause) {
+            // Another tab linked the bank again, so the account is not gone: it comes back as the linked one it is now.
+            if (cause instanceof Error && errorCode(cause) === "BANK_LINKED_AGAIN") {
+                await query.refetch();
+                restore();
+                return;
+            }
             restore();
             void query.refetch();
             // Deleting what we kept asks no provider, so there is none to wait for or try again.
