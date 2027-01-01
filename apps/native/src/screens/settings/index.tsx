@@ -8,7 +8,7 @@ import type { SearchBarCommands } from "react-native-screens";
 import { LinkRow } from "@/components/list/list-row";
 import { AreaTilePair } from "@/components/settings/area-tile";
 import { InviteFriendsRow } from "@/components/settings/invite-row";
-import { PaneRowContext } from "@/components/settings/row-focus";
+import { PaneRowContext, useRowReveal } from "@/components/settings/row-focus";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
@@ -43,7 +43,6 @@ import { useAreaColors } from "@/theme/use-area-colors";
 import type { SettingsArea } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 import { useTourAutoStart } from "@/tour/use-tour-auto-start";
-import { useTourScrollReveal } from "@/tour/use-tour-scroll-reveal";
 import { useTourTarget } from "@/tour/use-tour-target";
 
 import type { SettingsSearchEntry } from "./search-index";
@@ -151,7 +150,7 @@ export function Settings() {
     const productNews = useProductNews();
     const hasSession = useAuthSession().billingId !== null;
 
-    const { onScroll, reveal, scrollRef } = useTourScrollReveal();
+    const { reveal, scrollRef } = useRowReveal();
     const automation = useTourTarget("settings.integrations", TILE_RADIUS, reveal);
     useTourAutoStart("settings", true);
 
@@ -218,7 +217,7 @@ export function Settings() {
     );
 
     const home = (
-        <SettingsScreen gutter={16} onScroll={onScroll} scrollRef={scrollRef}>
+        <SettingsScreen gutter={16} scrollRef={scrollRef}>
             <ProfileRow />
             <QuickSwitches />
             <Group title={t("settings.home.group.money")}>
@@ -266,7 +265,7 @@ export function Settings() {
                 ref={searchRef}
                 waitsInHeader
             />
-            {/* Kept mounted so its scroll offset and onScroll survive a search, but out of the way. */}
+            {/* Kept mounted so its scroll offset survives a search, but out of the way. */}
             <View className="flex-1" style={searching ? HIDDEN : undefined}>
                 {home}
             </View>

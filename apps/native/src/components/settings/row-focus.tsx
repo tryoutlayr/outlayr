@@ -29,24 +29,56 @@ interface RowFocusScroll {
     scrollRef: RefObject<ScrollViewInstance | null>;
 }
 
-/** Runs before anyone scrolls, so the content's top is where the page rests: below a clear header, not at zero. */
-async function reveal(scroll: ScrollViewInstance, row: ViewInstance, covered: number) {
-    const content = scroll.getInnerViewRef();
-    if (content === null) {
-        return;
-    }
-    const [viewport, page, target] = await Promise.all([scroll, content, row].map(measureInWindow));
-    if (!viewport || !page || !target) {
-        return;
-    }
-    const bottom = viewport.y + viewport.height;
-    if (target.y >= page.y && target.y + target.height <= bottom - covered) {
-        return;
-    }
-    const rest = viewport.y - page.y;
-    const end = Math.max(rest, page.height + covered - viewport.height);
-    const wanted = target.y - page.y - viewport.height * LANDS_AT;
-    scroll.scrollTo({ animated: false, y: Math.min(end, Math.max(rest, wanted)) });
+/** Scrolls a page only when the row is not already clear of its header and the tab bar, and never past its ends. */
+export function useRowReveal() {
+    const scrollRef = useRef<ScrollViewInstance>(null);
+    // Where the content starts before anyone scrolls: below a clear header, not at the viewport's top.
+    const top = useRef<number>(null);
+    const timers = useTimers();
+    const { bottom } = useSafeAreaInsets();
+    const covered = Math.max(bottom, useBarInset()?.bottom ?? 0);
+
+    const laidOut = () =>
+        new Promise<void>((resolve) => {
+            timers.frame(() => timers.frame(() => resolve()));
+        });
+
+    const measurePage = async () => {
+        const content = scrollRef.current?.getInnerViewRef();
+        const page = content ? await measureInWindow(content) : null;
+        top.current ??= page?.y ?? null;
+        return page;
+    };
+
+    useOnMount(() => {
+        void laidOut().then(measurePage);
+    });
+
+    const reveal = async (row: ViewInstance) => {
+        await laidOut();
+        const scroll = scrollRef.current;
+        if (scroll === null) {
+            return;
+        }
+        const [page, viewport, target] = await Promise.all([
+            measurePage(),
+            measureInWindow(scroll),
+            measureInWindow(row),
+        ]);
+        if (!page || !viewport || !target || top.current === null) {
+            return;
+        }
+        if (target.y >= top.current && target.y + target.height <= viewport.y + viewport.height - covered) {
+            return;
+        }
+        const rest = viewport.y - top.current;
+        const end = Math.max(rest, page.height + covered - viewport.height);
+        const wanted = target.y - page.y - viewport.height * LANDS_AT;
+        scroll.scrollTo({ animated: false, y: Math.min(end, Math.max(rest, wanted)) });
+        await laidOut();
+    };
+
+    return { reveal, scrollRef };
 }
 
 /** Wraps a page whose rows Settings search can land on: it scrolls to the `RowAnchor` in `?focus=` and flashes it. */
@@ -58,25 +90,15 @@ export function RowFocus({ children }: { children: (scroll: RowFocusScroll) => R
     const node = useRef<ViewInstance>(null);
     const [flashing, setFlashing] = useState(false);
     const timers = useTimers();
-    const scrollRef = useRef<ScrollViewInstance>(null);
-    const { bottom } = useSafeAreaInsets();
-    const covered = Math.max(bottom, useBarInset()?.bottom ?? 0);
+    const { reveal, scrollRef } = useRowReveal();
 
     useOnMount(() => {
-        if (id === undefined) {
+        if (id === undefined || node.current === null) {
             return;
         }
-        // The rows need a frame to lay out before they can be measured.
-        timers.frame(() => {
-            timers.frame(() => {
-                if (node.current === null || scrollRef.current === null) {
-                    return;
-                }
-                void reveal(scrollRef.current, node.current, covered).then(() => {
-                    setFlashing(true);
-                    timers.after(FLASH_MS, () => setFlashing(false));
-                });
-            });
+        void reveal(node.current).then(() => {
+            setFlashing(true);
+            timers.after(FLASH_MS, () => setFlashing(false));
         });
     });
 
