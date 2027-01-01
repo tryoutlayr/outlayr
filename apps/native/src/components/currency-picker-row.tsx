@@ -1,13 +1,12 @@
 import type { MenuAction, NativeActionEvent } from "@expo/ui/community/menu";
 import StarSolidIcon from "@hugeicons-pro/core-solid-rounded/StarIcon";
 import StarIcon from "@hugeicons-pro/core-stroke-rounded/StarIcon";
-import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
 import { CURRENCY_META } from "@outlayr/money/catalog";
 import { FAVOURITE_CURRENCY_LIMIT } from "@outlayr/money/favourite-currencies";
-import { useRef } from "react";
-import { Pressable, View } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
@@ -60,6 +59,26 @@ const ROW_RULE = "border-border border-b";
 
 const HELD_BACK = { opacity: 0 } as const;
 
+// An SVG's first draw in an Android sheet can close the app if React is also updating the screen: the sheet is its own
+// window, and Reanimated's check for that (#11151, fixed in 4.8.1) sees only the activity's. So a search draws no icon.
+const DRAWS_LANE_ICON = Platform.OS !== "android";
+
+const tick = StyleSheet.create({
+    box: { height: 20, width: 20 },
+    long: { height: 2, left: 4.1, top: 9, transform: [{ rotate: "-46.3deg" }], width: 14.7 },
+    short: { height: 2, left: 2.6, top: 12.1, transform: [{ rotate: "45deg" }], width: 6.1 },
+});
+
+// The icon set's `Tick02Icon`, out of two strokes: see `DRAWS_LANE_ICON`.
+function Tick() {
+    return (
+        <View style={tick.box}>
+            <View className="bg-tint absolute rounded-full" style={tick.short} />
+            <View className="bg-tint absolute rounded-full" style={tick.long} />
+        </View>
+    );
+}
+
 const LANE_WIDTH = 96;
 
 /** `ReanimatedSwipeable` has no `allowsFullSwipe`, so it is rebuilt here. */
@@ -75,6 +94,7 @@ function SwipeAction({
     labelClassName,
     onArm,
     onPress,
+    showsIcon,
     translation,
 }: {
     accessibilityHint?: string;
@@ -86,6 +106,7 @@ function SwipeAction({
     labelClassName: string;
     onArm: (armed: boolean) => void;
     onPress: () => void;
+    showsIcon: boolean;
     translation: SharedValue<number>;
 }) {
     const { width } = useScreenSize();
@@ -129,8 +150,8 @@ function SwipeAction({
                 className={cn("flex-1 items-center justify-center gap-1 rounded-xl", fillClassName)}
                 onPress={onPress}
             >
-                <Animated.View style={glyph}>
-                    <HugeiconsIcon color={iconColor} icon={icon} size={18} strokeWidth={2} />
+                <Animated.View className="size-[18px]" style={glyph}>
+                    {showsIcon ? <HugeiconsIcon color={iconColor} icon={icon} size={18} strokeWidth={2} /> : null}
                 </Animated.View>
                 <Text className={cn("font-sans-semibold text-footnote", labelClassName)}>{label}</Text>
             </Pressable>
@@ -147,7 +168,6 @@ function CurrencyRowFace({
     selected: boolean;
     tickEnters: boolean;
 }) {
-    const colors = useColors();
     const meta = CURRENCY_META[code];
 
     return (
@@ -171,7 +191,7 @@ function CurrencyRowFace({
             <View className="w-5 items-center">
                 {selected ? (
                     <Animated.View entering={tickEnters ? TICK_ARRIVES : undefined}>
-                        <HugeiconsIcon color={colors.tint} icon={Tick02Icon} size={20} strokeWidth={2.4} />
+                        <Tick />
                     </Animated.View>
                 ) : null}
             </View>
@@ -203,7 +223,7 @@ interface CurrencyRowProps {
     onPress: () => void;
     /** `null` while no database is open, so favouriting is absent rather than dead. */
     onToggleFavourite: (() => void) | null;
-    /** On Android a row outlives the search it was swiped in, so a new search closes it. */
+    /** On Android a row outlives its search and its currency, and a touch on it must not pass to the next one. */
     query: string;
     selected: boolean;
     /** Held back while the list flies a copy of this row to its new section. */
@@ -226,14 +246,23 @@ export function CurrencyRow({
     const t = useTranslation();
     const swipeRef = useRef<SwipeableMethods>(null);
     const armedFullSwipe = useRef(false);
-    const swiped = useRef(false);
+    const [touched, setTouched] = useState(false);
+    const [renewed, setRenewed] = useState(0);
+    const shows = `${code} ${query}`;
+    const [shown, setShown] = useState(shows);
     const { name, symbol } = CURRENCY_META[code];
 
-    useOnChange([query], () => {
-        if (swiped.current) {
-            swiped.current = false;
-            swipeRef.current?.close();
+    // Drawn anew, a row drops the press, swipe or menu it was in the middle of. Here and not in an effect, so none of
+    // them ever sees the next currency.
+    if (shown !== shows) {
+        setShown(shows);
+        if (touched) {
+            setTouched(false);
+            setRenewed(renewed + 1);
         }
+    }
+    useOnChange([renewed], () => {
+        armedFullSwipe.current = false;
         return undefined;
     });
 
@@ -278,6 +307,7 @@ export function CurrencyRow({
                 armedFullSwipe.current = armed;
             }}
             onPress={commit}
+            showsIcon={DRAWS_LANE_ICON || touched}
             translation={translation}
         />
     );
@@ -312,9 +342,7 @@ export function CurrencyRow({
             containerStyle={travelling ? HELD_BACK : undefined}
             {...swipeActivation}
             friction={1}
-            onSwipeableOpenStartDrag={() => {
-                swiped.current = true;
-            }}
+            key={renewed}
             // On release rather than mid-drag: see `SwipeAction`.
             onSwipeableWillOpen={() => {
                 if (!armedFullSwipe.current) {
@@ -344,6 +372,7 @@ export function CurrencyRow({
                     accessibilityState={{ selected }}
                     className={cn(ROW_SURFACE, last ? undefined : ROW_RULE, "active:opacity-60")}
                     onPress={onPress}
+                    onPressIn={() => setTouched(true)}
                 >
                     <CurrencyRowFace code={code} selected={selected} tickEnters />
                 </Pressable>
