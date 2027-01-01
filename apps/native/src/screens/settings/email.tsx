@@ -1,6 +1,7 @@
 import ViewIcon from "@hugeicons-pro/core-solid-rounded/ViewIcon";
 import ViewOffSlashIcon from "@hugeicons-pro/core-solid-rounded/ViewOffSlashIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
@@ -17,6 +18,8 @@ import { cn } from "@/components/tw";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useTranslation } from "@/i18n/context";
+import { useAuthSession } from "@/lib/auth-session";
+import { useLedgerAdoption } from "@/lib/ledger-adoption";
 import {
     CODE_LENGTH,
     useCreateStep,
@@ -38,6 +41,20 @@ const NOT_A_DIGIT = /\D/g;
 /** The email sign-in as pages of Tu cuenta. `EmailSignIn` draws the same steps for the first run. */
 export function SettingsEmail() {
     const current = useEmailFlow("/settings/email");
+    const { accountId } = useAuthSession();
+    const { status } = useLedgerAdoption();
+    const signedIn = accountId !== null && status === "settled";
+    const navigation = useNavigation();
+    // Adopting the ledger closes these pages. An account with nothing to adopt, as when signing in again, keeps them.
+    useFocusEffect(() => {
+        if (signedIn) {
+            const routes = navigation.getState()?.routes ?? [];
+            const pages = routes.length - 1 - routes.findLastIndex(({ name }) => name !== "settings/email");
+            if (pages > 0) {
+                router.dismiss(pages);
+            }
+        }
+    });
     if (current === null) {
         return null;
     }
