@@ -1008,7 +1008,7 @@ const settingsAccount = {
         "settings.usage.toast.usage": t({
             en: "See limits",
             de: "Limits",
-            es: "Ver límites",
+            es: "Límites",
             fr: "Limites",
             pt: "Limites",
         }),
