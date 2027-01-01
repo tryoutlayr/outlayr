@@ -18,15 +18,15 @@ const importSheet = {
             pt: "Escolher PDF",
         }),
         "import.errorAiOffBody": t({
-            en: "Reading a statement needs AI. Turn on Settings › Send data to AI providers, or import a CSV instead.",
-            de: "Zum Lesen eines Kontoauszugs wird KI gebraucht. Schalte Einstellungen › Daten an KI-Anbieter senden ein oder importiere stattdessen eine CSV.",
-            es: "Leer un estado de cuenta necesita IA. Activa Ajustes › Enviar datos a proveedores de IA, o importa un CSV.",
+            en: "Reading a statement needs AI. Turn on Settings › Security and privacy › Send data to AI providers, or import a CSV instead.",
+            de: "Zum Lesen eines Kontoauszugs wird KI gebraucht. Schalte Einstellungen › Sicherheit und Datenschutz › Daten an KI-Anbieter senden ein oder importiere stattdessen eine CSV.",
+            es: "Leer un estado de cuenta necesita IA. Activa Configuración › Seguridad y privacidad › Enviar datos a proveedores de IA, o importa un CSV.",
             "es-ES":
-                "Leer un extracto necesita IA. Activa Ajustes › Enviar datos a proveedores de IA, o importa un CSV.",
-            fr: "La lecture d'un relevé nécessite l'IA. Activez Réglages › Envoyer des données aux fournisseurs d'IA, ou importez un CSV.",
-            pt: "Ler um extrato precisa de IA. Ative Ajustes › Enviar dados a provedores de IA ou importe um CSV.",
+                "Leer un extracto necesita IA. Activa Ajustes › Seguridad y privacidad › Enviar datos a proveedores de IA, o importa un CSV.",
+            fr: "La lecture d'un relevé nécessite l'IA. Activez Réglages › Sécurité et confidentialité › Envoyer les données aux fournisseurs d'IA, ou importez un CSV.",
+            pt: "Ler um extrato precisa de IA. Ative Ajustes › Segurança e privacidade › Enviar dados a provedores de IA ou importe um CSV.",
             "pt-PT":
-                "Ler um extrato precisa de IA. Ative Definições › Enviar dados a fornecedores de IA ou importe um CSV.",
+                "Ler um extrato precisa de IA. Ative Definições › Segurança e privacidade › Enviar dados a fornecedores de IA ou importe um CSV.",
         }),
         "import.errorAiOffTitle": t({
             en: "AI is turned off",
