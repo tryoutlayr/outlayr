@@ -128,9 +128,9 @@ const SETTLE_SPAN_MS = 7 * DAY_MS;
 // How far back a new link's whole history reaches even on an account too quiet to show it. Plaid's first batch alone
 // covers 30 days; Stripe promises no minimum, so there only a charge it reports proves the reach.
 const SHORTEST_HISTORY_MS: Partial<Record<BankingProviderName, number>> = { plaid: 30 * DAY_MS };
-// Ledger rows one batch may read to match a first history. Each can cost a look for its record, and Convex allows a
-// function 4096 index reads, so a busier batch is filed without a match.
-const LEFT_ROWS = 3000;
+// Ledger rows and transfers one batch may read to match a first history. A row can cost a look for its record, and
+// Convex allows a function 4096 index reads, so a busier batch is filed without a match.
+const LEFT_ROWS = 2000;
 // Plaid usually has a new link's whole history within minutes.
 const RELINK_WAIT_MS = DAY_MS;
 const MINUTE_MS = 60 * 1000;
@@ -3051,10 +3051,13 @@ const claimRows = FunctionImpl.make(
                           .index("by_user_and_deletedAt_and_date", (q) =>
                               q.eq("userId", userId).eq("deletedAt", null).gte("date", start).lt("date", end)
                           )
-                          .collect();
-            // A split row holds one person's share, so its amount is not what the bank charged.
+                          .take(rowsLeft);
+            rowsLeft -= loans.length;
+            // A split row holds one person's share, so its amount is not what the bank charged. With the budget spent,
+            // a split may have gone unread.
             const split = new Set(loans.map((loan) => loan.splitForId ?? null));
-            const found = rows.filter((row) => (row.feeForId ?? null) === null && !split.has(row.localId));
+            const found =
+                rowsLeft === 0 ? [] : rows.filter((row) => (row.feeForId ?? null) === null && !split.has(row.localId));
             days.set(midnight, found);
             return found;
         });
@@ -3083,10 +3086,6 @@ const claimRows = FunctionImpl.make(
             }
             const midnight = wallMidnight(isoDay(entry.date, offsetAt(entry.date)));
             const isSameDay = pass === "sameDay";
-            // A hold that drops takes its row with it, and a day apart the row may be a charge that did post.
-            if (!isSameDay && entry.status === "pending") {
-                continue;
-            }
             const near = isSameDay
                 ? yield* rowsOn(midnight)
                 : [...(yield* rowsOn(midnight - DAY_MS)), ...(yield* rowsOn(midnight + DAY_MS))];
@@ -3104,16 +3103,17 @@ const claimRows = FunctionImpl.make(
                     (a, b) =>
                         Number(b.note === entry.note) - Number(a.note === entry.note) ||
                         // A typed row can still be linked once the first history is over, and this one cannot.
-                        Number(b.deviceId === BANK_DEVICE_ID) - Number(a.deviceId === BANK_DEVICE_ID)
+                        Number(b.deviceId === BANK_DEVICE_ID) - Number(a.deviceId === BANK_DEVICE_ID) ||
+                        Math.abs(a.date - entry.date) - Math.abs(b.date - entry.date)
                 );
             for (const row of candidates) {
                 if (yield* isHeld(row.localId)) {
                     continue;
                 }
                 matched.push(tx.id);
+                hasRecord.set(row.localId, true);
                 if (pass !== "unsure") {
                     const isFiled = row.deviceId === BANK_DEVICE_ID;
-                    hasRecord.set(row.localId, true);
                     yield* writeBankRecord(
                         { bankAccountId: id, relinkedAt: undefined, userId },
                         entry,
@@ -3122,8 +3122,8 @@ const claimRows = FunctionImpl.make(
                         isFiled
                             ? reportBaseline(entry, row)
                             : { amount: entry.amount, date: entry.date, note: entry.note },
-                        // The bank filed the row, so a hold that drops still removes it.
-                        isFiled ? "filed" : "linked"
+                        // Nothing says whether the row's own charge had posted, so a hold that drops must not take it.
+                        isFiled && entry.status === "posted" ? "filed" : "linked"
                     );
                 }
                 break;
@@ -3643,6 +3643,66 @@ const withoutOpposites = (txs: readonly BankTransaction[]) => {
     );
 };
 
+// Matches a first history to the entries an unlink left, and returns the charges to hold back for now; null once
+// another pull or link took over.
+const matchLeftRows = Effect.fn("Banking.matchLeftRows")(function* matchLeftRows({
+    id,
+    isWhole,
+    lease,
+    mayHold,
+    transactions,
+}: {
+    id: Id<"bankAccounts">;
+    isWhole: boolean;
+    lease: string;
+    mayHold: boolean;
+    transactions: readonly BankTransaction[];
+}) {
+    const { runMutation } = yield* MutationRunner;
+    const claim = Effect.fn("Banking.claimRowsIn")(function* claim(
+        pass: typeof RowPass.Type,
+        listed: readonly BankTransaction[]
+    ) {
+        const matched = new Set<string>();
+        for (const txs of chunksOf(listed)) {
+            const found = yield* runMutation(refs.internal.banking.claimRows, { id, lease, pass, txs });
+            if (found === null) {
+                return null;
+            }
+            for (const txId of found) {
+                matched.add(txId);
+            }
+        }
+        return matched;
+    });
+    // A charge whose id survived the unlink goes back to its own entry, edited or deleted, before a lookalike can
+    // take it.
+    const own = yield* claim("own", transactions);
+    if (own === null) {
+        return null;
+    }
+    for (const txs of chunksOf(transactions.filter((tx) => own.has(tx.id)))) {
+        if (!(yield* runMutation(refs.internal.banking.fileTransactions, { id, lease, txs }))) {
+            return null;
+        }
+    }
+    // In date order, so a batch reads few days. A hold comes last: once it drops, a charge that posted would be left
+    // with a second entry.
+    const reported = transactions
+        .filter((tx) => tx.status !== "void")
+        .toSorted(
+            (a, b) => Number(a.status === "pending") - Number(b.status === "pending") || a.transactedAt - b.transactedAt
+        );
+    if ((yield* claim("sameDay", reported)) === null) {
+        return null;
+    }
+    if (isWhole) {
+        return (yield* claim("dayApart", reported)) === null ? null : new Set<string>();
+    }
+    // On half a history the entry a day apart may belong to a charge still on its way, so the one asking for it waits.
+    return mayHold ? yield* claim("unsure", reported) : new Set<string>();
+});
+
 const pull = FunctionImpl.make(
     spec,
     "pull",
@@ -3734,56 +3794,22 @@ const pull = FunctionImpl.make(
                         }
                     }
                 }
-                let unsure: ReadonlySet<string> = new Set();
-                if (held.firstHistoryAt !== null) {
-                    const claim = Effect.fn("Banking.claimRowsIn")(function* claim(
-                        pass: typeof RowPass.Type,
-                        listed: readonly BankTransaction[]
-                    ) {
-                        const matched = new Set<string>();
-                        for (const txs of chunksOf(listed)) {
-                            const found = yield* runMutation(refs.internal.banking.claimRows, { id, lease, pass, txs });
-                            if (found === null) {
-                                return null;
-                            }
-                            for (const txId of found) {
-                                matched.add(txId);
-                            }
-                        }
-                        return matched;
-                    });
-                    // A charge whose id survived the unlink goes back to its own entry, edited or deleted, before a
-                    // lookalike can take it.
-                    const own = yield* claim("own", transactions);
-                    if (own === null) {
-                        return null;
-                    }
-                    for (const txs of chunksOf(transactions.filter((tx) => own.has(tx.id)))) {
-                        if (!(yield* runMutation(refs.internal.banking.fileTransactions, { id, lease, txs }))) {
-                            return null;
-                        }
-                    }
-                    // In date order, so a batch reads few days. A hold comes last: it may drop, and would take the
-                    // entry of a charge that posted.
-                    const reported = transactions
-                        .filter((tx) => tx.status !== "void")
-                        .toSorted(
-                            (a, b) =>
-                                Number(a.status === "pending") - Number(b.status === "pending") ||
-                                a.transactedAt - b.transactedAt
-                        );
-                    if ((yield* claim("sameDay", reported)) === null) {
-                        return null;
-                    }
-                    // On half a history the entry a day apart may belong to a charge still on its way, so the one
-                    // asking for it is held back, for a day at most.
-                    if (isWhole || now - held.firstHistoryAt < RELINK_WAIT_MS) {
-                        const near = yield* claim(isWhole ? "dayApart" : "unsure", reported);
-                        if (near === null) {
-                            return null;
-                        }
-                        unsure = isWhole ? unsure : near;
-                    }
+                // The provider has nothing to list yet, and a charge held back is shown only by a pull that lists it.
+                if (Option.isNone(outcome.page.cursor)) {
+                    yield* askAgain(id, held.firstHistoryAt);
+                }
+                const unsure =
+                    held.firstHistoryAt === null
+                        ? new Set<string>()
+                        : yield* matchLeftRows({
+                              id,
+                              isWhole,
+                              lease,
+                              mayHold: now - held.firstHistoryAt < RELINK_WAIT_MS,
+                              transactions,
+                          });
+                if (unsure === null) {
+                    return null;
                 }
                 const reach = SHORTEST_HISTORY_MS[held.provider];
                 const dropped =
