@@ -8,14 +8,16 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { isPerson } from "@outlayr/money/account-kind";
+import { isoDay } from "@outlayr/money/ledger-zone";
 import { useTimers } from "@outlayr/shared/lifecycle";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Empty } from "@/components/dashboard/home/empty";
-import { timeOfDay } from "@/components/dashboard/home/format";
+import { timeOfDay, useDateFormat } from "@/components/dashboard/home/format";
 import { useEntryDay } from "@/components/dashboard/import/file-parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SiteLink } from "@/components/site-link";
@@ -41,13 +43,22 @@ import { convexClient } from "@/lib/convex";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { BANK_PROVIDER_NAMES, byInstitution, linkBank } from "@/lib/linked-banks";
-import type { BankInstitution, BankLinkOutcome, InstitutionGroup, LinkedBankAccount } from "@/lib/linked-banks";
+import type {
+    BankInstitution,
+    BankLinkOutcome,
+    InstitutionGroup,
+    LapsedBankAccount,
+    LinkedBankAccount,
+} from "@/lib/linked-banks";
+import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { SettingsConfirmDialog, SettingsDialogFrame } from "./dialog-footer";
 import { SettingsSection } from "./parts";
 
 type Shown = Omit<LinkedBankAccount, "id"> & { readonly id: string };
+/** An account on its way out. `kept` is one whose plan ended, so only its data is left to delete. */
+type Removal = Pick<Shown, "id" | "name"> & { readonly kept: boolean };
 type Failure = "canceled" | "expired" | "failed" | "retired" | "unavailable";
 interface LinkRequest {
     query: string;
@@ -141,6 +152,23 @@ function StatusText({ account }: { account: Shown }) {
     return <span className="text-app-muted">{copy.statuses.disconnected}</span>;
 }
 
+function AccountName({ account, detail }: { account: Pick<Shown, "last4" | "name">; detail: ReactNode }) {
+    return (
+        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="bg-app-fill text-app-muted rounded-app-sm grid size-8 shrink-0 place-items-center">
+                <HugeiconsIcon icon={BankIcon} size={16} />
+            </span>
+            <span className="min-w-0">
+                <span className="ph-no-capture flex flex-wrap items-center gap-1 font-medium">
+                    <span className="min-w-0 wrap-anywhere">{account.name}</span>
+                    <Last4 last4={account.last4} />
+                </span>
+                <span className="text-app-muted text-app-label block wrap-anywhere">{detail}</span>
+            </span>
+        </span>
+    );
+}
+
 function BankAccountRow({
     canSignIn,
     account,
@@ -172,20 +200,14 @@ function BankAccountRow({
             )}
         >
             <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
-                <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span className="bg-app-fill text-app-muted rounded-app-sm grid size-8 shrink-0 place-items-center">
-                        <HugeiconsIcon icon={BankIcon} size={16} />
-                    </span>
-                    <span className="min-w-0">
-                        <span className="ph-no-capture flex flex-wrap items-center gap-1 font-medium">
-                            <span className="min-w-0 wrap-anywhere">{account.name}</span>
-                            <Last4 last4={account.last4} />
-                        </span>
-                        <span className="text-app-muted text-app-label block wrap-anywhere">
+                <AccountName
+                    account={account}
+                    detail={
+                        <>
                             {group.institution} · {copy.kinds[account.kind]} · <StatusText account={account} />
-                        </span>
-                    </span>
-                </span>
+                        </>
+                    }
+                />
                 <span className="flex shrink-0 items-center gap-1.5">
                     {account.status === "relink" && canSignIn ? (
                         <Button className="max-sm:h-11" onClick={() => onSignIn(account)} size="sm" variant="outline">
@@ -276,6 +298,61 @@ function BankGroup({
                     recovery={recoveries.get(account.id) ?? null}
                 />
             ))}
+        </>
+    );
+}
+
+/** The accounts we still hold for someone whose plan ended, until when, and the way to delete them now. */
+function KeptAccounts({
+    accounts,
+    onDelete,
+}: {
+    accounts: readonly LapsedBankAccount[];
+    onDelete: (account: LapsedBankAccount) => void;
+}) {
+    const copy = useIntlayer("dashboard-banks");
+    const { ledger } = useDashboard();
+    const date = useDateFormat();
+    const until = ({ deletesAt }: LapsedBankAccount) =>
+        deletesAt === null ? null : date.full(isoDay(deletesAt, ledger.offsetAt(deletesAt)));
+    const days = new Set(accounts.map(until));
+    const [day = null] = days;
+    const shared = days.size === 1;
+    return (
+        <>
+            <ul className="flex min-w-0 flex-col" data-flow-group>
+                {accounts.map((account) => {
+                    const ends = shared ? null : until(account);
+                    return (
+                        <li
+                            className="border-app-rule flex min-w-0 items-center gap-3 border-b py-3 last:border-b-0"
+                            key={account.id}
+                        >
+                            <AccountName
+                                account={account}
+                                detail={
+                                    <>
+                                        {account.institution} · {copy.kinds[account.kind]} ·{" "}
+                                        {ends === null ? copy.statuses.disconnected : copy.keptUntil({ date: ends })}
+                                    </>
+                                }
+                            />
+                            <Button
+                                aria-label={copy.deleteDataOf({ account: account.name }).value}
+                                className="text-destructive hover:text-destructive -me-3 max-sm:h-11"
+                                onClick={() => onDelete(account)}
+                                size="sm"
+                                variant="ghost"
+                            >
+                                {copy.deleteData}
+                            </Button>
+                        </li>
+                    );
+                })}
+            </ul>
+            <p className="border-app-rule text-app-muted text-app-label border-t py-3 leading-[1.45]">
+                {shared && day !== null ? copy.keptNote({ date: day }) : copy.keptRelink}
+            </p>
         </>
     );
 }
@@ -772,27 +849,15 @@ function BankPlaceholder() {
     );
 }
 
-export function Banks() {
+/** Unlinks an account, or deletes what we kept of one. It leaves the list at once and comes back if that fails. */
+function useUnlink() {
+    const query = useQuery(bankOverviewQuery);
     const copy = useIntlayer("dashboard-banks");
     const timers = useTimers();
-    const query = useQuery(bankOverviewQuery);
-    const { data } = query;
-    const firstLoad = useKeptFailure(query.error, query.isPending);
-    const failure = firstLoad.error ?? new Error("The banks did not load");
-    const failed = query.isError;
-    const firstLoadFailed = firstLoad.error !== null && data === undefined;
-    const unavailable = !BANKING_READY || data?.access === "unavailable" || (data === null && !query.isPending);
-    const loading = (data === undefined || (data === null && query.isPending)) && !firstLoadFailed;
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-    const [unlinking, setUnlinking] = useState<Shown | null>(null);
-    const [unlinkOpen, setUnlinkOpen] = useState(false);
     const [recoveries, setRecoveries] = useState<ReadonlyMap<string, RecoveryFailure>>(() => new Map());
-    const accounts = (data?.accounts ?? []).filter(({ id }) => !gone.has(id));
-    const link = useBankLink(accounts);
-    const file = useBankFiling();
-
-    const canLink = data?.access === "allowed";
-    const groups: readonly InstitutionGroup[] = byInstitution(accounts);
+    const accounts = (query.data?.accounts ?? []).filter(({ id }) => !gone.has(id));
+    const kept = (query.data?.lapsed ?? []).filter(({ id }) => !gone.has(id));
 
     const clearRecovery = (id: string) =>
         setRecoveries((current) => {
@@ -819,13 +884,13 @@ export function Banks() {
         }
     };
 
-    const unlink = async (shown: Shown) => {
-        const account = accounts.find((row) => row.id === shown.id);
-        setUnlinkOpen(false);
+    const unlink = async (removal: Pick<Removal, "id" | "kept">) => {
+        const account = (removal.kept ? kept : accounts).find((row) => row.id === removal.id);
         if (!account) {
             return;
         }
-        const { name } = account;
+        const named = { account: account.name };
+        const failedText = removal.kept ? copy.deleteDataFailed(named) : copy.unlinkFailed(named);
         clearRecovery(account.id);
         setGone((current) => new Set(current).add(account.id));
         const restore = () =>
@@ -840,21 +905,102 @@ export function Banks() {
                 recoveryErrors: true,
             });
             if (unlinked) {
-                toast.success(copy.unlinked({ account: name }).value);
+                toast.success((removal.kept ? copy.dataDeleted(named) : copy.unlinked(named)).value);
                 return;
             }
             restore();
-            toast.error(copy.unlinkFailed({ account: name }).value);
+            toast.error(failedText.value);
         } catch (cause) {
             restore();
             void query.refetch();
-            const recovery = recoveryOf(cause);
+            // Deleting what we kept asks no provider, so there is none to wait for or try again.
+            const recovery = removal.kept ? null : recoveryOf(cause);
             if (recovery) {
                 putRecovery(account.id, recovery);
                 return;
             }
-            toast.error(copy.unlinkFailed({ account: name }).value);
+            toast.error(failedText.value);
         }
+    };
+
+    return { accounts, kept, recoveries, unlink };
+}
+
+function UnlinkDialog({
+    onOpenChange,
+    onUnlink,
+    open,
+    removal,
+}: {
+    onOpenChange: (open: boolean) => void;
+    onUnlink: (removal: Removal) => Promise<void>;
+    open: boolean;
+    removal: Removal | null;
+}) {
+    const copy = useIntlayer("dashboard-banks");
+    const account = removal?.name ?? "";
+    const words = removal?.kept
+        ? { action: copy.deleteData, body: copy.deleteDataBody, title: copy.deleteDataTitle({ account }) }
+        : { action: copy.unlinkAction, body: copy.unlinkBody, title: copy.unlinkTitle({ account }) };
+    return (
+        <SettingsConfirmDialog
+            {...words}
+            cancel={copy.cancel}
+            onAction={() => {
+                onOpenChange(false);
+                return removal ? onUnlink(removal) : undefined;
+            }}
+            onOpenChange={onOpenChange}
+            open={open}
+            tone="destructive"
+        />
+    );
+}
+
+function PlanEnded() {
+    const copy = useIntlayer("dashboard-banks");
+    return (
+        <Empty
+            action={
+                <Button
+                    className="max-sm:h-11"
+                    render={<Link to="/settings/plan" viewTransition={viewTransition("dissolve")} />}
+                    size="sm"
+                    variant="outline"
+                >
+                    {copy.seePlans}
+                </Button>
+            }
+            body={copy.planEndedBody}
+            flush
+            kind="dock"
+            title={copy.planEndedTitle}
+        />
+    );
+}
+
+export function Banks() {
+    const copy = useIntlayer("dashboard-banks");
+    const query = useQuery(bankOverviewQuery);
+    const { data } = query;
+    const firstLoad = useKeptFailure(query.error, query.isPending);
+    const failure = firstLoad.error ?? new Error("The banks did not load");
+    const failed = query.isError;
+    const firstLoadFailed = firstLoad.error !== null && data === undefined;
+    const unavailable = !BANKING_READY || data?.access === "unavailable" || (data === null && !query.isPending);
+    const loading = (data === undefined || (data === null && query.isPending)) && !firstLoadFailed;
+    const [unlinking, setUnlinking] = useState<Removal | null>(null);
+    const [unlinkOpen, setUnlinkOpen] = useState(false);
+    const { accounts, kept, recoveries, unlink } = useUnlink();
+    const link = useBankLink(accounts);
+    const file = useBankFiling();
+
+    const canLink = data?.access === "allowed";
+    const groups: readonly InstitutionGroup[] = byInstitution(accounts);
+
+    const askToUnlink = ({ id, name }: Pick<Shown, "id" | "name">, isKept: boolean) => {
+        setUnlinking({ id, kept: isKept, name });
+        setUnlinkOpen(true);
     };
 
     const linkButton = (
@@ -905,6 +1051,8 @@ export function Banks() {
                 <BankPlaceholder />
             </div>
         );
+    } else if (accounts.length === 0 && kept.length > 0 && data?.access === "plan") {
+        bankBody = <PlanEnded />;
     } else if (accounts.length === 0) {
         bankBody = (
             <Empty
@@ -924,7 +1072,7 @@ export function Banks() {
                         key={group.institution}
                         onFile={file}
                         onRetryUnlink={(account) => {
-                            void unlink(account);
+                            void unlink({ id: account.id, kept: false });
                         }}
                         onSignIn={(account) => {
                             const target = accounts.find((row) => row.id === account.id);
@@ -935,10 +1083,7 @@ export function Banks() {
                                 });
                             }
                         }}
-                        onUnlink={(account) => {
-                            setUnlinking(account);
-                            setUnlinkOpen(true);
-                        }}
+                        onUnlink={(account) => askToUnlink(account, false)}
                         recoveries={recoveries}
                     />
                 ))}
@@ -967,23 +1112,14 @@ export function Banks() {
                         </SiteLink>
                     </div>
                 ) : null}
+                {kept.length > 0 ? (
+                    <div className="border-app-rule flex min-w-0 flex-col border-t" data-flow-group>
+                        <KeptAccounts accounts={kept} onDelete={(account) => askToUnlink(account, true)} />
+                    </div>
+                ) : null}
             </SettingsSection>
             <BankLinkDialogs accounts={accounts} link={link} onFile={file} />
-            <SettingsConfirmDialog
-                action={copy.unlinkAction}
-                body={copy.unlinkBody}
-                cancel={copy.cancel}
-                onAction={() => {
-                    if (unlinking) {
-                        return unlink(unlinking);
-                    }
-                    return undefined;
-                }}
-                onOpenChange={(next) => next || setUnlinkOpen(false)}
-                open={unlinkOpen}
-                title={copy.unlinkTitle({ account: unlinking?.name ?? "" })}
-                tone="destructive"
-            />
+            <UnlinkDialog onOpenChange={setUnlinkOpen} onUnlink={unlink} open={unlinkOpen} removal={unlinking} />
         </>
     );
 }
