@@ -10,7 +10,10 @@ import { BusyText } from "@/components/busy-text";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-export const SIGN_IN_BUTTON_HEIGHT = 52;
+const SIGN_IN_BUTTON_HEIGHT = 52;
+
+/** Grows with the label at large text, keeping the corners of the one-line pill. */
+export const SIGN_IN_BUTTON_FRAME = { borderRadius: SIGN_IN_BUTTON_HEIGHT / 2, minHeight: SIGN_IN_BUTTON_HEIGHT };
 
 // App Review requires the system control, which cannot show a busy state, so the pending frame is drawn in its place.
 export function AppleSignInButton({
@@ -29,11 +32,8 @@ export function AppleSignInButton({
 
     if (pending) {
         return (
-            <View
-                className="bg-foreground w-full items-center justify-center rounded-full"
-                style={{ height: SIGN_IN_BUTTON_HEIGHT }}
-            >
-                <BusyText className="font-sans-medium text-callout" color={colors.background}>
+            <View className="bg-foreground w-full items-center justify-center px-5 py-3" style={SIGN_IN_BUTTON_FRAME}>
+                <BusyText className="font-sans-medium text-callout text-center" color={colors.background}>
                     {t("auth.signIn.pending")}
                 </BusyText>
             </View>
