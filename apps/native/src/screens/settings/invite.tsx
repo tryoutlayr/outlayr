@@ -8,14 +8,19 @@ import {
     referralsEarnOnPayment,
 } from "@outlayr/money/contract";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useRouter } from "expo-router";
-import { HeaderHeightContext } from "expo-router/react-navigation";
+import { useNavigation, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
-import { use, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, Share, TextInput as NativeTextInput, View } from "react-native";
+import { Platform, Pressable, Share, View } from "react-native";
 import type { ScrollViewInstance, ViewInstance } from "react-native";
-import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import Animated, {
+    FadeIn,
+    LinearTransition,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
+} from "react-native-reanimated";
 
 import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow } from "@/components/list/list-row";
@@ -29,6 +34,7 @@ import { formatSentenceDate } from "@/domain/dates";
 import { monthsEarned } from "@/domain/referrals";
 import type { ReferredFriend } from "@/domain/referrals";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useKeyboardEvent } from "@/hooks/use-keyboard-height";
 import { useReferralOverview } from "@/hooks/use-referral-overview";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
@@ -51,50 +57,58 @@ export function InviteFriends() {
 
 function InvitePage({ children }: { children?: ReactNode }) {
     const t = useTranslation();
-    const headerHeight = use(HeaderHeightContext) ?? 0;
-    const frame = useRef<ViewInstance>(null);
+    const navigation = useNavigation();
     const scroller = useRef<ScrollViewInstance>(null);
     const body = useRef<ViewInstance>(null);
+    const keyboardTop = useRef<number | null>(null);
+    const room = useSharedValue(0);
+    const roomStyle = useAnimatedStyle(() => ({ height: room.get() }));
 
-    // The code form ends the page, where the keyboard covers it if the text runs long. Not `scrollToEnd`: while the
-    // frame shrinks, iOS still measures the old one and stops short.
+    // Room at the end of the page, not `KeyboardAvoidingView`: that one cuts the page off where the keyboard will be
+    // before it gets there, and snaps the page back after it has gone.
+    useKeyboardEvent(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", ({ endCoordinates }) => {
+        if (navigation.isFocused()) {
+            keyboardTop.current = endCoordinates.screenY;
+            room.set(endCoordinates.height);
+        }
+    });
+    useKeyboardEvent(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => {
+        keyboardTop.current = null;
+        room.set(withTiming(0, { duration: 250, easing: EASE_OUT }));
+    });
+
+    // The code form ends the page, so its button is the last thing to clear the keyboard.
     const revealForm = () => {
-        if (!NativeTextInput.State.currentlyFocusedInput()) {
+        const top = keyboardTop.current;
+        const scroll = scroller.current;
+        if (top === null || scroll === null) {
             return;
         }
-        frame.current?.measureInWindow((_x, frameTop, _width, frameHeight) => {
-            body.current?.measureInWindow((_bodyX, bodyTop, _bodyWidth, bodyHeight) => {
-                const hidden = bodyTop + bodyHeight + KEYBOARD_GAP - (frameTop + frameHeight);
-                if (hidden > 0) {
-                    scroller.current?.getInnerViewRef()?.measureInWindow((_contentX, contentTop) => {
-                        scroller.current?.scrollTo({ y: frameTop - contentTop + hidden });
+        body.current?.measureInWindow((_x, bodyTop, _width, bodyHeight) => {
+            const hidden = bodyTop + bodyHeight + KEYBOARD_GAP - top;
+            if (hidden > 0) {
+                scroll.measureInWindow((_scrollX, scrollTop) => {
+                    scroll.getInnerViewRef()?.measureInWindow((_contentX, contentTop) => {
+                        scroll.scrollTo({ y: scrollTop - contentTop + hidden });
                     });
-                }
-            });
+                });
+            }
         });
     };
 
     return (
-        <KeyboardAvoidingView
-            behavior="padding"
-            className="flex-1"
-            // Android's page starts below the app bar, iOS's runs up under it.
-            keyboardVerticalOffset={Platform.OS === "android" ? headerHeight : 0}
+        <AreaPage
+            area="account"
+            header={<AreaPicture art={<AccountOri size="medium" />} title={t("referrals.headline")} />}
+            keyboardShouldPersistTaps="handled"
+            scrollRef={scroller}
+            title={t("referrals.title")}
         >
-            <View className="flex-1" onLayout={revealForm} ref={frame}>
-                <AreaPage
-                    area="account"
-                    header={<AreaPicture art={<AccountOri size="medium" />} title={t("referrals.headline")} />}
-                    keyboardShouldPersistTaps="handled"
-                    scrollRef={scroller}
-                    title={t("referrals.title")}
-                >
-                    <View onLayout={revealForm} ref={body}>
-                        {children}
-                    </View>
-                </AreaPage>
+            <View onLayout={revealForm} ref={body}>
+                {children}
             </View>
-        </KeyboardAvoidingView>
+            <Animated.View onLayout={revealForm} style={roomStyle} />
+        </AreaPage>
     );
 }
 
