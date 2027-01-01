@@ -127,6 +127,8 @@ const SHORTEST_HISTORY_MS: Partial<Record<BankingProviderName, number>> = { plai
 // Plaid usually has a new link's whole history within minutes.
 const RELINK_WAIT_MS = DAY_MS;
 const MINUTE_MS = 60 * 1000;
+// How long a continued account keeps asking, once an hour, when its bank fails right after that wait.
+const RELINK_RETRY_MS = DAY_MS;
 // The passes half a history can answer: "unproven" needs all of it, to see an equal charge the other way.
 const SURE_PASSES = ["kept", "same"] as const;
 const SUBSCRIPTION_PRICE_BAND = { max: 2, min: 0.5 } as const;
@@ -1546,6 +1548,8 @@ interface Filing {
     categories: FilingCategory[];
     filed: FilingCount;
     filesInto: string | null;
+    // A new link once took this account over, so a row may hold another charge than the one its id was made from.
+    isContinued: boolean;
     // Mercado Pago: no ledger account says whose rows are whose, so an equal amount alone is weak evidence.
     isWallet: boolean;
     ledgerCurrency: string;
@@ -2651,40 +2655,54 @@ const reportedSide = (record: BankEntriesDoc, row: TransactionsDoc | null) => {
     return isUntouched ? { currency: row.currency, income: row.income } : null;
 };
 
-// Whether a pass lets this record stand for the entry. A wrong match on a row nobody sees would hide a real charge,
-// while a missed one only shows a charge twice, so a deleted or transferred row needs the same day and merchant.
+// What a pass asks of the record alone, so a ledger row is read only for a record that could still match.
+const fitsPass = (
+    pass: Exclude<typeof ClaimPass.Type, "kept">,
+    record: BankEntriesDoc,
+    entry: BankEntry,
+    isSameDay: boolean
+) => {
+    const isSameMerchant = sameMerchant(record.note, entry.note);
+    if (pass === "settled") {
+        return record.status === "pending" && (isSameDay || isSameMerchant);
+    }
+    if (!isSameDay || (pass !== "unproven" && record.status !== entry.status)) {
+        return false;
+    }
+    if (pass === "merchant") {
+        return isSameMerchant;
+    }
+    return pass === "renamed" || record.note === entry.note;
+};
+
+// Whether a record that fits the pass stands for the entry. A wrong match on a row nobody sees would hide a real
+// charge, while a missed one only shows a charge twice, so a deleted or transferred row needs the same merchant.
 const standsFor = (
     pass: Exclude<typeof ClaimPass.Type, "kept">,
     record: BankEntriesDoc,
     row: TransactionsDoc | null,
-    entry: BankEntry,
-    isSameDay: boolean
+    entry: BankEntry
 ) => {
-    const side = reportedSide(record, row);
-    const hasSameText = record.note === entry.note;
-    if (pass === "unproven") {
-        return side === null && isSameDay && hasSameText;
-    }
-    if (side === null || side.income !== entry.income || side.currency !== entry.currency) {
-        return false;
-    }
-    const isSameMerchant = sameMerchant(record.note, entry.note);
     const isHidden = row === null || row.deletedAt !== null;
-    if (pass === "settled") {
-        // A hold can vanish, so a hidden one also needs the very same moment: an equal sale later that day is new.
-        return (
-            record.status === "pending" &&
-            (isHidden ? record.date === entry.date && isSameMerchant : isSameDay || isSameMerchant)
-        );
-    }
-    if (record.status !== entry.status || !isSameDay) {
+    const isSameText = record.note === entry.note || sameMerchant(record.note, entry.note);
+    // A hold can vanish, so a hidden one also needs the very same moment: an equal sale later that day is new.
+    if (isHidden && (!isSameText || (record.status === "pending" && record.date !== entry.date))) {
         return false;
     }
-    if (pass === "same") {
-        return hasSameText;
-    }
-    return pass === "merchant" ? isSameMerchant : !isHidden;
+    const side = reportedSide(record, row);
+    return pass === "unproven"
+        ? side === null
+        : side !== null && side.income === entry.income && side.currency === entry.currency;
 };
+
+// A charge this link filed on its own while half the history hid its old record. The user has not changed it, or
+// has deleted it as a duplicate, so the old record can still take its place.
+const isStandIn = (record: BankEntriesDoc, row: TransactionsDoc | null, relinkedAt: number) =>
+    record._creationTime > relinkedAt &&
+    record.origin === "filed" &&
+    record.transferId === undefined &&
+    row !== null &&
+    (row.deletedAt !== null || (record.userEdited !== true && !differsFromFiling(record, row)));
 
 // A new link reports the charges an ended one already filed, under new ids. Giving the old record the new id keeps
 // everything it knows: the row, its edits, a deletion, a transfer. One record answers for one reported charge, so
@@ -2699,16 +2717,31 @@ const claimRecords = FunctionImpl.make(
             return false;
         }
         const { relinkedAt, userId } = bank;
+        if (relinkedAt === undefined) {
+            return false;
+        }
         const offsetAt = yield* zoneOffset(userId, yield* Clock.currentTimeMillis);
         const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
         const entries = txs.flatMap((tx) => {
             const entry = toBankEntry(bank.provider, tx, offsetAt);
-            return entry === null || entry.status === "void" ? [] : [entry];
+            // A charge the bank voids under its old id is spoken for, and stands for no other.
+            return entry === null || (entry.status === "void" && pass !== "kept") ? [] : [entry];
         });
         // Equal charges share their candidates, so each record and ledger row is read once however many of them ask.
         const rows = new Map<string, TransactionsDoc | null>();
         const records = new Map<number, readonly BankEntriesDoc[]>();
         const claimed = new Set<Id<"bankEntries">>();
+        const rowOf = Effect.fn("Banking.rowOf")(function* rowOf(localId: string) {
+            const known = rows.get(localId);
+            if (known !== undefined) {
+                return known;
+            }
+            const found = yield* getByIndex(
+                reader.table(transactionsTable).get("by_user_and_localId", userId, localId)
+            );
+            rows.set(localId, found);
+            return found;
+        });
         const recordsOf = Effect.fn("Banking.recordsOf")(function* recordsOf(amount: number) {
             const known = records.get(amount);
             if (known !== undefined) {
@@ -2733,13 +2766,18 @@ const claimRecords = FunctionImpl.make(
             if (pass === "kept" && filed?.bankAccountId === id) {
                 yield* (yield* DatabaseWriter).table(bankEntriesTable).patch(filed._id, { relinkedAt });
             }
-            if (pass === "kept" || filed !== null) {
+            if (
+                pass === "kept" ||
+                (filed !== null &&
+                    !(filed.bankAccountId === id && isStandIn(filed, yield* rowOf(filed.localId), relinkedAt)))
+            ) {
                 continue;
             }
             const candidates = (yield* recordsOf(entry.amount))
                 .filter(
                     (record) =>
                         record.relinkedAt !== relinkedAt &&
+                        record._creationTime <= relinkedAt &&
                         !claimed.has(record._id) &&
                         record.date >= entry.date - SETTLE_SPAN_MS &&
                         record.date <= entry.date + DAY_MS &&
@@ -2753,18 +2791,13 @@ const claimRecords = FunctionImpl.make(
                         Math.abs(a.date - entry.date) - Math.abs(b.date - entry.date)
                 );
             for (const record of candidates) {
-                const cached = rows.get(record.localId);
-                const row =
-                    cached === undefined
-                        ? yield* getByIndex(
-                              reader.table(transactionsTable).get("by_user_and_localId", userId, record.localId)
-                          )
-                        : cached;
-                rows.set(record.localId, row);
                 const isSameDay =
                     dayOf(record.date) === dayOf(entry.date) ||
                     (record.postedAt !== undefined && record.postedAt === entry.postedAt);
-                if (standsFor(pass, record, row, entry, isSameDay)) {
+                if (
+                    fitsPass(pass, record, entry, isSameDay) &&
+                    standsFor(pass, record, yield* rowOf(record.localId), entry)
+                ) {
                     claimed.add(record._id);
                     yield* (yield* DatabaseWriter).table(bankEntriesTable).patch(record._id, {
                         currency: entry.currency,
@@ -2772,6 +2805,12 @@ const claimRecords = FunctionImpl.make(
                         key: entry.key,
                         relinkedAt,
                     });
+                    // Trading ids leaves the extra charge as the hold nobody reports, which `droppedCharges` voids.
+                    if (filed !== null) {
+                        yield* (yield* DatabaseWriter)
+                            .table(bankEntriesTable)
+                            .patch(filed._id, { key: record.key, relinkedAt: undefined, status: "pending" });
+                    }
                     break;
                 }
             }
@@ -2812,14 +2851,18 @@ const droppedCharges = FunctionImpl.make(
 // The ledger row a charge without a record files into. A continued account may have given the row under the charge's
 // own id to another charge, and two charges in one row would hide a purchase.
 const newLocalId = Effect.fn("Banking.newLocalId")(function* newLocalId(filing: Filing, key: string) {
-    const own = yield* keyedLocalId(filing.userId, key);
-    if (filing.relinkedAt === undefined) {
-        return own;
+    const reader = yield* DatabaseReader;
+    let localId = yield* keyedLocalId(filing.userId, key);
+    while (filing.isContinued) {
+        const holder = yield* getByIndex(
+            reader.table(bankEntriesTable).get("by_userId_and_localId", filing.userId, localId)
+        );
+        if (holder === null) {
+            break;
+        }
+        localId = yield* keyedLocalId(filing.userId, `${key}:${holder._id}`);
     }
-    const holder = yield* getByIndex(
-        (yield* DatabaseReader).table(bankEntriesTable).get("by_userId_and_localId", filing.userId, own)
-    );
-    return holder === null ? own : yield* keyedLocalId(filing.userId, `${key}:${filing.relinkedAt}`);
+    return localId;
 });
 
 const fileTransactions = FunctionImpl.make(
@@ -2876,6 +2919,7 @@ const fileTransactions = FunctionImpl.make(
             categories,
             filed: { entries: [], flagged: 0, instants: [], written: 0 },
             filesInto: into?.localId ?? null,
+            isContinued: row.openedAs !== undefined,
             isWallet: !isBankRow(row),
             ledgerCurrency: (yield* setting(row.userId, "currency")) ?? "USD",
             linkedIds: new Map<string, boolean>(),
@@ -3171,8 +3215,8 @@ const chunksOf = (txs: readonly BankTransaction[]) =>
         txs.slice(index * WRITE_CHUNK, (index + 1) * WRITE_CHUNK)
     );
 
-// Charges with no equal amount the other way, or in another currency, around the same day: an old record that cannot
-// say its own direction could stand for either of the two, whatever their texts say now.
+// Charges with no equal amount the other way, or in another currency, near enough that one old record could match
+// both: it cannot say its own direction, so it could stand for either of the two, whatever their texts say now.
 const withoutOpposites = (txs: readonly BankTransaction[]) => {
     const alike = new Map<number, BankTransaction[]>();
     for (const tx of txs) {
@@ -3188,10 +3232,18 @@ const withoutOpposites = (txs: readonly BankTransaction[]) => {
         (alike.get(Math.abs(tx.amountMinor)) ?? []).every(
             (other) =>
                 (other.amountMinor === tx.amountMinor && other.currency === tx.currency) ||
-                Math.abs(other.transactedAt - tx.transactedAt) > 2 * DAY_MS
+                Math.abs(other.transactedAt - tx.transactedAt) > SETTLE_SPAN_MS + 2 * DAY_MS
         )
     );
 };
+
+// The pull after the wait may be the last one anything asks for, so a bank that fails then is asked again.
+const askAgain = Effect.fn("Banking.askAgain")(function* askAgain(id: Id<"bankAccounts">, relinkedAt: number | null) {
+    const waited = relinkedAt === null ? 0 : (yield* Clock.currentTimeMillis) - relinkedAt;
+    if (waited >= RELINK_WAIT_MS && waited < RELINK_WAIT_MS + RELINK_RETRY_MS) {
+        yield* (yield* Scheduler).runAfter(Duration.hours(1), refs.internal.banking.pull, { id });
+    }
+});
 
 const pull = FunctionImpl.make(
     spec,
@@ -3236,6 +3288,7 @@ const pull = FunctionImpl.make(
                                     }).pipe(Effect.as({ kind: "stopped" as const }));
                                 }
                                 return Console.warn("[banking] transaction pull failed", error).pipe(
+                                    Effect.andThen(askAgain(id, held.relinkedAt)),
                                     Effect.as({ kind: "stopped" as const })
                                 );
                             },
@@ -3255,11 +3308,14 @@ const pull = FunctionImpl.make(
                 }
                 if (held.relinkedAt !== null) {
                     const reported = transactions.filter((tx) => tx.status !== "void");
-                    const uncontested = withoutOpposites(reported);
+                    const listFor: Partial<Record<typeof ClaimPass.Type, readonly BankTransaction[]>> = {
+                        kept: transactions,
+                        unproven: withoutOpposites(reported),
+                    };
                     // Each pass covers the whole history before a looser one starts, so a charge finds its own
                     // record before a lookalike can take it.
                     for (const pass of isWhole ? ClaimPass.literals : SURE_PASSES) {
-                        for (const txs of chunksOf(pass === "unproven" ? uncontested : reported)) {
+                        for (const txs of chunksOf(listFor[pass] ?? reported)) {
                             if (!(yield* runMutation(refs.internal.banking.claimRecords, { id, lease, pass, txs }))) {
                                 return null;
                             }
@@ -3268,7 +3324,7 @@ const pull = FunctionImpl.make(
                 }
                 const reach = SHORTEST_HISTORY_MS[held.provider];
                 const dropped =
-                    held.relinkedAt !== null && isWhole && transactions.length > 0
+                    held.relinkedAt !== null && isWhole
                         ? yield* runQuery(refs.internal.banking.droppedCharges, {
                               id,
                               since: transactions.reduce(
