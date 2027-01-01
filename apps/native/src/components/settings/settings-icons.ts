@@ -1,7 +1,6 @@
 import AlertCircleIcon from "@hugeicons-pro/core-stroke-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-stroke-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
-import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowReloadHorizontalIcon";
 import ArrowUpRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon";
 import BadgeCentIcon from "@hugeicons-pro/core-stroke-rounded/BadgeCentIcon";
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
@@ -99,7 +98,6 @@ const REGISTRY = {
     Upload01: Upload01Icon,
     ArchiveRestore: ArchiveRestoreIcon,
     ArrowDataTransferHorizontal: ArrowDataTransferHorizontalIcon,
-    ArrowReloadHorizontal: ArrowReloadHorizontalIcon,
     ArrowUpRight01: ArrowUpRight01Icon,
     BadgeCent: BadgeCentIcon,
     Bank: BankIcon,

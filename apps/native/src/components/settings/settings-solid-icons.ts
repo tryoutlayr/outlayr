@@ -1,7 +1,6 @@
 import AlertCircleIcon from "@hugeicons-pro/core-solid-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-solid-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowDataTransferHorizontalIcon";
-import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowReloadHorizontalIcon";
 import ArrowUpRight01Icon from "@hugeicons-pro/core-solid-rounded/ArrowUpRight01Icon";
 import BadgeCentIcon from "@hugeicons-pro/core-solid-rounded/BadgeCentIcon";
 import BankIcon from "@hugeicons-pro/core-solid-rounded/BankIcon";
@@ -114,7 +113,6 @@ const SOLID = {
     AlertCircle: { glyph: AlertCircleIcon, tint: "red" },
     ArchiveRestore: { glyph: ArchiveRestoreIcon, tint: "teal" },
     ArrowDataTransferHorizontal: { glyph: ArrowDataTransferHorizontalIcon, tint: "teal" },
-    ArrowReloadHorizontal: { glyph: ArrowReloadHorizontalIcon, tint: "teal" },
     ArrowUpRight01: { glyph: ArrowUpRight01Icon, tint: "blue" },
     BadgeCent: { glyph: BadgeCentIcon, tint: "green" },
     Bank: { glyph: BankIcon, tint: "teal" },
