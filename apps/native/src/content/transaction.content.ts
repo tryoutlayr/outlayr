@@ -584,7 +584,7 @@ const transaction = {
             de: "Symbol und Farbe wählen",
             es: "Elige un ícono y color",
             "es-ES": "Elige un icono y color",
-            fr: "Choisissez une icône et une couleur",
+            fr: "Icône et couleur",
             pt: "Escolha um ícone e uma cor",
         }),
         "transaction.identity.hero.icon": t({
