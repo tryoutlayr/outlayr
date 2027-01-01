@@ -332,7 +332,7 @@ function PlainAction({ label, onPress }: { label: string; onPress: () => void })
 function NotionFrame({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
     const t = useTranslation();
     return (
-        <ContentSheet closePlacement="left" footer={footer} title={t("appImport.sources.notion")}>
+        <ContentSheet footer={footer} title={t("appImport.sources.notion")}>
             <LogoPair source="notion" />
             {children}
         </ContentSheet>

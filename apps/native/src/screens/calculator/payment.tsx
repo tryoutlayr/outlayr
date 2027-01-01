@@ -32,7 +32,7 @@ export function CalculatorPaymentScreen() {
     };
 
     return (
-        <ContentSheet closePlacement="right" title={t("calculator.payment.title")}>
+        <ContentSheet title={t("calculator.payment.title")}>
             <DetailsStep
                 amountLine={content.unavailable ? "" : content.amountLine}
                 error={content.unavailable}

@@ -46,7 +46,7 @@ export function GoalSheet() {
         SILENT
     );
     return (
-        <ContentSheet closePlacement="right" title={t("settings.money.goal")}>
+        <ContentSheet title={t("settings.money.goal")}>
             {/* The header's soft edge reaches this far down and blurs the first row. */}
             <View className={Platform.OS === "ios" ? "pt-5" : undefined}>
                 <SettingsCard>

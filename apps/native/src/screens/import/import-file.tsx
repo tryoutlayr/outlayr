@@ -22,7 +22,7 @@ export function ImportFile() {
     };
 
     return (
-        <ContentSheet closePlacement="left" title={t("settings.data.importFile")}>
+        <ContentSheet title={t("settings.data.importFile")}>
             {/* Keeps the first row clear of the soft edge iOS draws under the header. */}
             <View style={{ paddingTop: Platform.OS === "ios" ? 12 : 0 }}>
                 <SettingsCard

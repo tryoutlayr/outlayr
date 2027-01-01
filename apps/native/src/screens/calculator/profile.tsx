@@ -76,7 +76,7 @@ export function CalculatorProfileScreen() {
     return (
         <>
             <Stack.Screen options={{ title }} />
-            <ContentSheet closePlacement="right" title={title}>
+            <ContentSheet title={title}>
                 <ProfileEditor
                     onCancel={() => router.back()}
                     onDelete={remove}

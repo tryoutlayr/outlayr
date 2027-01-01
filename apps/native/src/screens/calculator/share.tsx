@@ -6,7 +6,7 @@ import { SharePane } from "./share-pane";
 export function CalculatorShareScreen() {
     const t = useTranslation();
     return (
-        <ContentSheet closePlacement="right" title={t("calculator.action.share")}>
+        <ContentSheet title={t("calculator.action.share")}>
             <SharePane editing={false} />
         </ContentSheet>
     );

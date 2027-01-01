@@ -13,7 +13,7 @@ export function CalculatorRequestScreen() {
     return (
         <>
             <Stack.Screen options={{ title }} />
-            <ContentSheet closePlacement="right" title={title}>
+            <ContentSheet title={title}>
                 <SharePane editing />
             </ContentSheet>
         </>

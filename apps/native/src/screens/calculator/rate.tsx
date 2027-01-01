@@ -27,7 +27,7 @@ export function CalculatorRateScreen() {
         return null;
     }
     return (
-        <ContentSheet closePlacement="right" title={t("calculator.rate.title")}>
+        <ContentSheet title={t("calculator.rate.title")}>
             <RateStep rate={rate} />
         </ContentSheet>
     );

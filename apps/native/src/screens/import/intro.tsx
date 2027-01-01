@@ -87,7 +87,7 @@ export function AppImportIntro() {
     };
 
     return (
-        <ContentSheet closePlacement="left" title={title}>
+        <ContentSheet title={title}>
             <Stack.Screen options={{ title }} />
             <LogoPair source={app} />
             <SettingsCard footer={t(fileHint)}>

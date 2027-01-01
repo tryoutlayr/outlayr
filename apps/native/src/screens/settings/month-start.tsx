@@ -27,19 +27,24 @@ export function MonthStart() {
     const { last, start } = currentPeriod(useNow(), BUDGET_TYPE.month, calendar, zone);
     const range = formatDayRange(start, last, language, zone);
     return (
-        <ContentSheet closePlacement="right" title={t("settings.time.month")}>
-            <SettingsCard
-                footer={t("settings.time.monthNote", { range: `${range.charAt(0).toLowerCase()}${range.slice(1)}` })}
-            >
-                <View className="py-2">
-                    <MonthDayGrid
-                        onChange={(next) => {
-                            setNumberSetting({ db, key: "firstDayOfMonth", value: next });
-                        }}
-                        value={firstDayOfMonth}
-                    />
-                </View>
-            </SettingsCard>
+        <ContentSheet title={t("settings.time.month")}>
+            {/* iOS blurs what starts right under the sheet's title. */}
+            <View className="ios:pt-5">
+                <SettingsCard
+                    footer={t("settings.time.monthNote", {
+                        range: `${range.charAt(0).toLowerCase()}${range.slice(1)}`,
+                    })}
+                >
+                    <View className="py-2">
+                        <MonthDayGrid
+                            onChange={(next) => {
+                                setNumberSetting({ db, key: "firstDayOfMonth", value: next });
+                            }}
+                            value={firstDayOfMonth}
+                        />
+                    </View>
+                </SettingsCard>
+            </View>
         </ContentSheet>
     );
 }

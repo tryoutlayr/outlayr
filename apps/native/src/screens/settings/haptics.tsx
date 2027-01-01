@@ -18,7 +18,7 @@ export function HapticsSheet() {
     const setNumber = useAtomAction(setNumberSettingCommand);
     const chosen = useAppSettings().state.get("haptics");
     return (
-        <ContentSheet closePlacement="right" title={t("settings.row.haptics")}>
+        <ContentSheet title={t("settings.row.haptics")}>
             {/* iOS blurs what starts right under the sheet's title. */}
             <View className="ios:pt-5">
                 <SettingsCard>
