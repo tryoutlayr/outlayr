@@ -1292,7 +1292,9 @@ export const features = {
         steps: [
             { press: 'id="currency-EUR"' },
             { press: `label="Not set" || label="Save for something, You'll set a goal and watch it fill."` },
-            { press: `label="Save for something, You'll set a goal and watch it fill."` },
+            {
+                press: `label="Save for something, You'll set a goal and watch it fill." role="radiobutton" || label="Save for something, You'll set a goal and watch it fill."`,
+            },
             { press: 'id="toggle-display-cents"' },
             { see: "Save for something" },
         ],
