@@ -659,13 +659,15 @@ const settingsAccount = {
                 "Desativar a sincronização mantém cada registo, orçamento e categoria neste telemóvel; só deixa de os enviar para a sua conta. Ao voltar a ativar, tudo o que registou entretanto é enviado.",
         }),
         "settings.sync.freeSheet.body": t({
-            en: "Your ledger can follow you to your other devices on the free plan. Outlayr keeps a copy on our servers until you delete your account. Turn it off anytime in Settings › Sync.",
-            de: "Dein Haushaltsbuch kann dir auch mit dem Gratis-Plan auf deine anderen Geräte folgen. Outlayr behält eine Kopie auf unseren Servern, bis du dein Konto löschst. Du kannst das jederzeit in Einstellungen › Synchronisierung ausschalten.",
-            es: "Tu registro puede seguirte a tus otros dispositivos con el plan gratis. Outlayr guarda una copia en nuestros servidores hasta que elimines tu cuenta. Puedes desactivarla cuando quieras en Configuración › Sincronización.",
-            fr: "Votre journal peut vous suivre sur vos autres appareils avec la formule gratuite. Outlayr garde une copie sur nos serveurs jusqu'à la suppression de votre compte. Vous pouvez la désactiver à tout moment dans Réglages › Synchronisation.",
-            pt: "Seus lançamentos podem acompanhar você nos seus outros dispositivos no plano grátis. O Outlayr guarda uma cópia nos nossos servidores até você excluir sua conta. Desative quando quiser em Ajustes › Sincronização.",
+            en: "Your ledger can follow you to your other devices on the free plan. Outlayr keeps a copy on our servers until you delete your account. Turn it off anytime in Settings › Your account › Sync.",
+            de: "Dein Haushaltsbuch kann dir auch mit dem Gratis-Plan auf deine anderen Geräte folgen. Outlayr behält eine Kopie auf unseren Servern, bis du dein Konto löschst. Du kannst das jederzeit in Einstellungen › Dein Konto › Synchronisierung ausschalten.",
+            es: "Tu registro puede seguirte a tus otros dispositivos con el plan gratis. Outlayr guarda una copia en nuestros servidores hasta que elimines tu cuenta. Puedes desactivarla cuando quieras en Configuración › Tu cuenta › Sincronización.",
+            "es-ES":
+                "Tu registro puede seguirte a tus otros dispositivos con el plan gratis. Outlayr guarda una copia en nuestros servidores hasta que elimines tu cuenta. Puedes desactivarla cuando quieras en Ajustes › Tu cuenta › Sincronización.",
+            fr: "Votre journal peut vous suivre sur vos autres appareils avec la formule gratuite. Outlayr garde une copie sur nos serveurs jusqu'à la suppression de votre compte. Vous pouvez la désactiver à tout moment dans Réglages › Votre compte › Synchronisation.",
+            pt: "Seus lançamentos podem acompanhar você nos seus outros dispositivos no plano grátis. O Outlayr guarda uma cópia nos nossos servidores até você excluir sua conta. Desative quando quiser em Ajustes › Sua conta › Sincronização.",
             "pt-PT":
-                "Os seus registos podem acompanhá-lo nos seus outros dispositivos no plano gratuito. A Outlayr guarda uma cópia nos nossos servidores até eliminar a sua conta. Pode desativá-la quando quiser em Definições › Sincronização.",
+                "Os seus registos podem acompanhá-lo nos seus outros dispositivos no plano gratuito. A Outlayr guarda uma cópia nos nossos servidores até eliminar a sua conta. Pode desativá-la quando quiser em Definições › A sua conta › Sincronização.",
         }),
         "settings.sync.freeSheet.notNow": t({
             en: "Not now",
