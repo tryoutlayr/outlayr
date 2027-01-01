@@ -1,5 +1,5 @@
 import { requireNativeView } from "expo";
-import { useIsFocused, useNavigation, usePreventRemove, useRoute } from "expo-router";
+import { useIsFocused, useNavigation, usePreventRemove, useRoute, useRouter } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import type { NavigationAction, ParamListBase, RouteProp } from "expo-router/react-navigation";
@@ -37,6 +37,7 @@ function leavesOnlyThisPage({ payload, type }: NavigationAction): boolean {
 
 function Flight({ routeKey, tile }: { routeKey: string; tile: string }) {
     const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
+    const router = useRouter();
     const focused = useIsFocused();
     const page = useRef<NativePage>(null);
     const [leave, setLeave] = useState<(() => void) | null>(null);
@@ -59,11 +60,14 @@ function Flight({ routeKey, tile }: { routeKey: string; tile: string }) {
             return;
         }
         if (closing.current) {
-            // Two quick Backs leave the screen below as well, as they do on any other page.
-            setLeave(() => () => {
-                popThisPage();
-                repeat();
-            });
+            // As on any other page, a second Back is for the screen below; a second tap on the app bar's arrow is not.
+            // `repeat` would miss that screen: Settings lives in a stack inside the tabs.
+            if (action.type === "GO_BACK") {
+                setLeave(() => () => {
+                    popThisPage();
+                    router.back();
+                });
+            }
             return;
         }
         closing.current = true;
