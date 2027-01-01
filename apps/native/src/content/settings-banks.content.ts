@@ -160,7 +160,7 @@ const settingsBanks = {
         "settings.banks.gate.sync.body": t({
             en: "Bank charges reach this phone through sync and land in your Personal profile.",
             de: "Bankabbuchungen erreichen dieses Telefon über Sync und landen in deinem persönlichen Profil.",
-            es: "Los cargos del banco llegan a este teléfono por la sincronización y quedan en tu perfil Personal.",
+            es: "Los cargos del banco llegan a este dispositivo por la sincronización y quedan en tu perfil Personal.",
             fr: "Les débits bancaires arrivent sur ce téléphone via la synchronisation et atterrissent dans votre profil Personnel.",
             pt: "As cobranças do banco chegam a este telefone pela sincronização e caem no seu perfil Pessoal.",
             "pt-PT": "As cobranças do banco chegam a este telemóvel pela sincronização e ficam no seu perfil Pessoal.",

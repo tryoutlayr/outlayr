@@ -105,8 +105,9 @@ export function PrivacySettings() {
                     <SettingsCard>
                         <LinkRow
                             external
-                            icon="LegalDocument01"
+                            icon="Shield01"
                             onPress={() => openInAppBrowser(legalUrl("privacy", language))}
+                            tint="green"
                             title={t("aiConsent.privacy")}
                         />
                     </SettingsCard>

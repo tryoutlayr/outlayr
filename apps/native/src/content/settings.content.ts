@@ -1584,8 +1584,7 @@ const settings = {
         "settings.time.thisPhone": t({
             en: "this phone",
             de: "dieses Handy",
-            es: "este teléfono",
-            "es-ES": "este teléfono",
+            es: "este dispositivo",
             fr: "ce téléphone",
             pt: "este telefone",
             "pt-PT": "este telemóvel",

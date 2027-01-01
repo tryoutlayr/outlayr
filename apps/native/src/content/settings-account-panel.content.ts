@@ -21,8 +21,7 @@ const settingsAccountPanel = {
         "settings.panel.signedOutDetail": t({
             en: "Ledger lives on this phone",
             de: "Deine Einträge liegen auf diesem Handy",
-            es: "Tu registro vive en este celular",
-            "es-ES": "Tu registro vive en este móvil",
+            es: "Tu registro vive en este dispositivo",
             fr: "Le journal reste sur ce téléphone",
             pt: "Seus lançamentos ficam neste celular",
             "pt-PT": "Os seus registos ficam neste telemóvel",
