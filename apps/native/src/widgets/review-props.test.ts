@@ -60,14 +60,14 @@ describe("publishReview", () => {
     it("carries a press made while the snapshot was being built instead of erasing it", async () => {
         const db = await seeded("farmatodo", "ridery");
         const { published, tile } = tileReading(
-            { batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo"] } },
-            { batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo", "ridery"] } }
+            { batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo/24.9"] } },
+            { batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo/24.9", "ridery/24.9"] } }
         );
 
         await publish(db, tile);
 
         await expect(waiting(db)).resolves.toStrictEqual(["ridery"]);
-        expect(published).toMatchObject([{ batch: NOW.getTime(), carried: ["ridery"] }]);
+        expect(published).toMatchObject([{ batch: NOW.getTime(), carried: ["ridery/24.9"] }]);
 
         const [snapshot] = published;
         await publish(db, tileReading(...(snapshot ? [snapshot] : [])).tile);
@@ -77,11 +77,20 @@ describe("publishReview", () => {
 
     it("ignores a press from an older snapshot, so an entry the bank flags again is asked about again", async () => {
         const db = await seeded("farmatodo");
-        const { tile } = tileReading({ batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo"] } });
+        const { tile } = tileReading({ batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo/24.9"] } });
         await publish(db, tile);
         await db.update(transactions).set({ unreviewed: true }).where(eq(transactions.id, "farmatodo"));
 
-        await publish(db, tileReading({ batch: 2, carried: [], pressed: { batch: 1, ids: ["farmatodo"] } }).tile);
+        await publish(db, tileReading({ batch: 2, carried: [], pressed: { batch: 1, ids: ["farmatodo/24.9"] } }).tile);
+
+        await expect(waiting(db)).resolves.toStrictEqual(["farmatodo"]);
+    });
+
+    it("leaves an entry to review when the bank corrected its amount after the press", async () => {
+        const db = await seeded("farmatodo");
+        await db.update(transactions).set({ amount: 29.9 }).where(eq(transactions.id, "farmatodo"));
+
+        await publish(db, tileReading({ batch: 1, carried: [], pressed: { batch: 1, ids: ["farmatodo/24.9"] } }).tile);
 
         await expect(waiting(db)).resolves.toStrictEqual(["farmatodo"]);
     });

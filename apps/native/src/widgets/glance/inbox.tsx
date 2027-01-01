@@ -36,11 +36,13 @@ const InboxWidget = (snapshot: InboxSnapshot, environment: WidgetEnvironment) =>
     const room = widgetHeight - pad * 2 - headerHeight - countLines * countHeight;
 
     const confirmed = snapshot.pressed?.batch === snapshot.batch ? snapshot.pressed.ids : snapshot.carried;
-    const limit = Math.max(1, Math.floor(room / 36));
+    // A press is evaluated with no size, and only a button in this layout answers it, so it gets every row. The
+    // picker's preview has no size either: it clips what does not fit.
+    const limit = environment.height === undefined ? Number.POSITIVE_INFINITY : Math.max(1, Math.floor(room / 36));
     // The last one stays, filled in, so the tap shows and can be undone. With one row it would block the next.
     const gone = limit === 1 ? confirmed : confirmed.slice(0, -1);
     const rows = props.rows.filter((row) => !gone.includes(row.id)).slice(0, limit);
-    const rowHeight = Math.min(48, Math.floor(room / Math.max(1, rows.length)));
+    const rowHeight = Math.min(48, Math.max(Math.min(36, room), Math.floor(room / Math.max(1, rows.length))));
     const left = props.total - confirmed.length;
 
     const tap = 48;

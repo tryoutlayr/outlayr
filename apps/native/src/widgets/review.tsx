@@ -167,17 +167,22 @@ const ReviewWidget = (props: ReviewWidgetProps, environment: WidgetEnvironment) 
             modifiers={[widgetURL(props.url), containerBackground(palette.background, "widget")]}
             spacing={0}
         >
-            <Text
-                modifiers={[
-                    font({ design: "rounded", size: 14, weight: "semibold" }),
-                    monospacedDigit(),
-                    foregroundStyle(palette.ink),
-                    lineLimit(1),
-                ]}
-            >
-                {left > 0 ? `${props.title} · ${left}` : props.title}
-            </Text>
-            <Spacer modifiers={[frame({ height: 6 })]} />
+            {/* Its own link: the first row's reaches up over it, and beats `widgetURL`. */}
+            <Link destination={props.url}>
+                <HStack modifiers={[frame({ alignment: "top", height: 23 })]}>
+                    <Text
+                        modifiers={[
+                            font({ design: "rounded", size: 14, weight: "semibold" }),
+                            monospacedDigit(),
+                            foregroundStyle(palette.ink),
+                            lineLimit(1),
+                        ]}
+                    >
+                        {left > 0 ? `${props.title} · ${left}` : props.title}
+                    </Text>
+                    <Spacer />
+                </HStack>
+            </Link>
             {rows.length === 0 ? (
                 <VStack alignment="leading" spacing={0}>
                     {hairline}

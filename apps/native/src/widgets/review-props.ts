@@ -1,12 +1,14 @@
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import { transactionsRepo, reviewCountQuery, reviewQueueQuery } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
-import { accounts, categories } from "@/db/schema";
+import { accounts, categories, transactions } from "@/db/schema";
+import { transaction } from "@/db/transaction";
 import { formatChargeDate } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
 import type { TranslatableKey } from "@/i18n/catalog";
@@ -22,6 +24,7 @@ const REVIEW_LIMIT = 20;
 
 export interface ReviewRowProps {
     amount: string;
+    /** `pressId`, not the entry's own id, which is in `url`. */
     id: string;
     income: boolean;
     note: string;
@@ -88,6 +91,29 @@ async function readPresses<Content>(tile: ReviewTile<Content>) {
     return pressedIds(entries.map(({ props }) => props));
 }
 
+/** Names the amount that was on screen: one the bank corrects before the app files the press needs a new look. */
+const pressId = (row: { amount: number; id: string }) => `${row.id}/${row.amount}`;
+
+const fileConfirmed = (db: Database, pressed: readonly string[]) =>
+    transaction(
+        db,
+        Effect.gen(function* file() {
+            const ids = pressed.map((press) => press.slice(0, press.lastIndexOf("/")));
+            const rows = yield* attempt(() =>
+                db
+                    .select({ amount: transactions.amount, id: transactions.id })
+                    .from(transactions)
+                    .where(inArray(transactions.id, ids))
+            );
+            const unchanged = rows.filter((row) => pressed.includes(pressId(row)));
+            yield* transactionsRepo.markReviewed(
+                db,
+                unchanged.map(({ id }) => id)
+            );
+        }),
+        (cause) => new ReviewWidgetError({ cause })
+    );
+
 /** Writes what was confirmed on the home screen, then publishes what is left. A failure keeps the tile as it is. */
 export const publishReview = Effect.fn("Widgets.publishReview")(function* publishReview<Content extends object, E>(
     db: Database,
@@ -96,7 +122,9 @@ export const publishReview = Effect.fn("Widgets.publishReview")(function* publis
     now: Date
 ) {
     const settled = yield* attempt(() => readPresses(tile));
-    yield* transactionsRepo.markReviewed(db, settled);
+    if (settled.length > 0) {
+        yield* fileConfirmed(db, settled);
+    }
     const content = yield* build;
     // iOS can suspend the app up to here and resume it after another press, which this write would erase.
     yield* attempt(async () => {
@@ -162,7 +190,7 @@ export function reviewCopy(figures: ReviewFigures, now: Date, language: Language
             const amount = formatAmount(row.amount, row.currency ?? currency, showCents, language);
             return {
                 amount: row.income ? `+${amount}` : amount,
-                id: row.id,
+                id: pressId(row),
                 income: row.income,
                 note:
                     row.note.trim() ||
