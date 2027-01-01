@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { Platform, View } from "react-native";
 
 import { ContentSheet } from "@/components/content-sheet";
 import { ImportSheet } from "@/components/import-sheet/import-sheet";
@@ -22,26 +23,29 @@ export function ImportFile() {
 
     return (
         <ContentSheet closePlacement="left" title={t("settings.data.importFile")}>
-            <SettingsCard
-                footer={t("appImport.sources.footer")}
-                footerLink={{
-                    label: t("appImport.sources.request"),
-                    onPress: () => emailSupport(t("appImport.sources.requestSubject")),
-                }}
-            >
-                <LinkRow
-                    detail={t("appImport.sources.csvDetail")}
-                    noChevron
-                    onPress={() => open("csv")}
-                    title={t("appImport.sources.csv")}
-                />
-                <LinkRow
-                    detail={t("appImport.sources.pdfDetail")}
-                    noChevron
-                    onPress={() => open("pdf")}
-                    title={t("appImport.sources.pdf")}
-                />
-            </SettingsCard>
+            {/* Keeps the first row clear of the soft edge iOS draws under the header. */}
+            <View style={{ paddingTop: Platform.OS === "ios" ? 12 : 0 }}>
+                <SettingsCard
+                    footer={t("appImport.sources.footer")}
+                    footerLink={{
+                        label: t("appImport.sources.request"),
+                        onPress: () => emailSupport(t("appImport.sources.requestSubject")),
+                    }}
+                >
+                    <LinkRow
+                        detail={t("appImport.sources.csvDetail")}
+                        noChevron
+                        onPress={() => open("csv")}
+                        title={t("appImport.sources.csv")}
+                    />
+                    <LinkRow
+                        detail={t("appImport.sources.pdfDetail")}
+                        noChevron
+                        onPress={() => open("pdf")}
+                        title={t("appImport.sources.pdf")}
+                    />
+                </SettingsCard>
+            </View>
             <ImportSheet overSheet ref={sheet} />
         </ContentSheet>
     );
