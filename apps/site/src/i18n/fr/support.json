@@ -5,7 +5,7 @@
       "question": "Ai-je besoin d'un compte ?"
     },
     {
-      "answer": "Ouvrez Réglages, touchez Outlayr Pro, puis Restaurer. Pro suit le compte de la boutique d'apps qui l'a acheté. Si vous l'avez acheté sur le web, il suffit de vous connecter.",
+      "answer": "Ouvrez Réglages, recherchez Votre formule, touchez-la, puis touchez Restaurer. Pro suit le compte de la boutique d'apps qui l'a acheté. Si vous l'avez acheté sur le web, il suffit de vous connecter.",
       "question": "Comment récupérer Pro sur un nouveau téléphone ?"
     },
     {
@@ -45,15 +45,15 @@
       "question": "Les mois gagnés par invitation se renouvellent-ils ?"
     },
     {
-      "answer": "Ouvrez Réglages, puis Exporter les données. Choisissez Exporter en CSV pour un tableur, ou Exporter une archive complète pour un fichier qui contient chaque opération, catégorie et budget.",
+      "answer": "Ouvrez Réglages et recherchez Exporter. Choisissez Exporter en CSV pour un tableur, ou Exporter une archive complète pour un fichier qui contient chaque opération, catégorie et budget.",
       "question": "Comment exporter mes données ?"
     },
     {
-      "answer": "Ouvrez Réglages, puis Compte, puis Supprimer le compte. Cela supprime votre compte et tout ce qui y est synchronisé. Le journal sur le téléphone reste, sauf si vous choisissez aussi d'effacer cet appareil.",
+      "answer": "Ouvrez Réglages, touchez votre compte en haut, puis Supprimer le compte. Cela supprime votre compte et tout ce qui y est synchronisé. Le journal sur le téléphone reste, sauf si vous choisissez aussi d'effacer cet appareil.",
       "question": "Comment supprimer mon compte ?"
     },
     {
-      "answer": "Anglais, espagnol, portugais, français et allemand. Changez de langue dans Réglages, sous Langue.",
+      "answer": "Anglais, espagnol, portugais, français et allemand. Changez de langue dans Réglages › Apparence › Langue.",
       "question": "Dans quelles langues Outlayr est-il disponible ?"
     }
   ],

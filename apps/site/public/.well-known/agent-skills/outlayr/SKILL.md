@@ -39,8 +39,8 @@ Leave out transfers between the user's own accounts and credit card payments. Th
 
 ## Importing
 
-The user opens **Settings › Import** and picks **CSV file**. Outlayr guesses the columns from the header, shows a preview of every row it will write and every row it cannot read, and asks the user to link categories before anything is saved.
+The user opens **Settings**, searches for **Import**, taps it and picks **CSV file**. Outlayr guesses the columns from the header, shows a preview of every row it will write and every row it cannot read, and asks the user to link categories before anything is saved.
 
-A Notion database can come in the same way: in Notion, **••• › Export › Markdown & CSV**, then in Outlayr **Settings › Import › Notion** and choose the zip. Outlayr reads the CSV inside on the phone, prefers the `_all` file that holds every row, and drops the links Notion adds to relation cells. A template with separate tables, such as Expenses and Income, comes in as one list, with the Income rows marked as income; lookup tables like Categories or Accounts are left out.
+A Notion database can come in the same way: in Notion, **••• › Export › Markdown & CSV**, then in Outlayr open **Settings**, search for **Import**, pick **Notion** and choose the zip. Outlayr reads the CSV inside on the phone, prefers the `_all` file that holds every row, and drops the links Notion adds to relation cells. A template with separate tables, such as Expenses and Income, comes in as one list, with the Income rows marked as income; lookup tables like Categories or Accounts are left out.
 
-With Outlayr Pro and an account, **Settings › Import › Notion › Connect Notion** reads the databases straight from Notion instead, after the user picks in Notion which pages to share. Outlayr keeps Notion's access key encrypted so a later import needs no new export, until the user disconnects in the same place or deletes the account.
+With Outlayr Pro and an account, **Connect Notion** in that same place reads the databases straight from Notion instead, after the user picks in Notion which pages to share. Outlayr keeps Notion's access key encrypted so a later import needs no new export, until the user disconnects in the same place or deletes the account.

@@ -22,7 +22,7 @@ const MESSAGES = {
     invalid_url: "The webhook URL must be an https URL.",
     pro_required: "Outlayr Pro is required to use webhooks.",
     too_large: "The request body is too large.",
-    too_many: `You already have the maximum of ${MAX_ENDPOINTS} webhooks. Remove one in Outlayr Settings > Webhooks.`,
+    too_many: `You already have the maximum of ${MAX_ENDPOINTS} webhooks. To remove one, open Settings in Outlayr and search for Webhooks.`,
     unavailable: "Webhook subscriptions are not available for this account right now.",
     unauthorized: "The access token is missing or invalid.",
 } as const;
