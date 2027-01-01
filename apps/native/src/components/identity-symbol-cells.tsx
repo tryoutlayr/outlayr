@@ -1,6 +1,7 @@
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { CategoryIcon } from "@/components/category-icon";
+import { fittingSize, longestWord, textWidth } from "@/components/settings/fitting-size";
 import { Text } from "@/components/text";
 import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
@@ -17,6 +18,10 @@ const CELL_RADIUS = 12;
 const EMOJI_SIZE = 26;
 const GLYPH_SIZE = 24;
 const LARGEST_NAME_SCALE = 2;
+const NAME_SIZE = 11;
+const NAME_PADDING = 2;
+/** Narrower than this, the longest names shrink too far to read. */
+const MIN_NAMED_CELL = 62;
 
 function cellWidth(width: number, columns: number): number {
     return Math.floor((width - (SYMBOL_MARGIN + SYMBOL_CARD_PADDING) * 2 - SYMBOL_GAP * (columns - 1)) / columns);
@@ -34,9 +39,10 @@ export function emojiGrid(width: number) {
     return { cell: cellWidth(width, columns), columns };
 }
 
-/** Fewer to a row as the text grows, so the names under the icons still fit. */
+/** Fewer to a row as the text grows or the phone narrows, so the names under the icons still fit. */
 export function iconGrid(width: number, fontScale: number) {
-    const standard = fontScale > LARGEST_STANDARD_FONT_SCALE ? 3 : 5;
+    const usual = cellWidth(width, 5) < MIN_NAMED_CELL ? 4 : 5;
+    const standard = fontScale > LARGEST_STANDARD_FONT_SCALE ? 3 : usual;
     const columns = fontScale > LARGEST_NAME_SCALE ? 2 : standard;
     return { cell: cellWidth(width, columns), columns };
 }
@@ -56,6 +62,7 @@ export function SymbolIconCell({
 }: SymbolCellProps & { iconKey: string; label: string }) {
     const colors = useColors();
     const { ground, ink } = useAreaColors("ledger");
+    const { fontScale } = useWindowDimensions();
     const singleWord = !label.includes(" ");
     return (
         <Pressable
@@ -75,18 +82,27 @@ export function SymbolIconCell({
             }}
         >
             <CategoryIcon color={selected ? ink : colors.foreground} name={iconKey} size={GLYPH_SIZE} type="solid" />
-            {/* A single long word shrinks to fit; on two lines it would break in the middle. */}
+            {/* A single long word shrinks to fit; on two lines it would break in the middle. Android's own shrinking
+                stops early and drops the last letters, so there the size is worked out. */}
             <Text
-                adjustsFontSizeToFit={singleWord}
+                adjustsFontSizeToFit={singleWord && Platform.OS !== "android"}
                 ellipsizeMode="tail"
                 minimumFontScale={0.5}
                 numberOfLines={singleWord ? 1 : 2}
                 style={{
                     color: selected ? ink : colors.muted,
-                    fontSize: 11,
+                    fontSize:
+                        Platform.OS === "android"
+                            ? fittingSize(
+                                  NAME_SIZE,
+                                  singleWord ? textWidth(label) : longestWord(label),
+                                  size - NAME_PADDING * 2,
+                                  fontScale
+                              )
+                            : NAME_SIZE,
                     fontWeight: selected ? "600" : "400",
                     lineHeight: 14,
-                    paddingHorizontal: 2,
+                    paddingHorizontal: NAME_PADDING,
                     textAlign: "center",
                     width: size,
                 }}

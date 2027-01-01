@@ -99,7 +99,6 @@ export function Categories({ income, onIncomeChange }: CategoriesProps) {
 
     return (
         <>
-            <Stack.Screen.Title>{t("categories.title")}</Stack.Screen.Title>
             <Stack.Screen.BackButton displayMode="minimal" />
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Button
