@@ -81,3 +81,886 @@ index 675b1b7..4e81be4 100644
  };
  
  struct Snapshot {
+diff --git a/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp b/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp
+index 0faac4e2f824dd4f1f2cf1cfa9c9e11bb8d1f488..bf5ab590a9925b193fc0ee6721ee32d7fadab9bb 100644
+--- a/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp
++++ b/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp
+@@ -88,61 +88,21 @@ void UpdatesRegistry::flush(UpdatesBatchAnimatedProps &updatesBatch) {
+   }
+ }
+ 
+-void UpdatesRegistry::flushNonLayoutUpdates(jsi::Runtime &rt, AnimationMutations &mutations) {
++void UpdatesRegistry::flushUpdatesWithoutLayout(UpdatesBatchAnimatedProps &updatesBatch) {
+   react_native_assert(UpdatesRegistryManager::isLockedByCurrentThread());
+ 
+-  UpdatesBatchAnimatedProps remaining;
+-
+-  for (auto &[shadowNodeFamily, animatedProp, _hasLayout] : updatesBatchAnimatedProps_) {
+-    // Split typed props by layout vs non-layout.
+-    std::vector<std::unique_ptr<AnimatedPropBase>> nonLayoutTypedProps;
+-    std::vector<std::unique_ptr<AnimatedPropBase>> layoutTypedProps;
+-    for (auto &prop : animatedProp.props) {
+-      if (isLayoutProp(prop->propName)) {
+-        layoutTypedProps.push_back(std::move(prop));
+-      } else {
+-        nonLayoutTypedProps.push_back(std::move(prop));
+-      }
+-    }
+-
+-    // Split rawProps by layout vs non-layout.
+-    std::unique_ptr<RawProps> nonLayoutRawProps;
+-    std::unique_ptr<RawProps> layoutRawProps;
+-    if (animatedProp.rawProps) {
+-      auto propsDyn = animatedProp.rawProps->toDynamic();
+-      folly::dynamic nonLayoutDyn = folly::dynamic::object();
+-      folly::dynamic layoutDyn = folly::dynamic::object();
+-      for (const auto &key : propsDyn.keys()) {
+-        const auto keyStr = key.asString();
+-        const auto propName = propNameFromString(keyStr);
+-        if (propName.has_value() && isLayoutProp(propName.value())) {
+-          layoutDyn[keyStr] = propsDyn[key];
+-        } else {
+-          nonLayoutDyn[keyStr] = propsDyn[key];
+-        }
+-      }
+-      if (!nonLayoutDyn.empty()) {
+-        nonLayoutRawProps = std::make_unique<RawProps>(rt, jsi::valueFromDynamic(rt, nonLayoutDyn));
+-      }
+-      if (!layoutDyn.empty()) {
+-        layoutRawProps = std::make_unique<RawProps>(rt, jsi::valueFromDynamic(rt, layoutDyn));
+-      }
+-    }
+-
+-    // Non-layout part → apply now.
+-    if (!nonLayoutTypedProps.empty() || nonLayoutRawProps) {
+-      AnimatedProps nonLayoutProps{std::move(nonLayoutTypedProps), std::move(nonLayoutRawProps)};
+-      mutations.batch.push_back(
+-          AnimationMutation{shadowNodeFamily->getTag(), shadowNodeFamily, std::move(nonLayoutProps), false});
+-    }
+-
+-    // Layout part → defer to next full flush.
+-    if (!layoutTypedProps.empty() || layoutRawProps) {
+-      AnimatedProps layoutProps{std::move(layoutTypedProps), std::move(layoutRawProps)};
+-      remaining.push_back(AnimatedPropsEntry{shadowNodeFamily, std::move(layoutProps), true});
++  std::unordered_set<Tag> tagsWithLayoutUpdates;
++  for (const auto &entry : updatesBatchAnimatedProps_) {
++    if (entry.hasLayoutUpdates) {
++      tagsWithLayoutUpdates.insert(entry.shadowNodeFamily->getTag());
+     }
+   }
+ 
++  UpdatesBatchAnimatedProps remaining;
++  for (auto &entry : updatesBatchAnimatedProps_) {
++    const bool waitsForLayout = tagsWithLayoutUpdates.contains(entry.shadowNodeFamily->getTag());
++    (waitsForLayout ? remaining : updatesBatch).push_back(std::move(entry));
++  }
+   updatesBatchAnimatedProps_ = std::move(remaining);
+ }
+ 
+@@ -188,10 +148,18 @@ UpdatesBatch UpdatesRegistry::getPendingUpdates() {
+   react_native_assert(UpdatesRegistryManager::isLockedByCurrentThread());
+   flushUpdatesToRegistry(updatesBatch_);
+ 
++  // Only the views updated since the last flush, each once with its merged registry props.
+   UpdatesBatch updatesBatch;
+-  for (const auto &[tag, pair] : updatesRegistry_) {
+-    const auto &[shadowNodeFamily, props] = pair;
+-    updatesBatch.emplace_back(shadowNodeFamily, props);
++  std::unordered_set<Tag> collectedTags;
++  for (const auto &[shadowNodeFamily, _] : updatesBatch_) {
++    const auto tag = shadowNodeFamily->getTag();
++    if (!collectedTags.insert(tag).second) {
++      continue;
++    }
++    const auto it = updatesRegistry_.find(tag);
++    if (it != updatesRegistry_.end()) {
++      updatesBatch.emplace_back(it->second.first, it->second.second);
++    }
+   }
+   return updatesBatch;
+ }
+diff --git a/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.h b/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.h
+index 32b299d97046a4443af095e001b9d04bdd4ed436..0706578f7a226222be4b86e12b600d62646a3b84 100644
+--- a/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.h
++++ b/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.h
+@@ -66,8 +66,8 @@ class UpdatesRegistry {
+   // Drains pending typed animated props.
+   void flushUpdates(UpdatesBatchAnimatedProps &updatesBatch);
+ 
+-  // Get only non-layout updates (for android event handling) in the animation backend path.
+-  void flushNonLayoutUpdates(jsi::Runtime &rt, facebook::react::AnimationMutations &mutations);
++  // Drains the pending typed animated props of the views that have no pending layout update.
++  void flushUpdatesWithoutLayout(UpdatesBatchAnimatedProps &updatesBatch);
+   bool hasPendingAnimatedPropsUpdates() const;
+   void addAnimatedPropsToBatch(
+       const ShadowNodeFamily::Shared &shadowNodeFamily,
+diff --git a/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp b/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp
+index 1c45066664dd432d4b4409b9221f433b2a2c4095..ee4a483ff6705c566db1f27d88df8520a718233a 100644
+--- a/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp
++++ b/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp
+@@ -52,7 +52,7 @@ void mergeAnimatedProps(AnimatedProps &target, AnimatedProps &&source) {
+   if (source.rawProps) {
+     if (target.rawProps) {
+       auto mergedRawProps = target.rawProps->toDynamic();
+-      mergedRawProps.merge_patch(source.rawProps->toDynamic());
++      mergedRawProps.update(source.rawProps->toDynamic());
+       target.rawProps = std::make_unique<RawProps>(std::move(mergedRawProps));
+     } else {
+       target.rawProps = std::move(source.rawProps);
+@@ -867,7 +867,7 @@ void ReanimatedModuleProxy::performOperations() {
+   commitUpdates(propsMapBySurface);
+ }
+ 
+-void ReanimatedModuleProxy::performNonLayoutOperations() {
++bool ReanimatedModuleProxy::performNonLayoutOperations() {
+   ReanimatedSystraceSection s("ReanimatedModuleProxy::performNonLayoutOperations");
+ 
+   UpdatesBatch updatesBatch;
+@@ -875,7 +875,30 @@ void ReanimatedModuleProxy::performNonLayoutOperations() {
+     auto lock = updatesRegistryManager_->lock();
+     updatesBatch = animatedPropsRegistry_->getPendingUpdates();
+   }
++  const bool hasPendingUpdates = !updatesBatch.empty();
+   applySynchronousUpdates(partitionUpdates(std::move(updatesBatch), true).first);
++  return hasPendingUpdates || !layoutAnimationFlushRequests_.empty();
++}
++
++void ReanimatedModuleProxy::flushDeferredEventUpdates() {
++  if (!hasPendingEventUpdates()) {
++    return;
++  }
++  getAnimationBackend()->pushAnimationMutations(
++      [this](AnimationTimestamp timestamp) { return runGrandCallback(timestamp, GrandCallbackSource::Event); });
++
++  auto lock = updatesRegistryManager_->lock();
++  if (isAnimationRunning_) {
++    stopBackendIfIdle(false);
++  }
++}
++
++bool ReanimatedModuleProxy::hasPendingEventUpdates() {
++  if (!layoutAnimationFlushRequests_.empty()) {
++    return true;
++  }
++  auto lock = updatesRegistryManager_->lock();
++  return animatedPropsRegistry_->hasPendingAnimatedPropsUpdates();
+ }
+ 
+ bool ReanimatedModuleProxy::hasSynchronousWritesTracker() const {
+@@ -902,16 +925,15 @@ void ReanimatedModuleProxy::rewriteSynchronousProps() {
+   synchronousWritesTracker_->onRewrite();
+ }
+ 
+-AnimationMutations ReanimatedModuleProxy::collectNonLayoutAnimationUpdates() {
+-  ReanimatedSystraceSection s("ReanimatedModuleProxy::collectNonLayoutAnimationUpdates");
++AnimationMutations ReanimatedModuleProxy::collectUpdatesWithoutLayout() {
++  ReanimatedSystraceSection s("ReanimatedModuleProxy::collectUpdatesWithoutLayout");
+ 
+-  AnimationMutations mutations;
+-  jsi::Runtime &uiRuntime = getJSIRuntimeFromWorkletRuntime(uiRuntime_);
++  UpdatesBatchAnimatedProps batch;
+   {
+     auto lock = updatesRegistryManager_->lock();
+-    animatedPropsRegistry_->flushNonLayoutUpdates(uiRuntime, mutations);
++    animatedPropsRegistry_->flushUpdatesWithoutLayout(batch);
+   }
+-  return mutations;
++  return mutationsFromAnimatedPropsBatch(std::move(batch));
+ }
+ 
+ std::shared_ptr<UIManagerAnimationBackend> ReanimatedModuleProxy::getAnimationBackend() {
+@@ -1009,8 +1031,8 @@ AnimationMutations ReanimatedModuleProxy::runGrandCallback(
+       return collectEventUpdates();
+     }
+ 
+-    case GrandCallbackSource::EventInAndroidDraw:
+-      return collectNonLayoutAnimationUpdates();
++    case GrandCallbackSource::EventInAndroidDispatch:
++      return collectUpdatesWithoutLayout();
+   }
+ 
+   return AnimationMutations{};
+diff --git a/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.h b/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.h
+index 5a7452283f87230afe3e3a302f2d03d2652d28cb..81261f58dc80629f6ca9c0ca56f2ec51a4de936c 100644
+--- a/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.h
++++ b/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.h
+@@ -53,12 +53,10 @@ enum class GrandCallbackSource : std::uint8_t {
+   // Used when a new vsync signal is triggered
+   AnimationLoop,
+ 
+-  // Used when handling an event (excluding the draw pass)
+   Event,
+ 
+-  // Used when handling an event originating from the Android draw pass,
+-  // the info is used to avoid performing Tree Hierarchy updates when this could break the app
+-  EventInAndroidDraw,
++  // The sender can still walk the view tree.
++  EventInAndroidDispatch,
+ };
+ 
+ class ReanimatedModuleProxy : public std::enable_shared_from_this<ReanimatedModuleProxy> {
+@@ -108,7 +106,9 @@ class ReanimatedModuleProxy : public std::enable_shared_from_this<ReanimatedModu
+   bool handleRawEvent(const RawEvent &rawEvent, double currentTime);
+ 
+   void performOperations();
+-  void performNonLayoutOperations();
++  bool performNonLayoutOperations();
++  void flushDeferredEventUpdates();
++  bool hasPendingEventUpdates();
+   bool hasSynchronousWritesTracker() const;
+   void rewriteSynchronousProps();
+   void flushLayoutAnimationOperations();
+@@ -220,7 +220,7 @@ class ReanimatedModuleProxy : public std::enable_shared_from_this<ReanimatedModu
+   void executeWorkletsForFrame(AnimationTimestamp timestamp);
+   AnimationMutations executeOperationsAndCollectUpdates(AnimationTimestamp timestamp);
+   AnimationMutations collectEventUpdates();
+-  AnimationMutations collectNonLayoutAnimationUpdates();
++  AnimationMutations collectUpdatesWithoutLayout();
+   AnimationMutations mutationsFromAnimatedPropsBatch(UpdatesBatchAnimatedProps &&animatedPropsBatch);
+ 
+   const bool isReducedMotion_;
+diff --git a/android/src/main/cpp/reanimated/android/EventHandler.h b/android/src/main/cpp/reanimated/android/EventHandler.h
+index 4b7b5d0181ad52722fcac35a60fd4715bdfad521..85880ca2dc7eb9c608ad8d06fdb0c6dd1b90f0d0 100644
+--- a/android/src/main/cpp/reanimated/android/EventHandler.h
++++ b/android/src/main/cpp/reanimated/android/EventHandler.h
+@@ -20,9 +20,9 @@ class EventHandler : public HybridClass<EventHandler> {
+       jni::alias_ref<JString> eventKey, // NOLINT(performance-unnecessary-value-param)
+       jint emitterReactTag,
+       jni::alias_ref<react::WritableMap> event, // NOLINT(performance-unnecessary-value-param)
+-      jboolean isInDrawPass) {
++      jboolean isInsideEventDispatch) {
+     ReanimatedSystraceSection s("EventHandler::receiveEvent");
+-    handler_(eventKey, emitterReactTag, event, isInDrawPass);
++    handler_(eventKey, emitterReactTag, event, isInsideEventDispatch);
+   }
+ 
+   static void registerNatives() {
+@@ -38,7 +38,7 @@ class EventHandler : public HybridClass<EventHandler> {
+                             jni::alias_ref<JString>,
+                             jint emitterReactTag,
+                             jni::alias_ref<react::WritableMap>,
+-                            jboolean isInDrawPass)> handler)
++                            jboolean isInsideEventDispatch)> handler)
+       : handler_(std::move(handler)) {}
+ 
+   std::function<void(jni::alias_ref<JString>, jint, jni::alias_ref<react::WritableMap>, jboolean)> handler_;
+diff --git a/android/src/main/cpp/reanimated/android/NativeProxy.cpp b/android/src/main/cpp/reanimated/android/NativeProxy.cpp
+index c9e9b874376b9ae85be98362cf18ddfa57cc4563..230553689c6576c05fc57ddf062a4702d3d73f16 100644
+--- a/android/src/main/cpp/reanimated/android/NativeProxy.cpp
++++ b/android/src/main/cpp/reanimated/android/NativeProxy.cpp
+@@ -126,16 +126,25 @@ bool NativeProxy::isAnyHandlerWaitingForEvent(const std::string &eventName, cons
+ }
+ 
+ void NativeProxy::performOperations() {
++  if constexpr (!StaticFeatureFlags::getFlag("USE_ANIMATION_BACKEND")) {
++    reanimatedModuleProxy_->performOperations();
++  }
++}
++
++bool NativeProxy::performNonLayoutOperations() {
++  return reanimatedModuleProxy_->performNonLayoutOperations();
++}
++
++void NativeProxy::flushDeferredOperations() {
+   if constexpr (StaticFeatureFlags::getFlag("USE_ANIMATION_BACKEND")) {
+-    // We don't use performOperations in the backend path,
+-    // but we don't have access to the feature flags in Kotlin, so we gate it here
++    reanimatedModuleProxy_->flushDeferredEventUpdates();
+   } else {
+     reanimatedModuleProxy_->performOperations();
+   }
+ }
+ 
+-void NativeProxy::performNonLayoutOperations() {
+-  reanimatedModuleProxy_->performNonLayoutOperations();
++bool NativeProxy::isAnimationBackendEnabled() {
++  return StaticFeatureFlags::getFlag("USE_ANIMATION_BACKEND");
+ }
+ 
+ bool NativeProxy::hasSynchronousWritesTracker() {
+@@ -162,6 +171,8 @@ void NativeProxy::registerNatives() {
+        makeNativeMethod("isAnyHandlerWaitingForEventCpp", NativeProxy::isAnyHandlerWaitingForEvent),
+        makeNativeMethod("performOperationsCpp", NativeProxy::performOperations),
+        makeNativeMethod("performNonLayoutOperationsCpp", NativeProxy::performNonLayoutOperations),
++       makeNativeMethod("flushDeferredOperationsCpp", NativeProxy::flushDeferredOperations),
++       makeNativeMethod("isAnimationBackendEnabled", NativeProxy::isAnimationBackendEnabled),
+        makeNativeMethod("hasSynchronousWritesTracker", NativeProxy::hasSynchronousWritesTracker),
+        makeNativeMethod("rewriteSynchronousProps", NativeProxy::rewriteSynchronousProps),
+        makeNativeMethod("invalidateCpp", NativeProxy::invalidateCpp),
+@@ -322,7 +333,7 @@ void NativeProxy::handleEvent(
+     jni::alias_ref<JString> eventName,
+     jint emitterReactTag,
+     jni::alias_ref<react::WritableMap> event,
+-    jboolean isInDrawPass) {
++    jboolean isInsideEventDispatch) {
+   // handles RCTEvents from RNGestureHandler
+   if (event.get() == nullptr) {
+     // Ignore events with null payload.
+@@ -358,12 +369,24 @@ void NativeProxy::handleEvent(
+         eventName->toString(),
+         emitterReactTag,
+         payload,
+-        isInDrawPass ? GrandCallbackSource::EventInAndroidDraw : GrandCallbackSource::Event);
++        isInsideEventDispatch ? GrandCallbackSource::EventInAndroidDispatch : GrandCallbackSource::Event);
++    if (isInsideEventDispatch) {
++      deferPendingEventUpdates();
++    }
+   } else {
+     reanimatedModuleProxy_->handleEvent(eventName->toString(), emitterReactTag, payload, getAnimationTimestamp());
+   }
+ }
+ 
++void NativeProxy::deferPendingEventUpdates() {
++  if (!reanimatedModuleProxy_->hasPendingEventUpdates()) {
++    return;
++  }
++  reanimatedModuleProxy_->startBackendIfNeeded();
++  static const auto method = getJniMethod<void()>("deferLayoutOperations");
++  method(javaPart_.get());
++}
++
+ PlatformDepMethodsHolder NativeProxy::getPlatformDependentMethods() {
+   auto getAnimationTimestamp = bindThis(&NativeProxy::getAnimationTimestamp);
+ 
+diff --git a/android/src/main/cpp/reanimated/android/NativeProxy.h b/android/src/main/cpp/reanimated/android/NativeProxy.h
+index 8448ad3fa53872d81a765cb8f3428fbf25b2b1da..0ba0ca72d815b3bae888357cc84376dc69595654 100644
+--- a/android/src/main/cpp/reanimated/android/NativeProxy.h
++++ b/android/src/main/cpp/reanimated/android/NativeProxy.h
+@@ -54,7 +54,9 @@ class NativeProxy : public jni::HybridClass<NativeProxy>, std::enable_shared_fro
+   double getAnimationTimestamp();
+   bool isAnyHandlerWaitingForEvent(const std::string &eventName, const int emitterReactTag);
+   void performOperations();
+-  void performNonLayoutOperations();
++  bool performNonLayoutOperations();
++  void flushDeferredOperations();
++  bool isAnimationBackendEnabled();
+   bool hasSynchronousWritesTracker();
+   void rewriteSynchronousProps();
+   bool getIsReducedMotion();
+@@ -73,7 +75,8 @@ class NativeProxy : public jni::HybridClass<NativeProxy>, std::enable_shared_fro
+       jni::alias_ref<JString> eventName,
+       jint emitterReactTag,
+       jni::alias_ref<react::WritableMap> event,
+-      jboolean isInDrawPass);
++      jboolean isInsideEventDispatch);
++  void deferPendingEventUpdates();
+   void attachPseudoSelector(Tag tag, PseudoSelector selector, std::function<void(bool)> callback);
+   void detachPseudoSelector(Tag tag, PseudoSelector selector);
+   bool cssAnimateTransition(
+diff --git a/android/src/main/java/com/swmansion/reanimated/DrawPassDetector.kt b/android/src/main/java/com/swmansion/reanimated/DrawPassDetector.kt
+deleted file mode 100644
+index 5316358ee74f361a179c9bc81b65d6db04cdee1d..0000000000000000000000000000000000000000
+--- a/android/src/main/java/com/swmansion/reanimated/DrawPassDetector.kt
++++ /dev/null
+@@ -1,72 +0,0 @@
+-package com.swmansion.reanimated
+-
+-import android.os.Handler
+-import android.os.Looper
+-import android.view.View
+-import android.view.ViewTreeObserver
+-import com.facebook.react.bridge.ReactApplicationContext
+-import com.facebook.react.bridge.UiThreadUtil
+-
+-/** Tracks whether the current UI thread turn is inside a draw pass. */
+-internal class DrawPassDetector(
+-    private val mContext: ReactApplicationContext,
+-) {
+-    private val mHandler = Handler(Looper.getMainLooper())
+-    private val mClearRunnable = Runnable { mIsInDrawPass = false }
+-    private var mIsInDrawPass = false
+-    private var mDecorView: View? = null
+-
+-    private val mOnDrawListener =
+-        ViewTreeObserver.OnDrawListener {
+-            mIsInDrawPass = true
+-            mHandler.postAtFrontOfQueue(mClearRunnable)
+-        }
+-
+-    fun initialize() {
+-        val activity = mContext.currentActivity ?: return
+-
+-        val decorView = activity.window.decorView
+-        if (decorView === mDecorView) {
+-            return
+-        }
+-
+-        // Decor view has changed (e.g. Activity recreated) — detach from the old one first.
+-        mDecorView?.let { oldView ->
+-            val oldObserver = oldView.viewTreeObserver
+-            if (oldObserver.isAlive) {
+-                oldObserver.removeOnDrawListener(mOnDrawListener)
+-            }
+-            mDecorView = null
+-        }
+-
+-        val observer = decorView.viewTreeObserver
+-        if (!observer.isAlive) {
+-            return
+-        }
+-
+-        mDecorView = decorView
+-        observer.addOnDrawListener(mOnDrawListener)
+-    }
+-
+-    fun isInDrawPass(): Boolean = mIsInDrawPass
+-
+-    fun invalidate() {
+-        if (UiThreadUtil.isOnUiThread()) {
+-            invalidateOnUiThread()
+-        } else {
+-            mHandler.post { invalidateOnUiThread() }
+-        }
+-    }
+-
+-    private fun invalidateOnUiThread() {
+-        mDecorView?.let { view ->
+-            val observer = view.viewTreeObserver
+-            if (observer.isAlive) {
+-                observer.removeOnDrawListener(mOnDrawListener)
+-            }
+-            mDecorView = null
+-        }
+-        mHandler.removeCallbacks(mClearRunnable)
+-        mIsInDrawPass = false
+-    }
+-}
+diff --git a/android/src/main/java/com/swmansion/reanimated/DrawPassObserver.kt b/android/src/main/java/com/swmansion/reanimated/DrawPassObserver.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..b37be5abdb6e9340b4655ed2e6be5b62a865fdac
+--- /dev/null
++++ b/android/src/main/java/com/swmansion/reanimated/DrawPassObserver.kt
+@@ -0,0 +1,121 @@
++package com.swmansion.reanimated
++
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import android.view.View
++import android.view.ViewTreeObserver
++import android.view.inspector.WindowInspector
++import com.facebook.react.bridge.ReactApplicationContext
++import com.facebook.react.bridge.UiThreadUtil
++import java.util.Collections
++import java.util.WeakHashMap
++
++internal class DrawPassObserver(
++    private val mContext: ReactApplicationContext,
++    private val mOnBeforeDrawPass: () -> Unit,
++) {
++    private val mHandler = Handler(Looper.getMainLooper())
++    private val mClearRunnable = Runnable { mIsInDrawPass = false }
++    private var mIsInDrawPass = false
++    private var mDecorView: View? = null
++    private var mDecorObserver: ViewTreeObserver? = null
++    private val mPreDrawObservers: MutableSet<ViewTreeObserver> = Collections.newSetFromMap(WeakHashMap())
++
++    private val mOnPreDrawListener =
++        ViewTreeObserver.OnPreDrawListener {
++            try {
++                mOnBeforeDrawPass()
++            } catch (exception: RuntimeException) {
++                mContext.handleException(exception)
++            }
++            true
++        }
++
++    private val mOnDrawListener =
++        ViewTreeObserver.OnDrawListener {
++            mIsInDrawPass = true
++            mHandler.postAtFrontOfQueue(mClearRunnable)
++        }
++
++    fun initialize() {
++        val activity = mContext.currentActivity ?: return
++
++        val decorView = activity.window.decorView
++        if (!decorView.isAttachedToWindow) {
++            return
++        }
++
++        val observer = decorView.viewTreeObserver
++        if (decorView === mDecorView && observer === mDecorObserver) {
++            return
++        }
++
++        stopObservingDecorView()
++
++        mDecorView = decorView
++        mDecorObserver = observer
++        observer.addOnDrawListener(mOnDrawListener)
++        observePreDraw(observer)
++    }
++
++    fun isInDrawPass(): Boolean = mIsInDrawPass
++
++    fun requestDrawPass() {
++        // A dialog has its own window, and so its own pre-draw callback.
++        for (rootView in windowRootViews()) {
++            if (isDrawnOnUiThread(rootView)) {
++                observePreDraw(rootView.viewTreeObserver)
++                rootView.invalidate()
++            }
++        }
++    }
++
++    fun invalidate() {
++        if (UiThreadUtil.isOnUiThread()) {
++            invalidateOnUiThread()
++        } else {
++            mHandler.post { invalidateOnUiThread() }
++        }
++    }
++
++    private fun observePreDraw(observer: ViewTreeObserver) {
++        if (mPreDrawObservers.add(observer)) {
++            observer.addOnPreDrawListener(mOnPreDrawListener)
++        }
++    }
++
++    private fun windowRootViews(): List<View> =
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++            WindowInspector.getGlobalWindowViews()
++        } else {
++            listOfNotNull(mDecorView)
++        }
++
++    private fun isDrawnOnUiThread(rootView: View): Boolean =
++        rootView.windowVisibility == View.VISIBLE && rootView.handler?.looper === mHandler.looper
++
++    private fun invalidateOnUiThread() {
++        stopObservingDecorView()
++        for (observer in mPreDrawObservers) {
++            if (observer.isAlive) {
++                observer.removeOnPreDrawListener(mOnPreDrawListener)
++            }
++        }
++        mPreDrawObservers.clear()
++        mHandler.removeCallbacks(mClearRunnable)
++        mIsInDrawPass = false
++    }
++
++    private fun stopObservingDecorView() {
++        mDecorObserver?.let { observer ->
++            if (observer.isAlive) {
++                observer.removeOnDrawListener(mOnDrawListener)
++                observer.removeOnPreDrawListener(mOnPreDrawListener)
++            }
++            mPreDrawObservers.remove(observer)
++        }
++        mDecorView = null
++        mDecorObserver = null
++    }
++}
+diff --git a/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt b/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt
+index 1c989e0caf71016ff9e47d0af1e727875bcf2b74..90277ba7847c08ecfbd36cfad413ff4848248b9b 100644
+--- a/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt
++++ b/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt
+@@ -75,6 +75,7 @@ open class NativeProxy {
+     @field:DoNotStrip
+     @Suppress("unused")
+     private val mHybridData: HybridData
++    internal val usesAnimationBackend: Boolean
+ 
+     @OptIn(UnstableReactNativeAPI::class)
+     private val mountListener =
+@@ -131,6 +132,7 @@ open class NativeProxy {
+         if (BuildConfig.DEBUG) {
+             checkCppVersion() // injectCppVersion should be called during initHybrid above
+         }
++        usesAnimationBackend = isAnimationBackendEnabled()
+         if (hasSynchronousWritesTracker()) {
+             @OptIn(UnstableReactNativeAPI::class)
+             mFabricUIManager.addUIManagerEventListener(mountListener)
+@@ -150,7 +152,11 @@ open class NativeProxy {
+ 
+     private external fun performOperationsCpp()
+ 
+-    private external fun performNonLayoutOperationsCpp()
++    private external fun performNonLayoutOperationsCpp(): Boolean
++
++    private external fun flushDeferredOperationsCpp()
++
++    private external fun isAnimationBackendEnabled(): Boolean
+ 
+     private external fun hasSynchronousWritesTracker(): Boolean
+ 
+@@ -190,7 +196,9 @@ open class NativeProxy {
+ 
+     fun performOperations() = ifNotInvalidated(Unit) { performOperationsCpp() }
+ 
+-    fun performNonLayoutOperations() = ifNotInvalidated(Unit) { performNonLayoutOperationsCpp() }
++    fun performNonLayoutOperations(): Boolean = ifNotInvalidated(false) { performNonLayoutOperationsCpp() }
++
++    fun flushDeferredOperations() = ifNotInvalidated(Unit) { flushDeferredOperationsCpp() }
+ 
+     fun invalidate() {
+         if (mInvalidated.getAndSet(true)) {
+@@ -403,7 +411,6 @@ open class NativeProxy {
+     @DoNotStrip
+     fun registerEventHandler(handler: EventHandler) {
+         handler.mCustomEventNamesResolver = mNodesManager!!.getEventNameResolver()
+-        handler.isInDrawPassProvider = { mNodesManager!!.isInDrawPass() }
+         handler.nativeCallGuard = { receive -> ifNotInvalidated(Unit, receive) }
+         mNodesManager!!.registerEventHandler(handler)
+     }
+@@ -461,4 +468,10 @@ open class NativeProxy {
+             mNodesManager!!.performOperationsRespectingDrawPass()
+         }
+     }
++
++    @DoNotStrip
++    fun deferLayoutOperations() {
++        UiThreadUtil.assertOnUiThread()
++        mNodesManager!!.deferLayoutOperations()
++    }
+ }
+diff --git a/android/src/main/java/com/swmansion/reanimated/NodesManager.kt b/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
+index 4d40d4a6a0f57abf8b7f082b5f2df618d571d8d3..bcb3bb3424a1653ac15b3e0095a3cff31f161671 100644
+--- a/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
++++ b/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
+@@ -15,6 +15,7 @@ import com.facebook.react.uimanager.common.UIManagerType
+ import com.facebook.react.uimanager.events.Event
+ import com.facebook.react.uimanager.events.EventDispatcherListener
+ import com.facebook.react.uimanager.events.RCTModernEventEmitter
++import com.swmansion.reanimated.nativeProxy.EventHandler
+ import com.swmansion.reanimated.nativeProxy.NoopEventHandler
+ import java.util.ArrayList
+ import java.util.concurrent.ConcurrentLinkedQueue
+@@ -42,7 +43,10 @@ class NodesManager(
+     private val mEventQueue = ConcurrentLinkedQueue<CopiedEvent>()
+     private var lastFrameTimeMs = 0.0
+     private var mFabricUIManager: FabricUIManager
+-    private val mDrawPassDetector: DrawPassDetector
++    private val mDrawPassObserver: DrawPassObserver
++    private var mHasDeferredLayoutOperations = false
++    private var mIsInsideEventDispatch = false
++    private val mUsesAnimationBackend: Boolean
+ 
+     private var mNativeProxy: NativeProxy? = null
+ 
+@@ -57,7 +61,7 @@ class NodesManager(
+             object : UIManagerModule.CustomEventNamesResolver {
+                 override fun resolveCustomEventName(eventName: String): String? = uiManager!!.resolveCustomDirectEventName(eventName)
+             }
+-        mDrawPassDetector = DrawPassDetector(context)
++        mDrawPassObserver = DrawPassObserver(context, ::performDeferredLayoutOperations)
+ 
+         mReactChoreographer = ReactChoreographer.getInstance()
+         mChoreographerCallback =
+@@ -67,7 +71,9 @@ class NodesManager(
+                 }
+             }
+ 
+-        mNativeProxy = NativeProxy(context, this)
++        val nativeProxy = NativeProxy(context, this)
++        mUsesAnimationBackend = nativeProxy.usesAnimationBackend
++        mNativeProxy = nativeProxy
+         mFabricUIManager = uiManager as FabricUIManager
+         mFabricUIManager.eventDispatcher.addListener(this)
+     }
+@@ -78,7 +84,7 @@ class NodesManager(
+             mNativeProxy = null
+         }
+ 
+-        mDrawPassDetector.invalidate()
++        mDrawPassObserver.invalidate()
+ 
+         mFabricUIManager.eventDispatcher.removeListener(this)
+     }
+@@ -118,36 +124,61 @@ class NodesManager(
+ 
+     fun performOperations() {
+         UiThreadUtil.assertOnUiThread()
++        if (mUsesAnimationBackend) {
++            return
++        }
++        mHasDeferredLayoutOperations = false
+         mNativeProxy?.performOperations()
+     }
+ 
+-    internal fun performNonLayoutOperations() {
+-        UiThreadUtil.assertOnUiThread()
+-        mNativeProxy?.performNonLayoutOperations()
+-    }
+-
+     internal fun performOperationsRespectingDrawPass() {
+-        mDrawPassDetector.initialize()
+-        if (isInDrawPass()) {
+-            performNonLayoutOperations()
+-            startUpdatingOnAnimationFrame()
++        if (mIsInsideEventDispatch) {
++            return
++        }
++
++        mDrawPassObserver.initialize()
++        if (mDrawPassObserver.isInDrawPass()) {
++            performNonLayoutOperationsAndDeferTheRest()
+             return
+         }
+ 
+         performOperations()
+     }
+ 
+-    internal fun isInDrawPass(): Boolean = mDrawPassDetector.isInDrawPass()
++    private fun performNonLayoutOperationsAndDeferTheRest() {
++        UiThreadUtil.assertOnUiThread()
++        if (mNativeProxy?.performNonLayoutOperations() == true) {
++            startUpdatingOnAnimationFrame()
++            deferLayoutOperations()
++        }
++    }
++
++    internal fun deferLayoutOperations() {
++        if (!mHasDeferredLayoutOperations) {
++            mHasDeferredLayoutOperations = true
++            mDrawPassObserver.requestDrawPass()
++        }
++    }
++
++    private fun performDeferredLayoutOperations() {
++        if (mHasDeferredLayoutOperations) {
++            mHasDeferredLayoutOperations = false
++            mNativeProxy?.flushDeferredOperations()
++        }
++    }
+ 
+     private fun onAnimationFrame(frameTimeNanos: Long) {
+         UiThreadUtil.assertOnUiThread()
++        if (mNativeProxy == null) {
++            return
++        }
+ 
+         try {
+             if (BuildConfig.REANIMATED_PROFILING) {
+                 Trace.beginSection("onAnimationFrame")
+             }
+ 
+-            mDrawPassDetector.initialize()
++            mDrawPassObserver.initialize()
+ 
+             var currentFrameTimeMs = frameTimeNanos / 1000000.0
+             if (mSlowAnimationsEnabled) {
+@@ -177,8 +208,10 @@ class NodesManager(
+             }
+ 
+             mCallbackPosted.set(false)
+-            if (mFrameCallbacks.isNotEmpty() || !mEventQueue.isEmpty()) {
+-                // enqueue next frame
++            if (mFrameCallbacks.isNotEmpty() ||
++                !mEventQueue.isEmpty() ||
++                (!mUsesAnimationBackend && mHasDeferredLayoutOperations)
++            ) {
+                 startUpdatingOnAnimationFrame()
+             }
+         } finally {
+@@ -203,11 +236,18 @@ class NodesManager(
+             // Events can be dispatched from any thread so we have to make sure handleEvent is run from
+             // the UI thread.
+             if (UiThreadUtil.isOnUiThread()) {
+-                // Ensure draw-pass tracking is attached before event handling; the backend reads
+-                // isInDrawPass during receiveEvent.
+-                mDrawPassDetector.initialize()
+-                handleEvent(event)
+-                performOperationsRespectingDrawPass()
++                mDrawPassObserver.initialize()
++                val wasInsideEventDispatch = mIsInsideEventDispatch
++                mIsInsideEventDispatch = true
++                try {
++                    handleEvent(event)
++                } finally {
++                    mIsInsideEventDispatch = wasInsideEventDispatch
++                }
++                if (!mUsesAnimationBackend) {
++                    // The sender can still be walking its view tree, so the layout operations wait.
++                    performNonLayoutOperationsAndDeferTheRest()
++                }
+             } else {
+                 val eventName = mCustomEventNamesResolver.resolveCustomEventName(event.eventName) ?: return
+                 val viewTag = event.viewTag
+@@ -229,14 +269,11 @@ class NodesManager(
+     }
+ 
+     private fun handleEvent(copiedEvent: CopiedEvent) {
+-        mCustomEventHandler.receiveEvent(
+-            copiedEvent.surfaceId,
+-            copiedEvent.targetTag,
++        (mCustomEventHandler as? EventHandler)?.handle(
+             copiedEvent.eventName,
+-            copiedEvent.canCoalesceEvent,
+-            copiedEvent.customCoalesceKey,
++            copiedEvent.targetTag,
+             copiedEvent.payload,
+-            copiedEvent.category,
++            isInsideEventDispatch = false,
+         )
+     }
+ 
+diff --git a/android/src/main/java/com/swmansion/reanimated/nativeProxy/EventHandler.kt b/android/src/main/java/com/swmansion/reanimated/nativeProxy/EventHandler.kt
+index 9e336043a26d5f4ea3118ef84f179a764b79294e..bce6415fe220cc835c10dc9bc731f3d96206021e 100644
+--- a/android/src/main/java/com/swmansion/reanimated/nativeProxy/EventHandler.kt
++++ b/android/src/main/java/com/swmansion/reanimated/nativeProxy/EventHandler.kt
+@@ -13,7 +13,6 @@ class EventHandler : RCTModernEventEmitter {
+     private val mHybridData: HybridData
+ 
+     var mCustomEventNamesResolver: UIManagerModule.CustomEventNamesResolver? = null
+-    internal var isInDrawPassProvider: (() -> Boolean)? = null
+     internal var nativeCallGuard: (() -> Unit) -> Unit = { it() }
+ 
+     @DoNotStrip
+@@ -21,8 +20,6 @@ class EventHandler : RCTModernEventEmitter {
+         mHybridData = hybridData
+     }
+ 
+-    private fun isInDrawPass(): Boolean = isInDrawPassProvider?.invoke() == true
+-
+     override fun receiveEvent(
+         surfaceId: Int,
+         targetTag: Int,
+@@ -32,8 +29,7 @@ class EventHandler : RCTModernEventEmitter {
+         params: WritableMap?,
+         category: Int,
+     ) {
+-        val resolvedEventName = mCustomEventNamesResolver!!.resolveCustomEventName(eventName) ?: eventName
+-        nativeCallGuard { receiveEvent(resolvedEventName, targetTag, params, isInDrawPass()) }
++        handle(eventName, targetTag, params, isInsideEventDispatch = true)
+     }
+ 
+     override fun receiveEvent(
+@@ -42,17 +38,25 @@ class EventHandler : RCTModernEventEmitter {
+         eventName: String,
+         params: WritableMap?,
+     ) {
+-        val resolvedEventName = mCustomEventNamesResolver!!.resolveCustomEventName(eventName) ?: eventName
+-        nativeCallGuard { receiveEvent(resolvedEventName, targetTag, params, isInDrawPass()) }
++        handle(eventName, targetTag, params, isInsideEventDispatch = true)
+     }
+ 
+     override fun receiveEvent(
+         targetTag: Int,
+         eventName: String,
+         params: WritableMap?,
++    ) {
++        handle(eventName, targetTag, params, isInsideEventDispatch = true)
++    }
++
++    internal fun handle(
++        eventName: String,
++        targetTag: Int,
++        params: WritableMap?,
++        isInsideEventDispatch: Boolean,
+     ) {
+         val resolvedEventName = mCustomEventNamesResolver!!.resolveCustomEventName(eventName) ?: eventName
+-        nativeCallGuard { receiveEvent(resolvedEventName, targetTag, params, isInDrawPass()) }
++        nativeCallGuard { receiveEvent(resolvedEventName, targetTag, params, isInsideEventDispatch) }
+     }
+ 
+     override fun receiveTouches(
+@@ -67,6 +71,6 @@ class EventHandler : RCTModernEventEmitter {
+         eventName: String,
+         emitterReactTag: Int,
+         event: WritableMap?,
+-        isInDrawPass: Boolean,
++        isInsideEventDispatch: Boolean,
+     )
+ }

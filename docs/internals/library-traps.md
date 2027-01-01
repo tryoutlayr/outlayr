@@ -18,6 +18,7 @@ Library behavior that breaks code far from where we first hit it.
 ## Native UI
 
 - **`@expo/ui`'s SwiftUI `List` is not virtualized.** It mounts every child, so long lists use a virtualized list.
+- **Reanimated 4.7.1 mounts React's updates in the middle of a draw, in Android sheets.** An SVG sends a layout event from its first draw, and Reanimated answers by committing. Its check for a draw sees only the activity's window, and a Compose sheet or a `Modal` has its own, so a view can go while its parent is drawn: `NullPointerException`, `mViewFlags`, `ViewGroup.dispatchDraw` ([#11151](https://github.com/software-mansion/react-native-reanimated/issues/11151)). `patches/react-native-reanimated@4.7.1.patch` carries the fix, [#11314](https://github.com/software-mansion/react-native-reanimated/pull/11314), and the part of [#11325](https://github.com/software-mansion/react-native-reanimated/pull/11325) it builds on. From 4.8.1 on, that part of the patch goes. Its other part, entrances that stay invisible, stays until a release holds [#12055](https://github.com/software-mansion/react-native-reanimated/pull/12055).
 
 ## Routing and build
 
