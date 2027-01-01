@@ -87,7 +87,7 @@ import { emitEntriesFiled } from "./lib/webhookEvents";
 import type { FiledEntry } from "./lib/webhookEvents";
 import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
-import { hasBanking } from "./revenuecat";
+import { bankingEndedAt, hasBanking } from "./revenuecat";
 import revenuecatSpec from "./revenuecat.spec";
 
 const refs = refsTo({
@@ -387,20 +387,27 @@ const isLapsed = <Row extends BankAccountsDoc>(row: Row): row is LapsedRow & Row
 const keptUntil = (lapsedAt: number) =>
     DateTime.toEpochMillis(DateTime.add(DateTime.makeUnsafe(lapsedAt), { months: 12 }));
 
-// What the plan asks of a lapsed account: stop its clock while the plan is back, start it again, or delete it.
-const lapsedStep = (row: LapsedRow, access: "allowed" | "plan" | "unavailable", now: number) => {
-    if (access === "allowed") {
-        return row.lapsedAt === null ? null : "stop";
-    }
+// What a lapsed account needs now: its records deleted, its clock moved, or nothing (null).
+const lapsedStep = Effect.fn("Banking.lapsedStep")(function* lapsedStep(
+    ctx: Entitled,
+    row: LapsedRow,
+    access: "allowed" | "plan" | "unavailable"
+) {
     // No provider set up says nothing about the plan.
-    if (access !== "plan") {
+    if (access === "unavailable") {
         return null;
     }
-    if (row.lapsedAt === null) {
-        return "start";
+    const now = yield* Clock.currentTimeMillis;
+    let lapsedAt: number | null = null;
+    if (access === "plan") {
+        // A plan that came back and ended between two sweeps left only its end date behind.
+        lapsedAt = row.lapsedAt === null ? now : Math.max(row.lapsedAt, (yield* bankingEndedAt(ctx, row.userId)) ?? 0);
+        if (keptUntil(lapsedAt) <= now) {
+            return "delete" as const;
+        }
     }
-    return keptUntil(row.lapsedAt) <= now ? "delete" : null;
-};
+    return lapsedAt === row.lapsedAt ? null : { lapsedAt };
+});
 
 const overviewFor = Effect.fn("Banking.overviewFor")(function* overviewFor(ctx: ConvexQueryCtx, userId: string) {
     const configured = yield* configuredClients();
@@ -3132,14 +3139,19 @@ const advanceCursor = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+// An answer about a link that a new one has since replaced says nothing about this row, and a late one must not revive
+// an account the plan's end closed.
+const isStaleAnswer = (row: BankAccountsDoc, asked: { accountId: string; relinkedAt: number | null }) =>
+    row.accountId !== asked.accountId ||
+    isLapsed(row) ||
+    (row.relinkedAt !== undefined && row.relinkedAt !== asked.relinkedAt);
+
 const setStatus = FunctionImpl.make(
     spec,
     "setStatus",
-    Effect.fn("Banking.setStatus")(function* setStatus({ accountId, id, status }) {
+    Effect.fn("Banking.setStatus")(function* setStatus({ id, status, ...asked }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        // An answer about the account a new link has since replaced says nothing about this one, and a late one must
-        // not revive an account the plan's end closed.
-        if (row !== null && row.accountId === accountId && !isLapsed(row)) {
+        if (row !== null && !isStaleAnswer(row, asked)) {
             yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, { status });
         }
         return null;
@@ -3150,15 +3162,15 @@ const saveAccountState = FunctionImpl.make(
     spec,
     "saveAccountState",
     Effect.fn("Banking.saveAccountState")(function* saveAccountState({
-        accountId,
         balance,
         balances,
         id,
         persistentId,
         status,
+        ...asked
     }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        if (row !== null && row.accountId === accountId && !isLapsed(row)) {
+        if (row !== null && !isStaleAnswer(row, asked)) {
             yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, {
                 balance: nextBalance(row.balance ?? null, balance, { balances, status }),
                 balances,
@@ -3216,20 +3228,21 @@ const removeAccount = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// Whether ending this row's provider connection cuts off no other account. A disconnected sibling no longer uses it.
-const holdsConnectionAlone = Effect.fn("Banking.holdsConnectionAlone")(function* holdsConnectionAlone(
-    row: BankAccountsDoc
-) {
+// Every other account that still uses this row's provider connection. A disconnected one no longer does.
+const sharersOf = Effect.fn("Banking.sharersOf")(function* sharersOf(row: BankAccountsDoc) {
     const { connection, provider } = row;
     if (connection === undefined) {
-        return true;
+        return [];
     }
-    const siblings = yield* (yield* DatabaseReader)
+    const holders = yield* (yield* DatabaseReader)
         .table(bankAccountsTable)
         .index("by_provider_and_connection", (q) => q.eq("provider", provider).eq("connection", connection))
         .take(CONNECTION_ROWS);
-    return !siblings.some((sibling) => sibling._id !== row._id && sibling.status !== "disconnected");
+    return holders.filter((holder) => holder._id !== row._id && holder.status !== "disconnected");
 });
+
+const holdsConnectionAlone = (row: BankAccountsDoc) =>
+    sharersOf(row).pipe(Effect.map((sharers) => sharers.length === 0));
 
 // Check and removal commit together: a racing unlink of the last sibling sees this row gone and calls the provider.
 // Worst case is an extra call if a link lands between check and call, never a missed one.
@@ -3267,10 +3280,14 @@ const lapseAccount = FunctionImpl.make(
         if (row === null || row.accountId !== accountId || isLapsed(row)) {
             return false;
         }
-        // The plan came back meanwhile. The row may already hold a new link's key, so the provider says what it is now.
+        // The plan came back meanwhile. The row may already hold a new link's key, and a repair may have put another
+        // account back on the sign-in that was ended, so the provider says what each is now.
         if ((yield* accessForUser(yield* MutationCtx, row.userId, yield* configuredClients())) !== "plan") {
             if (isReleased) {
-                yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.banking.refreshAccount, { id });
+                const scheduler = yield* Scheduler;
+                for (const { _id } of [row, ...(yield* sharersOf(row))]) {
+                    yield* scheduler.runAfter(Duration.zero, refs.internal.banking.refreshAccount, { id: _id });
+                }
             }
             return false;
         }
@@ -3305,23 +3322,21 @@ const settleLapsed = FunctionImpl.make(
         if (row === null || !isLapsed(row)) {
             return null;
         }
-        const readAccess = accessForUser(yield* MutationCtx, row.userId, yield* configuredClients());
+        const ctx = yield* MutationCtx;
+        const readAccess = accessForUser(ctx, row.userId, yield* configuredClients());
         let access = yield* readAccess;
         if (access === "plan" && subscriber !== null) {
             const { runMutation } = yield* MutationRunner;
             yield* runMutation(refs.internal.revenuecat.mirrorSubscriber, { appUserId: row.userId, subscriber });
             access = yield* readAccess;
         }
-        const now = yield* Clock.currentTimeMillis;
-        const step = lapsedStep(row, access, now);
+        const step = yield* lapsedStep(ctx, row, access);
         const table = (yield* DatabaseWriter).table(bankAccountsTable);
-        if (step === "stop") {
-            yield* table.patch(id, { lapsedAt: null });
-        } else if (step === "start") {
-            yield* table.patch(id, { lapsedAt: now });
-        } else if (step === "delete") {
+        if (step === "delete") {
             yield* table.delete(id);
             yield* dropBankEntriesBatch(id);
+        } else if (step !== null) {
+            yield* table.patch(id, step);
         }
         return null;
     }, Effect.orDie)
@@ -3438,6 +3453,7 @@ const pull = FunctionImpl.make(
                                     return runMutation(refs.internal.banking.setStatus, {
                                         accountId: held.accountId,
                                         id,
+                                        relinkedAt: held.relinkedAt,
                                         status: error.reason,
                                     }).pipe(Effect.as({ kind: "stopped" as const }));
                                 }
@@ -3546,6 +3562,7 @@ const refreshAccount = FunctionImpl.make(
                             return runMutation(refs.internal.banking.setStatus, {
                                 accountId: target.accountId,
                                 id,
+                                relinkedAt: target.relinkedAt,
                                 status: error.reason,
                             }).pipe(Effect.as(null));
                         }
@@ -3562,6 +3579,7 @@ const refreshAccount = FunctionImpl.make(
                 balances: account.balances,
                 id,
                 persistentId: account.persistentId,
+                relinkedAt: target.relinkedAt,
                 status: account.status,
             });
             if (target.status !== "active" && account.status === "active") {
@@ -3602,6 +3620,7 @@ const requestBalance = FunctionImpl.make(
                             return runMutation(refs.internal.banking.setStatus, {
                                 accountId: target.accountId,
                                 id,
+                                relinkedAt: target.relinkedAt,
                                 status: error.reason,
                             }).pipe(Effect.as(Option.none<BankAccount>()));
                         }
@@ -3623,6 +3642,7 @@ const requestBalance = FunctionImpl.make(
                     balances: account.balances,
                     id,
                     persistentId: account.persistentId,
+                    relinkedAt: target.relinkedAt,
                     status: account.status,
                 });
             }
@@ -3644,7 +3664,6 @@ const lapsed = FunctionImpl.make(
             .index("by_creation_time")
             .paginate({ cursor, numItems: LAPSED_SCAN });
         const configured = yield* configuredClients();
-        const now = yield* Clock.currentTimeMillis;
         const accessByUser = new Map<string, Effect.Success<ReturnType<typeof accessForUser>>>();
         const ids = [];
         for (const row of page.page) {
@@ -3653,7 +3672,7 @@ const lapsed = FunctionImpl.make(
             }
             const access = accessByUser.get(row.userId) ?? (yield* accessForUser(ctx, row.userId, configured));
             accessByUser.set(row.userId, access);
-            if (isLapsed(row) ? lapsedStep(row, access, now) !== null : access === "plan") {
+            if (isLapsed(row) ? (yield* lapsedStep(ctx, row, access)) !== null : access === "plan") {
                 ids.push(row._id);
             }
         }

@@ -3,6 +3,7 @@ import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
 import type { Entitlement } from "@outlayr/money/pro-catalog";
 import { productGrantsBanking } from "@outlayr/money/pro-catalog";
 import { RevenueCat } from "convex-revenuecat";
+import type { FunctionReturnType } from "convex/server";
 import type * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -92,7 +93,15 @@ export const isPro = Effect.fn("RevenueCat.isPro")(function* isPro(
     return entitled || (yield* grantedPro(ctx, userId));
 });
 
+type Entitled = Pick<
+    FunctionReturnType<typeof components.revenuecat.entitlements.list>[number],
+    "entitlementId" | "productId"
+>;
+
 // Store and Play products sold before the split still grant bank sync when RevenueCat's mirror predates `banking`.
+const includesBanking = ({ entitlementId, productId }: Entitled) =>
+    entitlementId === "banking" || (entitlementId === PRO_ENTITLEMENT_ID && productGrantsBanking(productId ?? null));
+
 export const hasBanking = Effect.fn("RevenueCat.hasBanking")(function* hasBanking(
     ctx: Parameters<typeof isPro>[0],
     userId: string
@@ -101,11 +110,22 @@ export const hasBanking = Effect.fn("RevenueCat.hasBanking")(function* hasBankin
         return yield* isPro(ctx, userId);
     }
     const active = yield* Effect.promise(() => revenuecat.getActiveEntitlements(ctx, { appUserId: userId }));
-    return active.some(
-        ({ entitlementId, productId }) =>
-            entitlementId === "banking" ||
-            (entitlementId === PRO_ENTITLEMENT_ID && productGrantsBanking(productId ?? null))
+    return active.some(includesBanking);
+});
+
+// When the last plan with bank sync ended, or null when the mirror holds no date. A plan revoked outright has none.
+export const bankingEndedAt = Effect.fn("RevenueCat.bankingEndedAt")(function* bankingEndedAt(
+    ctx: Parameters<typeof isPro>[0],
+    userId: string
+) {
+    const isSplit = yield* Effect.orDie(bankingEntitlement);
+    const known = yield* Effect.promise(() =>
+        ctx.runQuery(components.revenuecat.entitlements.list, { appUserId: userId })
     );
+    const ends = known
+        .filter((row) => (isSplit ? includesBanking(row) : row.entitlementId === PRO_ENTITLEMENT_ID))
+        .flatMap(({ expiresAtMs }) => expiresAtMs ?? []);
+    return ends.length === 0 ? null : Math.max(...ends);
 });
 
 export const requirePro = Effect.fn("RevenueCat.requirePro")(function* requirePro(

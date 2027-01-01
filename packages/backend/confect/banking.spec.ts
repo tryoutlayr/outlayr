@@ -151,6 +151,10 @@ export const PullTarget = Schema.Struct({
     userId: Schema.String,
 });
 
+// The link a provider was asked about. A new one can land on the same row, even under the same account id, while the
+// answer is on its way.
+const AskedOf = { accountId: Schema.String, relinkedAt: PullTarget.fields.relinkedAt };
+
 export const BankAccountConnection = Schema.Struct({
     accountId: Schema.String,
     connection: Schema.NullOr(Schema.String),
@@ -464,14 +468,14 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...AccountRef, accountId: Schema.String, status: BankAccountStatus }),
+            args: () => ({ ...AccountRef, ...AskedOf, status: BankAccountStatus }),
             name: "setStatus",
             returns: () => Schema.Null,
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...AccountRef, ...AccountState.fields, accountId: Schema.String }),
+            args: () => ({ ...AccountRef, ...AccountState.fields, ...AskedOf }),
             name: "saveAccountState",
             returns: () => Schema.Null,
         })
