@@ -1,0 +1,83 @@
+diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy.cpp b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy.cpp
+index c0825bb..9ee356c 100644
+--- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy.cpp
++++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy.cpp
+@@ -864,7 +864,8 @@ void LayoutAnimationsProxy::addOngoingAnimations(ShadowViewMutationList &mutatio
+     mutations.push_back(
+         ShadowViewMutation::UpdateMutation(layoutAnimation.currentView, newView, layoutAnimation.parentTag));
+     layoutAnimation.currentView = newView;
+-    if (layoutAnimation.opacity && getViewProps(newView).opacity == *layoutAnimation.opacity) {
++    if (layoutAnimation.opacity &&
++        (updateValues.animatesOpacity || getViewProps(newView).opacity == *layoutAnimation.opacity)) {
+       layoutAnimation.opacity.reset();
+     }
+   }
+@@ -1057,6 +1058,14 @@ void LayoutAnimationsProxy::cleanupAnimations(
+     const bool flushStructuralMutations) const {
+   ReanimatedSystraceSection s("cleanupAnimations");
+   std::unordered_set<Tag> preservedContainerTags;
++#ifdef ANDROID
++  // software-mansion/react-native-reanimated#12055. 4.9.0 does not have it yet; #10811, the rest of this patch, is in
++  // 4.7.2. A JS-thread pull sends no frames. An ended animation whose last frame still waits keeps its record until a
++  // UI-thread pull has sent it.
++  for (const auto &[tag, _] : updateMap_) {
++    preservedContainerTags.insert(tag);
++  }
++#endif
+   if constexpr (StaticFeatureFlags::getFlag("ENABLE_SHARED_ELEMENT_TRANSITIONS")) {
+     for (const auto &[tag, _] : completedAnimations_) {
+       if (hasPendingLayoutAnimation(tag)) {
+diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxyCommon.cpp b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxyCommon.cpp
+index 0742d06..08e181e 100644
+--- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxyCommon.cpp
++++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxyCommon.cpp
+@@ -80,12 +80,10 @@ std::optional<SurfaceId> LayoutAnimationsProxyCommon::progressLayoutAnimation(
+   }
+ 
+   auto &layoutAnimation = layoutAnimationIt->second;
+-  if (newStyle.hasProperty(uiRuntime_, "opacity")) {
+-    layoutAnimation.opacity.reset();
+-  }
++  const bool animatesOpacity = newStyle.hasProperty(uiRuntime_, "opacity");
+ 
+   auto rawProps = std::make_shared<RawProps>(uiRuntime_, jsi::Value(uiRuntime_, newStyle));
+-  if (layoutAnimation.opacity) {
++  if (layoutAnimation.opacity && !animatesOpacity) {
+     auto props = (folly::dynamic)*rawProps;
+     props["opacity"] = *layoutAnimation.opacity;
+     rawProps = std::make_shared<RawProps>(std::move(props));
+@@ -97,7 +95,7 @@ std::optional<SurfaceId> LayoutAnimationsProxyCommon::progressLayoutAnimation(
+ #endif
+   auto newProps = componentDescriptorRegistry_->at(layoutAnimation.finalView.componentHandle)
+                       .cloneProps(propsParserContext, layoutAnimation.finalView.props, std::move(*rawProps));
+-  updateMap_.insert_or_assign(tag, UpdateValues{newProps, Frame(uiRuntime_, newStyle)});
++  updateMap_.insert_or_assign(tag, UpdateValues{newProps, Frame(uiRuntime_, newStyle), animatesOpacity});
+ 
+   return surfaceId_;
+ }
+diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
+index 969f2aa..94701a1 100644
+--- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
++++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
+@@ -471,7 +471,8 @@ void LayoutAnimationsProxy_Legacy::addOngoingAnimations(ShadowViewMutationList &
+     mutations.push_back(
+         ShadowViewMutation::UpdateMutation(layoutAnimation.currentView, newView, layoutAnimation.parentTag));
+     layoutAnimation.currentView = newView;
+-    if (layoutAnimation.opacity && getViewProps(newView).opacity == *layoutAnimation.opacity) {
++    if (layoutAnimation.opacity &&
++        (updateValues.animatesOpacity || getViewProps(newView).opacity == *layoutAnimation.opacity)) {
+       layoutAnimation.opacity.reset();
+     }
+   }
+diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h
+index 675b1b7..4e81be4 100644
+--- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h
++++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsUtils.h
+@@ -44,6 +44,7 @@ struct Frame {
+ struct UpdateValues {
+   Props::Shared newProps;
+   Frame frame;
++  bool animatesOpacity = false;
+ };
+ 
+ struct Snapshot {
