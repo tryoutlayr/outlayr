@@ -160,7 +160,7 @@ export function AssistantSheetView({
                         </View>
                     </>
                 ) : null}
-                <Text className="text-footnote text-muted px-1.5 pb-3 text-center">
+                <Text className="text-footnote text-muted px-1.5 pb-1 text-center">
                     {t("settings.assistants.footer")}
                 </Text>
             </SheetBody>
@@ -188,10 +188,10 @@ function SheetBody({ children, footer }: { children: ReactNode; footer: ReactNod
                 style={{ flexGrow: 0 }}
             >
                 {children}
-                {pinned ? null : footer}
+                {pinned ? null : <View className="pt-2">{footer}</View>}
             </ScrollView>
             {pinned ? (
-                <View className="px-4" style={{ paddingBottom: sheetBottom }}>
+                <View className="px-4 pt-2" style={{ paddingBottom: sheetBottom }}>
                     {footer}
                 </View>
             ) : null}
