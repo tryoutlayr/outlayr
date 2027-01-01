@@ -12,14 +12,14 @@ const settingsWallet = {
         }),
         "settings.wallet.accessRow": t({
             en: "Notification access",
-            de: "Benachrichtigungszugriff",
+            de: "Benachrichtigungs\u00ADzugriff",
             es: "Acceso a notificaciones",
             fr: "Accès aux notifications",
             pt: "Acesso às notificações",
         }),
         "settings.wallet.allowAccess": t({
             en: "Allow notification access",
-            de: "Benachrichtigungszugriff erlauben",
+            de: "Benachrichtigungs\u00ADzugriff erlauben",
             es: "Permitir acceso a notificaciones",
             fr: "Autoriser l'accès aux notifications",
             pt: "Permitir acesso às notificações",

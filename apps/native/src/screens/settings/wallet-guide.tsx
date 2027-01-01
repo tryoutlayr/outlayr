@@ -39,7 +39,11 @@ import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { formatAmount } from "@/domain/money";
-import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import {
+    LARGEST_TITLE_FONT_SCALE,
+    useAccessibilityTextSize,
+    useTitleLineHeight,
+} from "@/hooks/use-accessibility-text-size";
 import { useBankTexts } from "@/hooks/use-bank-texts";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -59,7 +63,7 @@ const CURVE = [0.23, 1, 0.32, 1] as const;
 const SLIDE_EASING = cubicBezier(...CURVE);
 const ACTION_EASING = Easing.bezier(...CURVE).factory();
 const ACTION_LAYOUT = LinearTransition.duration(280).easing(ACTION_EASING).reduceMotion(ReduceMotion.System);
-/** As large as the largest body text, so a long German word still fits on one line. */
+/** On iPhone, as large as the largest body text, so a long German word still fits on one line. */
 const STEP_TITLE_SCALE = 2.4;
 const STEP_IN = FadeIn.delay(80).duration(200).reduceMotion(ReduceMotion.System);
 const STEP_OUT = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
@@ -239,6 +243,7 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
     const { ink } = useAreaColors("automation");
     // Pinned buttons this large would leave no room for the step they belong to.
     const large = useAccessibilityTextSize();
+    const androidTitleLine = useTitleLineHeight(25);
     const bottom = insets.bottom + 16;
     const { chapters, title } = CHAPTERS[path];
     const chapter = chapters[index] ?? chapters[0];
@@ -380,8 +385,10 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                         <GuideVisual chapters={chapters} height={visualHeight} index={index} />
                         <Animated.View className="gap-1.5 px-1 pt-5" layout={ACTION_LAYOUT}>
                             <Text
-                                className="text-foreground text-title font-sans-semibold leading-tight"
-                                maxFontSizeMultiplier={STEP_TITLE_SCALE}
+                                android_hyphenationFrequency="normal"
+                                className="text-foreground font-sans-semibold text-[20px]"
+                                maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                                style={{ lineHeight: androidTitleLine }}
                             >
                                 {t(chapter.title)}
                             </Text>
@@ -431,6 +438,7 @@ function GuideButton({
     return (
         <Button className="rounded-full" fullWidth onPress={onPress} size="lg" variant={variant}>
             <Text
+                android_hyphenationFrequency="normal"
                 className={cn(
                     "text-center text-[18px] font-medium",
                     variant === "primary" ? "text-primary-foreground" : "text-secondary-foreground"
