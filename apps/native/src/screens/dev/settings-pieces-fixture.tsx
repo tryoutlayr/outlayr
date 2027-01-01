@@ -144,13 +144,25 @@ export default function SettingsPiecesFixture() {
                     icon="Clock01"
                     onChange={setSegment}
                     options={[
-                        { label: "Day", value: 0 },
-                        { label: "Week", value: 1 },
-                        { label: "Month", value: 2 },
+                        { label: long ? "Aus" : "Day", value: 0 },
+                        { label: long ? "Dezent" : "Week", value: 1 },
+                        { label: long ? "Maximal" : "Month", value: 2 },
                     ]}
                     title="Segments"
                     value={segment}
                 />
+                {long ? (
+                    <SegmentedRow
+                        icon="Clock01"
+                        onChange={setSegment}
+                        options={[
+                            { label: "Ausgaben", value: 0 },
+                            { label: "Einnahmen", value: 1 },
+                        ]}
+                        title="Two segments"
+                        value={segment}
+                    />
+                ) : null}
                 <LinkRow icon="Globe" external onPress={noop} title="External link" />
                 <LinkRow destructive icon="Delete02" onPress={noop} title="Destructive" />
             </SettingsCard>
