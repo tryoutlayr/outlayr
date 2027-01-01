@@ -3,18 +3,16 @@ import { useState } from "react";
 
 import { InlineFailure } from "@/components/form/inline-failure";
 import { AreaPicture } from "@/components/settings/area-header";
-import { useDisplaySettings } from "@/contexts/display-settings-context";
-import { useNow } from "@/data/use-now";
 import type { BankEmailMessage } from "@/domain/bank-email";
-import { syncedWhen } from "@/domain/review-queue";
 import { useBankMail } from "@/hooks/use-bank-emails";
-import { useLanguage, useTranslation } from "@/i18n/context";
+import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { decideBankEmailSenderCommand } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { withAddress } from "./gate";
+import { useMailWhen } from "./mail-when";
 import { CardText, LoadingStep, Note, StepScreen, TopCard } from "./parts";
 
 function useMessage() {
@@ -26,12 +24,10 @@ function useMessage() {
 /** Who wrote and when, on the coloured top. */
 function SenderCard({ label, message }: { label: string; message: BankEmailMessage }) {
     const t = useTranslation();
-    const { language } = useLanguage();
-    const { use24Hour } = useDisplaySettings().state;
     return (
         <TopCard label={label}>
             <CardText
-                detail={syncedWhen(message.receivedAt, useNow(), use24Hour, language)}
+                detail={useMailWhen()(message.receivedAt)}
                 title={message.sender ?? t("settings.bankEmails.unknownSender")}
             />
         </TopCard>

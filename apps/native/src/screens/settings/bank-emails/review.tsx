@@ -16,7 +16,7 @@ import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
-import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
+import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts, useBankAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
@@ -24,14 +24,12 @@ import { useGlobalCurrency } from "@/data/app-meta";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
 import type { ReviewRow } from "@/data/review-queue";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
-import { useNow } from "@/data/use-now";
 import { accountsFor, answerOf, askedCurrency, sidesOf } from "@/domain/bank-email-questions";
 import type { BankEmailQuestion, QuestionPick } from "@/domain/bank-email-questions";
 import { isUnnamed } from "@/domain/bank-email-review";
 import type { BankEmailReviewItem, BankEmailSource } from "@/domain/bank-email-review";
 import { parseAmountText } from "@/domain/calculator";
 import { formatAmount, maskedAmount, minorUnitsFor } from "@/domain/money";
-import { syncedWhen } from "@/domain/review-queue";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEmailSources } from "@/hooks/use-bank-emails";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -45,6 +43,7 @@ import { useColors } from "@/theme/use-colors";
 
 import { inPersonal } from "./gate";
 import { entryTitle, kindTitle } from "./mail-list";
+import { useMailWhen } from "./mail-when";
 import { BankTile, LoadingStep, StepScreen } from "./parts";
 import { ReviewInbox } from "./review-inbox";
 import { ReviewToolbar } from "./review-toolbar";
@@ -226,20 +225,13 @@ function EmailOrigin({ bank, trust }: { bank: string; trust: BankEmailSource["tr
     );
 }
 
-function useWhenText() {
-    const { language } = useLanguage();
-    const { use24Hour } = useDisplaySettings().state;
-    const now = useNow();
-    return (at: number) => syncedWhen(at, now, use24Hour, language);
-}
-
 function EntryStep({ row, source, stepper }: { row: ReviewRow; source: BankEmailSource; stepper: StepperProps }) {
     const db = useDatabase();
     const t = useTranslation();
     const router = useRouter();
     const haptics = useHaptics();
     const money = useMoney();
-    const whenText = useWhenText();
+    const whenText = useMailWhen();
     const currency = useGlobalCurrency(db);
     const accounts = useAccounts(db);
     const [failed, setFailed] = useState(false);
@@ -418,7 +410,7 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
     const t = useTranslation();
     const haptics = useHaptics();
     const money = useMoney();
-    const whenText = useWhenText();
+    const whenText = useMailWhen();
     const accounts = useBankAccounts(db);
     const { incoming } = question;
     const sides = sidesOf(question);

@@ -12,13 +12,12 @@ import { RowShell } from "@/components/list/row-shell";
 import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { LogoTile } from "@/components/settings/logo-tile";
 import { Text } from "@/components/text";
-import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
+import { useSetting } from "@/contexts/display-settings-context";
 import { useAccounts } from "@/data/accounts";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useEmailTransfers, useEntriesById } from "@/data/email-entries";
 import type { EmailTransfer } from "@/data/email-entries";
 import type { ReviewRow } from "@/data/review-queue";
-import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { isQuiet, senderName } from "@/domain/bank-email";
 import type { QuietMessage } from "@/domain/bank-email";
@@ -26,13 +25,13 @@ import { sidesOf } from "@/domain/bank-email-questions";
 import type { BankEmailQuestion } from "@/domain/bank-email-questions";
 import { isUnnamed } from "@/domain/bank-email-review";
 import type { BankEmailReviewItem, BankEmailSource } from "@/domain/bank-email-review";
-import { syncedWhen } from "@/domain/review-queue";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankEmailQuestions, useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
-import { useLanguage, useTranslation } from "@/i18n/context";
+import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
+import { useMailWhen } from "./mail-when";
 import { BankNameMark, BankTile } from "./parts";
 
 const SHOWN = 8;
@@ -237,12 +236,10 @@ export function MailItemRow({
     review?: (start: string) => void;
 }) {
     const t = useTranslation();
-    const { language } = useLanguage();
-    const { use24Hour } = useDisplaySettings().state;
     const showCents = useSetting("showCents");
     const currency = useGlobalCurrency(db);
     const accounts = useAccounts(db);
-    const when = syncedWhen(item.at, useNow(), use24Hour, language);
+    const when = useMailWhen()(item.at);
 
     if (item.kind === "entry") {
         const { row, source } = item;
