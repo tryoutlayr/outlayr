@@ -746,7 +746,7 @@ function DailyLimit({ setup }: { setup: BankEmailOn }) {
         <StepScreen
             action={{
                 label: t(waiting ? "settings.bankEmails.toReview" : "settings.bankEmails.limit.view"),
-                onPress: () => (waiting ? router.push("/settings/integrations/emails/review") : router.navigate("/")),
+                onPress: () => (waiting ? router.push("/settings/integrations/emails/review") : router.dismissTo("/")),
             }}
             header={
                 <AreaPicture
