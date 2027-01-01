@@ -1004,13 +1004,13 @@ const settingsAccount = {
             fr: "Pro",
             pt: "Pro",
         }),
+        // Beside a title of two lines at most: a longer button cuts the title on a narrow phone.
         "settings.usage.toast.usage": t({
-            en: "Usage",
-            de: "Nutzung",
-            es: "Uso",
-            fr: "Utilisation",
-            pt: "Uso",
-            "pt-PT": "Utilização",
+            en: "See limits",
+            de: "Limits",
+            es: "Ver límites",
+            fr: "Limites",
+            pt: "Limites",
         }),
         "settings.usage.voice": t({
             en: "Voice",
