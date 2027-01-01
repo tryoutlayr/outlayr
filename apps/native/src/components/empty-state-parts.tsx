@@ -91,17 +91,3 @@ export function Tile({
         </View>
     );
 }
-
-export function GhostAvatar({ size = 30 }: { size?: number }) {
-    const ink = useMark();
-    return (
-        <View
-            style={{
-                backgroundColor: ink.fill,
-                borderRadius: size / 2,
-                height: size,
-                width: size,
-            }}
-        />
-    );
-}
