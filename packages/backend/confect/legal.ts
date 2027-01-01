@@ -32,6 +32,8 @@ const SHARED_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 27, 23, 59, 59, 999);
 const ORI_CHATS_NOTICE_AT_MS = Date.UTC(2026, 11, 28, 23, 59, 59, 999);
 // The day this deploys. Set it again if that is later than the day here.
 const MERCADO_PAGO_NOTICE_AT_MS = Date.UTC(2026, 11, 31, 23, 59, 59, 999);
+// The day this deploys. Set it again if that is later than the day here.
+const BANK_RECORDS_NOTICE_AT_MS = Date.UTC(2027, 0, 2, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2604,5 +2606,42 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: MERCADO_PAGO_NOTICE_AT_MS,
         postedAtMs: MERCADO_PAGO_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Wir bewahren sie 12 Monate auf, damit erneutes Verknüpfen keine Umsätze doppelt erfasst, und löschen sie dann. Du kannst sie früher löschen.",
+                    label: "Bankdaten nach dem Ende deines Plans",
+                },
+            ],
+            en: [
+                {
+                    detail: "Kept for 12 months so linking the bank again doesn't repeat charges, then deleted. You can delete them sooner.",
+                    label: "Bank records after your plan ends",
+                },
+            ],
+            es: [
+                {
+                    detail: "Los guardamos 12 meses para que vincular el banco otra vez no repita cargos, y luego los borramos. Puedes borrarlos antes.",
+                    label: "Datos del banco cuando termina tu plan",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Conservées 12 mois pour que lier à nouveau la banque ne répète aucune transaction, puis supprimées. Vous pouvez les supprimer plus tôt.",
+                    label: "Données bancaires après la fin de votre formule",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Guardamos por 12 meses para que vincular o banco de novo não repita cobranças, e depois apagamos. Você pode apagá-los antes.",
+                    label: "Dados do banco depois que seu plano termina",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: BANK_RECORDS_NOTICE_AT_MS,
+        postedAtMs: BANK_RECORDS_NOTICE_AT_MS,
     },
 ];
