@@ -1,6 +1,7 @@
 import BankIcon from "@hugeicons-pro/core-solid-rounded/BankIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
+import { merchantKey } from "@outlayr/money/merchant-key";
 import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { Button } from "panelui-native/components/button";
@@ -57,8 +58,8 @@ export function MailLogo({ service, size = TOP_LOGO }: { service: MailService; s
 }
 
 function useBankMark(name: string): string | null {
-    const known = RECOGNIZED_BANKS.find((bank) => bank.name === name)?.domains[0] ?? null;
-    return useMerchantMark(null, resolveInstitutionDomain(name) ?? known);
+    const known = RECOGNIZED_BANKS.find((bank) => bank.name === name)?.domains[0];
+    return useMerchantMark(null, known ?? resolveInstitutionDomain(merchantKey(name)));
 }
 
 /** For the rows of these pages. `BankNameMark` is for the Log's, which stay small. */
