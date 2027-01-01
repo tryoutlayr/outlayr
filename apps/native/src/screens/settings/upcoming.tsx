@@ -151,7 +151,21 @@ function EmptyLine({ children }: { children: string }) {
     );
 }
 
-/** What is still to pay in a month, and the money it only moves. A card closes with its last payment. */
+/** Closes with its last payment. When the page turns, the next month takes its place at once. */
+function MonthCard({ children, leaving, title }: { children: ReactNode; leaving: boolean; title: string }) {
+    return (
+        // Unset, not false: false would play this exit inside a parent that skips it.
+        <LayoutAnimationConfig skipExiting={leaving || undefined}>
+            <Animated.View collapsable={false} layout={rowsClose}>
+                <SettingsCard leaves title={title}>
+                    {children}
+                </SettingsCard>
+            </Animated.View>
+        </LayoutAnimationConfig>
+    );
+}
+
+/** What is still to pay in a month, and the money it only moves. */
 function MonthCards({
     children,
     empty,
@@ -171,20 +185,20 @@ function MonthCards({
     return (
         <>
             {toPay.length > 0 ? (
-                <SettingsCard leaves title={t("settings.upcoming.due")}>
+                <MonthCard leaving={leaving} title={t("settings.upcoming.due")}>
                     <EntryRows entries={toPay} leaving={leaving} listKey={listKey}>
                         {children}
                     </EntryRows>
-                </SettingsCard>
+                </MonthCard>
             ) : (
                 <EmptyLine>{empty}</EmptyLine>
             )}
             {moves.length > 0 ? (
-                <SettingsCard leaves title={t("settings.upcoming.moves")}>
+                <MonthCard leaving={leaving} title={t("settings.upcoming.moves")}>
                     <EntryRows entries={moves} leaving={leaving} listKey={listKey}>
                         {children}
                     </EntryRows>
-                </SettingsCard>
+                </MonthCard>
             ) : null}
         </>
     );
