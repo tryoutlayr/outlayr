@@ -20,6 +20,7 @@ import { MaterialListItem } from "@/components/list/material-list-item";
 import { RowShell } from "@/components/list/row-shell";
 import { MaterialFab } from "@/components/material-fab";
 import { MonoLabel } from "@/components/mono-label";
+import { KeyboardRoom } from "@/components/settings/keyboard-room";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
 import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
@@ -368,11 +369,13 @@ function BankSearch({
     value: string;
 }) {
     const t = useTranslation();
+    const surface = useSheetSurface();
     const ref = useRef<SearchBarCommands>(null);
     const placeholder = t("settings.banks.search.placeholder");
     if (inSheet) {
         return (
             <View className={Platform.OS === "android" ? "pt-4" : undefined}>
+                <KeyboardRoom surface={surface} />
                 <SheetSearchBar
                     autoCapitalize="none"
                     onChangeText={onChangeText}

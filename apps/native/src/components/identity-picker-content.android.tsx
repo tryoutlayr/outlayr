@@ -38,6 +38,7 @@ import { LINK_FOUND_LABEL, shownLinkStatus } from "@/components/use-link-logo";
 import type { LinkStatus, useLinkLogo } from "@/components/use-link-logo";
 import { CATEGORY_PALETTE } from "@/data/categories-core";
 import { CATEGORY_EMOJI_GROUPS, CATEGORY_ICON_GROUPS, iconKeysMatching } from "@/domain/category-icon-catalog";
+import { useKeyboardRoom } from "@/hooks/use-keyboard-room";
 import type { TranslateFn } from "@/i18n/context";
 import { useTranslation } from "@/i18n/context";
 import { chunkRows } from "@/lib/chunk";
@@ -114,6 +115,7 @@ export function IdentityPickerHost({
     const emojiCell = symbolCellSize(width);
     const [tab, setTab] = useState<IdentityTab>(() => initialIdentityTab(value, tabs));
     const [query, setQuery] = useState("");
+    const keyboardRoom = useKeyboardRoom();
     const { labelFor, link, photoFailed, pickColor, pickPhoto } = useIdentityPickerActions(
         { value, onChange, onLinkedWebsite },
         pickHandoffPhotoCommand,
@@ -204,7 +206,7 @@ export function IdentityPickerHost({
     }
 
     return (
-        <View className="bg-m3-surface-container-low flex-1">
+        <View className="bg-m3-surface-container-low flex-1" style={{ paddingBottom: keyboardRoom }}>
             <SheetHeader
                 onClose={onDone}
                 title={t(tabs.includes("photo") ? "transaction.identity.hero.logo" : "transaction.identity.hero.icon")}
@@ -234,8 +236,8 @@ export function IdentityPickerHost({
                 />
             </View>
 
-            {/* The photo tab has its own colour control. */}
-            {showsColorRail && tab !== "photo" ? (
+            {/* The photo tab has its own colour control. Over a keyboard, a small phone needs the room for results. */}
+            {showsColorRail && tab !== "photo" && keyboardRoom === 0 ? (
                 <SwatchRail onSelect={pickColor} selected={value.color} usedColors={usedColors} />
             ) : null}
 

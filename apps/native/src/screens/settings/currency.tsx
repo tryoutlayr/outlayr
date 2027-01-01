@@ -1,8 +1,10 @@
-import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRouter } from "expo-router";
+import { useRef, useState } from "react";
 import { View } from "react-native";
+import type { SearchBarCommands } from "react-native-screens";
 
 import { CurrencyPickerList } from "@/components/currency-picker-list";
+import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useFavouriteCurrencies } from "@/data/favourite-currencies";
@@ -29,6 +31,7 @@ export function Currency() {
     const selected = useGlobalCurrency(db);
     const favourites = useFavouriteCurrencies(db);
     const [query, setQuery] = useState("");
+    const searchRef = useRef<SearchBarCommands>(null);
 
     const onSelect = (code: string) => setCurrency({ code, db });
 
@@ -58,13 +61,12 @@ export function Currency() {
                 </PaneSearch>
             ) : (
                 <>
-                    <Stack.SearchBar
+                    <SettingsSearchBar
                         autoCapitalize="characters"
-                        hideWhenScrolling={false}
-                        onChangeText={(event) => setQuery(event.nativeEvent.text)}
-                        // Android only: collapsing the field back into its icon drops the filter with it.
-                        onClose={() => setQuery("")}
+                        onChangeText={setQuery}
+                        onClear={() => setQuery("")}
                         placeholder={t("settings.currency.search")}
+                        ref={searchRef}
                     />
                     {list}
                 </>
