@@ -252,12 +252,7 @@ export function OnboardingLinkBank() {
 
 const SHOWN_BANKS = (["Chase", "bofa", "wells"] as const).map((id) => ({
     id,
-    logo:
-        id === "Chase" ? (
-            <BankLogo institution={merchantKey(id)} size={PICTURE} />
-        ) : (
-            <ConnectionLogo id={id} size={PICTURE} />
-        ),
+    logo: id === "Chase" ? <BankLogo institution={id} size={PICTURE} /> : <ConnectionLogo id={id} size={PICTURE} />,
 }));
 
 /** The area's words over a statement, for a gate that needs a plan. */
@@ -582,7 +577,7 @@ function LinkAnother({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
         .map((bank) => ({
             id: bank,
             label: bank,
-            logo: <BankLogo institution={merchantKey(bank)} />,
+            logo: <BankLogo institution={bank} />,
             onPress: () => router.push({ params: { q: bank }, pathname: BANK_LINK_ROUTE }),
         }));
     return (
@@ -626,7 +621,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
                     <LogoStack
                         logos={groups.slice(0, 3).map(({ institution }) => ({
                             id: institution,
-                            logo: <BankLogo institution={merchantKey(institution)} size={PICTURE} />,
+                            logo: <BankLogo institution={institution} size={PICTURE} />,
                         }))}
                         size={PICTURE}
                     />
@@ -644,7 +639,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
         return (
             <AreaAmount
                 amount={total.amount}
-                art={<BankLogo institution={merchantKey(institution)} size={BESIDE_AMOUNT} />}
+                art={<BankLogo institution={institution} size={BESIDE_AMOUNT} />}
                 caption={t("settings.banks.balanceIn", {
                     bank: institution,
                     when: dayInWords(total.asOf, now, t, language),
@@ -655,7 +650,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
     }
     return (
         <AreaPicture
-            art={<BankLogo institution={merchantKey(institution)} />}
+            art={<BankLogo institution={institution} />}
             caption={
                 accounts.every(({ status }) => status === "disconnected")
                     ? t("settings.banks.ended")
@@ -780,7 +775,7 @@ function BankAccountRow({ account, total }: { account: LinkedBankAccount; total:
                 value !== undefined && hidden ? `${title}, ${detail}, ${t("log.amounts.hidden")}` : undefined
             }
             detail={detail}
-            leading={<BankLogo institution={merchantKey(institution)} size={CONNECTION_ROW_LOGO} />}
+            leading={<BankLogo institution={institution} size={CONNECTION_ROW_LOGO} />}
             onPress={() => router.push({ params: { id }, pathname: "/settings/integrations/banks/account" })}
             title={title}
             value={value}

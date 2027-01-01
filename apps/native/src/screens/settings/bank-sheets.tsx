@@ -1,4 +1,3 @@
-import { merchantKey } from "@outlayr/money/merchant-key";
 import * as Cause from "effect/Cause";
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -290,7 +289,7 @@ export function LinkedAccounts({ accounts }: { accounts: readonly LinkedBankAcco
                         db={db}
                         detail={kindLabel(t, account.kind)}
                         key={account.id}
-                        leading={<BankLogo institution={merchantKey(account.institution)} size={CONNECTION_ROW_LOGO} />}
+                        leading={<BankLogo institution={account.institution} size={CONNECTION_ROW_LOGO} />}
                         title={accountTitle(account)}
                     />
                 ))}
