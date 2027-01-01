@@ -182,6 +182,28 @@ export default function SettingsPiecesFixture() {
                     />
                 ))}
             </SettingsCard>
+            {long ? (
+                <>
+                    <SettingsCard
+                        accessory={<Text className="text-caption text-muted">2 von 3</Text>}
+                        title="Datenbanken"
+                    >
+                        <LinkRow icon="Bell" onPress={noop} title="Haushalt" />
+                    </SettingsCard>
+                    <SettingsCard
+                        accessory={<Text className="text-caption text-tint">Alle ausschalten</Text>}
+                        title="Benachrichtigungen"
+                    >
+                        <LinkRow icon="Bell" onPress={noop} title="Erinnerungen" />
+                    </SettingsCard>
+                    <SettingsCard
+                        accessory={<Text className="text-caption text-tint">Restaurar compras</Text>}
+                        title="Suscripciones compartidas"
+                    >
+                        <LinkRow icon="Bell" onPress={noop} title="Recordatorios" />
+                    </SettingsCard>
+                </>
+            ) : null}
             <SettingsCard title="Logo grid">
                 <LogoGrid items={logos} />
             </SettingsCard>

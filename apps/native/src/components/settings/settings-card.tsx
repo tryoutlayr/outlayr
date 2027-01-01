@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 
+import { CardRowText } from "@/components/list/card-row-text";
 import { CardRowsContext } from "@/components/list/card-rows";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
@@ -20,22 +21,9 @@ export interface SettingsCardProps {
 
 /** A group of rows on a rounded card. The rows are the ones in `components/list/list-row`. */
 export function SettingsCard({ accessory, children, footer, footerLink, title }: SettingsCardProps) {
-    const largeText = useAccessibilityTextSize();
     return (
         <View className="pb-2.5">
-            {title ? (
-                <View
-                    className={cn(
-                        "px-1 pt-1 pb-2",
-                        largeText ? "items-start gap-1" : "flex-row items-center justify-between gap-3"
-                    )}
-                >
-                    <Text accessibilityRole="header" className={cn("text-caption font-sans-bold shrink", TITLE_CLASS)}>
-                        {title}
-                    </Text>
-                    {accessory}
-                </View>
-            ) : null}
+            {title ? <CardTitle accessory={accessory} title={title} /> : null}
             <View
                 className="bg-settings-card overflow-hidden rounded-[20px] px-3"
                 style={{ borderCurve: "continuous" }}
@@ -62,6 +50,32 @@ export function SettingsCard({ accessory, children, footer, footerLink, title }:
                     ) : null}
                 </View>
             ) : null}
+        </View>
+    );
+}
+
+function CardTitle({ accessory, title }: { accessory: ReactNode; title: string }) {
+    if (useAccessibilityTextSize()) {
+        return (
+            <View className="gap-1 px-1 pt-1 pb-2">
+                <CardRowText
+                    accessibilityRole="header"
+                    className={cn("text-caption font-sans-bold", TITLE_CLASS)}
+                    lineHeight={19}
+                    size={14}
+                >
+                    {title}
+                </CardRowText>
+                {accessory ? <View className="items-start">{accessory}</View> : null}
+            </View>
+        );
+    }
+    return (
+        <View className="flex-row items-center justify-between gap-3 px-1 pt-1 pb-2">
+            <Text accessibilityRole="header" className={cn("text-caption font-sans-bold shrink", TITLE_CLASS)}>
+                {title}
+            </Text>
+            {accessory}
         </View>
     );
 }
