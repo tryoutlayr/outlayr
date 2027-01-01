@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import { Linking } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { takeHandoff } from "./app-handoff";
+import { privacyCover } from "./privacy-cover";
 import { openStoreReview } from "./store-links";
 
 describe("openStoreReview on Android", () => {
@@ -26,6 +26,6 @@ describe("openStoreReview on Android", () => {
 
         await Effect.runPromise(openStoreReview());
 
-        expect(takeHandoff()).toBe(true);
+        expect(privacyCover.announceTrip).toHaveBeenCalledWith();
     });
 });

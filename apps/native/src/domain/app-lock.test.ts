@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { lockGate, lockIsUnenforceable, relocksOnPhase } from "./app-lock";
+import { lockGate, lockIsUnenforceable } from "./app-lock";
 
 describe("app lock gate", () => {
     it("stays open while the setting is off", () => {
@@ -18,17 +18,6 @@ describe("app lock gate", () => {
 
     it("opens on a device that could never answer the prompt", () => {
         expect(lockGate(true, false, false)).toBe("open");
-    });
-});
-
-describe("app lock re-arming", () => {
-    it("re-arms when the app goes to the background", () => {
-        expect(relocksOnPhase("background")).toBe(true);
-    });
-
-    it("does not re-arm while a system sheet such as Face ID makes the app inactive", () => {
-        expect(relocksOnPhase("inactive")).toBe(false);
-        expect(relocksOnPhase("active")).toBe(false);
     });
 });
 

@@ -1,17 +1,8 @@
 import type { LocalAuthenticationError } from "expo-local-authentication";
-import type { AppStateStatus } from "react-native";
 
 import type { TranslationKey } from "@/i18n/catalog";
 
 export type LockGate = "open" | "shut";
-
-/**
- * `inactive` doesn't: a Face ID sheet, Apple Pay or Control Center cause it, and relocking there re-prompts over the
- * prompt that caused it. `AppLockGate` covers the app-switcher snapshot during `inactive` instead.
- */
-export function relocksOnPhase(phase: AppStateStatus): boolean {
-    return phase === "background";
-}
 
 /**
  * `enforceable` is `null` until the enrolment probe answers, and the gate stays shut for that frame so the ledger

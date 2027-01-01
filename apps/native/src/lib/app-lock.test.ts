@@ -48,6 +48,6 @@ describe("requestUnlock on iOS", () => {
         await vi.advanceTimersByTimeAsync(0);
         answer({ success: true });
 
-        await expect(unlock).resolves.toStrictEqual({ success: true });
+        await expect(unlock).resolves.toMatchObject({ success: true });
     });
 });

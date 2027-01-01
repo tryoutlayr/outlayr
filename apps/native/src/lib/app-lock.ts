@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import { authenticateAsync, getEnrolledLevelAsync, SecurityLevel } from "expo-local-authentication";
 import type { LocalAuthenticationResult } from "expo-local-authentication";
 
+import { currentLeave } from "@/lib/privacy-cover";
 import { untilActive } from "@/lib/until-active";
 
 /** Nothing enrolled means no credential can open the gate, so enforcing it would lock the owner out of local data. */
@@ -12,10 +13,14 @@ export const lockIsEnforceable = Effect.fn("AppLock.lockIsEnforceable")(function
     );
 });
 
+/** `leave` is the one the phone was asked for: leaving again before the answer arrives makes it worthless. */
+export type Unlock = LocalAuthenticationResult & { leave: number };
+
 // LocalAuthentication cancels a prompt asked for in the background, which would spend the gate's one automatic
 // prompt on a relock before the person is back.
 export const requestUnlock = Effect.fn("AppLock.requestUnlock")(function* requestUnlock(promptMessage: string) {
     yield* untilActive();
+    const leave = currentLeave();
     return yield* Effect.tryPromise(() =>
         authenticateAsync({
             // Off, a failed or locked-out sensor has no passcode fallback and the lock becomes unopenable.
@@ -25,6 +30,7 @@ export const requestUnlock = Effect.fn("AppLock.requestUnlock")(function* reques
     ).pipe(
         Effect.catchTags({
             UnknownError: () => Effect.succeed<LocalAuthenticationResult>({ error: "unknown", success: false }),
-        })
+        }),
+        Effect.map((result): Unlock => ({ ...result, leave }))
     );
 });
