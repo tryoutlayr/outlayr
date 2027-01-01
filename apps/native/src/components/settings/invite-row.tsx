@@ -60,6 +60,7 @@ function SignedInInvite({ onPress, selected }: InviteFriendsRowProps) {
     const inPane = useInDetailPane();
     const reward = t("referrals.row.value");
     const atEnd = useFitsAtEnd(reward);
+    const open = onPress ?? (() => router.push("/settings/invite"));
     if (overview?.earns === false) {
         return null;
     }
@@ -69,7 +70,7 @@ function SignedInInvite({ onPress, selected }: InviteFriendsRowProps) {
                 <LinkRow
                     detail={atEnd ? undefined : reward}
                     icon="Gift"
-                    onPress={() => router.push("/settings/invite")}
+                    onPress={open}
                     title={t("referrals.title")}
                     value={atEnd ? reward : undefined}
                 />
@@ -84,12 +85,12 @@ function SignedInInvite({ onPress, selected }: InviteFriendsRowProps) {
                 />
             )}
             {/* Beside the list, whose own row already tells it. */}
-            {overview && !inPane ? <RewardLanded overview={overview} /> : null}
+            {overview && !inPane ? <RewardLanded onInvite={open} overview={overview} /> : null}
         </>
     );
 }
 
-function RewardLanded({ overview }: { overview: ReferralOverview }) {
+function RewardLanded({ onInvite, overview }: { onInvite: () => void; overview: ReferralOverview }) {
     const db = useDatabase();
     const seenAt = useMeta(db, "referralRewardSeen");
     const focused = useIsFocused();
@@ -113,22 +114,25 @@ function RewardLanded({ overview }: { overview: ReferralOverview }) {
         markSeen({ db, seenAt: shown.at });
     };
 
-    return <LandedSheet friends={shown.friends} onDismiss={dismiss} open={open} overview={overview} />;
+    return (
+        <LandedSheet friends={shown.friends} onDismiss={dismiss} onInvite={onInvite} open={open} overview={overview} />
+    );
 }
 
 function LandedSheet({
     friends,
     onDismiss,
+    onInvite,
     open,
     overview,
 }: {
     friends: readonly ReferredFriend[];
     onDismiss: () => void;
+    onInvite: () => void;
     open: boolean;
     overview: ReferralOverview;
 }) {
     const t = useTranslation();
-    const router = usePageRouter();
     const { language } = useLanguage();
     const now = useTickingNow(false);
     const count = friends.length;
@@ -183,7 +187,7 @@ function LandedSheet({
                 fullWidth
                 onPress={() => {
                     onDismiss();
-                    router.push("/settings/invite");
+                    onInvite();
                 }}
                 variant="ghost"
             >
