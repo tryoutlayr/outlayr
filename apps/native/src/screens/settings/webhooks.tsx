@@ -285,7 +285,8 @@ function Send({
     return (
         <SettingsCard
             accessory={
-                canManage ? (
+                // An empty list has its own row to add with.
+                canManage && endpoints.length > 0 ? (
                     <Pressable
                         accessibilityRole="button"
                         className="flex-row items-center gap-1 active:opacity-60"
