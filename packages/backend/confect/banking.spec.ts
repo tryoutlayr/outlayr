@@ -499,7 +499,14 @@ export default GroupSpec.make()
             returns: () => Schema.Null,
         })
     )
-    .addFunction(FunctionSpec.internalAction({ args: () => AccountRef, name: "pull", returns: () => Schema.Null }))
+    .addFunction(
+        FunctionSpec.internalAction({
+            // `relinkedAt` is the link a scheduled retry belongs to.
+            args: () => ({ ...AccountRef, relinkedAt: Schema.optional(Schema.Number) }),
+            name: "pull",
+            returns: () => Schema.Null,
+        })
+    )
     .addFunction(
         FunctionSpec.internalAction({ args: () => AccountRef, name: "refreshAccount", returns: () => Schema.Null })
     )

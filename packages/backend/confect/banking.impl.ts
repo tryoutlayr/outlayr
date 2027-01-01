@@ -1415,6 +1415,7 @@ const saveAccounts = FunctionImpl.make(
                 // The provider's word that the history is whole can get lost, and nothing else may ask again.
                 yield* scheduler.runAfter(Duration.millis(RELINK_WAIT_MS + MINUTE_MS), refs.internal.banking.pull, {
                     id,
+                    relinkedAt: now,
                 });
             }
             // Claim it now, or a second account of this link matches the same ledger account.
@@ -2619,9 +2620,25 @@ const reopenIfInvalidated = Effect.fn("Banking.reopenIfInvalidated")(function* r
     };
 });
 
+type FilingTail = Pick<Filing, "filed" | "now" | "seq" | "userId">;
+
+const tombstoneRow = Effect.fn("Banking.tombstoneRow")(function* tombstoneRow(
+    filing: FilingTail,
+    row: TransactionsDoc | null
+) {
+    if (row === null || row.deletedAt !== null) {
+        return;
+    }
+    yield* (yield* DatabaseWriter)
+        .table(transactionsTable)
+        .patch(row._id, { deletedAt: filing.now, seq: filing.seq + filing.filed.written });
+    filing.filed.written += 1;
+    filing.filed.instants.push(row.date);
+});
+
 // The counter, the bank accounts a page touched and the rows it wrote: one tail shared by every filing pass.
 const finishFiling = Effect.fn("Banking.finishFiling")(function* finishFiling(
-    filing: Filing,
+    filing: FilingTail,
     counter: Effect.Success<ReturnType<typeof seqCounter>>,
     affected: ReadonlySet<Id<"bankAccounts">>
 ) {
@@ -2731,6 +2748,7 @@ const claimRecords = FunctionImpl.make(
         const rows = new Map<string, TransactionsDoc | null>();
         const records = new Map<number, readonly BankEntriesDoc[]>();
         const claimed = new Set<Id<"bankEntries">>();
+        const copies: BankEntriesDoc[] = [];
         const rowOf = Effect.fn("Banking.rowOf")(function* rowOf(localId: string) {
             const known = rows.get(localId);
             if (known !== undefined) {
@@ -2777,7 +2795,6 @@ const claimRecords = FunctionImpl.make(
                 .filter(
                     (record) =>
                         record.relinkedAt !== relinkedAt &&
-                        record._creationTime <= relinkedAt &&
                         !claimed.has(record._id) &&
                         record.date >= entry.date - SETTLE_SPAN_MS &&
                         record.date <= entry.date + DAY_MS &&
@@ -2805,15 +2822,27 @@ const claimRecords = FunctionImpl.make(
                         key: entry.key,
                         relinkedAt,
                     });
-                    // Trading ids leaves the extra charge as the hold nobody reports, which `droppedCharges` voids.
                     if (filed !== null) {
-                        yield* (yield* DatabaseWriter)
-                            .table(bankEntriesTable)
-                            .patch(filed._id, { key: record.key, relinkedAt: undefined, status: "pending" });
+                        copies.push(filed);
                     }
                     break;
                 }
             }
+        }
+        // With its match, or a stop in between would leave a copy that a later charge could be mistaken for.
+        if (copies.length > 0) {
+            const counter = yield* seqCounter(userId);
+            const filing: FilingTail = {
+                filed: { entries: [], flagged: 0, instants: [], written: 0 },
+                now: yield* Clock.currentTimeMillis,
+                seq: counter.nextSeq,
+                userId,
+            };
+            for (const copy of copies) {
+                yield* tombstoneRow(filing, yield* rowOf(copy.localId));
+                yield* (yield* DatabaseWriter).table(bankEntriesTable).delete(copy._id);
+            }
+            yield* finishFiling(filing, counter, new Set([id]));
         }
         return true;
     }, Effect.orDie)
@@ -2970,14 +2999,8 @@ const fileTransactions = FunctionImpl.make(
                 }
             }
             if (entry.status === "void") {
-                const tombstone = record === null || record.origin !== "linked";
-                if (tombstone && existing !== null && existing.deletedAt === null) {
-                    yield* (yield* DatabaseWriter).table(transactionsTable).patch(existing._id, {
-                        deletedAt: filing.now,
-                        seq: filing.seq + filing.filed.written,
-                    });
-                    filing.filed.written += 1;
-                    filing.filed.instants.push(existing.date);
+                if (record === null || record.origin !== "linked") {
+                    yield* tombstoneRow(filing, existing);
                 }
                 if (record !== null) {
                     yield* writeBankRecord(filing, entry, localId, record, record.written);
@@ -3237,25 +3260,30 @@ const withoutOpposites = (txs: readonly BankTransaction[]) => {
     );
 };
 
-// The pull after the wait may be the last one anything asks for, so a bank that fails then, or still has only a part
-// of the history, is asked again.
-const askAgain = Effect.fn("Banking.askAgain")(function* askAgain(id: Id<"bankAccounts">, relinkedAt: number | null) {
-    const waited = relinkedAt === null ? 0 : (yield* Clock.currentTimeMillis) - relinkedAt;
-    if (waited >= RELINK_WAIT_MS && waited < RELINK_WAIT_MS + RELINK_RETRY_MS) {
-        yield* (yield* Scheduler).runAfter(Duration.hours(1), refs.internal.banking.pull, { id });
-    }
-});
-
 const pull = FunctionImpl.make(
     spec,
     "pull",
     Effect.fn("Banking.pull")(
-        function* pull({ id }) {
+        function* pull({ id, relinkedAt }) {
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
             const target = yield* runQuery(refs.internal.banking.pullTarget, { id });
             if (target === null || target.status !== "active") {
                 return null;
+            }
+            if (relinkedAt !== undefined) {
+                // The history came, or a newer link asks for its own.
+                if (target.relinkedAt !== relinkedAt) {
+                    return null;
+                }
+                // Nothing else may ask again, so the next try is set before this one can fail. Only these pulls set
+                // one, which keeps it to one at a time however many webhooks come.
+                if ((yield* Clock.currentTimeMillis) - relinkedAt < RELINK_WAIT_MS + RELINK_RETRY_MS) {
+                    yield* (yield* Scheduler).runAfter(Duration.hours(1), refs.internal.banking.pull, {
+                        id,
+                        relinkedAt,
+                    });
+                }
             }
             const access = yield* runQuery(refs.internal.banking.accessFor, { userId: target.userId });
             if (access !== "allowed") {
@@ -3289,7 +3317,6 @@ const pull = FunctionImpl.make(
                                     }).pipe(Effect.as({ kind: "stopped" as const }));
                                 }
                                 return Console.warn("[banking] transaction pull failed", error).pipe(
-                                    Effect.andThen(askAgain(id, held.relinkedAt)),
                                     Effect.as({ kind: "stopped" as const })
                                 );
                             },
@@ -3350,9 +3377,6 @@ const pull = FunctionImpl.make(
                     // leaves no cursor and the next pull lists it all again.
                     to: held.relinkedAt !== null && !isWhole ? null : Option.getOrNull(outcome.page.cursor),
                 });
-                if (advanced && !isWhole) {
-                    yield* askAgain(id, held.relinkedAt);
-                }
                 return null;
             }).pipe(
                 // A defect after the claim must not keep the account leased for ten minutes.

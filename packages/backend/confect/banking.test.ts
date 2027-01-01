@@ -5695,6 +5695,108 @@ describe("bank relink under new ids", () => {
         }
     );
 
+    it("leaves nothing when the user deleted both the hold and the charge half a history filed beside it", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("hold", "2027-01-02", { status: "pending" })]);
+        await save(t, userId);
+        vi.setSystemTime(NOW + DAY_MS + 60_000);
+        const page = [charge("posted", "2027-01-02")];
+        await pullPage(t, id, page, false);
+        await editRow(t, userId, "hold", { deletedAt: NOW });
+        await editRow(t, userId, "posted", { deletedAt: NOW });
+
+        await pullPage(t, id, page);
+
+        await expect(live(t)).resolves.toStrictEqual([]);
+    });
+
+    it("files a purchase under the old id of a hold that half a history filed twice", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("hold", "2027-01-02", { status: "pending" })]);
+        await save(t, userId);
+        vi.setSystemTime(NOW + DAY_MS + 60_000);
+        const page = [charge("posted", "2027-01-02")];
+        await pullPage(t, id, page, false);
+        await pullPage(t, id, page);
+
+        await pullPage(t, id, [charge("hold", "2027-01-02")]);
+
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34", "2027-01-02 Coffee -12.34"]);
+    });
+
+    it.each([
+        { isDeleted: false, name: "untouched" },
+        { isDeleted: true, name: "deleted" },
+    ])("removes an $name copy with its match, so no later link can hide a new hold in it", async ({ isDeleted }) => {
+        const t = setup();
+        const { id, userId } = await endedLink(t, [charge("hold", "2027-01-02", { status: "pending" })]);
+        await save(t, userId);
+        vi.setSystemTime(NOW + DAY_MS + 60_000);
+        const page = [charge("posted", "2027-01-02")];
+        await pullPage(t, id, page, false);
+        const before = (await bankRows(t))[0]?.filedSeq ?? fail("expected a filed seq");
+        if (isDeleted) {
+            await editRow(t, userId, "posted", { deletedAt: NOW });
+        }
+        const lease = await claimLease(t, id);
+        for (const pass of ["kept", "same", "unproven", "merchant", "renamed", "settled"] as const) {
+            await t.mutation(internal.banking.claimRecords, { id, lease, pass, txs: page });
+        }
+        // Stopped before filing. The devices still learn that the copy went.
+        await expect(live(t)).resolves.toHaveLength(1);
+        expect((await bankRows(t))[0]?.filedSeq).toBeGreaterThanOrEqual(isDeleted ? before : before + 1);
+        await t.run((ctx) => ctx.db.patch(id, { pullLease: undefined, status: "disconnected" }));
+        await save(t, userId, [fresh({ id: "acct_third" })]);
+
+        await pullPage(t, id, [
+            charge("third_posted", "2027-01-02"),
+            charge("third_hold", "2027-01-02", { status: "pending" }),
+        ]);
+
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34", "2027-01-02 Coffee -12.34"]);
+    });
+
+    it("keeps one retry an hour whatever webhooks come, and none for a link since replaced", async () => {
+        const t = setup();
+        const { id, userId } = await endedLink(t);
+        const asked: string[] = [];
+        const restore = overrideProvider("plaid", {
+            transactions: (ref) => {
+                asked.push(ref.id);
+                return Effect.succeed({
+                    cursor: Option.none<string>(),
+                    historyComplete: false,
+                    refreshedAt: Option.none<number>(),
+                    transactions: [],
+                });
+            },
+        });
+        const passHours = async (hours: number) => {
+            asked.length = 0;
+            for (let hour = 0; hour < hours; hour += 1) {
+                vi.advanceTimersByTime(60 * 60_000);
+                await t.finishInProgressScheduledFunctions();
+            }
+            return asked.length;
+        };
+        try {
+            await save(t, userId);
+            vi.advanceTimersByTime(60_000);
+            await t.finishInProgressScheduledFunctions();
+            await passHours(25);
+            await t.action(internal.banking.pull, { id });
+            await t.action(internal.banking.pull, { id });
+            await expect(passHours(3)).resolves.toBe(3);
+
+            await t.run((ctx) => ctx.db.patch(id, { status: "disconnected" }));
+            await save(t, userId, [fresh({ id: "acct_third" })]);
+            // Only the new link's first pull; its own retries start after its own wait.
+            await expect(passHours(5)).resolves.toBe(1);
+        } finally {
+            restore();
+        }
+    });
+
     it("drops the copy of a respelled charge that half a history filed twice", async () => {
         const t = setup();
         const { id, userId } = await endedLink(t, [charge("a", "2027-01-02")]);
