@@ -33,11 +33,12 @@ export function MonthDayGrid({ onChange, value }: MonthDayGridProps) {
                             >
                                 <View
                                     className={cn(
-                                        "items-center justify-center rounded-full",
-                                        largeText ? "flex-1 self-stretch" : "size-[38px]",
-                                        selected && "bg-m3-primary"
+                                        "items-center justify-center",
+                                        largeText ? "flex-1 self-stretch" : "size-[38px]"
                                     )}
                                 >
+                                    {/* Its own view: Android draws a colour added after mount without the rounding. */}
+                                    {selected ? <View className="bg-m3-primary absolute inset-0 rounded-full" /> : null}
                                     <Text
                                         className={cn(
                                             "text-body tabular-nums",

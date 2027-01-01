@@ -1323,6 +1323,8 @@ export const features = {
         steps: [
             { see: "Time zone" },
             { press: 'id="home-time-zone"' },
+            // Android keeps its search behind an icon until it is pressed.
+            { press: 'label="Search" || label="Search city or zone"' },
             { fill: ['text="Search city or zone" || label="Search city or zone"', "Tokyo"] },
             { press: 'id="time-zone-Asia/Tokyo"' },
             { see: "Decides when the day changes." },
