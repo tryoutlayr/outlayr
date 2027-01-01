@@ -1,7 +1,6 @@
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import ArrowUpRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -28,6 +27,7 @@ import {
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnMount } from "@/lib/lifecycle";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { livePayoffPlanCountCommand } from "@/state/planning-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -122,7 +122,7 @@ export function FreePlanCard({ detailed = false }: { detailed?: boolean }) {
     const db = useDatabase();
     const t = useTranslation();
     const { language } = useLanguage();
-    const router = useRouter();
+    const router = usePageRouter();
     const usage = freeLimitUsage(useAccounts(db));
     const pool = useAutologUsage(db);
     const budgets = useCategoryBudgetCount(db);

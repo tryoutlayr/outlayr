@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { AccountTile } from "@/components/account-tile";
 import { LinkRow } from "@/components/list/list-row";
 import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
@@ -11,6 +9,7 @@ import { useNow } from "@/data/use-now";
 import { cardStatus } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { cardParam } from "./card-param";
 import { dayInWords } from "./connections";
@@ -18,7 +17,7 @@ import { dayInWords } from "./connections";
 /** Which account each card files into. A row opens the sheet that changes it. */
 export function WalletCards({ db }: { db: Database }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { language } = useLanguage();
     const now = useNow();
     const accounts = useBankAccounts(db);

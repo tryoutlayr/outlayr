@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { AreaAmount } from "@/components/settings/area-header";
@@ -18,6 +16,7 @@ import { formatFixed, minorUnitsFor } from "@/domain/money";
 import { coverageNote } from "@/domain/valuation-coverage";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { usePageRouter } from "@/navigation/page-router";
 import { setBoolSettingCommand, setCurrencyCommand, setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -41,7 +40,7 @@ function numberEntryExample(type: number, currency: string, language: Language) 
 
 export function MoneySettings() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const setBool = useAtomAction(setBoolSettingCommand);

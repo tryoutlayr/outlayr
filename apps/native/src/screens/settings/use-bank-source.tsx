@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { BankLogo, ConnectionLogo } from "@/components/settings/connection-logo";
 import { useNow } from "@/data/use-now";
 import { BANK_LINK_ROUTE, byInstitution } from "@/domain/linked-banks";
@@ -9,6 +7,7 @@ import { useBankEntry, useBankOverview } from "@/hooks/use-bank-overview";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { dayInWords, NO_SOURCE } from "./connections";
 import type { Connection, ConnectionSource } from "./connections";
@@ -40,7 +39,7 @@ function bankState(
 
 /** One row for each linked bank, and a tile to link the first or another. `offered` is false where no tile shows. */
 export function useBankSource(offered: boolean): ConnectionSource {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const now = useNow();

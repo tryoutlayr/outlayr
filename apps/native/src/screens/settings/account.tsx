@@ -4,7 +4,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import { router, useRouter } from "expo-router";
+import { router } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { use, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
@@ -42,6 +42,7 @@ import { SecureStorageError } from "@/lib/secure-storage";
 import { useHaptics } from "@/lib/use-haptics";
 import { useProviderSignIn } from "@/lib/use-provider-sign-in";
 import { useInDetailPane } from "@/navigation/list-detail";
+import { usePageRouter } from "@/navigation/page-router";
 import { accountExitAtom, accountExitFailure } from "@/state/account-exit";
 import type { AccountExitFailure } from "@/state/account-exit";
 import { SILENT } from "@/state/atom-command";
@@ -230,7 +231,7 @@ function Failure({ failure }: { failure: AccountExitFailure | null }) {
 }
 
 function SyncRow() {
-    const pages = useRouter();
+    const pages = usePageRouter();
     const t = useTranslation();
     const db = useDatabase();
     const sync = useSyncStatus(db);
@@ -384,7 +385,7 @@ function SignedOut({
     client: AuthClient;
     scrollRef: Ref<ScrollViewInstance>;
 }) {
-    const pages = useRouter();
+    const pages = usePageRouter();
     const t = useTranslation();
     const { busy, error, start } = useProviderSignIn(client);
     const sync = useSyncStatus(useDatabase());

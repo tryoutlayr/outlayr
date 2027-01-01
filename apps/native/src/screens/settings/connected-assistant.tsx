@@ -1,6 +1,6 @@
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { Stack, useNavigation, useRouter } from "expo-router";
+import { Stack, useNavigation } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -21,6 +21,7 @@ import type { McpConnectionsResult, RevokeMcpConnection } from "@/hooks/use-mcp-
 import { useProEntitled } from "@/hooks/use-pro-locked";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { useColors } from "@/theme/use-colors";
 
 import { ConnectedAppLogo, ConnectedCard, useConnectionName, useDisconnect, useLastUsed } from "./assistant-parts";
@@ -157,7 +158,7 @@ function DisconnectCard({
     revoke: RevokeMcpConnection;
 }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const navigation = useNavigation();
     const { busy, confirm } = useDisconnect({
         connectionId: connection.id,
@@ -227,7 +228,7 @@ export interface ConnectedAssistantPageProps {
 
 export function ConnectedAssistantPage({ connectionId, entitled, result, revoke }: ConnectedAssistantPageProps) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const lastUsed = useLastUsed();
     // As it was first seen: it names the page once the app is gone, and finds it if only one connection is.
     const [opened, setOpened] = useState<ConnectedApp>();

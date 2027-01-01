@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useRouter } from "expo-router";
 
 import { LinkRow } from "@/components/list/list-row";
 import { FreePlanCard } from "@/components/settings/free-plan-card";
@@ -14,6 +13,7 @@ import { useProLocked } from "@/hooks/use-pro-locked";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { proTermAtom, UNKNOWN_PRO_TERM } from "@/lib/pro-status";
+import { usePageRouter } from "@/navigation/page-router";
 import { accountExitAtom } from "@/state/account-exit";
 
 /** The plan's place on the account page, signed in or out. */
@@ -27,7 +27,7 @@ export function AccountPlan() {
 }
 
 const useOpenPlan = () => {
-    const pages = useRouter();
+    const pages = usePageRouter();
     return () => pages.push(paywallHref("settings"));
 };
 

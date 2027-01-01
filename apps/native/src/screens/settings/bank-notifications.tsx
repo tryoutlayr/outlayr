@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 
 import { LinkRow } from "@/components/list/list-row";
@@ -11,6 +10,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { onOffLabel } from "@/data/settings-core";
 import { useWalletState } from "@/data/use-wallet-state";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { openShortcuts } from "./use-wallet-guide-launch";
 import { HERO_LOGO, ShortcutOn } from "./wallet-parts";
@@ -19,7 +19,7 @@ const LINE_BREAKS = /\s*\n\s*/g;
 
 export function BankNotifications() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { lastNotification } = useWalletState(db);
     const openGuide = () => {

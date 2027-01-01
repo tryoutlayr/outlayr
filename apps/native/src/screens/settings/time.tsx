@@ -1,7 +1,6 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { zoneChoices } from "@outlayr/money/zone-choices";
 import { useCalendars } from "expo-localization";
-import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { LinkRow } from "@/components/list/list-row";
@@ -20,6 +19,7 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
 import { useJoinedProfiles } from "@/lib/joined-profiles";
+import { usePageRouter } from "@/navigation/page-router";
 import { WeekStrip } from "@/screens/settings/week-strip";
 import { setBoolSettingCommand, setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -41,7 +41,7 @@ function compactOffset(minutes: number): string {
 
 export function TimeFrames() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const setBoolSetting = useAtomAction(setBoolSettingCommand);
     const setNumberSetting = useAtomAction(setNumberSettingCommand);
     const t = useTranslation();

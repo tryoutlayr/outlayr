@@ -1,5 +1,4 @@
 import { SITE_URL } from "@outlayr/shared/urls";
-import { useRouter } from "expo-router";
 import { Share, View } from "react-native";
 
 import { LinkRow } from "@/components/list/list-row";
@@ -13,6 +12,7 @@ import { useTranslation } from "@/i18n/context";
 import { expectHandoff, openInAppBrowser } from "@/lib/app-handoff";
 import { APP_VERSION } from "@/lib/app-version";
 import { openWebLink } from "@/lib/web-link";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { openStoreReviewCommand } from "@/state/link-commands";
@@ -26,7 +26,7 @@ const GPL_LICENSE = "https://www.gnu.org/licenses/gpl-3.0.html";
 
 export function About() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     return (
         <AreaPage
             area="help"

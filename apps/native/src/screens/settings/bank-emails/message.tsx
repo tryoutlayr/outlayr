@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -7,6 +7,7 @@ import type { BankEmailMessage } from "@/domain/bank-email";
 import { useBankMail } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { decideBankEmailSenderCommand } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -36,7 +37,7 @@ function SenderCard({ label, message }: { label: string; message: BankEmailMessa
 
 export const BankEmailSender = withAddress(() => {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const haptics = useHaptics();
     const { message, senders } = useMessage();
     const [busy, setBusy] = useState<"allow" | "block" | null>(null);
@@ -101,7 +102,7 @@ export const BankEmailSender = withAddress(() => {
 
 export const BankEmailUnverified = withAddress(() => {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { message } = useMessage();
     if (message === null) {
         return <LoadingStep />;

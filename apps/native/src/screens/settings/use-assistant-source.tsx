@@ -1,15 +1,14 @@
-import { useRouter } from "expo-router";
-
 import { AssistantMark } from "@/components/assistant-mark";
 import { ASSISTANTS, OTHER_ASSISTANTS } from "@/domain/assistants";
 import { useMcpConnections } from "@/hooks/use-mcp-connections";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { ConnectedAppLogo, useLastUsed } from "./assistant-parts";
 import type { ConnectionSource } from "./connections";
 
 export function useAssistantSource(): ConnectionSource {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const lastUsed = useLastUsed();
     const result = useMcpConnections();

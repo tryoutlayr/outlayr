@@ -1,16 +1,15 @@
-import { useRouter } from "expo-router";
-
 import { ConnectionLogo } from "@/components/settings/connection-logo";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { formatTime } from "@/domain/dates";
 import { useMercadoPagoState } from "@/hooks/use-mercado-pago";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { NO_SOURCE } from "./connections";
 import type { ConnectionSource } from "./connections";
 
 export function useMercadoPagoSource(): ConnectionSource {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;

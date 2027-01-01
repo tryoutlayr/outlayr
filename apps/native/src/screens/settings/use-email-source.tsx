@@ -1,15 +1,14 @@
-import { useRouter } from "expo-router";
-
 import { ConnectionLogo } from "@/components/settings/connection-logo";
 import { useBankEmailSetup } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { NO_SOURCE } from "./connections";
 import type { ConnectionSource } from "./connections";
 
 /** The bank's emails, forwarded to the user's own address. */
 export function useEmailSource(): ConnectionSource {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const setup = useBankEmailSetup();
     // Only an account the server opened the feature to may see it, so nothing shows until the server has said so.

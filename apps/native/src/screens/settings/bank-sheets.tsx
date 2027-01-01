@@ -1,5 +1,5 @@
 import * as Cause from "effect/Cause";
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
 import { useContext, useRef, useState } from "react";
@@ -31,6 +31,7 @@ import { useOnMount } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
+import { usePageRouter } from "@/navigation/page-router";
 import { useWaitedOffline } from "@/screens/transaction/use-ori-thread";
 import { SILENT } from "@/state/atom-command";
 import { unlinkBankCommand } from "@/state/banking-commands";
@@ -148,7 +149,7 @@ export function AccountDetail({ account, gone = false }: { account: LinkedBankAc
 /** What stopped the account, and the sign-in that brings it back when one can. Nothing while it works. */
 function Repair({ account }: { account: LinkedBankAccount }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { language } = useLanguage();
     const status = bankStatusLine(t, account, language);
     if (status === null) {
@@ -184,7 +185,7 @@ function Unlink({
     unlinking: boolean;
 }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const navigation = useNavigation();
     const colors = useColors();
     const haptics = useHaptics();
@@ -277,7 +278,7 @@ export function BankLinkedSheet() {
 export function LinkedAccounts({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
     const t = useTranslation();
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const bank = accounts[0]?.institution;
 
     return (
@@ -304,7 +305,7 @@ export function LinkedAccounts({ accounts }: { accounts: readonly LinkedBankAcco
 export function BankFailedSheet() {
     const { reason } = useLocalSearchParams<{ reason?: string }>();
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const failure = isLinkFailure(reason) ? reason : "failed";
 
     // Taken once, so a sheet opened later never retries a link the user gave up on.

@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { AmountsHiddenContext } from "@/components/amount-text";
@@ -16,6 +15,7 @@ import { useCategoryCount } from "@/data/settings-counts";
 import { useNow } from "@/data/use-now";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { setBoolSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -77,7 +77,7 @@ function LedgerTotal({ hidden }: { hidden: boolean }) {
 
 export function LogSettings() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const setBool = useAtomAction(setBoolSettingCommand);
     const accountCount = useBankAccounts(db).length;

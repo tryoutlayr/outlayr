@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { ContentSheet } from "@/components/content-sheet";
@@ -8,12 +7,13 @@ import { useAppSettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { HAPTICS_OPTIONS } from "@/data/settings-core";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 export function HapticsSheet() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const setNumber = useAtomAction(setNumberSettingCommand);
     const chosen = useAppSettings().state.get("haptics");

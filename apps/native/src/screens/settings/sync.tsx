@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig } from "react-native-reanimated";
 
@@ -20,6 +19,7 @@ import { useLongWait } from "@/hooks/use-long-wait";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useSyncSwitch } from "@/hooks/use-sync-switch";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { DISSOLVE_MS, EASE_DISSOLVE } from "@/theme/motion";
 
 const STATUS_IN = FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE);
@@ -55,7 +55,7 @@ export interface SyncViewProps {
 
 export function SyncView({ accountRow, busy, everythingSynced, kind, onToggle, owned, status }: SyncViewProps) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const openPaywall = useOpenPaywall();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;

@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { ConnectionLogo } from "@/components/settings/connection-logo";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useNow } from "@/data/use-now";
@@ -7,13 +5,14 @@ import { useWalletState } from "@/data/use-wallet-state";
 import type { Database } from "@/db/client";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { TRIGGERS_IN_SHORTCUTS } from "@/lib/wallet-shortcut";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { momentInWords } from "./connections";
 import type { Connection, ConnectionOffer, ConnectionSource } from "./connections";
 
 /** Apple Pay and, where Shortcuts can read them, the bank's notifications. */
 export function usePurchaseSource(db: Database): ConnectionSource {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;

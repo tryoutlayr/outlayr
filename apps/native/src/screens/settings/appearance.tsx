@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { AreaPage } from "@/components/settings/area-page";
 import { RowAnchor, RowFocus } from "@/components/settings/row-focus";
@@ -17,6 +15,7 @@ import { ACCENT_OPTIONS, DEFAULT_ACCENT_VALUE } from "@/lib/accent-options";
 import { expectHandoff } from "@/lib/app-handoff";
 import { alternateIconsSupported } from "@/lib/app-icon";
 import { hasSystemLanguageSettings } from "@/lib/language-settings";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { openLanguageSettingsCommand } from "@/state/link-commands";
@@ -30,7 +29,7 @@ import { useAppIconChoice } from "./use-app-icon-choice";
 
 export function AppearanceSettings() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const setBool = useAtomAction(setBoolSettingCommand);

@@ -1,7 +1,6 @@
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { and, eq, isNull } from "drizzle-orm";
-import { useRouter } from "expo-router";
 
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { LinkRow } from "@/components/list/list-row";
@@ -21,6 +20,7 @@ import { formatAmount, maskedAmount } from "@/domain/money";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { usePageRouter } from "@/navigation/page-router";
 import { useColors } from "@/theme/use-colors";
 
 import { momentInWords } from "./connections";
@@ -36,7 +36,7 @@ const startSentence = (words: string, language: Language) =>
 /** The last entry that logged itself, which opens it. */
 export function LastEntry({ db, txId }: { db: Database; txId: string }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { language } = useLanguage();
     const { showCents, use24Hour } = useDisplaySettings().state;
     const hidden = useSetting("hideAmounts");

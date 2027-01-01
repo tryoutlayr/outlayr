@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { FilledButton } from "@/components/filled-button";
@@ -18,6 +17,7 @@ import { posthog } from "@/lib/posthog";
 import { purchaseListener } from "@/lib/purchase-listener";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
 import type { ListenerState } from "@/lib/use-purchase-listener";
+import { usePageRouter } from "@/navigation/page-router";
 import type { Wallet as IosWallet } from "@/screens/settings/wallet";
 
 import { SourceRow } from "./source-row";
@@ -61,7 +61,7 @@ function sourcesCaption(listener: ListenerState, t: TranslateFn): string {
 
 export const Wallet: typeof IosWallet = () => {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const [listener, refreshListener] = usePurchaseListener();
     const lastEntry = useMeta(db, "lastWalletEntry");

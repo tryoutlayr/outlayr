@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { View } from "react-native";
 
@@ -16,6 +15,7 @@ import { useWalletState } from "@/data/use-wallet-state";
 import type { Database } from "@/db/client";
 import type { LastWalletEntry } from "@/domain/meta-values";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { momentInWords } from "./connections";
 import { openShortcuts } from "./use-wallet-guide-launch";
@@ -25,7 +25,7 @@ import { HERO_LOGO, LastEntry, ShortcutOn } from "./wallet-parts";
 
 export function Wallet() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { added, applePayOn: working, lastEntry, lastRunAt } = useWalletState(db);
     // `added` is only set by the shared link, so an older inline setup stays inline.

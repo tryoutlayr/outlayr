@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 
@@ -17,6 +17,7 @@ import type { OriChat, OriChats } from "@/hooks/use-ori-chats";
 import { useScreenReader } from "@/hooks/use-screen-reader";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useWhen } from "@/lib/lifecycle";
+import { usePageRouter } from "@/navigation/page-router";
 import { ChatRow } from "@/screens/ori-chats/chat-row";
 import { chatDays } from "@/screens/ori-chats/day-rows";
 import { isChatsFixture, useFixtureChats } from "@/screens/ori-chats/fixture";
@@ -105,7 +106,7 @@ function Header({ chats, failed, more, offline }: OriChats) {
 
 function Days({ chats, offline, remove }: OriChats & { chats: readonly OriChat[] }) {
     const { language } = useLanguage();
-    const router = useRouter();
+    const router = usePageRouter();
     const zone = useLedgerZone(useDatabase());
     const nowMs = useNow();
     const open = useOpenOriChat();

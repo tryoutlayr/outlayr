@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { AreaPicture } from "@/components/settings/area-header";
 import { SettingsCard } from "@/components/settings/settings-card";
@@ -9,6 +7,7 @@ import { goesWithPendingDelete } from "@/data/card-fees-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useBankMail } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { banksOf, MailList, reviewStart, toMailItem, useMailItems } from "./mail-list";
 import { banksArt, CenteredLink, LoadingStep, StepScreen } from "./parts";
@@ -17,7 +16,7 @@ import { useBankEmailReview } from "./use-review-items";
 /** Every email that waits for the user, over the ones that do not. */
 export function ReviewInbox() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const hidden = useSetting("hideAmounts");
     const { loaded } = useBankMail();

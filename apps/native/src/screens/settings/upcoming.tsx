@@ -1,6 +1,5 @@
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
 import { use, useState } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
@@ -37,6 +36,7 @@ import { formatAmount } from "@/domain/money";
 import { clampTimeOfDay, formatTimeOfDay, paymentAlertsOn, reminderTime } from "@/domain/reminder";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
+import { usePageRouter } from "@/navigation/page-router";
 import { useEntryAuthors } from "@/screens/log/use-entry-authors";
 import { PaymentRow } from "@/screens/settings/payment-row";
 import { SubscriptionSuggestions } from "@/screens/settings/subscription-suggestions";
@@ -209,7 +209,7 @@ export function Upcoming() {
     const zone = useLedgerZone(db);
     const setBoolSetting = useAtomAction(setBoolSettingCommand);
     const setPaymentAlerts = useAtomAction(setPaymentAlertsCommand);
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const { state: settings } = useAppSettings();
