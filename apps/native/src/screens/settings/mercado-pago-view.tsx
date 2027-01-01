@@ -33,6 +33,8 @@ import { useColors } from "@/theme/use-colors";
 
 const HERO_LOGO = 50;
 const SHEET_BOTTOM = 28;
+/** iOS blurs scrolled content a little past the header, which smudged the first row's name. */
+const HEADER_BLUR = 12;
 /** Below this, in split screen, the buttons and a failure would leave no room to scroll. */
 const PINNED_MIN_HEIGHT = 560;
 
@@ -92,7 +94,7 @@ export function MercadoPagoBody({ children, footer }: { children?: ReactNode; fo
                 contentContainerStyle={{
                     paddingBottom: pinned && actions ? 0 : sheetBottom,
                     paddingHorizontal: 16,
-                    paddingTop: Platform.OS === "android" ? 0 : headerHeight,
+                    paddingTop: Platform.OS === "android" ? 0 : headerHeight + HEADER_BLUR,
                 }}
                 contentInsetAdjustmentBehavior="never"
                 showsVerticalScrollIndicator={false}
@@ -112,7 +114,7 @@ export function MercadoPagoBody({ children, footer }: { children?: ReactNode; fo
 
 function HeroLogo() {
     return (
-        <View className="items-center pt-1.5 pb-4">
+        <View className="android:pt-1.5 items-center pb-4">
             <ConnectionLogo id="mercadoPago" size={HERO_LOGO} />
         </View>
     );
