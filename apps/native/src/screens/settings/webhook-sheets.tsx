@@ -46,7 +46,7 @@ function WebhookSheet({ children, title }: { children: ReactNode; title: string 
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
     const paddingBottom = useSheetBottomPadding(SHEET_BOTTOM);
     const { height } = useWindowDimensions();
-    const { top } = useSafeAreaInsets();
+    const { bottom, top } = useSafeAreaInsets();
     const keyboard = useKeyboardHeight();
     return (
         <View>
@@ -59,8 +59,10 @@ function WebhookSheet({ children, title }: { children: ReactNode; title: string 
                 contentInsetAdjustmentBehavior="never"
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
-                // Android lifts the sheet over the keyboard without shrinking it.
-                style={{ maxHeight: height - top - SHEET_CARD_GAP - (ANDROID ? SHEET_HEADER_HEIGHT + keyboard : 0) }}
+                // Android lifts the sheet over the keyboard without shrinking it; the bottom inset slides behind it.
+                style={{
+                    maxHeight: height - top - (ANDROID ? SHEET_HEADER_HEIGHT + bottom + keyboard : SHEET_CARD_GAP),
+                }}
             >
                 {children}
             </ScrollView>
