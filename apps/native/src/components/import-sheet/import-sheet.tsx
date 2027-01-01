@@ -70,11 +70,11 @@ export interface ImportSheetHandle {
 
 interface StepBodyProps {
     onDone: () => void;
-    onOpenFeatureLab: () => void;
+    onOpenPrivacy: () => void;
     step: ImportStep;
 }
 
-function StepBody({ step, onOpenFeatureLab, onDone }: StepBodyProps) {
+function StepBody({ step, onOpenPrivacy, onDone }: StepBodyProps) {
     const review = useImportReview();
     const { status, choose } = useChooseImportFile();
 
@@ -86,7 +86,7 @@ function StepBody({ step, onOpenFeatureLab, onDone }: StepBodyProps) {
             return <FileStep busy={status === "loading"} onChoose={choose} onSeePro={openPaywall} />;
         }
         case "resolve": {
-            return <ResolveStep onOpenFeatureLab={onOpenFeatureLab} onSeePro={openPaywall} review={review} />;
+            return <ResolveStep onOpenPrivacy={onOpenPrivacy} onSeePro={openPaywall} review={review} />;
         }
         case "review": {
             return <ReviewStep review={review} />;
@@ -112,7 +112,7 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
     const insets = useSafeAreaInsets();
     const largeText = useAccessibilityTextSize();
     const sheetRef = useRef<BottomSheetModal>(null);
-    const toFeatureLab = useRef(false);
+    const toPrivacy = useRef(false);
     const [presented, setPresented] = useState(false);
     // SAFETY: declared in global.css for both schemes, as in `outlayr-mark`.
     const backgroundColor = useCSSVariable("--background") as string;
@@ -152,15 +152,15 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
             return;
         }
         importDraftStore.commitDismissal();
-        if (toFeatureLab.current) {
-            toFeatureLab.current = false;
-            router[overSheet ? "replace" : "push"]("/settings/feature-lab");
+        if (toPrivacy.current) {
+            toPrivacy.current = false;
+            router[overSheet ? "replace" : "push"]("/settings/privacy");
         }
     };
 
     // Moves on once this sheet has left: the one under it cannot close while it does.
-    const onOpenFeatureLab = () => {
-        toFeatureLab.current = true;
+    const onOpenPrivacy = () => {
+        toPrivacy.current = true;
         dismiss();
     };
 
@@ -171,7 +171,7 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
         <>
             {draft.ui.resumed ? <ResumeNotice onStartOver={() => importDraftStore.clear()} /> : null}
             <Animated.View entering={titleEntering(forward)} key={step}>
-                <StepBody onDone={dismiss} onOpenFeatureLab={onOpenFeatureLab} step={step} />
+                <StepBody onDone={dismiss} onOpenPrivacy={onOpenPrivacy} step={step} />
             </Animated.View>
         </>
     );

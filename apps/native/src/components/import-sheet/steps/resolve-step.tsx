@@ -98,12 +98,12 @@ function StageDetail({ children }: { children: React.ReactNode }) {
 }
 
 interface ResolveStepProps {
-    onOpenFeatureLab: () => void;
+    onOpenPrivacy: () => void;
     onSeePro: () => void;
     review: ImportReviewResult;
 }
 
-export function ResolveStep({ review, onOpenFeatureLab, onSeePro }: ResolveStepProps) {
+export function ResolveStep({ review, onOpenPrivacy, onSeePro }: ResolveStepProps) {
     const t = useTranslation();
     const { flow } = useImportDraft();
     const { running, stage, outcome, reason, totalLabels, tier1Matched, tier2Sent, run, retry } = useCsvImport();
@@ -147,8 +147,8 @@ export function ResolveStep({ review, onOpenFeatureLab, onSeePro }: ResolveStepP
                     ) : null}
                 </View>
                 {reason == null ? (
-                    <Pressable accessibilityRole="button" onPress={onOpenFeatureLab}>
-                        <Text className="font-sans-medium text-body text-tint">{t("import.openFeatureLab")}</Text>
+                    <Pressable accessibilityRole="button" onPress={onOpenPrivacy}>
+                        <Text className="font-sans-medium text-body text-tint">{t("import.openPrivacy")}</Text>
                     </Pressable>
                 ) : (
                     <UnavailableAction onRetry={retry} onSeePro={onSeePro} reason={reason} />

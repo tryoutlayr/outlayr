@@ -370,13 +370,13 @@ const importSheet = {
             "pt-PT":
                 "No Notion, abra a base de dados e toque em ••• › Exportar › Markdown e CSV. Depois escolha o zip aqui.",
         }),
-        "import.openFeatureLab": t({
-            en: "Open Feature Lab",
-            de: "Funktionslabor öffnen",
-            es: "Abrir Laboratorio de funciones",
-            fr: "Ouvrir le Labo",
-            pt: "Abrir Laboratório de recursos",
-            "pt-PT": "Abrir Laboratório de funcionalidades",
+        "import.openPrivacy": t({
+            en: "Open Security and privacy",
+            de: "„Sicherheit und Datenschutz“ öffnen",
+            es: "Abrir Seguridad y privacidad",
+            fr: "Ouvrir Sécurité et confidentialité",
+            pt: "Abrir Segurança e privacidade",
+            "pt-PT": "Abrir Segurança e privacidade",
         }),
         "import.readingFile": t({
             en: "Reading the file…",
