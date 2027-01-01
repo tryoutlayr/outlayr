@@ -46,7 +46,9 @@ export function useRowReveal() {
     const measurePage = async () => {
         const content = scrollRef.current?.getInnerViewRef();
         const page = content ? await measureInWindow(content) : null;
-        top.current ??= page?.y ?? null;
+        if (top.current === null) {
+            top.current = page?.y ?? null;
+        }
         return page;
     };
 
