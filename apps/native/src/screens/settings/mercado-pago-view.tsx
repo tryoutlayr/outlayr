@@ -29,14 +29,15 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { isPad } from "@/lib/is-pad";
 import { useColors } from "@/theme/use-colors";
 
 const HERO_LOGO = 50;
 const SHEET_BOTTOM = 28;
-/** iOS blurs scrolled content a little past the header, which smudged the first row's name. */
-const HEADER_BLUR = 12;
 /** Below this, in split screen, the buttons and a failure would leave no room to scroll. */
 const PINNED_MIN_HEIGHT = 560;
+/** An iPad form sheet stops here however tall the window is, which left the last buttons out of reach. */
+const PAD_SHEET_HEIGHT = 720;
 
 export type ConnectGate = "personal" | "pro" | "sync";
 
@@ -70,8 +71,9 @@ export function MercadoPagoFrame({ children }: { children: ReactNode }) {
     const t = useTranslation();
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
+    const room = height - insets.top - SHEET_CARD_GAP;
     return (
-        <View style={{ maxHeight: height - insets.top - SHEET_CARD_GAP }}>
+        <View collapsable={false} style={{ maxHeight: isPad ? Math.min(room, PAD_SHEET_HEIGHT) : room }}>
             <SheetHeader title={t("settings.mercadoPago.title")} />
             <CloseToolbar placement="left" />
             {children}
@@ -90,11 +92,12 @@ export function MercadoPagoBody({ children, footer }: { children?: ReactNode; fo
     const actions = footer ? <View className="gap-2 pt-1.5">{footer}</View> : null;
     return (
         <>
+            {/* Also keeps the list off the first-child chain, where react-native-screens stretches it to the sheet. */}
+            <View collapsable={false} style={{ height: Platform.OS === "ios" ? headerHeight : 0 }} />
             <ScrollView
                 contentContainerStyle={{
                     paddingBottom: pinned && actions ? 0 : sheetBottom,
                     paddingHorizontal: 16,
-                    paddingTop: Platform.OS === "android" ? 0 : headerHeight + HEADER_BLUR,
                 }}
                 contentInsetAdjustmentBehavior="never"
                 showsVerticalScrollIndicator={false}
