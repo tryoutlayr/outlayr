@@ -17,6 +17,7 @@ import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { policyNoticesAtom } from "@/lib/policy-notices";
 import { SILENT } from "@/state/atom-command";
+import { useScreenTurn } from "@/state/screen-turn";
 import { markFreeSyncSheetSeenCommand, optInFreeSyncCommand } from "@/state/sync-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -49,7 +50,8 @@ export function FreeSyncSheet() {
     );
 
     // Same guard as the policy notice: one sheet at a time, on the tabs, with nothing else taking the screen.
-    const open = freeSyncDue && onTabs && lockOpen && !covered && !updateDue && !noticeDue;
+    const due = freeSyncDue && onTabs && lockOpen && !covered && !updateDue && !noticeDue;
+    const open = useScreenTurn("free-sync", due);
 
     return <FreeSyncSheetView onSeen={() => markSeen({ db })} onTurnOn={() => optIn({ accountId, db })} open={open} />;
 }

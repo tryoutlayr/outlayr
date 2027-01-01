@@ -31,6 +31,7 @@ import { useOnboardingSettled } from "@/data/onboarding";
 import { usePaymentDues } from "@/data/payment-dues";
 import { usePurchaseIdentities } from "@/data/purchase-identities";
 import type { PurchaseIdentity } from "@/data/purchase-identities";
+import { useInitialExpenseCount } from "@/data/transactions";
 import { mergeUpcoming } from "@/data/upcoming-merge";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
@@ -53,10 +54,11 @@ import { reviewRequestedThisSession } from "@/lib/review-prompt";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { paymentAlertsOpenAtom, paymentAlertsRequestAtom } from "@/state/payment-alerts";
+import { useScreenTaken, useScreenTurn } from "@/state/screen-turn";
 import { answerPaymentAlertsCommand } from "@/state/surfaces-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
-import { activeTourAtom } from "@/tour/tour-state";
+import { seenToursAtom } from "@/tour/tour-state";
 
 const LIST_MAX_SCREEN_SHARE = 0.4;
 
@@ -79,7 +81,7 @@ export function PaymentAlertsSheet() {
     const privacySeen = useMeta(db, "privacyNoticeSeen");
     const termsSeen = useMeta(db, "termsNoticeSeen");
     const pending = pendingNotices(notices, { privacy: privacySeen, terms: termsSeen });
-    const tourRunning = useAtomValue(activeTourAtom);
+    const taken = useScreenTaken("payment-alerts");
     const onboardingPending = !useOnboardingSettled(db);
     const requested = useAtomValue(paymentAlertsRequestAtom);
     const reviewPending = useMeta(db, "reviewPending");
@@ -114,7 +116,7 @@ export function PaymentAlertsSheet() {
         reminderPending,
         requested,
         reviewPending,
-        tourRunning,
+        screenTaken: taken,
         updateDue,
     };
     // Payments assumed, so their queries wait for a moment the sheet could open.
@@ -147,7 +149,16 @@ function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
     const inWeek = entries.some(
         (entry) => entry.date.getTime() >= today.getTime() && entry.date.getTime() < weekEnd.getTime()
     );
-    const may = mayAskPaymentAlerts({ ...base, hasPayments: entries.length > 0, paymentInWeek: inWeek });
+    // The tour goes first on a first visit, and a slow phone can get here before the Log has drawn its rows.
+    const toursSeen = useAtomValue(seenToursAtom);
+    const expenses = useInitialExpenseCount(db, nowMs);
+    const tourFirst = base.logInFront && (toursSeen === null || (!toursSeen.has("log") && expenses > 0));
+    const may = mayAskPaymentAlerts({
+        ...base,
+        hasPayments: entries.length > 0,
+        paymentInWeek: inWeek,
+        screenTaken: base.screenTaken || tourFirst,
+    });
     const timers = useTimers();
     const [settled, setSettled] = useState(false);
     // UIKit can drop the sheet while a form is still closing, and that close would count as "Not now".
@@ -158,6 +169,7 @@ function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
             setSettled(false);
         };
     });
+    const open = useScreenTurn("payment-alerts", may && settled);
     return (
         <PaymentAlertsView
             accounts={accounts}
@@ -165,7 +177,7 @@ function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
             entries={shown}
             identities={identities}
             nowMs={nowMs}
-            open={may && settled}
+            open={open}
         />
     );
 }

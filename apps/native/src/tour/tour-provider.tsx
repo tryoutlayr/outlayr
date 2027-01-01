@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useMirror, useTimers } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
+import { useScreenTurn } from "@/state/screen-turn";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import type { TourRect } from "./callout-layout";
@@ -20,7 +21,7 @@ import type { TourSlotId } from "./tour-geometry";
 import { TourOverlay } from "./tour-overlay";
 import { activeTourAtom, seenToursAtom, sessionToursAtom, writeSeenToursCommand } from "./tour-state";
 import type { TourId } from "./tour-state";
-import { useTourBlocked } from "./use-tour-blocked";
+import { useTabsCovered, useTourBlocked } from "./use-tour-blocked";
 
 type TourEvent = Parameters<NonNullable<typeof posthog>["capture"]>;
 
@@ -48,6 +49,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     const [stage, setStage] = useState<TourStage | null>(null);
     const [replayPending, setReplayPending] = useState(false);
     const blocked = useTourBlocked();
+    const covered = useTabsCovered();
+    useScreenTurn("tour", active !== null);
     const timers = useTimers();
     useMirror([active], ([running]) => {
         setActiveTour(running !== null);
@@ -120,8 +123,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
             }),
         ]);
 
-    useMirror([blocked], () => {
-        if (blocked) {
+    useMirror([covered], () => {
+        if (covered) {
             setActive(null);
             setStage(null);
         }
@@ -253,6 +256,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         blocked,
         cancel,
         complete,
+        covered,
         next,
         register,
         replay,

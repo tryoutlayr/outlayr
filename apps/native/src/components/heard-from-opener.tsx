@@ -8,6 +8,7 @@ import { yearSheetRenewal } from "@/domain/year-sheet";
 import { useHeldSubscription } from "@/hooks/use-held-subscription";
 import { useWhen } from "@/lib/lifecycle";
 import { usePendingInviteLink } from "@/lib/pending-invite-link";
+import { useScreenTaken } from "@/state/screen-turn";
 import { useTourBlocked } from "@/tour/use-tour-blocked";
 
 let dueAtLaunch: boolean | null = null;
@@ -24,6 +25,7 @@ export function HeardFromOpener({ db, ready }: { db: Database; ready: boolean })
     const segments = useSegments();
     const invited = usePendingInviteLink() !== null;
     const blocked = useTourBlocked();
+    const taken = useScreenTaken();
     const due = useMeta(db, "heardFromDue");
     const analytics = useMeta(db, "shareAnalytics");
     const held = useHeldSubscription();
@@ -32,7 +34,7 @@ export function HeardFromOpener({ db, ready }: { db: Database; ready: boolean })
     const yearSheetOpening = yearSheetRenewal({ held, now: new Date(nowMs), seenMs: yearSheetSeen }) !== null;
     const open = heardFromLaunchDue({
         analytics,
-        blocked: blocked || invited,
+        blocked: blocked || invited || taken,
         dueAtLaunch: readAtLaunch(due),
         onTabs: segments[0] === "(tabs)",
         ready,

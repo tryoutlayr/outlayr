@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { LayoutChangeEvent } from "react-native";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -38,6 +38,7 @@ const SCRIM_OPACITY = { dark: 0.6, light: 0.35 } as const;
 const OPEN = { duration: 220, easing: EASE_OUT } as const;
 // Short, since the Modal keeps taking taps until it is gone.
 const CLOSE = { duration: 140, easing: EASE_OUT } as const;
+const PRESENT_DEADLINE_MS = 1500;
 const GLIDE = { duration: 360, easing: EASE_OUT } as const;
 const BUBBLE_IN = { duration: 240, easing: EASE_OUT } as const;
 // A first stop's bubble lands as the dim settles; later stops wait out the glide,
@@ -75,7 +76,7 @@ const styles = StyleSheet.create({
 });
 
 export function TourOverlay() {
-    const { complete, skip, stage } = useTour();
+    const { cancel, complete, skip, stage } = useTour();
     const { height, width } = useWindowDimensions();
     const colors = useColors();
     const isDark = useIsDark();
@@ -84,6 +85,19 @@ export function TourOverlay() {
     const [leaving, setLeaving] = useState<TourStage | null>(null);
     const shown = stage ?? leaving;
     const hole = shown ? holeRect(shown.rect, shown.radius) : null;
+
+    // UIKit drops a Modal asked for over another sheet or menu, and the view it leaves behind takes every tap.
+    const visible = shown !== null;
+    const up = useRef(false);
+    const timers = useTimers();
+    useWhen(visible, () => {
+        up.current = false;
+        return timers.after(PRESENT_DEADLINE_MS, () => {
+            if (!up.current && shown) {
+                cancel(shown.tour);
+            }
+        });
+    });
 
     const presence = useSharedValue(0);
     const hx = useSharedValue(0);
@@ -151,9 +165,12 @@ export function TourOverlay() {
             animationType="none"
             navigationBarTranslucent
             onRequestClose={shown?.tour === "log" ? skip : complete}
+            onShow={() => {
+                up.current = true;
+            }}
             statusBarTranslucent
             transparent
-            visible={shown !== null}
+            visible={visible}
         >
             <Animated.View pointerEvents={stage ? "auto" : "none"} style={[{ flex: 1 }, fadeStyle]}>
                 {shown && hole ? (

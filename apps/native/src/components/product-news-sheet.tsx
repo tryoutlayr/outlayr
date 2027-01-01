@@ -29,6 +29,7 @@ import { appAtomRegistry } from "@/state/atom-registry";
 import { paymentAlertsOpenAtom } from "@/state/payment-alerts";
 import { productNewsShownForAtom } from "@/state/product-news";
 import { setProductNewsCommand } from "@/state/product-news-commands";
+import { useScreenTaken, useScreenTurn } from "@/state/screen-turn";
 import { useAtomAction } from "@/state/use-atom-action";
 
 /** Opens the account-ready step for a new account, and asks an existing one once. */
@@ -55,9 +56,10 @@ export function ProductNewsSheet() {
     const email = view?.email ?? null;
     const guards = { covered, freeSyncDue, lockOpen, noticeDue, onTabs, paymentAlertsOpen, updateDue };
     const signupDue = productNewsSignupDue(view, guards);
-    const askOpen = productNewsAskDue(view, guards, shownFor === email);
+    const askOpen = useScreenTurn("product-news", productNewsAskDue(view, guards, shownFor === email));
+    const taken = useScreenTaken();
 
-    useWhen(signupDue, () => {
+    useWhen(signupDue && !taken, () => {
         if (appAtomRegistry.get(productNewsShownForAtom) === email) {
             return;
         }

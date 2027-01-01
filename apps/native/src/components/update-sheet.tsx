@@ -23,6 +23,7 @@ import { subscribeAppState } from "@/lib/app-state";
 import { APP_VERSION } from "@/lib/app-version";
 import { useEventListener } from "@/lib/lifecycle";
 import { appAtomRegistry } from "@/state/atom-registry";
+import { useScreenTurn } from "@/state/screen-turn";
 import { AppUpdateError, applyUpdateCommand, checkForUpdateCommand } from "@/state/settings-flow-commands";
 import { fireAtomCommand, useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
@@ -98,6 +99,9 @@ export function UpdateSheet() {
         }
     );
 
+    const due = update !== null && update.id !== dismissedId && onTabs && lockOpen && !covered;
+    const open = useScreenTurn("update", due);
+
     if (!shown) {
         return null;
     }
@@ -111,8 +115,6 @@ export function UpdateSheet() {
         setState("busy");
         applyUpdate({ downloaded: downloadedUpdate?.updateId === shown.id });
     };
-
-    const open = update !== null && update.id !== dismissedId && onTabs && lockOpen && !covered;
 
     return <UpdateSheetView onApply={apply} onDismiss={dismiss} open={open} state={state} update={shown} />;
 }

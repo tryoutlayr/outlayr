@@ -2,6 +2,7 @@ import { useIsFocused } from "expo-router";
 import { useState } from "react";
 
 import { useMirror, useTimers, useWhen } from "@/lib/lifecycle";
+import { useScreenTurn } from "@/state/screen-turn";
 
 import { useTour } from "./tour-context";
 import type { TourId } from "./tour-state";
@@ -11,7 +12,7 @@ const SPOTLIGHT_DELAY_MS = 600;
 
 /** Returns a hold for this visit, for screens whose own menus and sheets the tour can't see opening. */
 export function useTourAutoStart(tour: TourId, ready: boolean): () => void {
-    const { active, blocked, cancel, seen, start } = useTour();
+    const { active, blocked, cancel, covered, seen, start } = useTour();
     const focused = useIsFocused();
     const timers = useTimers();
     // One try per visit: a spotlight whose target can't be found waits for the next visit instead of retrying.
@@ -19,7 +20,10 @@ export function useTourAutoStart(tour: TourId, ready: boolean): () => void {
     const unlocked = seen !== null && !seen.has(tour) && (tour === "log" || seen.has("log"));
     const armed = focused && ready && unlocked && !blocked && !tried && active === null;
 
-    useWhen(armed, () =>
+    // Taken while it waits to start, so a sheet due in the meantime comes after the tour.
+    const turn = useScreenTurn("tour", armed);
+
+    useWhen(turn, () =>
         timers.after(tour === "log" ? LOG_DELAY_MS : SPOTLIGHT_DELAY_MS, () => {
             setTried(true);
             start(tour);
@@ -27,8 +31,8 @@ export function useTourAutoStart(tour: TourId, ready: boolean): () => void {
     );
 
     // Leaving mid-tour closes it unmarked, so the next visit starts the log tour from its first step again.
-    useMirror([active?.tour, focused, blocked], () => {
-        if (!focused || blocked) {
+    useMirror([active?.tour, focused, covered], () => {
+        if (!focused || covered) {
             cancel(tour);
             setTried(false);
         }

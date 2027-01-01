@@ -15,7 +15,7 @@ import { useMirror } from "@/lib/lifecycle";
 import { usePendingInviteLink } from "@/lib/pending-invite-link";
 import { policyNoticesAtom } from "@/lib/policy-notices";
 import { reviewRequestedThisSession } from "@/lib/review-prompt";
-import { activeTourAtom } from "@/tour/tour-state";
+import { useScreenTaken } from "@/state/screen-turn";
 
 let openedFor = 0;
 
@@ -30,7 +30,7 @@ export function RecapOfferOpener({ db, ready }: { db: Database; ready: boolean }
     const heardFromDue = useMeta(db, "heardFromDue");
     const analytics = useMeta(db, "shareAnalytics");
     const invited = usePendingInviteLink() !== null;
-    const touring = useAtomValue(activeTourAtom);
+    const taken = useScreenTaken();
     const notices = useAtomValue(policyNoticesAtom);
     const privacySeen = useMeta(db, "privacyNoticeSeen");
     const termsSeen = useMeta(db, "termsNoticeSeen");
@@ -43,7 +43,7 @@ export function RecapOfferOpener({ db, ready }: { db: Database; ready: boolean }
         reviewPending ||
         (heardFromDue && analytics) ||
         invited ||
-        touring ||
+        taken ||
         reviewRequestedThisSession() ||
         noticeDue;
     const month = monthlyRecapOfferMonth({ blocked, locked, now: new Date(nowMs), zone, seen });

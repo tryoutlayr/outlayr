@@ -19,7 +19,8 @@ export interface PaymentAlertAsk {
     requested: boolean;
     reviewPending: boolean;
     onTabs: boolean;
-    tourRunning: boolean;
+    /** The tour or another sheet that opened by itself is on screen, or may be about to be. */
+    screenTaken: boolean;
     updateDue: boolean;
 }
 
@@ -34,7 +35,7 @@ export function mayAskPaymentAlerts(ask: PaymentAlertAsk): boolean {
     if (!ask.onTabs || !ask.lockOpen || ask.covered) {
         return false;
     }
-    if (ask.updateDue || ask.noticeDue || ask.tourRunning || ask.onboardingPending) {
+    if (ask.updateDue || ask.noticeDue || ask.screenTaken || ask.onboardingPending) {
         return false;
     }
     if (ask.reviewPending || ask.reminderPending || ask.productNewsDue) {

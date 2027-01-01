@@ -31,6 +31,8 @@ export interface TourContextValue {
     blocked: boolean;
     cancel: (tour: TourId) => void;
     complete: () => void;
+    /** The lock or the restoring cover is over the tabs. */
+    covered: boolean;
     next: () => void;
     register: (id: string, entry: TourTargetEntry) => void;
     replay: () => void;
