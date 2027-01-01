@@ -1266,6 +1266,42 @@ describe("what is connected", () => {
         await expect(jobs(t)).resolves.toStrictEqual([]);
     });
 
+    it("erases an account whose plan ended, records and all, with nothing left to ask its provider", async () => {
+        vi.stubEnv("STRIPE_BANKING_WEBHOOK_SECRET", "whsec_banking_test");
+        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_banking");
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const id = await linkBank(t, owner, "acct_old");
+        await t.run(async (ctx) => {
+            await ctx.db.patch(id, { lapsedAt: START, status: "disconnected" });
+            await ctx.db.insert("bankEntries", {
+                amount: 1,
+                bankAccountId: id,
+                date: START,
+                key: "bank:stripe:tx_1",
+                localId: "tx-1",
+                note: "Coffee",
+                origin: "filed",
+                status: "posted",
+                userId: owner.userId,
+                written: { amount: 1, date: START, note: "Coffee" },
+            });
+        });
+        const ended: string[] = [];
+        fakeStripe((ref) => {
+            ended.push(ref.id);
+            return Effect.void;
+        });
+        pass(MINUTE);
+
+        await erase(t, owner);
+        await settle(t);
+
+        await expect(t.run((ctx) => ctx.db.query("bankAccounts").collect())).resolves.toStrictEqual([]);
+        await expect(t.run((ctx) => ctx.db.query("bankEntries").collect())).resolves.toStrictEqual([]);
+        expect(ended).toStrictEqual([]);
+    });
+
     it("hands out no automation from before it while it still has them, and does the ones since", async () => {
         const t = harness();
         const owner = await seedAuthUser(t);

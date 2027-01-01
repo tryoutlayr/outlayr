@@ -49,6 +49,8 @@ export default {
 ["saveAccountState"]: RegisteredConvexFunction.register({ ...definitions["saveAccountState"], handler: forward(definitions["saveAccountState"].handler) }),
 ["onEvent"]: RegisteredConvexFunction.register({ ...definitions["onEvent"], handler: forward(definitions["onEvent"].handler) }),
 ["detachAccount"]: RegisteredConvexFunction.register({ ...definitions["detachAccount"], handler: forward(definitions["detachAccount"].handler) }),
+["lapseAccount"]: RegisteredConvexFunction.register({ ...definitions["lapseAccount"], handler: forward(definitions["lapseAccount"].handler) }),
+["settleLapsed"]: RegisteredConvexFunction.register({ ...definitions["settleLapsed"], handler: forward(definitions["settleLapsed"].handler) }),
 ["removeAccount"]: RegisteredConvexFunction.register({ ...definitions["removeAccount"], handler: forward(definitions["removeAccount"].handler) }),
 ["dropBankEntries"]: RegisteredConvexFunction.register({ ...definitions["dropBankEntries"], handler: forward(definitions["dropBankEntries"].handler) }),
 ["pull"]: RegisteredConvexFunction.register({ ...definitions["pull"], handler: forward(definitions["pull"].handler) }),

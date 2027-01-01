@@ -1149,8 +1149,9 @@ const linkedDigitsOf = Effect.fn("EmailFiling.linkedDigits")(function* linkedDig
         .index("by_userId", (q) => q.eq("userId", userId))
         .collect();
     const digits = new Map<string, string[]>();
-    for (const { filesInto, last4 } of links) {
-        if (filesInto != null && last4 !== null) {
+    for (const { filesInto, lapsedAt, last4 } of links) {
+        // A lapsed account is kept only so that linking it again repeats no charge.
+        if (filesInto != null && last4 !== null && lapsedAt === undefined) {
             digits.set(filesInto, [...(digits.get(filesInto) ?? []), last4]);
         }
     }

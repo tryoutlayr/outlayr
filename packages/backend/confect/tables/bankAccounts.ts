@@ -24,6 +24,9 @@ export default Table.make(() =>
         historyComplete: Schema.optional(Schema.Boolean),
         institution: Schema.String,
         kind: BankAccountKind,
+        // Set once the plan with bank sync ended: nothing is left to end at the provider, and the records go 12 months
+        // later. Null stops that clock while the plan is back but the bank is not linked again.
+        lapsedAt: Schema.optional(Schema.NullOr(Schema.Number)),
         last4: Schema.NullOr(Schema.String),
         linkedAt: Schema.Number,
         name: Schema.String,

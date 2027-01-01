@@ -34,7 +34,15 @@ import { outboundHttp } from "./lib/http";
 import { runEdge } from "./lib/runEdge";
 import { incomingWins } from "./lib/syncTables";
 import { keyedLocalId } from "./mcpEntries";
-import { accountDeletionJob, authenticatedAs, grantPro, modules, seedAuthUser, seedProUser } from "./test.helpers";
+import {
+    accountDeletionJob,
+    authenticatedAs,
+    grantPro,
+    modules,
+    revokePro,
+    seedAuthUser,
+    seedProUser,
+} from "./test.helpers";
 
 type TestClient = ReturnType<typeof setup>;
 type Row<Table extends "accounts" | "categories"> = WithoutSystemFields<Doc<Table>>;
@@ -3435,7 +3443,10 @@ describe("lapsed bank sweep", () => {
                 pro: { expires_date: null, product_identifier: "price_v2", purchase_date: "2026-01-01T00:00:00Z" },
             },
         };
-        await expect(sweepWith(Response.json({ subscriber }))).resolves.toBeNull();
+        await expect(sweepWith(Response.json({ subscriber }))).resolves.toMatchObject({
+            lapsedAt: expect.any(Number),
+            status: "disconnected",
+        });
     });
 });
 
@@ -6346,4 +6357,308 @@ describe("bank relink under new ids", () => {
             expect(calls).toStrictEqual(isHeld ? [] : [old, old]);
         }
     );
+
+    describe("once the plan ended", () => {
+        // 12 months after the date the sweep wrote, which trails the faked clock by some milliseconds.
+        const yearAfterLapse = async (t: TestClient) => {
+            const [row] = await bankRows(t);
+            const date = new Date(row?.lapsedAt ?? fail("expected a lapsed account"));
+            return date.setUTCFullYear(date.getUTCFullYear() + 1);
+        };
+
+        // Without a key the sweep trusts the plan these tests store, instead of asking RevenueCat.
+        beforeEach(() => {
+            vi.stubEnv("REVENUECAT_SECRET_KEY", "");
+        });
+
+        const sweepPlan = async (t: TestClient, disconnect: BankingClient["disconnect"] = () => Effect.void) => {
+            const calls: BankAccountRef[] = [];
+            const restore = overrideProvider("plaid", {
+                disconnect: (ref) => {
+                    calls.push(ref);
+                    return disconnect(ref);
+                },
+            });
+            try {
+                await t.action(internal.banking.sweep, { cursor: null });
+            } finally {
+                restore();
+            }
+            return calls;
+        };
+
+        const unreachable = () =>
+            Effect.fail(new BankingError({ operation: "disconnect", provider: "plaid", reason: "transport" }));
+
+        const unpaidLink = async (t: TestClient, txs: Tx[] = [], overrides: Partial<BankRow> = {}) => {
+            const linked = await endedLink(t, txs);
+            await revokePro(t, linked);
+            const grant = await sealedGrant(t, "access-old");
+            await t.run((ctx) => ctx.db.patch(linked.id, { grant, status: "active", ...overrides }));
+            return linked;
+        };
+
+        const lapsedLink = async (t: TestClient, txs: Tx[] = []) => {
+            const linked = await unpaidLink(t, txs);
+            await sweepPlan(t);
+            return linked;
+        };
+
+        const banksOf = async (t: TestClient, owner: Parameters<typeof authenticatedAs>[1]) => {
+            const overview = await authenticatedAs(t, owner).query(api.banking.overviewV2, {});
+            return { accounts: overview?.accounts.map(({ id }) => id), lapsed: overview?.lapsed };
+        };
+
+        const recordsOf = (t: TestClient) => t.run((ctx) => ctx.db.query("bankEntries").collect());
+
+        it("repeats no charge and undoes no edit when the person pays and links the bank again", async () => {
+            const t = setup();
+            const days = ["2026-12-20", "2026-12-21", "2026-12-21", "2026-12-22"] as const;
+            const { id, owner, userId } = await unpaidLink(
+                t,
+                days.map((day, index) => charge(`old_${index}`, day))
+            );
+            await editRow(t, userId, "old_0", { amount: 7, note: "Treat" });
+            await editRow(t, userId, "old_3", { deletedAt: NOW });
+            const stored = () => t.run((ctx) => ctx.db.query("transactions").collect());
+            const before = await stored();
+
+            await expect(sweepPlan(t)).resolves.toStrictEqual([{ grant: "access-old", id: "acct_1" }]);
+            await grantPro(t, owner);
+            await expect(save(t, userId)).resolves.toMatchObject({ added: [], kind: "saved" });
+            const replay = days.map((day, index) => charge(`new_${index}`, day));
+            await pullPage(t, id, replay);
+
+            await expect(stored()).resolves.toStrictEqual(before);
+            await expect(banksOf(t, owner)).resolves.toStrictEqual({ accounts: [id], lapsed: [] });
+            await expect(t.run((ctx) => ctx.db.query("accounts").collect())).resolves.toHaveLength(2);
+
+            await pullPage(t, id, [charge("later", "2027-01-05", { description: "Lunch" })]);
+            await expect(live(t)).resolves.toContain("2027-01-05 Lunch -12.34");
+        });
+
+        it("repeats no charge when the provider gives the account its old id but the charges new ones", async () => {
+            const t = setup();
+            const { id, owner, userId } = await lapsedLink(t, [charge("a", "2027-01-02")]);
+            await grantPro(t, owner);
+
+            await save(t, userId, [fresh({ id: "acct_1" })]);
+            await pullPage(t, id, [charge("new_a", "2027-01-02")]);
+
+            await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34"]);
+            await expect(banksOf(t, owner)).resolves.toMatchObject({ accounts: [id], lapsed: [] });
+        });
+
+        it("ends a sign-in two accounts share with one call, and keeps both", async () => {
+            const t = setup();
+            const { id, userId } = await unpaidLink(t);
+            const grant = await sealedGrant(t, "access-old");
+            const twin = await insertBank(t, userId, {
+                accountId: "acct_2",
+                connection: "item_old",
+                filesInto: "cash",
+                grant,
+                provider: "plaid",
+            });
+
+            await expect(sweepPlan(t)).resolves.toHaveLength(1);
+
+            const rows = await bankRows(t);
+            expect(rows.map(({ _id, lapsedAt, status }) => ({ _id, lapsedAt, status }))).toStrictEqual([
+                { _id: id, lapsedAt: expect.any(Number), status: "disconnected" },
+                { _id: twin, lapsedAt: expect.any(Number), status: "disconnected" },
+            ]);
+            // The policy gives the key up with the plan.
+            expect(rows.some((row) => "grant" in row)).toBeFalsy();
+        });
+
+        it("leaves the link and its key alone until the provider confirms the end", async () => {
+            const t = setup();
+            const { id } = await unpaidLink(t);
+
+            await sweepPlan(t, unreachable);
+            await expect(bankRows(t)).resolves.toMatchObject([{ grant: expect.any(String), status: "active" }]);
+            await sweepPlan(t);
+
+            await expect(bankRows(t)).resolves.toMatchObject([
+                { _id: id, lapsedAt: expect.any(Number), status: "disconnected" },
+            ]);
+        });
+
+        it("reaches the next account when one key no longer opens", async () => {
+            const t = setup();
+            const { userId } = await unpaidLink(t, [], { grant: "not-a-sealed-grant" });
+            const next = await insertBank(t, userId, {
+                accountId: "acct_2",
+                connection: "item_2",
+                grant: await sealedGrant(t, "access-2"),
+                provider: "plaid",
+            });
+
+            await expect(sweepPlan(t)).resolves.toStrictEqual([{ grant: "access-2", id: "acct_2" }]);
+            await expect(t.run((ctx) => ctx.db.get(next))).resolves.toMatchObject({
+                lapsedAt: expect.any(Number),
+            });
+        });
+
+        it.each([true, false])(
+            "gives an account the bank ended first its 12 months too (still billed: %s)",
+            async (hasKey) => {
+                const t = setup();
+                const { id, owner } = await unpaidLink(t, [], { status: "disconnected" });
+                if (!hasKey) {
+                    await t.run((ctx) => ctx.db.patch(id, { grant: undefined }));
+                }
+
+                await expect(sweepPlan(t)).resolves.toHaveLength(hasKey ? 1 : 0);
+
+                await expect(banksOf(t, owner)).resolves.toMatchObject({
+                    accounts: [],
+                    lapsed: [{ deletesAt: await yearAfterLapse(t) }],
+                });
+            }
+        );
+
+        it("stays ended when an answer already on its way says the account is active", async () => {
+            const t = setup();
+            const { id } = await unpaidLink(t);
+            const stale = await claimLease(t, id);
+            await sweepPlan(t);
+            const before = await bankRows(t);
+
+            await t.mutation(internal.banking.saveAccountState, {
+                accountId: "acct_1",
+                balance: { asOf: NOW, currency: "USD", currentMinor: 1 },
+                balances: true,
+                id,
+                status: "active",
+            });
+            await t.mutation(internal.banking.setStatus, { accountId: "acct_1", id, status: "relink" });
+            await expect(file(t, id, stale, [charge("late", "2027-01-02")])).resolves.toBeFalsy();
+            await expect(t.mutation(internal.banking.claimPull, { id })).resolves.toBeNull();
+
+            await expect(bankRows(t)).resolves.toStrictEqual(before);
+            await expect(live(t)).resolves.toStrictEqual([]);
+        });
+
+        it("deletes the account and every record 12 months on, not before, and keeps the entries", async () => {
+            const t = setup();
+            const { id, userId } = await lapsedLink(t, [charge("a", "2027-01-02")]);
+            await t.run(async (ctx) => {
+                for (let n = 0; n < PURGE_BATCH; n += 1) {
+                    await ctx.db.insert("bankEntries", {
+                        amount: 1,
+                        bankAccountId: id,
+                        date: NOW,
+                        key: `bank:plaid:extra_${n}`,
+                        localId: `extra-${n}`,
+                        note: "Extra",
+                        origin: "filed",
+                        status: "posted",
+                        userId,
+                        written: { amount: 1, date: NOW, note: "Extra" },
+                    });
+                }
+            });
+
+            const due = await yearAfterLapse(t);
+            vi.setSystemTime(due - 60_000);
+            await sweepPlan(t);
+            await expect(recordsOf(t)).resolves.toHaveLength(PURGE_BATCH + 1);
+
+            vi.setSystemTime(due);
+            await expect(sweepPlan(t)).resolves.toStrictEqual([]);
+            await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+            await expect(bankRows(t)).resolves.toStrictEqual([]);
+            await expect(recordsOf(t)).resolves.toStrictEqual([]);
+            await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34"]);
+        });
+
+        it("never runs the 12 months out on someone who pays, and starts them over at the next lapse", async () => {
+            const t = setup();
+            const { id, owner } = await lapsedLink(t);
+            await grantPro(t, owner);
+            // Before the sweep sees the plan is back, the date is already not promised.
+            await expect(banksOf(t, owner)).resolves.toMatchObject({ lapsed: [{ deletesAt: null, id }] });
+            // A sweep that listed the account while the plan was still gone.
+            const due = await yearAfterLapse(t);
+            vi.setSystemTime(due);
+            await t.mutation(internal.banking.settleLapsed, { id });
+            await sweepPlan(t);
+            await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, lapsedAt: null }]);
+
+            await revokePro(t, owner);
+            await sweepPlan(t);
+
+            const [row] = await bankRows(t);
+            expect(row?.lapsedAt).toBeGreaterThanOrEqual(due);
+        });
+
+        it("deletes nothing while RevenueCat does not answer", async () => {
+            const t = setup();
+            const { id } = await lapsedLink(t);
+            vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_revenuecat_test");
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => new Response(null, { status: 503 }))
+            );
+            vi.setSystemTime((await yearAfterLapse(t)) + DAY_MS);
+
+            await sweepPlan(t);
+
+            await expect(bankRows(t)).resolves.toMatchObject([{ _id: id }]);
+        });
+
+        it("shows the account apart from linked ones, and unlink erases it without the provider", async () => {
+            const t = setup();
+            const { id, owner } = await lapsedLink(t, [charge("a", "2027-01-02")]);
+
+            const deletesAt = await yearAfterLapse(t);
+            await expect(banksOf(t, owner)).resolves.toStrictEqual({
+                accounts: [],
+                lapsed: [{ deletesAt, id, institution: "Chase", kind: "cash", last4: "4242", name: "Checking" }],
+            });
+            const stranger = await seedAuthUser(t);
+            await expect(authenticatedAs(t, stranger).action(api.banking.unlink, { id })).resolves.toBeFalsy();
+            // Plaid's own client, which refuses a call without a key.
+            await expect(authenticatedAs(t, owner).action(api.banking.unlink, { id })).resolves.toBeTruthy();
+
+            await expect(banksOf(t, owner)).resolves.toStrictEqual({ accounts: [], lapsed: [] });
+            await expect(recordsOf(t)).resolves.toStrictEqual([]);
+            await expect(live(t)).resolves.toHaveLength(1);
+        });
+
+        it.each(["lapsed", "paid again"])(
+            "does not block account deletion over the key it no longer has (%s)",
+            async (plan) => {
+                const t = setup();
+                const { owner } = await lapsedLink(t, [charge("a", "2027-01-02")]);
+                if (plan === "paid again") {
+                    await grantPro(t, owner);
+                    await sweepPlan(t);
+                }
+                vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_revenuecat_test");
+                vi.stubGlobal(
+                    "fetch",
+                    vi.fn(async () => Response.json({ deletion_errors: [] }))
+                );
+
+                const { resumeSecret } = await authenticatedAs(t, owner).mutation(api.accountDeletion.prepare, {});
+                await t.mutation(api.accountDeletion.recordAppleRevocation, { resumeSecret });
+                for (let step = 0; step < 20; step += 1) {
+                    const status = await t.mutation(api.accountDeletion.advance, { resumeSecret });
+                    if (status.phase === "purged") {
+                        break;
+                    }
+                }
+                await expect(t.action(api.accountDeletion.eraseBilling, { resumeSecret })).resolves.toMatchObject({
+                    phase: "billingErased",
+                });
+
+                await expect(bankRows(t)).resolves.toStrictEqual([]);
+                await expect(recordsOf(t)).resolves.toStrictEqual([]);
+            }
+        );
+    });
 });

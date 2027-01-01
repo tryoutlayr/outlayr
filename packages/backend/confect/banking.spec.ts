@@ -51,6 +51,17 @@ export const BankAccountView = Schema.Struct({
     transferLegsComplete: Schema.Boolean,
 });
 
+// An account whose plan ended. Linking the bank again continues it; `unlink` deletes it and its records at once.
+export const LapsedBankAccountView = Schema.Struct({
+    // Null while the plan is back, when nothing is due to be deleted.
+    deletesAt: Schema.NullOr(Schema.Number),
+    id: Id("bankAccounts"),
+    institution: Schema.String,
+    kind: BankAccountKind,
+    last4: Schema.NullOr(Schema.String),
+    name: Schema.String,
+});
+
 const CardPaymentSide = Schema.Struct({
     accountId: Schema.String,
     amount: Schema.Number,
@@ -75,6 +86,8 @@ export const BankOverview = Schema.Struct({
     accounts: Schema.Array(BankAccountView),
     // Older clients expect this timestamp and compare it with their clock.
     balancesOpenAt: Schema.Number,
+    // Apart from `accounts`, where shipped clients would say the bank ended the link and hide the plan screen.
+    lapsed: Schema.optional(Schema.Array(LapsedBankAccountView)),
 });
 
 export const InstitutionView = Schema.Struct({
@@ -129,6 +142,7 @@ export const PullTarget = Schema.Struct({
     // Server-only credential for this row's provider connection; never returned by a public function.
     grant: Schema.NullOr(Schema.String),
     institution: Schema.String,
+    isLapsed: Schema.Boolean,
     last4: Schema.NullOr(Schema.String),
     provider: BankingProviderName,
     // Set while a new link replays history an ended one already filed.
@@ -483,6 +497,20 @@ export default GroupSpec.make()
             // True when the connection is the caller's to end, false when the row is gone and it is not, null when a
             // new link already replaced the account.
             returns: () => Schema.NullOr(Schema.Boolean),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ ...AccountRef, accountId: Schema.String, isReleased: Schema.Boolean }),
+            name: "lapseAccount",
+            returns: () => Schema.Boolean,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => AccountRef,
+            name: "settleLapsed",
+            returns: () => Schema.Null,
         })
     )
     .addFunction(
