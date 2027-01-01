@@ -91,6 +91,14 @@ const settingsIntegrations = {
             fr: "Banques",
             pt: "Bancos",
         }),
+        "settings.hub.connectApp": t({
+            en: "Connect an app",
+            de: "App verbinden",
+            es: "Conecta una app",
+            fr: "Connecter une app",
+            pt: "Conectar um app",
+            "pt-PT": "Ligar uma app",
+        }),
         "settings.hub.lastPayment": t({
             en: "Last payment: {when}",
             de: "Letzte Zahlung: {when}",

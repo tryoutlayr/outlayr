@@ -43,6 +43,7 @@ export function HubPage({ apps, assistants, connected, locked, usage }: HubPageP
     const t = useTranslation();
     const allowance = locked ? <HubAllowance reset={usage.reset} used={usage.used} /> : null;
     const anyConnected = connected.length > 0;
+    const offered = new Set(apps.map(({ id }) => id));
     let caption = t("settings.hub.neverMovesMoney");
     if (anyConnected) {
         // Only the free plan counts what logged itself.
@@ -93,7 +94,13 @@ export function HubPage({ apps, assistants, connected, locked, usage }: HubPageP
                             items={assistants}
                         />
                     </SettingsCard>
-                    <SettingsCard title={t("settings.hub.apps")}>
+                    <SettingsCard
+                        title={t(
+                            offered.has("banks") && offered.has("emails")
+                                ? "settings.hub.apps"
+                                : "settings.hub.connectApp"
+                        )}
+                    >
                         <LogoGrid columns={columnsFor(apps.length)} items={apps} />
                         {anyConnected ? null : allowance}
                     </SettingsCard>
