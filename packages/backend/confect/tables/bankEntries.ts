@@ -11,9 +11,12 @@ export default Table.make(() =>
     Schema.Struct({
         amount: Schema.Number,
         bankAccountId: Id("bankAccounts"),
+        // With `income`, what the bank reported, whatever the user made of the row; absent on older records.
+        currency: Schema.optional(Schema.String),
         date: Schema.Number,
         // Set when the user says the two entries are not a payment, so the pair is never suggested again.
         dismissedAt: Schema.optional(Schema.Number),
+        income: Schema.optional(Schema.Boolean),
         key: Schema.String,
         // Mercado Pago only, for its list of recent entries.
         kind: Schema.optional(MovementKind),
@@ -28,6 +31,8 @@ export default Table.make(() =>
         // A linked record names a row the user logged before the bank reported it, so a void must not delete it.
         origin: Schema.Literals(["filed", "linked"]),
         status: BankTransactionStatus,
+        // The bank row's `relinkedAt` when that link filed or claimed this record, so no other charge claims it again.
+        relinkedAt: Schema.optional(Schema.Number),
         // Set when the two legs became one transfer, so a later pull neither pairs nor revives the rows.
         transferId: Schema.optional(Schema.String),
         // Sticky once any bank write found the row differed from what the filer left, so a later rewrite cannot
@@ -50,6 +55,7 @@ export default Table.make(() =>
     .index("by_userId_and_localId", ["userId", "localId"])
     .index("by_userId_and_transferId", ["userId", "transferId"])
     .index("by_bankAccountId", ["bankAccountId"])
+    .index("by_bankAccountId_and_amount_and_date", ["bankAccountId", "amount", "date"])
     .index("by_bankAccountId_and_date", ["bankAccountId", "date"])
     .index("by_bankAccountId_and_postedAt", ["bankAccountId", "postedAt"])
     .index("by_bankAccountId_and_status", ["bankAccountId", "status"])

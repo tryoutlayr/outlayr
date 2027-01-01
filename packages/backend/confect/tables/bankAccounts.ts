@@ -27,11 +27,17 @@ export default Table.make(() =>
         last4: Schema.NullOr(Schema.String),
         linkedAt: Schema.Number,
         name: Schema.String,
+        // The account id the row was first linked under, once a new link replaced it: the ledger account's id
+        // derives from it.
+        openedAs: Schema.optional(Schema.String),
+        persistentId: Schema.optional(Schema.String),
         provider: BankFeedName,
         // The lease serializes pulls per account; `pullAgain` asks for one more run instead of interleaving two.
         pullAgain: Schema.optional(Schema.Boolean),
         pullLease: Schema.optional(Schema.Struct({ token: Schema.String, until: Schema.Number })),
         pulledAt: Schema.optional(Schema.Number),
+        // Set while a new link replays the history an ended one already filed; cleared once that history is whole.
+        relinkedAt: Schema.optional(Schema.Number),
         status: BankAccountStatus,
         // When the provider last refreshed the history a pull listed, which may trail the balance snapshot.
         transactionsAsOf: Schema.optional(Schema.Number),

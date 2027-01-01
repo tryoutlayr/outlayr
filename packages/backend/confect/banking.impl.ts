@@ -10,6 +10,7 @@ import type {
     BankAccountStatus,
     BankBalance,
     BankLinkIntent,
+    BankTransaction,
     Institution,
 } from "@outlayr/banking/provider";
 import { isPerson, toAccountKind } from "@outlayr/money/account-kind";
@@ -60,9 +61,9 @@ import syncStateTable from "./_generated/tables/syncState";
 import transactionsTable from "./_generated/tables/transactions";
 import transfersTable from "./_generated/tables/transfers";
 import bankGrantsSpec from "./bankGrants.spec";
-import { configuredClients, isAlreadyDisconnected, isBankRow, toBankEntry } from "./banking";
+import { bankEntryKey, configuredClients, isAlreadyDisconnected, isBankRow, toBankEntry } from "./banking";
 import type { BankEntry } from "./banking";
-import spec from "./banking.spec";
+import spec, { ClaimPass } from "./banking.spec";
 import { PURGE_BATCH } from "./lib/account";
 import { optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById, sessionUser } from "./lib/authUser";
@@ -118,6 +119,14 @@ const TRANSFER_LEG_ROWS = 500;
 const LINK_READS_PER_ENTRY = 8;
 // Rows read around one Mercado Pago entry; a busier stretch, like a shop's sales, files it without a match.
 const WALLET_LINK_ROWS = 200;
+// Banks take up to a week to post a pending charge, and may then report it on the later day.
+const SETTLE_SPAN_MS = 7 * DAY_MS;
+// How far back a new link's history is taken to reach on an account too quiet to show it: Plaid's first batch alone
+// covers 30 days, and Stripe lists up to 180.
+const SHORTEST_HISTORY_MS = 30 * DAY_MS;
+// Plaid usually has a new link's whole history within minutes.
+const RELINK_WAIT_MS = DAY_MS;
+const SURE_PASSES = ["kept", "same", "unproven"] as const;
 const SUBSCRIPTION_PRICE_BAND = { max: 2, min: 0.5 } as const;
 const INSTITUTION_PAGE = 200;
 const INSTITUTION_SEARCH_LIMIT = 50;
@@ -134,6 +143,13 @@ const CONNECTION_ROWS = 100;
 const LOGO_PREFIX = "data:";
 // Base64 images are large, so each mutation carries a small batch well under the argument limit.
 const LOGO_BATCH = 50;
+
+// One slot keeps a deploy's sync and the nightly one from overlapping; retries ride out a busy database.
+const bankSyncPool = new Workpool(components.bankSyncPool, {
+    defaultRetryBehavior: { base: 2, initialBackoffMs: 60_000, maxAttempts: 3 },
+    maxParallelism: 1,
+    retryActionsByDefault: true,
+});
 
 type Configured = Effect.Success<ReturnType<typeof configuredClients>>[number];
 
@@ -814,9 +830,12 @@ const unlink = FunctionImpl.make(
                 return false;
             }
             // A connection shared with a row that stays linked must not be ended at the provider.
-            const last = yield* runMutation(refs.internal.banking.detachAccount, { id });
-            if (!last) {
-                return true;
+            const last = yield* runMutation(refs.internal.banking.detachAccount, {
+                accountId: target.accountId,
+                id,
+            });
+            if (last !== true) {
+                return last === false;
             }
             const disconnected = yield* match.client.disconnect(yield* accountRef(target)).pipe(
                 Effect.catchTags({ BankingError: linkFailure(recoveryErrors) }),
@@ -831,8 +850,7 @@ const unlink = FunctionImpl.make(
             if (!disconnected) {
                 return false;
             }
-            yield* runMutation(refs.internal.banking.removeAccount, { id });
-            return true;
+            return yield* runMutation(refs.internal.banking.removeAccount, { accountId: target.accountId, id });
         },
         Effect.provide(outboundHttp),
         Effect.orDie
@@ -1083,7 +1101,7 @@ const anchorOpening = Effect.fn("Banking.anchorOpening")(function* anchorOpening
         return null;
     }
     const account = yield* getByIndex(reader.table(accountsTable).get("by_user_and_localId", row.userId, filesInto));
-    const created = yield* keyedLocalId(row.userId, `bank-account:${row.provider}:${row.accountId}`);
+    const created = yield* keyedLocalId(row.userId, `bank-account:${row.provider}:${row.openedAs ?? row.accountId}`);
     // A matched account or one already funded is the user's own, so its opening is theirs; stop looking at it.
     if (account !== null && (account.localId !== created || account.initialBalance !== 0)) {
         yield* (yield* DatabaseWriter)
@@ -1112,7 +1130,7 @@ const anchorOpening = Effect.fn("Banking.anchorOpening")(function* anchorOpening
             continue;
         }
         // The bank counted even a row the user deleted, and its own amount is what the balance covered.
-        history += ledger.income ? entry.amount : -entry.amount;
+        history += (entry.income ?? ledger.income) ? entry.amount : -entry.amount;
     }
     const opening = openingFromBank({
         balance,
@@ -1136,6 +1154,134 @@ const anchorOpening = Effect.fn("Banking.anchorOpening")(function* anchorOpening
     yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, { anchoredAt: now, filedSeq: assignedSeq });
     return null;
 });
+
+type AccountIdentity = Pick<BankAccount, "institution" | "kind" | "last4">;
+
+// A live feed claims its ledger account, so another feed with the same name and mask gets its own.
+const fedAccounts = (rows: readonly BankAccountsDoc[]) =>
+    new Set(rows.map((row) => row.filesInto ?? null).filter((filesInto) => filesInto !== null));
+
+const looksLike = (left: AccountIdentity, right: AccountIdentity) =>
+    left.last4?.length === 4 &&
+    left.last4 === right.last4 &&
+    left.kind === right.kind &&
+    left.institution === right.institution;
+
+// The ended rows a fresh link continues, by the provider's new account id. A persistent id decides where both sides
+// have one. Otherwise the bank, kind and last four digits must name one row and one linked account: two real
+// accounts can share all three, and a wrong guess would file one account's charges into the other.
+const endedRowsFor = (
+    accounts: readonly BankAccount[],
+    rows: readonly BankAccountsDoc[],
+    fed: ReadonlySet<string>
+): ReadonlyMap<string, BankAccountsDoc> => {
+    const continued = new Map<string, BankAccountsDoc>();
+    const known = new Set(rows.map((row) => row.accountId));
+    const proven = new Set(accounts.map((account) => account.persistentId).filter((id) => id !== undefined));
+    for (const account of accounts) {
+        if (known.has(account.id) || account.status === "disconnected") {
+            continue;
+        }
+        const { persistentId } = account;
+        const named = persistentId === undefined ? [] : rows.filter((row) => row.persistentId === persistentId);
+        const isProven = named.length > 0;
+        const candidates = isProven
+            ? named
+            : rows.filter(
+                  (row) =>
+                      looksLike(row, account) &&
+                      (row.persistentId === undefined || (persistentId === undefined && !proven.has(row.persistentId)))
+              );
+        const isRivaled = accounts.some(
+            (other) =>
+                other.id !== account.id && (isProven ? other.persistentId === persistentId : looksLike(other, account))
+        );
+        const [only] = candidates;
+        if (only === undefined || candidates.length > 1 || isRivaled || only.status !== "disconnected") {
+            continue;
+        }
+        // Another live feed took over its ledger account, and the two would file the same stretch twice.
+        if (fed.has(only.filesInto ?? "")) {
+            continue;
+        }
+        continued.set(account.id, only);
+    }
+    return continued;
+};
+
+const continueRow = Effect.fn("Banking.continueRow")(function* continueRow(
+    ended: BankAccountsDoc,
+    accountId: string,
+    now: number
+) {
+    // The cursor and the lease belong to the old link: a new history starts from its beginning, and a pull still
+    // running on the old account must not write here.
+    yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(ended._id, {
+        accountId,
+        cursor: undefined,
+        historyComplete: undefined,
+        openedAs: ended.openedAs ?? ended.accountId,
+        pullAgain: undefined,
+        pullLease: undefined,
+        relinkedAt: now,
+        transactionsAsOf: undefined,
+    });
+});
+
+// A continued row holds the new credential, so the old one is ended here or never. A row still naming the old
+// connection has its own copy, and may still be using it.
+const releaseReplaced = Effect.fn("Banking.releaseReplaced")(function* releaseReplaced(
+    ended: readonly BankAccountsDoc[]
+) {
+    const ctx = yield* MutationCtx;
+    const reader = yield* DatabaseReader;
+    const released = new Set<string>();
+    for (const row of ended) {
+        const { accountId, connection, grant } = row;
+        if (!isBankRow(row) || connection === undefined || grant === undefined || released.has(connection)) {
+            continue;
+        }
+        const { provider } = row;
+        const holders = yield* reader
+            .table(bankAccountsTable)
+            .index("by_provider_and_connection", (q) => q.eq("provider", provider).eq("connection", connection))
+            .take(1);
+        if (holders.length > 0) {
+            continue;
+        }
+        released.add(connection);
+        yield* Effect.promise(() =>
+            bankSyncPool.enqueueAction(ctx, Ref.getFunctionReference(refs.internal.banking.releaseLink), {
+                accountId,
+                grant,
+                provider,
+            })
+        );
+    }
+});
+
+const releaseLink = FunctionImpl.make(
+    spec,
+    "releaseLink",
+    Effect.fn("Banking.releaseLink")(
+        function* releaseLink({ provider, ...old }) {
+            const match = (yield* configuredClients()).find(({ name }) => name === provider);
+            if (match === undefined) {
+                return null;
+            }
+            // Any other failure dies, and the pool tries again.
+            yield* match.client.disconnect(yield* accountRef(old)).pipe(
+                Effect.catchIf(
+                    (error: BankingError) => isAlreadyDisconnected(error),
+                    () => Effect.void
+                )
+            );
+            return null;
+        },
+        Effect.provide(outboundHttp),
+        Effect.orDie
+    )
+);
 
 const saveAccounts = FunctionImpl.make(
     spec,
@@ -1161,15 +1307,19 @@ const saveAccounts = FunctionImpl.make(
             .table(accountsTable)
             .index("by_user_and_seq", (q) => q.eq("userId", userId))
             .collect()).filter((row) => row.deletedAt === null);
-        // A live feed claims its ledger account, so another feed with the same name and mask gets its own.
-        const fed = new Set<string>();
-        for (const row of yield* reader
+        const linkedRows = yield* reader
             .table(bankAccountsTable)
             .index("by_userId", (q) => q.eq("userId", userId))
-            .collect()) {
-            if (row.status !== "disconnected" && row.filesInto !== null && row.filesInto !== undefined) {
-                fed.add(row.filesInto);
-            }
+            .collect();
+        const fed = fedAccounts(linkedRows.filter((row) => row.status !== "disconnected"));
+        const continued = endedRowsFor(
+            repair ? [] : accounts,
+            linkedRows.filter((row) => row.provider === provider),
+            fed
+        );
+        // Claimed before any account is matched by name, or a sibling listed first would take the ledger account.
+        for (const filesInto of fedAccounts([...continued.values()])) {
+            fed.add(filesInto);
         }
         // No bank account carries a currency, so a created account takes the ledger's, which its entries convert from.
         const currency = (yield* setting(userId, "currency")) ?? "USD";
@@ -1178,9 +1328,11 @@ const saveAccounts = FunctionImpl.make(
         const added: Id<"bankAccounts">[] = [];
         const touched: Id<"bankAccounts">[] = [];
         for (const account of accounts) {
-            const existing = yield* getByIndex(
+            const known = yield* getByIndex(
                 reader.table(bankAccountsTable).get("by_provider_and_accountId", provider, account.id)
             );
+            const ended = continued.get(account.id);
+            const existing = known ?? ended ?? null;
             if (existing !== null && existing.userId !== userId) {
                 continue;
             }
@@ -1189,8 +1341,9 @@ const saveAccounts = FunctionImpl.make(
                 continue;
             }
             const access = { balances: account.balances, status: account.status };
-            const justGranted = account.balances && (existing === null || existing.balances !== true);
-            let id = existing?._id;
+            const justGranted =
+                account.balances && (existing === null || ended !== undefined || existing.balances !== true);
+            let id: Id<"bankAccounts">;
             let filesInto = existing?.filesInto ?? null;
             let filedSeq: number | null = null;
             if (existing === null) {
@@ -1223,6 +1376,7 @@ const saveAccounts = FunctionImpl.make(
                     last4: account.last4,
                     linkedAt: now,
                     name: account.name,
+                    persistentId: account.persistentId,
                     provider,
                     status: account.status,
                     userId,
@@ -1236,6 +1390,7 @@ const saveAccounts = FunctionImpl.make(
                     yield* writer.table(bankAccountsTable).patch(inserted, { filedSeq });
                 }
             } else {
+                id = existing._id;
                 const fields = {
                     balance: nextBalance(existing.balance ?? null, account.balance, access),
                     balances: account.balances,
@@ -1244,24 +1399,26 @@ const saveAccounts = FunctionImpl.make(
                     kind: account.kind,
                     last4: account.last4,
                     name: account.name,
+                    persistentId: account.persistentId ?? existing.persistentId,
                     status: account.status,
                 };
                 yield* writer
                     .table(bankAccountsTable)
                     .patch(existing._id, sealed === null ? fields : { ...fields, grant: sealed });
             }
+            if (ended !== undefined) {
+                yield* continueRow(ended, account.id, now);
+            }
             // Claim it now, or a second account of this link matches the same ledger account.
             if (filesInto !== null && account.status !== "disconnected") {
                 fed.add(filesInto);
             }
-            if (id !== undefined) {
-                touched.push(id);
-            }
-            if (id !== undefined && account.status === "active") {
+            touched.push(id);
+            if (account.status === "active") {
                 yield* scheduler.runAfter(Duration.zero, refs.internal.banking.pull, { id });
             }
             // The link's prefetch already spent today's balance ask, and its webhook can arrive before this row exists.
-            if (id !== undefined && justGranted) {
+            if (justGranted) {
                 yield* writer.table(bankAccountsTable).patch(id, { balanceRequestedAt: now });
                 yield* scheduler.runAfter(Duration.minutes(5), refs.internal.banking.refreshAccount, { id });
             }
@@ -1273,6 +1430,7 @@ const saveAccounts = FunctionImpl.make(
         for (const id of touched) {
             yield* anchorOpening(id);
         }
+        yield* releaseReplaced([...continued.values()]);
         return { added, kind: "saved" as const };
     }, Effect.orDie)
 );
@@ -1320,6 +1478,7 @@ const pullTarget = FunctionImpl.make(
             institution: row.institution,
             last4: row.last4,
             provider: row.provider,
+            relinkedAt: row.relinkedAt ?? null,
             status: row.status,
             userId: row.userId,
         };
@@ -1388,6 +1547,7 @@ interface Filing {
     lookup: RateLookup;
     now: number;
     offsetAt: OffsetAt;
+    relinkedAt: number | undefined;
     remembered: ReadonlyMap<string, Remembered>;
     seq: number;
     userId: string;
@@ -1456,6 +1616,8 @@ const writeBankRecord = Effect.fn("Banking.writeBankRecord")(function* writeBank
             postedAt: entry.postedAt,
             status: entry.status,
             written,
+            // A void carries a placeholder currency and no direction.
+            ...(entry.status !== "void" && { currency: entry.currency, income: entry.income }),
         };
         yield* (yield* DatabaseWriter)
             .table(bankEntriesTable)
@@ -1465,12 +1627,15 @@ const writeBankRecord = Effect.fn("Banking.writeBankRecord")(function* writeBank
     yield* (yield* DatabaseWriter).table(bankEntriesTable).insert({
         amount: entry.amount,
         bankAccountId: filing.bankAccountId,
+        currency: entry.currency,
         date: entry.date,
+        income: entry.income,
         key: entry.key,
         localId,
         note: entry.note,
         origin,
         postedAt: entry.postedAt,
+        relinkedAt: filing.relinkedAt,
         status: entry.status,
         userId: filing.userId,
         written,
@@ -2466,6 +2631,159 @@ const finishFiling = Effect.fn("Banking.finishFiling")(function* finishFiling(
     }
 });
 
+// The direction and currency the bank reported, or null when nothing proves them: a record from before both were
+// stored has only its ledger row to say, and a row the user edited says what the user wanted.
+const reportedSide = (record: BankEntriesDoc, row: TransactionsDoc | null) => {
+    if (record.income !== undefined && record.currency !== undefined) {
+        return { currency: record.currency, income: record.income };
+    }
+    const isUntouched =
+        row !== null &&
+        record.written.updatedAt !== undefined &&
+        record.userEdited !== true &&
+        !differsFromFiling(record, row);
+    return isUntouched ? { currency: row.currency, income: row.income } : null;
+};
+
+// Whether a pass lets this record stand for the entry. A wrong match on a row nobody sees would hide a real charge,
+// while a missed one only shows a charge twice, so a deleted or transferred row needs the same day and merchant.
+const standsFor = (
+    pass: Exclude<typeof ClaimPass.Type, "kept">,
+    record: BankEntriesDoc,
+    row: TransactionsDoc | null,
+    entry: BankEntry,
+    isSameDay: boolean
+) => {
+    const side = reportedSide(record, row);
+    const hasSameText = record.note === entry.note;
+    if (pass === "unproven") {
+        return side === null && isSameDay && hasSameText;
+    }
+    if (side === null || side.income !== entry.income || side.currency !== entry.currency) {
+        return false;
+    }
+    const isSameMerchant = sameMerchant(record.note, entry.note);
+    const isHidden = row === null || row.deletedAt !== null;
+    if (pass === "settled") {
+        return record.status === "pending" && (isHidden ? isSameDay && isSameMerchant : isSameDay || isSameMerchant);
+    }
+    if (record.status !== entry.status || !isSameDay) {
+        return false;
+    }
+    if (pass === "same") {
+        return hasSameText;
+    }
+    return pass === "merchant" ? isSameMerchant : !isHidden;
+};
+
+// A new link reports the charges an ended one already filed, under new ids. Giving the old record the new id keeps
+// everything it knows: the row, its edits, a deletion, a transfer. One record answers for one reported charge, so
+// two equal purchases need two records and the one without is filed.
+const claimRecords = FunctionImpl.make(
+    spec,
+    "claimRecords",
+    Effect.fn("Banking.claimRecords")(function* claimRecords({ id, lease, pass, txs }) {
+        const reader = yield* DatabaseReader;
+        const bank = yield* getById(reader.table(bankAccountsTable).get(id));
+        if (bank === null || bank.pullLease?.token !== lease || (yield* deletingAccount(bank.userId))) {
+            return false;
+        }
+        const { relinkedAt, userId } = bank;
+        const offsetAt = yield* zoneOffset(userId, yield* Clock.currentTimeMillis);
+        const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
+        // Equal charges share their candidates, so each ledger row is read once however many of them ask.
+        const rows = new Map<string, TransactionsDoc | null>();
+        for (const tx of txs) {
+            const entry = toBankEntry(bank.provider, tx, offsetAt);
+            if (entry === null || entry.status === "void") {
+                continue;
+            }
+            const filed = yield* getByIndex(reader.table(bankEntriesTable).get("by_userId", userId, entry.key));
+            if (pass === "kept" && filed?.bankAccountId === id) {
+                yield* (yield* DatabaseWriter).table(bankEntriesTable).patch(filed._id, { relinkedAt });
+            }
+            if (pass === "kept" || filed !== null) {
+                continue;
+            }
+            const nearby = yield* reader
+                .table(bankEntriesTable)
+                .index("by_bankAccountId_and_amount_and_date", (q) =>
+                    q
+                        .eq("bankAccountId", id)
+                        .eq("amount", entry.amount)
+                        .gte("date", entry.date - SETTLE_SPAN_MS)
+                        .lte("date", entry.date + DAY_MS)
+                )
+                .collect();
+            const candidates = nearby
+                .filter(
+                    (record) =>
+                        record.relinkedAt !== relinkedAt &&
+                        // A voided charge never happened, and one that posted cannot go back to pending.
+                        (record.status === entry.status || (record.status === "pending" && entry.status === "posted"))
+                )
+                .sort(
+                    (a, b) =>
+                        Number(b.status === entry.status) - Number(a.status === entry.status) ||
+                        Number(sameMerchant(b.note, entry.note)) - Number(sameMerchant(a.note, entry.note)) ||
+                        Math.abs(a.date - entry.date) - Math.abs(b.date - entry.date)
+                );
+            for (const record of candidates) {
+                const cached = rows.get(record.localId);
+                const row =
+                    cached === undefined
+                        ? yield* getByIndex(
+                              reader.table(transactionsTable).get("by_user_and_localId", userId, record.localId)
+                          )
+                        : cached;
+                rows.set(record.localId, row);
+                const isSameDay =
+                    dayOf(record.date) === dayOf(entry.date) ||
+                    (record.postedAt !== undefined && record.postedAt === entry.postedAt);
+                if (standsFor(pass, record, row, entry, isSameDay)) {
+                    yield* (yield* DatabaseWriter).table(bankEntriesTable).patch(record._id, {
+                        currency: entry.currency,
+                        income: entry.income,
+                        key: entry.key,
+                        relinkedAt,
+                    });
+                    break;
+                }
+            }
+        }
+        return true;
+    }, Effect.orDie)
+);
+
+// Charges the ended link left pending that the new one, with history back to `since`, does not report. The bank
+// dropped them or posted them for another amount, already filed on its own, so they are voided like any dropped one.
+const droppedCharges = FunctionImpl.make(
+    spec,
+    "droppedCharges",
+    Effect.fn("Banking.droppedCharges")(function* droppedCharges({ id, since }) {
+        const reader = yield* DatabaseReader;
+        const bank = yield* getById(reader.table(bankAccountsTable).get(id));
+        if (bank === null || bank.relinkedAt === undefined) {
+            return [];
+        }
+        const pending = yield* reader
+            .table(bankEntriesTable)
+            .index("by_bankAccountId_and_status", (q) => q.eq("bankAccountId", id).eq("status", "pending"))
+            .collect();
+        return pending
+            .filter((record) => record.relinkedAt !== bank.relinkedAt && record.date >= since)
+            .map((record) => ({
+                accountId: bank.accountId,
+                amountMinor: 0,
+                currency: "USD",
+                description: "",
+                id: record.key.slice(bankEntryKey(bank.provider, "").length),
+                status: "void" as const,
+                transactedAt: record.date,
+            }));
+    }, Effect.orDie)
+);
+
 const fileTransactions = FunctionImpl.make(
     spec,
     "fileTransactions",
@@ -2535,6 +2853,7 @@ const fileTransactions = FunctionImpl.make(
                 ),
             now,
             offsetAt: yield* zoneOffset(row.userId, now),
+            relinkedAt: row.relinkedAt,
             remembered,
             seq: counter.nextSeq,
             userId: row.userId,
@@ -2647,6 +2966,10 @@ const advanceCursor = FunctionImpl.make(
         if (refreshedAt !== null) {
             patch = { ...patch, transactionsAsOf: refreshedAt };
         }
+        // Everything the ended link filed has had its turn, so a later charge is new even if it looks like an old one.
+        if (historyComplete && to !== null) {
+            patch = { ...patch, relinkedAt: undefined };
+        }
         yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, patch);
         yield* anchorOpening(id);
         if (again) {
@@ -2659,9 +2982,10 @@ const advanceCursor = FunctionImpl.make(
 const setStatus = FunctionImpl.make(
     spec,
     "setStatus",
-    Effect.fn("Banking.setStatus")(function* setStatus({ id, status }) {
+    Effect.fn("Banking.setStatus")(function* setStatus({ accountId, id, status }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        if (row !== null) {
+        // An answer about the account a new link has since replaced says nothing about this one.
+        if (row !== null && row.accountId === accountId) {
             yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, { status });
         }
         return null;
@@ -2671,12 +2995,20 @@ const setStatus = FunctionImpl.make(
 const saveAccountState = FunctionImpl.make(
     spec,
     "saveAccountState",
-    Effect.fn("Banking.saveAccountState")(function* saveAccountState({ balance, balances, id, status }) {
+    Effect.fn("Banking.saveAccountState")(function* saveAccountState({
+        accountId,
+        balance,
+        balances,
+        id,
+        persistentId,
+        status,
+    }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        if (row !== null) {
+        if (row !== null && row.accountId === accountId) {
             yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, {
                 balance: nextBalance(row.balance ?? null, balance, { balances, status }),
                 balances,
+                persistentId: persistentId ?? row.persistentId,
                 status,
             });
             yield* anchorOpening(id);
@@ -2716,13 +3048,17 @@ const dropBankEntries = FunctionImpl.make(
 const removeAccount = FunctionImpl.make(
     spec,
     "removeAccount",
-    Effect.fn("Banking.removeAccount")(function* removeAccount({ id }) {
+    Effect.fn("Banking.removeAccount")(function* removeAccount({ accountId, id }) {
         const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
         if (row !== null) {
+            // A new link took the row over while the old one was being ended at the provider.
+            if (accountId !== undefined && row.accountId !== accountId) {
+                return false;
+            }
             yield* (yield* DatabaseWriter).table(bankAccountsTable).delete(id);
         }
         yield* dropBankEntriesBatch(id);
-        return null;
+        return true;
     }, Effect.orDie)
 );
 
@@ -2731,9 +3067,13 @@ const removeAccount = FunctionImpl.make(
 const detachAccount = FunctionImpl.make(
     spec,
     "detachAccount",
-    Effect.fn("Banking.detachAccount")(function* detachAccount({ id }) {
+    Effect.fn("Banking.detachAccount")(function* detachAccount({ accountId, id }) {
         const reader = yield* DatabaseReader;
         const row = yield* getById(reader.table(bankAccountsTable).get(id));
+        // A new link took the row over and sees to the old connection, which an account still linked may be using.
+        if (row !== null && accountId !== undefined && row.accountId !== accountId) {
+            return null;
+        }
         if (row === null || row.connection === undefined) {
             return true;
         }
@@ -2784,6 +3124,33 @@ const onEvent = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const chunksOf = (txs: readonly BankTransaction[]) =>
+    Array.from({ length: Math.ceil(txs.length / WRITE_CHUNK) }, (_, index) =>
+        txs.slice(index * WRITE_CHUNK, (index + 1) * WRITE_CHUNK)
+    );
+
+// Charges with no equal amount the other way, or in another currency, around the same day: an old record that cannot
+// say its own direction could stand for either of the two, whatever their texts say now.
+const withoutOpposites = (txs: readonly BankTransaction[]) => {
+    const alike = new Map<number, BankTransaction[]>();
+    for (const tx of txs) {
+        const amount = Math.abs(tx.amountMinor);
+        const group = alike.get(amount);
+        if (group === undefined) {
+            alike.set(amount, [tx]);
+        } else {
+            group.push(tx);
+        }
+    }
+    return txs.filter((tx) =>
+        (alike.get(Math.abs(tx.amountMinor)) ?? []).every(
+            (other) =>
+                (other.amountMinor === tx.amountMinor && other.currency === tx.currency) ||
+                Math.abs(other.transactedAt - tx.transactedAt) > 2 * DAY_MS
+        )
+    );
+};
+
 const pull = FunctionImpl.make(
     spec,
     "pull",
@@ -2808,18 +3175,20 @@ const pull = FunctionImpl.make(
             if (lease === null) {
                 return null;
             }
-            // Read the cursor under the lease: another pull may have moved it since the first read.
-            const cursor = (yield* runQuery(refs.internal.banking.pullTarget, { id }))?.cursor ?? null;
+            // Read again under the lease: another pull may have moved the cursor, or a new link replaced the account.
+            const held = (yield* runQuery(refs.internal.banking.pullTarget, { id })) ?? target;
+            const { cursor } = held;
             let advanced = false;
             return yield* Effect.gen(function* pullClaimed() {
                 const outcome = yield* match.client
-                    .transactions(yield* accountRef(target), Option.fromNullishOr(cursor))
+                    .transactions(yield* accountRef(held), Option.fromNullishOr(cursor))
                     .pipe(
                         Effect.map((page) => ({ kind: "page" as const, page })),
                         Effect.catchTags({
                             BankingError: (error) => {
                                 if (error.reason === "relink" || error.reason === "disconnected") {
                                     return runMutation(refs.internal.banking.setStatus, {
+                                        accountId: held.accountId,
                                         id,
                                         status: error.reason,
                                     }).pipe(Effect.as({ kind: "stopped" as const }));
@@ -2833,20 +3202,47 @@ const pull = FunctionImpl.make(
                 if (outcome.kind !== "page") {
                     return null;
                 }
+                const { historyComplete, transactions } = outcome.page;
+                const now = yield* Clock.currentTimeMillis;
+                const isWhole = historyComplete && Option.isSome(outcome.page.cursor);
+                // Half a history would match an old charge to a lookalike whose own report is still on its way, so a
+                // continued row waits, cursor and all, for the pull that brings all of it. A provider that never says
+                // so cannot hold new charges back for good: after a day, only the sure matches are made.
+                if (held.relinkedAt !== null && !isWhole && now - held.relinkedAt < RELINK_WAIT_MS) {
+                    return null;
+                }
+                if (held.relinkedAt !== null) {
+                    const reported = transactions.filter((tx) => tx.status !== "void");
+                    const uncontested = withoutOpposites(reported);
+                    // Each pass covers the whole history before a looser one starts, so a charge finds its own
+                    // record before a lookalike can take it.
+                    for (const pass of isWhole ? ClaimPass.literals : SURE_PASSES) {
+                        for (const txs of chunksOf(pass === "unproven" ? uncontested : reported)) {
+                            if (!(yield* runMutation(refs.internal.banking.claimRecords, { id, lease, pass, txs }))) {
+                                return null;
+                            }
+                        }
+                    }
+                }
+                const dropped =
+                    held.relinkedAt !== null && isWhole && transactions.length > 0
+                        ? yield* runQuery(refs.internal.banking.droppedCharges, {
+                              id,
+                              since: transactions.reduce(
+                                  (first, tx) => Math.min(first, tx.transactedAt),
+                                  now - SHORTEST_HISTORY_MS
+                              ),
+                          })
+                        : [];
                 // File before moving the cursor: a crash between the two replays the page instead of losing it.
-                for (let start = 0; start < outcome.page.transactions.length; start += WRITE_CHUNK) {
-                    const filed = yield* runMutation(refs.internal.banking.fileTransactions, {
-                        id,
-                        lease,
-                        txs: outcome.page.transactions.slice(start, start + WRITE_CHUNK),
-                    });
-                    if (!filed) {
+                for (const txs of chunksOf([...transactions, ...dropped])) {
+                    if (!(yield* runMutation(refs.internal.banking.fileTransactions, { id, lease, txs }))) {
                         return null;
                     }
                 }
                 advanced = yield* runMutation(refs.internal.banking.advanceCursor, {
                     from: cursor,
-                    historyComplete: outcome.page.historyComplete,
+                    historyComplete,
                     id,
                     lease,
                     refreshedAt: Option.getOrNull(outcome.page.refreshedAt),
@@ -2889,9 +3285,11 @@ const refreshAccount = FunctionImpl.make(
                 Effect.catchTags({
                     BankingError: (error) => {
                         if (error.reason === "relink" || error.reason === "disconnected") {
-                            return runMutation(refs.internal.banking.setStatus, { id, status: error.reason }).pipe(
-                                Effect.as(null)
-                            );
+                            return runMutation(refs.internal.banking.setStatus, {
+                                accountId: target.accountId,
+                                id,
+                                status: error.reason,
+                            }).pipe(Effect.as(null));
                         }
                         return Console.warn("[banking] account refresh failed", error).pipe(Effect.as(null));
                     },
@@ -2901,9 +3299,11 @@ const refreshAccount = FunctionImpl.make(
                 return null;
             }
             yield* runMutation(refs.internal.banking.saveAccountState, {
+                accountId: target.accountId,
                 balance: account.balance,
                 balances: account.balances,
                 id,
+                persistentId: account.persistentId,
                 status: account.status,
             });
             if (target.status !== "active" && account.status === "active") {
@@ -2941,9 +3341,11 @@ const requestBalance = FunctionImpl.make(
                 Effect.catchTags({
                     BankingError: (error) => {
                         if (error.reason === "relink" || error.reason === "disconnected") {
-                            return runMutation(refs.internal.banking.setStatus, { id, status: error.reason }).pipe(
-                                Effect.as(Option.none<BankAccount>())
-                            );
+                            return runMutation(refs.internal.banking.setStatus, {
+                                accountId: target.accountId,
+                                id,
+                                status: error.reason,
+                            }).pipe(Effect.as(Option.none<BankAccount>()));
                         }
                         // `rejected` means the provider has no refresh to give yet, which is not a failure to report.
                         return error.reason === "rejected"
@@ -2958,9 +3360,11 @@ const requestBalance = FunctionImpl.make(
             if (Option.isSome(refreshed)) {
                 const account = refreshed.value;
                 yield* runMutation(refs.internal.banking.saveAccountState, {
+                    accountId: target.accountId,
                     balance: account.balance,
                     balances: account.balances,
                     id,
+                    persistentId: account.persistentId,
                     status: account.status,
                 });
             }
@@ -3032,8 +3436,11 @@ const sweep = FunctionImpl.make(
                     continue;
                 }
                 // A connection shared with a row that stays linked must not be ended at the provider.
-                const last = yield* runMutation(refs.internal.banking.detachAccount, { id });
-                if (!last) {
+                const last = yield* runMutation(refs.internal.banking.detachAccount, {
+                    accountId: target.accountId,
+                    id,
+                });
+                if (last !== true) {
                     continue;
                 }
                 const disconnected = yield* match.client.disconnect(yield* accountRef(target)).pipe(
@@ -3046,7 +3453,7 @@ const sweep = FunctionImpl.make(
                     })
                 );
                 if (disconnected) {
-                    yield* runMutation(refs.internal.banking.removeAccount, { id });
+                    yield* runMutation(refs.internal.banking.removeAccount, { accountId: target.accountId, id });
                 }
             }
             return null;
@@ -3361,13 +3768,6 @@ const syncInstitutions = FunctionImpl.make(
     )
 );
 
-// One slot keeps a deploy's sync and the nightly one from overlapping; retries ride out a busy database.
-const bankSyncPool = new Workpool(components.bankSyncPool, {
-    defaultRetryBehavior: { base: 2, initialBackoffMs: 60_000, maxAttempts: 3 },
-    maxParallelism: 1,
-    retryActionsByDefault: true,
-});
-
 // Deploys queue the sync so the CLI does not hold a request open past the proxy's timeout.
 const queueInstitutionSync = FunctionImpl.make(
     spec,
@@ -3407,9 +3807,9 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(holderFor),
     Layer.provide(Layer.mergeAll(saveHolder, saveLinkIntent, linkIntentFor)),
     Layer.provide(Layer.mergeAll(holdersOf, accountsOf, dropHolders, dropAccounts)),
-    Layer.provide(saveAccounts),
+    Layer.provide(Layer.mergeAll(saveAccounts, releaseLink)),
     Layer.provide(pullTarget),
-    Layer.provide(Layer.mergeAll(claimPull, fileTransactions, releasePull)),
+    Layer.provide(Layer.mergeAll(claimPull, claimRecords, droppedCharges, fileTransactions, releasePull)),
     Layer.provide(advanceCursor),
     Layer.provide(Layer.mergeAll(removeAccount, detachAccount, dropBankEntries)),
     Layer.provide(Layer.mergeAll(setStatus, saveAccountState, onEvent)),

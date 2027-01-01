@@ -56,6 +56,11 @@ describe("toBankAccount", () => {
         expect(toBankAccount(account(), { ...context, balanceAsOf: Option.none() }).balance).toBeNull();
     });
 
+    it("carries the id that outlives a link only where the bank reports one", () => {
+        expect(toBankAccount(account({ persistent_account_id: "p_1" }), context).persistentId).toBe("p_1");
+        expect(toBankAccount(account({ persistent_account_id: null }), context)).not.toHaveProperty("persistentId");
+    });
+
     it("uses no decimals for a currency that has none", () => {
         const yen = account({ balances: { current: 1500, iso_currency_code: "JPY" } });
         expect(toBankAccount(yen, context).balance?.currentMinor).toBe(1500);
