@@ -75,6 +75,18 @@ const FEATURE_DESTINATIONS = {
     installments: () => router.replace("/installments/new"),
 } satisfies Record<KnownFeature, () => void>;
 
+/**
+ * Clears the iOS header drawn over the content. Not an automatic inset: React Native leaves that one out when it
+ * limits the scroll, so closing the keyboard left the first label under the title.
+ */
+const HEADER_INSET = Platform.select({
+    ios: {
+        contentInset: { top: HEADER_HEIGHT },
+        contentInsetAdjustmentBehavior: "never",
+        contentOffset: { x: 0, y: -HEADER_HEIGHT },
+    } as const,
+});
+
 function SuggestFrame({ children }: { children: ReactNode }) {
     const insets = useSafeAreaInsets();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
@@ -95,10 +107,10 @@ function SuggestFrame({ children }: { children: ReactNode }) {
             {/* react-native-screens resizes a ScrollView on a formSheet's first-child chain to the whole sheet. */}
             <View collapsable={false} />
             <ScrollView
+                {...HEADER_INSET}
                 automaticallyAdjustKeyboardInsets
                 className="flex-1"
                 contentContainerClassName="gap-4 px-4 pt-3 pb-safe-offset-6"
-                contentInsetAdjustmentBehavior="automatic"
                 keyboardShouldPersistTaps="handled"
                 onContentSizeChange={(_, height) => setContentHeight(height)}
                 showsVerticalScrollIndicator={false}
