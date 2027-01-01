@@ -307,7 +307,7 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
             }}
             style={{ minHeight: 56 }}
         >
-            <Text className={cn("text-foreground text-subtitle", largeText || "shrink grow")}>{value}</Text>
+            <Text className={cn("text-foreground text-subtitle", !largeText && "shrink grow")}>{value}</Text>
             <Text className={cn("text-caption font-sans-semibold", copied ? "text-income" : ACTION_CLASS)}>
                 {t(copied ? "common.copied" : "common.copy")}
             </Text>
