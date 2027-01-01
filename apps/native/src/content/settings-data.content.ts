@@ -6,28 +6,28 @@ const settingsData = {
         "settings.deleted.deletedOn": t({
             en: "Deleted on {date}",
             de: "Gelöscht am {date}",
-            es: "Eliminada el {date}",
+            es: "Eliminado el {date}",
             fr: "Supprimée le {date}",
             pt: "Apagado em {date}",
         }),
         "settings.deleted.deletedToday": t({
             en: "Deleted today",
             de: "Heute gelöscht",
-            es: "Eliminada hoy",
+            es: "Eliminado hoy",
             fr: "Supprimée aujourd'hui",
             pt: "Apagado hoje",
         }),
         "settings.deleted.deletedYesterday": t({
             en: "Deleted yesterday",
             de: "Gestern gelöscht",
-            es: "Eliminada ayer",
+            es: "Eliminado ayer",
             fr: "Supprimée hier",
             pt: "Apagado ontem",
         }),
         "settings.deleted.empty": t({
-            en: "Nothing has been deleted. Deleted entries stay here until you restore them.",
+            en: "Nothing has been deleted. Deleted transactions stay here until you restore them.",
             de: "Es wurde nichts gelöscht. Gelöschte Einträge bleiben hier, bis du sie wiederherstellst.",
-            es: "No has eliminado nada. Las entradas eliminadas se quedan aquí hasta que las restaures.",
+            es: "No has eliminado nada. Los movimientos eliminados se quedan aquí hasta que los restaures.",
             fr: "Rien n'a été supprimé. Les opérations supprimées restent ici jusqu'à ce que vous les restauriez.",
             pt: "Nada foi apagado. Os lançamentos apagados ficam aqui até você restaurá-los.",
             "pt-PT": "Nada foi apagado. Os registos apagados ficam aqui até os restaurar.",
@@ -35,23 +35,23 @@ const settingsData = {
         "settings.deleted.failedBody": t({
             en: "It is still here and nothing was lost. Try restoring it again.",
             de: "Er ist noch da und nichts ging verloren. Versuch ihn noch mal wiederherzustellen.",
-            es: "Sigue aquí y no se perdió nada. Intenta restaurarla de nuevo.",
+            es: "Sigue aquí y no se perdió nada. Intenta restaurarlo de nuevo.",
             fr: "Elle est toujours là et rien n'est perdu. Essayez à nouveau de la restaurer.",
             pt: "Ele continua aqui e nada se perdeu. Tente restaurá-lo de novo.",
             "pt-PT": "Continua aqui e nada se perdeu. Tente restaurá-lo novamente.",
         }),
         "settings.deleted.failedTitle": t({
-            en: "Entry not restored",
+            en: "Transaction not restored",
             de: "Eintrag nicht wiederhergestellt",
-            es: "La entrada no se restauró",
+            es: "El movimiento no se restauró",
             fr: "Opération non restaurée",
             pt: "O lançamento não foi restaurado",
             "pt-PT": "O registo não foi restaurado",
         }),
         "settings.deleted.footer": t({
-            en: "Restoring puts the entry back on the Log exactly where its date belongs. A subscription you ended stays ended: only the charge comes back, never the schedule.",
+            en: "Restoring puts the transaction back on the Log exactly where its date belongs. A subscription you ended stays ended: only the charge comes back, never the schedule.",
             de: "Beim Wiederherstellen kommt der Eintrag im Verlauf genau an die Stelle zurück, die zu seinem Datum gehört. Ein Abo, das du beendet hast, bleibt beendet: nur die Abbuchung kommt zurück, nie der Zeitplan.",
-            es: "Restaurar devuelve la entrada al registro justo donde le corresponde por fecha. Una suscripción que terminaste sigue terminada: vuelve solo el cargo, nunca la programación.",
+            es: "Restaurar devuelve el movimiento al registro justo donde le corresponde por fecha. Una suscripción que terminaste sigue terminada: vuelve solo el cargo, nunca la programación.",
             fr: "La restauration remet l'opération dans le Journal, exactement à sa date. Un abonnement que vous avez arrêté le reste : seul le paiement revient, jamais la récurrence.",
             pt: "Restaurar coloca o lançamento de volta na aba Lançamentos, bem no lugar da data dele. Uma assinatura que você encerrou continua encerrada: só a cobrança volta, nunca a programação.",
             "pt-PT":
@@ -79,9 +79,9 @@ const settingsData = {
             pt: "Restaurar {note}",
         }),
         "settings.deleted.section": t({
-            en: "Deleted entries",
+            en: "Deleted transactions",
             de: "Gelöschte Einträge",
-            es: "Entradas eliminadas",
+            es: "Movimientos eliminados",
             fr: "Opérations supprimées",
             pt: "Lançamentos apagados",
             "pt-PT": "Registos apagados",
@@ -168,9 +168,9 @@ const settingsData = {
         "settings.erase.confirmBudgetsBody": t({
             en: "Every transaction with its photos, recurring template, transfer and budget in this profile will be deleted. Its accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
             de: "Alle Einträge mit ihren Fotos, wiederkehrenden Vorlagen, Umbuchungen und Budgets in diesem Profil werden gelöscht. Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-            es: "Se eliminarán todas las transacciones con sus fotos, las plantillas recurrentes, las transferencias y los presupuestos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
+            es: "Se eliminarán todos los movimientos con sus fotos, las plantillas recurrentes, las transferencias y los presupuestos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
             "es-ES":
-                "Se eliminarán todas las transacciones con sus fotos, las plantillas recurrentes, las transferencias y los presupuestos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
+                "Se eliminarán todos los movimientos con sus fotos, las plantillas recurrentes, las transferencias y los presupuestos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
             fr: "Toutes les opérations avec leurs photos, les modèles récurrents, les virements et les budgets de ce profil seront supprimés. Ses comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
             pt: "Todos os lançamentos com suas fotos, os modelos recorrentes, as transferências e os orçamentos deste perfil serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
             "pt-PT":
@@ -179,7 +179,7 @@ const settingsData = {
         "settings.erase.confirmBudgetsTitle": t({
             en: "Erase transactions and budgets?",
             de: "Einträge und Budgets löschen?",
-            es: "¿Borrar transacciones y presupuestos?",
+            es: "¿Borrar movimientos y presupuestos?",
             fr: "Effacer les opérations et les budgets ?",
             pt: "Apagar lançamentos e orçamentos?",
             "pt-PT": "Apagar registos e orçamentos?",
@@ -187,9 +187,9 @@ const settingsData = {
         "settings.erase.confirmEverythingBody": t({
             en: "This can't be undone. Everything you have in Outlayr is deleted on all your devices, as each one syncs: accounts, transactions, budgets, goals, categories, debts, photos, your other profiles and your chats with Ori. Banks, Notion, automations, assistants and shared links are disconnected.\n\nYou stay signed in. Your plan, app settings and shared profiles are kept.",
             de: "Das lässt sich nicht rückgängig machen. Alles, was du in Outlayr hast, wird auf allen deinen Geräten gelöscht, sobald sie synchronisieren: Konten, Einträge, Budgets, Ziele, Kategorien, Schulden, Fotos, deine anderen Profile und deine Chats mit Ori. Banken, Notion, Automatisierungen, Assistenten und geteilte Links werden getrennt.\n\nDu bleibst angemeldet. Dein Tarif, die App-Einstellungen und geteilte Profile bleiben erhalten.",
-            es: "Esto no se puede deshacer. Todo lo que tienes en Outlayr se elimina en todos tus dispositivos, a medida que se sincronicen: cuentas, transacciones, presupuestos, metas, categorías, deudas, fotos, tus otros perfiles y tus chats con Ori. Se desconectan los bancos, Notion, las automatizaciones, los asistentes y los enlaces compartidos.\n\nTu sesión sigue abierta. Se conservan tu plan, la configuración de la app y los perfiles compartidos.",
+            es: "Esto no se puede deshacer. Todo lo que tienes en Outlayr se elimina en todos tus dispositivos, a medida que se sincronicen: cuentas, movimientos, presupuestos, metas, categorías, deudas, fotos, tus otros perfiles y tus chats con Ori. Se desconectan los bancos, Notion, las automatizaciones, los asistentes y los enlaces compartidos.\n\nTu sesión sigue abierta. Se conservan tu plan, la configuración de la app y los perfiles compartidos.",
             "es-ES":
-                "Esto no se puede deshacer. Todo lo que tienes en Outlayr se elimina en todos tus dispositivos, a medida que se sincronicen: cuentas, transacciones, presupuestos, metas, categorías, deudas, fotos, tus otros perfiles y tus chats con Ori. Se desconectan los bancos, Notion, las automatizaciones, los asistentes y los enlaces compartidos.\n\nTu sesión sigue abierta. Se conservan tu plan, los ajustes de la app y los perfiles compartidos.",
+                "Esto no se puede deshacer. Todo lo que tienes en Outlayr se elimina en todos tus dispositivos, a medida que se sincronicen: cuentas, movimientos, presupuestos, metas, categorías, deudas, fotos, tus otros perfiles y tus chats con Ori. Se desconectan los bancos, Notion, las automatizaciones, los asistentes y los enlaces compartidos.\n\nTu sesión sigue abierta. Se conservan tu plan, los ajustes de la app y los perfiles compartidos.",
             fr: "Cette action est irréversible. Tout ce que vous avez dans Outlayr est supprimé sur tous vos appareils, à mesure que chacun se synchronise : comptes, opérations, budgets, objectifs, catégories, dettes, photos, vos autres profils et vos conversations avec Ori. Banques, Notion, automatisations, assistants et liens partagés sont déconnectés.\n\nVous restez connecté. Votre formule, les réglages de l'app et les profils partagés sont conservés.",
             pt: "Isso não pode ser desfeito. Tudo o que você tem no Outlayr é apagado em todos os seus dispositivos, à medida que cada um sincronizar: contas, lançamentos, orçamentos, metas, categorias, dívidas, fotos, seus outros perfis e suas conversas com a Ori. Bancos, Notion, automações, assistentes e links compartilhados são desconectados.\n\nSua sessão continua aberta. Seu plano, os ajustes do app e os perfis compartilhados são mantidos.",
             "pt-PT":
@@ -203,18 +203,18 @@ const settingsData = {
             pt: "Apagar tudo?",
         }),
         "settings.erase.confirmTransactionsBody": t({
-            en: "Every transaction, transfer and recurring template will be deleted, with the payments tied to them. What is already in Recently deleted stays there. Budgets and categories are kept. This can't be undone.",
-            de: "Jeder Eintrag, jede Umbuchung und jede wiederkehrende Vorlage wird gelöscht, samt den zugehörigen Zahlungen. Was schon in „Zuletzt gelöscht“ ist, bleibt dort. Budgets und Kategorien bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-            es: "Se eliminarán todas las transacciones, transferencias y plantillas recurrentes, con los pagos asociados. Lo que ya está en Eliminados recientemente se queda ahí. Los presupuestos y las categorías se conservan. Esto no se puede deshacer.",
-            fr: "Toutes les opérations, tous les virements et tous les modèles récurrents seront supprimés, avec les paiements associés. Ce qui est déjà dans Supprimés récemment y reste. Les budgets et les catégories sont conservés. Cette action est irréversible.",
-            pt: "Todos os lançamentos, transferências e modelos recorrentes serão apagados, com os pagamentos associados. O que já está em Apagados recentemente continua lá. Orçamentos e categorias são mantidos. Isso não pode ser desfeito.",
+            en: "Every transaction, transfer and recurring template will be deleted on all your devices, as each one syncs, with the payments tied to them. What is already in Recently deleted stays there. Budgets and categories are kept. This can't be undone.",
+            de: "Jeder Eintrag, jede Umbuchung und jede wiederkehrende Vorlage wird auf all deinen Geräten gelöscht, sobald sie synchronisieren, samt den zugehörigen Zahlungen. Was schon in „Kürzlich gelöscht“ ist, bleibt dort. Budgets und Kategorien bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+            es: "Se eliminarán en todos tus dispositivos, a medida que se sincronicen, los movimientos, las transferencias y las plantillas recurrentes, con los pagos asociados. Lo que ya está en Eliminados recientemente se queda ahí. Los presupuestos y las categorías se conservan. Esto no se puede deshacer.",
+            fr: "Toutes les opérations, tous les virements et tous les modèles récurrents seront supprimés sur tous vos appareils, à mesure que chacun se synchronise, avec les paiements associés. Ce qui est déjà dans Supprimés récemment y reste. Les budgets et les catégories sont conservés. Cette action est irréversible.",
+            pt: "Todos os lançamentos, transferências e modelos recorrentes serão apagados em todos os seus dispositivos, à medida que cada um sincronizar, com os pagamentos associados. O que já está em Apagados recentemente continua lá. Orçamentos e categorias são mantidos. Isso não pode ser desfeito.",
             "pt-PT":
-                "Todos os registos, transferências e modelos recorrentes serão apagados, com os pagamentos associados. O que já está em Apagados recentemente continua lá. Os orçamentos e as categorias são mantidos. Isto não pode ser desfeito.",
+                "Todos os registos, transferências e modelos recorrentes serão apagados em todos os seus dispositivos, à medida que cada um sincronizar, com os pagamentos associados. O que já está em Apagados recentemente continua lá. Os orçamentos e as categorias são mantidos. Isto não pode ser desfeito.",
         }),
         "settings.erase.confirmTransactionsTitle": t({
             en: "Erase transactions?",
             de: "Einträge löschen?",
-            es: "¿Borrar las transacciones?",
+            es: "¿Borrar los movimientos?",
             fr: "Effacer les opérations ?",
             pt: "Apagar os lançamentos?",
             "pt-PT": "Apagar os registos?",
@@ -244,7 +244,7 @@ const settingsData = {
         "settings.erase.footer": t({
             en: "Transactions only keeps your budgets and categories. Everything starts you over, on all your devices.",
             de: "„Nur Einträge“ behält deine Budgets und Kategorien. „Alles“ fängt von vorn an, auf all deinen Geräten.",
-            es: "Solo las transacciones conserva tus presupuestos y categorías. Todo te deja como al principio, en todos tus dispositivos.",
+            es: "Solo los movimientos conserva tus presupuestos y categorías. Todo te deja como al principio, en todos tus dispositivos.",
             fr: "« Opérations uniquement » conserve vos budgets et vos catégories. « Tout » repart de zéro, sur tous vos appareils.",
             pt: "Só os lançamentos mantém seus orçamentos e categorias. Tudo faz você começar do zero, em todos os seus dispositivos.",
             "pt-PT":
@@ -268,7 +268,7 @@ const settingsData = {
         "settings.erase.transactionLogged": t({
             en: "transaction logged",
             de: "Eintrag erfasst",
-            es: "transacción registrada",
+            es: "movimiento registrado",
             fr: "opération saisie",
             pt: "lançamento registrado",
             "pt-PT": "registo efetuado",
@@ -276,7 +276,7 @@ const settingsData = {
         "settings.erase.transactionsAndBudgets": t({
             en: "Transactions and budgets",
             de: "Einträge und Budgets",
-            es: "Transacciones y presupuestos",
+            es: "Movimientos y presupuestos",
             fr: "Opérations et budgets",
             pt: "Lançamentos e orçamentos",
             "pt-PT": "Registos e orçamentos",
@@ -284,7 +284,7 @@ const settingsData = {
         "settings.erase.transactionsLogged": t({
             en: "transactions logged",
             de: "Einträge erfasst",
-            es: "transacciones registradas",
+            es: "movimientos registrados",
             fr: "opérations saisies",
             pt: "lançamentos registrados",
             "pt-PT": "registos efetuados",
@@ -292,10 +292,18 @@ const settingsData = {
         "settings.erase.transactionsOnly": t({
             en: "Transactions only",
             de: "Nur Einträge",
-            es: "Solo las transacciones",
+            es: "Solo los movimientos",
             fr: "Opérations uniquement",
             pt: "Só os lançamentos",
             "pt-PT": "Só os registos",
+        }),
+        "settings.erase.yours": t({
+            en: "Your data on all your devices",
+            de: "Deine Daten auf all deinen Geräten",
+            es: "Tus datos en todos tus dispositivos",
+            fr: "Vos données sur tous vos appareils",
+            pt: "Seus dados em todos os seus dispositivos",
+            "pt-PT": "Os seus dados em todos os seus dispositivos",
         }),
         "settings.export.action": t({
             en: "Export CSV",
@@ -312,9 +320,9 @@ const settingsData = {
             pt: "Exportar um arquivo completo",
         }),
         "settings.export.archiveNote": t({
-            en: "Carries every entry, category and budget in full, including the things the CSV leaves behind. This is the file to restore from.",
+            en: "Carries every transaction, category and budget in full, including the things the CSV leaves behind. This is the file to restore from.",
             de: "Enthält jeden Eintrag, jede Kategorie und jedes Budget vollständig, auch das, was die CSV-Datei weglässt. Das ist die Datei, aus der du wiederherstellst.",
-            es: "Incluye cada registro, categoría y presupuesto completos, con todo lo que el CSV deja fuera. Es el archivo que usas para restaurar.",
+            es: "Incluye cada movimiento, categoría y presupuesto completos, con todo lo que el CSV deja fuera. Es el archivo que usas para restaurar.",
             fr: "Contient chaque opération, catégorie et budget en entier, y compris ce que le CSV laisse de côté. C'est le fichier à utiliser pour restaurer.",
             pt: "Inclui cada lançamento, categoria e orçamento por completo, com tudo o que o CSV deixa de fora. É deste arquivo que você restaura.",
             "pt-PT":
@@ -370,7 +378,7 @@ const settingsData = {
         "settings.export.footer": t({
             en: "Deleted transactions are left out. Every other transaction is written, newest first, in eight columns.",
             de: "Gelöschte Einträge sind ausgenommen. Jeder andere Eintrag wird geschrieben, neueste zuerst, in acht Spalten.",
-            es: "Las transacciones eliminadas se omiten. Todas las demás se escriben, de la más reciente a la más antigua, en ocho columnas.",
+            es: "Los movimientos eliminados se omiten. Todos los demás se escriben, del más reciente al más antiguo, en ocho columnas.",
             fr: "Les opérations supprimées sont exclues. Toutes les autres sont écrites, des plus récentes aux plus anciennes, sur huit colonnes.",
             pt: "Os lançamentos apagados ficam de fora. Todos os outros são gravados, do mais recente ao mais antigo, em oito colunas.",
             "pt-PT":
@@ -387,7 +395,7 @@ const settingsData = {
         "settings.export.omittedDetails": t({
             en: "Notes: the longer text under a transaction",
             de: "Notizen: der längere Text unter einem Eintrag",
-            es: "Notas: el texto largo debajo de una transacción",
+            es: "Notas: el texto largo debajo de un movimiento",
             fr: "Notes : le texte plus long sous une opération",
             pt: "Notas: o texto mais longo abaixo de um lançamento",
             "pt-PT": "Notas: o texto mais longo abaixo de um registo",
@@ -403,9 +411,9 @@ const settingsData = {
         "settings.export.omittedNote": t({
             en: "A CSV is a readable copy of your figures, not a backup. Reading one back in re-creates only the date, name, amount, currency and type of each transaction, and links each one to the category with the same name, because the file cannot create a category. Your budgets, your categories and everything listed above live only on this device.",
             de: "Eine CSV-Datei ist eine lesbare Kopie deiner Zahlen, keine Sicherung. Beim Einlesen werden nur Datum, Name, Betrag, Währung und Art jedes Eintrags neu angelegt und jeder mit der Kategorie gleichen Namens verknüpft, weil die Datei keine Kategorie anlegen kann. Deine Budgets, deine Kategorien und alles oben Genannte gibt es nur auf diesem Gerät.",
-            es: "Un CSV es una copia legible de tus cifras, no un respaldo. Al volver a importarlo solo se recrean la fecha, el nombre, el monto, la moneda y el tipo de cada transacción, y vincula cada una con la categoría del mismo nombre, porque el archivo no puede crear categorías. Tus presupuestos, tus categorías y todo lo anterior existen únicamente en este dispositivo.",
+            es: "Un CSV es una copia legible de tus cifras, no un respaldo. Al volver a importarlo solo se recrean la fecha, el nombre, el monto, la moneda y el tipo de cada movimiento, y vincula cada uno con la categoría del mismo nombre, porque el archivo no puede crear categorías. Tus presupuestos, tus categorías y todo lo anterior existen únicamente en este dispositivo.",
             "es-ES":
-                "Un CSV es una copia legible de tus cifras, no una copia de seguridad. Al volver a importarlo solo se recrean la fecha, el nombre, el importe, la moneda y el tipo de cada transacción, y vincula cada una con la categoría del mismo nombre, porque el archivo no puede crear categorías. Tus presupuestos, tus categorías y todo lo anterior existen únicamente en este dispositivo.",
+                "Un CSV es una copia legible de tus cifras, no una copia de seguridad. Al volver a importarlo solo se recrean la fecha, el nombre, el importe, la moneda y el tipo de cada movimiento, y vincula cada uno con la categoría del mismo nombre, porque el archivo no puede crear categorías. Tus presupuestos, tus categorías y todo lo anterior existen únicamente en este dispositivo.",
             fr: "Un CSV est une copie lisible de vos chiffres, pas une sauvegarde. Le réimporter ne recrée que la date, le nom, le montant, la devise et le type de chaque opération, et rattache chacune à la catégorie du même nom, car le fichier ne peut pas créer de catégorie. Vos budgets, vos catégories et tout ce qui est listé ci-dessus n'existent que sur cet appareil.",
             pt: "Um CSV é uma cópia legível dos seus números, não um backup. Ao importá-lo de volta, só a data, o nome, o valor, a moeda e o tipo de cada lançamento são recriados, e cada um é ligado à categoria de mesmo nome, porque o arquivo não pode criar categorias. Seus orçamentos, suas categorias e tudo o que está listado acima existem só neste dispositivo.",
             "pt-PT":
@@ -445,7 +453,7 @@ const settingsData = {
         "settings.export.shareTitle": t({
             en: "Export transactions",
             de: "Einträge exportieren",
-            es: "Exportar transacciones",
+            es: "Exportar movimientos",
             fr: "Exporter les opérations",
             pt: "Exportar lançamentos",
             "pt-PT": "Exportar registos",
@@ -453,7 +461,7 @@ const settingsData = {
         "settings.export.transaction": t({
             en: "transaction",
             de: "Eintrag",
-            es: "transacción",
+            es: "movimiento",
             fr: "opération",
             pt: "lançamento",
             "pt-PT": "registo",
@@ -461,7 +469,7 @@ const settingsData = {
         "settings.export.transactions": t({
             en: "transactions",
             de: "Einträge",
-            es: "transacciones",
+            es: "movimientos",
             fr: "opérations",
             pt: "lançamentos",
             "pt-PT": "registos",
@@ -589,11 +597,11 @@ const settingsData = {
             pt: "Falha ao restaurar",
         }),
         "settings.restore.intro": t({
-            en: "A full archive replaces every transaction, category and budget on this device. Use it to move to a new phone, not to add entries.",
+            en: "A full archive replaces every transaction, category and budget on this device. Use it to move to a new phone, not to add transactions.",
             de: "Ein vollständiges Archiv ersetzt alle Einträge, Kategorien und Budgets auf diesem Gerät. Nutze es für den Umzug auf ein neues Handy, nicht um Einträge hinzuzufügen.",
-            es: "Un archivo completo reemplaza cada transacción, categoría y presupuesto de este dispositivo. Sirve para pasarte a un celular nuevo, no para agregar registros.",
+            es: "Un archivo completo reemplaza cada movimiento, categoría y presupuesto de este dispositivo. Sirve para pasarte a un dispositivo nuevo, no para agregar movimientos.",
             "es-ES":
-                "Un archivo completo reemplaza cada transacción, categoría y presupuesto de este dispositivo. Sirve para pasarte a un móvil nuevo, no para añadir registros.",
+                "Un archivo completo reemplaza cada movimiento, categoría y presupuesto de este dispositivo. Sirve para pasarte a un dispositivo nuevo, no para añadir movimientos.",
             fr: "Une archive complète remplace toutes les opérations, catégories et budgets de cet appareil. Utilisez-la pour passer à un nouveau téléphone, pas pour ajouter des opérations.",
             pt: "Um arquivo completo substitui cada lançamento, categoria e orçamento deste dispositivo. Serve para passar para um celular novo, não para adicionar lançamentos.",
             "pt-PT":

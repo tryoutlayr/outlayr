@@ -91,10 +91,7 @@ export function EraseData() {
             title={t("nav.settings.erase")}
         >
             <FailureCard failure={failure} />
-            <SettingsCard
-                footer={t(footerOf(owned, inPersonal))}
-                title={profile?.name ?? t("settings.erase.onThisDevice")}
-            >
+            <SettingsCard footer={t(footerOf(owned, inPersonal))} title={profile?.name ?? t("settings.erase.yours")}>
                 <EraseRow
                     erasing={erasing === "transactions"}
                     onPress={
