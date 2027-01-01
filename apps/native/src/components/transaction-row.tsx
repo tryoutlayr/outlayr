@@ -16,6 +16,7 @@ import type { AccessibilityActionEvent } from "react-native";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { formatChargeDate, formatTime, formatUpcomingDate } from "@/domain/dates";
+import { entryTitle } from "@/domain/entry-title";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { FALLBACK_IDENTITY_COLOR, resolveTransactionIdentity } from "@/domain/transaction-identity";
 import type { TransferLogRow, TransferMove } from "@/domain/transfer-log-rows";
@@ -191,7 +192,7 @@ function RowMeta({
     const showOriginal = restated && !use(AmountsHiddenContext);
     const detailsLine = details || (itemCount ? t("receipt.items", { count: itemCount }) : null);
     // A fee row keeps its byline: it carries the only fee announcement.
-    const shownSubtitle = !fee && subtitle === title.trim() ? "" : subtitle;
+    const shownSubtitle = !fee && subtitle === title ? "" : subtitle;
     return (
         <>
             <View className="flex-row flex-wrap items-center gap-1.25">
@@ -306,13 +307,13 @@ interface TransactionRowProps {
 
 function RowTitle({
     future,
-    note,
     stacked,
+    title,
     unreviewed,
 }: {
     future: boolean;
-    note: string;
     stacked: boolean;
+    title: string;
     unreviewed: boolean;
 }) {
     const compact = use(CompactRowsContext);
@@ -327,7 +328,7 @@ function RowTitle({
                 )}
                 numberOfLines={stacked ? 3 : 1}
             >
-                {note}
+                {title}
             </Text>
         </View>
     );
@@ -497,6 +498,7 @@ export function TransactionRow({
             rates
         );
 
+    const title = entryTitle(transaction, t);
     const subtitle = rowSubtitle({
         dated,
         future,
@@ -563,12 +565,7 @@ export function TransactionRow({
         >
             <RowTile future={future} isTransfer={isTransfer && share === null} transaction={transaction} />
             <View className={cn("flex-1", !compact && "gap-0.5")}>
-                <RowTitle
-                    future={future}
-                    note={transaction.note}
-                    stacked={stacked}
-                    unreviewed={transaction.unreviewed}
-                />
+                <RowTitle future={future} title={title} stacked={stacked} unreviewed={transaction.unreviewed} />
                 {stacked ? amount : null}
                 <RowMeta
                     currency={currency}
@@ -580,7 +577,7 @@ export function TransactionRow({
                     rateNeeded={rateNeeded}
                     restated={original !== null}
                     subtitle={byline}
-                    title={transaction.note}
+                    title={title}
                     unplaced={unplaced}
                     wrapped={stacked || transaction.installment != null}
                 />

@@ -10,6 +10,7 @@ import type { Database } from "@/db/client";
 import { accounts, categories, transactions } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import { formatChargeDate } from "@/domain/dates";
+import { entryTitle } from "@/domain/entry-title";
 import { formatAmount } from "@/domain/money";
 import type { TranslatableKey } from "@/i18n/catalog";
 import type { Language } from "@/i18n/languages";
@@ -192,10 +193,10 @@ export function reviewCopy(figures: ReviewFigures, now: Date, language: Language
                 amount: row.income ? `+${amount}` : amount,
                 id: pressId(row),
                 income: row.income,
-                note:
-                    row.note.trim() ||
-                    (row.categoryId && categoryNames.get(row.categoryId)) ||
-                    t(row.income ? "common.income" : "common.expense"),
+                note: entryTitle(
+                    { categoryName: row.categoryId ? categoryNames.get(row.categoryId) : null, ...row },
+                    t
+                ),
                 source: account ? `${account} · ${when}` : when,
                 url: transactionLink(row.id),
             };

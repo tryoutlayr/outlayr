@@ -52,7 +52,7 @@ export function LastEntry({ db, txId }: { db: Database; txId: string }) {
 
     return (
         <ProofBlock
-            detail={parts.join(" · ")}
+            detail={parts.filter(Boolean).join(" · ")}
             title={formatAmount(row.amount, row.currency ?? ledgerCurrency, showCents, language)}
         />
     );

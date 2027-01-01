@@ -184,7 +184,7 @@ const DELETED_COLUMNS = {
 
 export type DeletedTransaction = {
     [K in keyof typeof DELETED_COLUMNS]: Transaction[K];
-};
+} & { categoryName: string | null };
 
 /**
  * Unbounded: the only way back for a soft-deleted entry. Excludes erased rows, transfer fees (a lone fee would
@@ -192,8 +192,9 @@ export type DeletedTransaction = {
  */
 export function deletedTransactionsQuery(db: SpendDb) {
     return db
-        .select(DELETED_COLUMNS)
+        .select({ ...DELETED_COLUMNS, categoryName: categories.name })
         .from(transactions)
+        .leftJoin(categories, eq(categories.id, transactions.categoryId))
         .where(
             and(
                 isNotNull(transactions.deletedAt),

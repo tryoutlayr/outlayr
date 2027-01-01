@@ -58,10 +58,12 @@ const entry = (id: string, date: Date, income = false) => ({
     currency: "EUR",
     date,
     emoji: "",
+    feeForId: null,
     id,
     income,
     note: id,
     rootCategoryId: null,
+    transferId: null,
 });
 
 describe("buildAndroidWidgetProps", () => {

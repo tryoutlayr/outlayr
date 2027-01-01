@@ -9,6 +9,7 @@ import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
 import { budgetTimeLeftLabel } from "@/domain/budget-math";
 import { formatTime, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
+import { entryTitle } from "@/domain/entry-title";
 import { aggregateInsightsWindows, windowEnd, windowStart } from "@/domain/insights";
 import type { InsightsPeriod } from "@/domain/insights";
 import { AMOUNT_MASK, formatAmount } from "@/domain/money";
@@ -165,7 +166,7 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
                 emoji: entry.emoji,
                 id: entry.id,
                 income: entry.income,
-                note: entry.note || entry.category,
+                note: entryTitle({ ...entry, categoryName: entry.category }, t),
                 when: when(entry.date),
             })),
             headers: {
