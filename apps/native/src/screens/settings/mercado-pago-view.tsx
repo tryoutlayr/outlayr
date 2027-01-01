@@ -180,7 +180,7 @@ function DisconnectButton({ disabled, disconnect }: { disabled: boolean; disconn
                         {t("settings.mercadoPago.disconnecting")}
                     </BusyText>
                 ) : (
-                    <Text className="text-danger text-body font-sans-semibold">
+                    <Text className="text-danger text-body font-sans-semibold text-center">
                         {t("settings.mercadoPago.disconnect")}
                     </Text>
                 )}
