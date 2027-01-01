@@ -119,7 +119,7 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     activity?.onBackPressedDispatcher?.addCallback(back)
     updateBack()
     // The page is attached again after a page over it closes; it already arrived, so it must not fly in twice.
-    if (!arrived) view.doOnPreDraw { open() }
+    if (arrived) settle() else view.doOnPreDraw { open() }
   }
 
   override fun onDetachedFromWindow() {
@@ -129,7 +129,9 @@ class TilePageView(context: Context, appContext: AppContext) : ExpoView(context,
     animator?.cancel()
     // A page opened over this one cuts its close short; Back has to work again once that page is gone.
     closing = false
-    settle()
+    // Only the next attach settles the page: a popped one loses its content first, so shown here it would leave its
+    // app bar over the tiles for a moment.
+    below?.foreground = null
     back.remove()
     page?.removeOnLayoutChangeListener(resized)
     page = null
