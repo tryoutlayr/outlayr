@@ -79,7 +79,7 @@ export function SymbolIconCell({
             <Text
                 adjustsFontSizeToFit={singleWord}
                 ellipsizeMode="tail"
-                minimumFontScale={0.7}
+                minimumFontScale={0.5}
                 numberOfLines={singleWord ? 1 : 2}
                 style={{
                     color: selected ? ink : colors.muted,

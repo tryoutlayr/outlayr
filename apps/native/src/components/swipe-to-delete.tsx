@@ -40,7 +40,7 @@ export function SwipeToDelete({ children, onDelete }: { children: ReactNode; onD
             // Hidden from screen readers, which would meet it before every row; the row's menu carries the action.
             <Pressable
                 accessibilityElementsHidden
-                className="bg-danger-fill my-1 ml-3 items-center justify-center rounded-xl px-6"
+                className="bg-danger-fill m-1 ml-3 items-center justify-center rounded-xl px-6"
                 importantForAccessibility="no-hide-descendants"
                 onPress={remove}
             >
