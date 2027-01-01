@@ -23,6 +23,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { markRewardsSeenCommand } from "@/lib/referrals";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
+import { useScreenTurn } from "@/state/screen-turn";
 import { useAtomAction } from "@/state/use-atom-action";
 
 const VALUE_SIZE = 14;
@@ -83,8 +84,15 @@ function RewardLanded({ overview }: { overview: ReferralOverview }) {
     if (latest > shown.at) {
         setShown({ at: latest, friends: fresh });
     }
-    const open = shown.at > seenAt && focused && lockOpen && !covered;
-    const dismiss = () => markSeen({ db, seenAt: shown.at });
+    // Closed here first, so a failed write cannot keep the turn for a sheet that has gone.
+    const [closedAt, setClosedAt] = useState(0);
+    const due = shown.at > Math.max(seenAt, closedAt) && focused && lockOpen && !covered;
+    // Settings is a tab, where the update and policy sheets open too. A sheet iOS drops would count as a reward seen.
+    const open = useScreenTurn("friend-reward", due);
+    const dismiss = () => {
+        setClosedAt(shown.at);
+        markSeen({ db, seenAt: shown.at });
+    };
 
     return <LandedSheet friends={shown.friends} onDismiss={dismiss} open={open} overview={overview} />;
 }

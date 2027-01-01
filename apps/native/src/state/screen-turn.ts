@@ -5,7 +5,7 @@ import { useWhen } from "@/lib/lifecycle";
 
 import { appAtomRegistry } from "./atom-registry";
 
-type ScreenTurn = "free-sync" | "notice" | "payment-alerts" | "product-news" | "tour" | "update";
+type ScreenTurn = "free-sync" | "friend-reward" | "notice" | "payment-alerts" | "product-news" | "tour" | "update";
 
 // Past the sheet's own close and the tour's fade: UIKit drops whatever is presented while either is still leaving.
 const LEAVE_MS = 600;
