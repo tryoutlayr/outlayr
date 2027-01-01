@@ -31,13 +31,13 @@ import { useOnboardingSettled } from "@/data/onboarding";
 import { usePaymentDues } from "@/data/payment-dues";
 import { usePurchaseIdentities } from "@/data/purchase-identities";
 import type { PurchaseIdentity } from "@/data/purchase-identities";
-import type { TransactionWithCategory } from "@/data/transactions";
 import { mergeUpcoming } from "@/data/upcoming-merge";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { formatDueDay } from "@/domain/dates";
 import { foldFees } from "@/domain/day-sections";
+import { entryTitle } from "@/domain/entry-title";
 import { mayAskPaymentAlerts } from "@/domain/payment-alerts";
 import type { PaymentAlertAsk } from "@/domain/payment-alerts";
 import { pendingNotices, policyNoticeDue } from "@/domain/policy-notice";
@@ -67,10 +67,6 @@ function dueTitle(due: DuePayment, t: ReturnType<typeof useTranslation>): string
         return due.name;
     }
     return t("installments.reminder.title", { count: due.count, index: due.index, order: due.name });
-}
-
-function transactionTitle(transaction: TransactionWithCategory, t: ReturnType<typeof useTranslation>): string {
-    return transaction.note || transaction.categoryName || t("common.expense");
 }
 
 export function PaymentAlertsSheet() {
@@ -312,7 +308,7 @@ function PaymentAlertRow({
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const now = new Date(nowMs);
-    const title = entry.kind === "due" ? dueTitle(entry.due, t) : transactionTitle(entry.transaction, t);
+    const title = entry.kind === "due" ? dueTitle(entry.due, t) : entryTitle(entry.transaction, t);
     const transactionIdentity = entry.kind === "transaction" ? resolveTransactionIdentity(entry.transaction) : null;
     const amount = entry.kind === "due" ? entry.due.amount : entry.transaction.amount;
     const code = entry.kind === "due" ? entry.due.currency : (entry.transaction.currency ?? currency);

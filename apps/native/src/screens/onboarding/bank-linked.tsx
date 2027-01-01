@@ -8,6 +8,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useArrivedSince } from "@/data/transactions";
 import type { TransactionWithCategory } from "@/data/transactions";
+import { entryTitle } from "@/domain/entry-title";
 import { accountTitle } from "@/domain/linked-banks";
 import type { LinkedBankAccount } from "@/domain/linked-banks";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
@@ -85,7 +86,7 @@ function LinkedAccountRow({ account }: { account: LinkedBankAccount }) {
 
 function ArrivedRow({ currency, row }: { currency: string; row: TransactionWithCategory }) {
     const { color, emoji, icon } = resolveTransactionIdentity(row);
-    const title = row.note || row.categoryName || "";
+    const title = entryTitle(row, useTranslation());
     return (
         <ProofRow
             amount={row.amount}

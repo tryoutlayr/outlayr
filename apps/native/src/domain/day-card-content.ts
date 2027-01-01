@@ -1,8 +1,11 @@
 import type { CurrencyBucket } from "@outlayr/money/currency-totals";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
+import { translateNow } from "@/i18n/runtime";
+
 import { formatDayHeader, formatTime } from "./dates";
 import type { DayCardInput } from "./day-card";
+import { entryTitle } from "./entry-title";
 import { localDayKey } from "./local-day";
 import { amountDigits, amountParts, withCurrencySymbol } from "./money";
 
@@ -62,7 +65,7 @@ export function dayCardContent(
                 return {
                     amount: `${row.income ? "+" : "-"}${magnitude}`,
                     meta: [label, transferNote].filter(Boolean).join(" · "),
-                    note: row.note,
+                    note: entryTitle(row, translateNow),
                 };
             }),
         // Side by side, never summed, matching the day header's refusal to invent a rate.

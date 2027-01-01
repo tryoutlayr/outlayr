@@ -271,7 +271,7 @@ export function useOutsideMoveRows(
             id: row.id,
             income: into,
             moved: { arrived: amount, arrivedCurrency: account.currency, fees: [], outside: null, sent: amount },
-            note: row.note === "" ? route : row.note,
+            note: row.note.trim() || route,
             sign: into ? "+" : "-",
             transferId: row.id,
         };

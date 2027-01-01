@@ -24,6 +24,7 @@ import {
 import { budgetPeriodPhrase, unpricedLimit } from "@/domain/budget-math";
 import { compareBudgetSeverity } from "@/domain/budget-severity";
 import { dayOfMonth, formatDateHeader, formatDayHeader, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
+import { entryTitle } from "@/domain/entry-title";
 import { aggregateInsightsWindows, windowEnd, windowLabel, windowStart } from "@/domain/insights";
 import type { InsightsCalendar, InsightsContribution, InsightsPeriod, WindowTotals } from "@/domain/insights";
 import { formatAmount } from "@/domain/money";
@@ -686,10 +687,12 @@ const loadRecentRows = (db: SpendDb, now: Date) =>
                 customColor: transactionsTable.customColor,
                 date: transactionsTable.date,
                 emoji: transactionsTable.emoji,
+                feeForId: transactionsTable.feeForId,
                 id: transactionsTable.id,
                 imageColor: transactionsTable.imageColor,
                 income: transactionsTable.income,
                 note: transactionsTable.note,
+                transferId: transactionsTable.transferId,
             })
             .from(transactionsTable)
             .where(and(isNull(transactionsTable.deletedAt), lte(transactionsTable.date, now)))
@@ -722,10 +725,12 @@ function ledgerEntries(
             date: row.date,
             // The widget runtime does not link Hugeicons, so an icon identity degrades to its colour dot.
             emoji: row.emoji ?? category?.emoji ?? "",
+            feeForId: row.feeForId,
             id: row.id,
             income: row.income,
             note: row.note,
             rootCategoryId: category?.parentId ?? row.categoryId,
+            transferId: row.transferId,
         };
     });
 }
@@ -738,12 +743,13 @@ const buildWatchEntries = Effect.fn("Widgets.buildWatchEntries")(function* build
     zone: LedgerZone
 ) {
     const writeIds = yield* writeIdsByTransaction(db);
-    return rows.map(({ amount, currency, date, ...row }): WatchEntryProps => ({
+    return rows.map(({ amount, currency, date, feeForId, note, transferId, ...row }): WatchEntryProps => ({
         ...row,
         amount: entryMoney(amount, currency),
         at: date.getTime(),
         date: formatDateHeader(date, now, undefined, zone),
         day: formatDayHeader(date, now, undefined, zone),
+        note: entryTitle({ categoryName: row.category, feeForId, income: row.income, note, transferId }, translateNow),
         writeId: writeIds.get(row.id) ?? null,
     }));
 });

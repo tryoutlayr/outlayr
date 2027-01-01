@@ -13,8 +13,9 @@ import { useGlobalCurrency } from "@/data/app-meta";
 import { useLiveQuery } from "@/data/live-query";
 import { deletedTransactionsQuery } from "@/data/transactions-core";
 import type { DeletedTransaction } from "@/data/transactions-core";
-import { transactions } from "@/db/schema";
+import { categories, transactions } from "@/db/schema";
 import { formatDayHeader } from "@/domain/dates";
+import { entryTitle } from "@/domain/entry-title";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
 import { SILENT } from "@/state/atom-command";
@@ -25,7 +26,7 @@ export function RecentlyDeleted() {
     const db = useDatabase();
     const t = useTranslation();
     const currency = useGlobalCurrency(db);
-    const rows = useLiveQuery(transactions, () => deletedTransactionsQuery(db));
+    const rows = useLiveQuery([transactions, categories], () => deletedTransactionsQuery(db));
 
     const restoreTransaction = useAtomAction(
         restoreTransactionCommand,
@@ -86,12 +87,13 @@ function DeletedRow({
     const { language } = useLanguage();
     // Tombstones only: the fallback just satisfies nullability.
     const when = row.deletedAt ?? row.date;
+    const title = entryTitle(row, t);
 
     return (
         <View className="border-border flex-row items-center gap-3 border-b py-3.5">
             <View className="flex-1 gap-0.5">
                 <Text className="text-body text-foreground" numberOfLines={1}>
-                    {row.note}
+                    {title}
                 </Text>
                 <Text className="text-muted text-subtitle">
                     {t("settings.deleted.deletedOn", { date: formatDayHeader(when, undefined, language) })}
@@ -107,7 +109,7 @@ function DeletedRow({
             <Pressable
                 // Every button says "Restore", so the entry is named for screen readers.
                 accessibilityLabel={t("settings.deleted.restoreEntry", {
-                    note: row.note,
+                    note: title,
                 })}
                 accessibilityRole="button"
                 className="active:opacity-60"
