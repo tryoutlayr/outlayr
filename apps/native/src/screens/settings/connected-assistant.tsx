@@ -257,7 +257,8 @@ export function ConnectedAssistantPage({ connectionId, entitled, result, revoke 
     };
     return (
         <>
-            <Stack.Screen.Title>{title}</Stack.Screen.Title>
+            {/* Not `Stack.Screen.Title`, which drops the title style the area sets. */}
+            <Stack.Screen options={{ title }} />
             <AreaPage
                 area="automation"
                 header={
