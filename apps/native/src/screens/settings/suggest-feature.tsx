@@ -295,7 +295,7 @@ function SentenceField({
             <TextInput
                 accessibilityLabel={prompt}
                 autoFocus={autoFocus}
-                className="bg-separator text-foreground text-body min-h-16 rounded-xl px-3 py-2.5"
+                className="ios:bg-separator android:bg-m3-surface-container-high text-foreground text-body min-h-16 rounded-xl px-3 py-2.5"
                 editable={editable}
                 maxLength={MAX_TEXT}
                 multiline
