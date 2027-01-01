@@ -23,6 +23,7 @@ import { awaitCloudAccount, cloudAction, cloudMutation, convex } from "@/lib/con
 import {
     DeletionResumeError,
     deletionResumeSecretKey,
+    leaveDeletedAccount,
     prepareDeletion,
     recoverDeletionSecret,
     resumePersistedCloudDeletion,
@@ -211,6 +212,7 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
         yield* Effect.sync(forgetAllUnsent);
         // With the whole device reset, the file they were in is gone.
         if (!deleteAll) {
+            yield* leaveDeletedAccount(userId);
             yield* forgetOutcomes(db);
         }
     }),
