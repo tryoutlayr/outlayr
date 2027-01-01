@@ -23,6 +23,7 @@ import { merchantKey } from "@outlayr/money/merchant-key";
 import type { RateLookup } from "@outlayr/money/rates";
 import { roundMoney } from "@outlayr/money/round";
 import { legColumns } from "@outlayr/money/transfer-row";
+import { ConvexError } from "convex/values";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -864,7 +865,7 @@ const unlink = FunctionImpl.make(
     spec,
     "unlink",
     Effect.fn("Banking.unlink")(
-        function* unlink({ id, recoveryErrors }) {
+        function* unlink({ id, onlyIfLapsed, recoveryErrors }) {
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
             const user = yield* bankingUser();
@@ -879,7 +880,11 @@ const unlink = FunctionImpl.make(
             const last = yield* runMutation(refs.internal.banking.detachAccount, {
                 accountId: target.accountId,
                 id,
+                onlyIfLapsed,
             });
+            if (last === null && onlyIfLapsed === true) {
+                return yield* Effect.die(new ConvexError({ code: "BANK_LINKED_AGAIN" }));
+            }
             if (last !== true) {
                 return last === false;
             }
@@ -3268,7 +3273,7 @@ const holdsConnectionAlone = Effect.fn("Banking.holdsConnectionAlone")(function*
 const detachAccount = FunctionImpl.make(
     spec,
     "detachAccount",
-    Effect.fn("Banking.detachAccount")(function* detachAccount({ accountId, id }) {
+    Effect.fn("Banking.detachAccount")(function* detachAccount({ accountId, id, onlyIfLapsed }) {
         const reader = yield* DatabaseReader;
         const row = yield* getById(reader.table(bankAccountsTable).get(id));
         // Whoever removed the row saw to its connection, which another account may still be using.
@@ -3277,6 +3282,10 @@ const detachAccount = FunctionImpl.make(
         }
         // A new link took the row over and sees to the old connection, for the same reason.
         if (accountId !== undefined && row.accountId !== accountId) {
+            return null;
+        }
+        // The person meant to delete the records of an ended link, not the one they made since.
+        if (onlyIfLapsed === true && !isLapsed(row)) {
             return null;
         }
         if (!isLapsed(row) && (yield* holdsConnectionAlone(row))) {

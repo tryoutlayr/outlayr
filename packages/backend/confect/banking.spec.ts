@@ -300,7 +300,13 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.publicAction({
-            args: () => ({ ...AccountRef, recoveryErrors: Schema.optional(Schema.Boolean) }),
+            // With `onlyIfLapsed`, an account that is linked again is left alone, and the call fails with the code
+            // `BANK_LINKED_AGAIN`.
+            args: () => ({
+                ...AccountRef,
+                onlyIfLapsed: Schema.optional(Schema.Boolean),
+                recoveryErrors: Schema.optional(Schema.Boolean),
+            }),
             name: "unlink",
             returns: () => Schema.Boolean,
         })
@@ -505,7 +511,7 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => RemovalTarget,
+            args: () => ({ ...RemovalTarget, onlyIfLapsed: Schema.optional(Schema.Boolean) }),
             name: "detachAccount",
             // True when the connection is the caller's to end, false when the row is gone and it is not, null when a
             // new link already replaced the account.

@@ -6965,6 +6965,51 @@ describe("bank relink under new ids", () => {
             await expect(live(t)).resolves.toHaveLength(1);
         });
 
+        it("deletes a kept account when asked to delete only those", async () => {
+            const t = setup();
+            const { id, owner } = await lapsedLink(t, [charge("a", "2027-01-02")]);
+
+            const unlinked = authenticatedAs(t, owner).action(api.banking.unlink, { id, onlyIfLapsed: true });
+
+            await expect(unlinked).resolves.toBeTruthy();
+            await expect(bankRows(t)).resolves.toStrictEqual([]);
+            await expect(recordsOf(t)).resolves.toStrictEqual([]);
+        });
+
+        it.each(["acct_1", "acct_new"])(
+            "leaves an account linked again as %s alone when asked to delete only kept ones",
+            async (accountId) => {
+                const t = setup();
+                const { id, owner, userId } = await lapsedLink(t, [charge("a", "2027-01-02")]);
+                await grantPro(t, owner);
+                await save(t, userId, [fresh({ id: accountId })], "access-new");
+                const before = { banks: await bankRows(t), records: await recordsOf(t) };
+                const ended: string[] = [];
+                const restore = overrideProvider("plaid", {
+                    disconnect: (ref) => {
+                        ended.push(ref.id);
+                        return Effect.void;
+                    },
+                });
+
+                try {
+                    await expect(
+                        authenticatedAs(t, owner).action(api.banking.unlink, { id, onlyIfLapsed: true })
+                    ).rejects.toMatchObject({ data: { code: "BANK_LINKED_AGAIN" } });
+                } finally {
+                    restore();
+                }
+                // What an unlink that read the kept account before the new link asks next.
+                await expect(
+                    t.mutation(internal.banking.detachAccount, { accountId: "acct_1", id, onlyIfLapsed: true })
+                ).resolves.toBeNull();
+
+                expect(ended).toStrictEqual([]);
+                await expect(bankRows(t)).resolves.toStrictEqual(before.banks);
+                await expect(recordsOf(t)).resolves.toStrictEqual(before.records);
+            }
+        );
+
         it.each(["unlinked", "due"])(
             "deletes an account that is %s at once, and keeps asking the provider to end it",
             async (state) => {
