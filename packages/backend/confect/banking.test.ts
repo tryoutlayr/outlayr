@@ -15,6 +15,7 @@ import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
 import { LEDGER_CELLS_VERSION } from "@outlayr/money/ledger-cells";
 import { DAY_MS, fixedOffset, isoDay, zoneOffsets } from "@outlayr/money/ledger-zone";
 import { RevenueCat } from "convex-revenuecat";
+import type { RevenueCatSubscriber } from "convex-revenuecat";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import type { WithoutSystemFields } from "convex/server";
@@ -4124,7 +4125,7 @@ describe("bank link", () => {
                 balance: null,
                 balances: false,
                 id: repair,
-                relinkedAt: null,
+                linkSeq: 0,
                 status: "active",
             });
             const linked = await authenticatedAs(t, owner).action(api.banking.finishLink, {
@@ -4798,7 +4799,7 @@ describe("bank opening anchor", () => {
             balance: { asOf, currency, currentMinor },
             balances: true,
             id,
-            relinkedAt: null,
+            linkSeq: 0,
             status: "active",
         });
 
@@ -6273,7 +6274,7 @@ describe("bank relink under new ids", () => {
         await t.mutation(internal.banking.setStatus, {
             accountId: "acct_1",
             id,
-            relinkedAt: null,
+            linkSeq: 0,
             status: "disconnected",
         });
         await t.mutation(internal.banking.saveAccountState, {
@@ -6281,7 +6282,7 @@ describe("bank relink under new ids", () => {
             balance: { asOf: NOW, currency: "USD", currentMinor: 1 },
             balances: true,
             id,
-            relinkedAt: null,
+            linkSeq: 0,
             status: "active",
         });
 
@@ -6395,6 +6396,14 @@ describe("bank relink under new ids", () => {
             return calls;
         };
 
+        const answerWith = (subscriber: RevenueCatSubscriber) => {
+            vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_revenuecat_test");
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => Response.json({ subscriber }))
+            );
+        };
+
         const unreachable = () =>
             Effect.fail(new BankingError({ operation: "disconnect", provider: "plaid", reason: "transport" }));
 
@@ -6473,20 +6482,66 @@ describe("bank relink under new ids", () => {
             ]);
         });
 
-        it("keeps a new link's key when the person pays and links again during the disconnect", async () => {
+        it.each([
+            { accountId: "acct_1", endsAgain: false },
+            { accountId: "acct_1", endsAgain: true },
+            { accountId: "acct_new", endsAgain: false },
+        ])(
+            "continues on a new link that lands during the disconnect, with its key (%o)",
+            async ({ accountId, endsAgain }) => {
+                const t = setup();
+                workpoolTest.register(t, "bankSyncPool");
+                const { id, owner, userId } = await unpaidLink(t, [charge("a", "2027-01-02")]);
+
+                await sweepPlan(t, () =>
+                    Effect.promise(async () => {
+                        await grantPro(t, owner);
+                        await save(t, userId, [fresh({ id: accountId })], "access-new");
+                        if (endsAgain) {
+                            await revokePro(t, owner);
+                        }
+                    })
+                );
+                await pullPage(t, id, [charge("new_a", "2027-01-02")]);
+
+                const linked = { _id: id, accountId, connection: "item_new", grant: expect.any(String) };
+                await expect(bankRows(t)).resolves.toMatchObject([{ ...linked, status: "active" }]);
+                await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34"]);
+                // The next day's sweep ends it only if the plan is gone again.
+                await expect(sweepPlan(t)).resolves.toHaveLength(endsAgain ? 1 : 0);
+            }
+        );
+
+        it("asks Stripe again about an account linked anew while its old link was being ended", async () => {
+            configureStripe();
             const t = setup();
-            const { id, owner, userId } = await unpaidLink(t);
+            const { id, owner, userId } = await unpaidLink(t, [], {
+                connection: "acct_1",
+                grant: undefined,
+                provider: "stripe",
+            });
+            const again = fresh({ connection: "acct_1", id: "acct_1" });
+            const restore = overrideProvider("stripe", {
+                account: () => Effect.succeed({ ...again, status: "disconnected" }),
+                disconnect: () =>
+                    Effect.promise(async () => {
+                        await grantPro(t, owner);
+                        await save(t, userId, [again], null, "stripe");
+                    }),
+                transactions: () =>
+                    Effect.fail(
+                        new BankingError({ operation: "transactions", provider: "stripe", reason: "transport" })
+                    ),
+            });
+            try {
+                await t.action(internal.banking.sweep, { cursor: null });
+                await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, connection: "acct_1", status: "active" }]);
+                await t.finishAllScheduledFunctions(vi.runAllTimers);
+            } finally {
+                restore();
+            }
 
-            await sweepPlan(t, () =>
-                Effect.promise(async () => {
-                    await grantPro(t, owner);
-                    await save(t, userId, [fresh({ id: "acct_1" })], "access-new");
-                })
-            );
-
-            const [row] = await bankRows(t);
-            expect(row).toMatchObject({ _id: id, connection: "item_new", grant: expect.any(String), status: "active" });
-            expect(row?.lapsedAt).toBeUndefined();
+            await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, status: "disconnected" }]);
         });
 
         it("does not stop a new link on a late answer about the old one under the same account id", async () => {
@@ -6494,15 +6549,16 @@ describe("bank relink under new ids", () => {
             const { id, owner, userId } = await lapsedLink(t);
             await grantPro(t, owner);
             await save(t, userId, [fresh({ id: "acct_1" })]);
+            await pullPage(t, id, [charge("a", "2027-01-02")]);
 
-            const late = { accountId: "acct_1", id, relinkedAt: null, status: "disconnected" } as const;
+            const late = { accountId: "acct_1", id, linkSeq: 0, status: "disconnected" } as const;
             await t.mutation(internal.banking.setStatus, late);
             await t.mutation(internal.banking.saveAccountState, { ...late, balance: null, balances: false });
 
             await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, status: "active" }]);
         });
 
-        it("marks an account repaired onto the sign-in the sweep was ending, so the person can link it again", async () => {
+        it("lets no repair reopen an account on a sign-in that is being ended", async () => {
             const t = setup();
             const { owner, userId } = await unpaidLink(t);
             const twin = await insertBank(t, userId, {
@@ -6511,29 +6567,44 @@ describe("bank relink under new ids", () => {
                 filesInto: "cash",
                 grant: await sealedGrant(t, "access-old"),
                 provider: "plaid",
-                status: "disconnected",
+                status: "relink",
             });
-            const restore = overrideProvider("plaid", {
-                account: () =>
-                    Effect.fail(new BankingError({ operation: "account", provider: "plaid", reason: "disconnected" })),
-                transactions: () =>
-                    Effect.fail(
-                        new BankingError({ operation: "transactions", provider: "plaid", reason: "transport" })
-                    ),
-            });
-            try {
-                await sweepPlan(t, () =>
-                    Effect.promise(async () => {
-                        await grantPro(t, owner);
-                        await t.run((ctx) => ctx.db.patch(twin, { status: "active" }));
-                    })
-                );
-                await t.finishAllScheduledFunctions(vi.runAllTimers);
-            } finally {
-                restore();
-            }
 
-            await expect(t.run((ctx) => ctx.db.get(twin))).resolves.toMatchObject({ status: "disconnected" });
+            await sweepPlan(t, () =>
+                Effect.promise(async () => {
+                    await grantPro(t, owner);
+                    await t.mutation(internal.banking.saveAccounts, {
+                        accounts: [fresh({ connection: "item_old", id: "acct_2" })],
+                        grant: "access-old",
+                        provider: "plaid",
+                        repair: true,
+                        userId,
+                    });
+                })
+            );
+
+            const row = await t.run((ctx) => ctx.db.get(twin));
+            expect(row).toMatchObject({ lapsedAt: expect.any(Number), status: "disconnected" });
+            expect(row).not.toHaveProperty("grant");
+        });
+
+        it("keeps a new link's key when a repair of the old sign-in finishes late", async () => {
+            const t = setup();
+            const { id, owner, userId } = await lapsedLink(t);
+            await grantPro(t, owner);
+            await save(t, userId, [fresh({ id: "acct_1" })], "access-new");
+            const before = await bankRows(t);
+
+            await t.mutation(internal.banking.saveAccounts, {
+                accounts: [fresh({ connection: "item_old", id: "acct_1" })],
+                grant: "access-old",
+                provider: "plaid",
+                repair: true,
+                userId,
+            });
+
+            expect(before).toMatchObject([{ _id: id, connection: "item_new" }]);
+            await expect(bankRows(t)).resolves.toStrictEqual(before);
         });
 
         it("does not reopen on a repair that began before the plan ended", async () => {
@@ -6575,17 +6646,20 @@ describe("bank relink under new ids", () => {
             expect(rows.some((row) => "grant" in row)).toBeFalsy();
         });
 
-        it("leaves the link and its key alone until the provider confirms the end", async () => {
+        it("keeps the key and asks again, whatever the plan, until the provider confirms the end", async () => {
             const t = setup();
-            const { id } = await unpaidLink(t);
+            const { id, owner } = await unpaidLink(t);
 
             await sweepPlan(t, unreachable);
-            await expect(bankRows(t)).resolves.toMatchObject([{ grant: expect.any(String), status: "active" }]);
-            await sweepPlan(t);
-
             await expect(bankRows(t)).resolves.toMatchObject([
-                { _id: id, lapsedAt: expect.any(Number), status: "disconnected" },
+                { _id: id, grant: expect.any(String), lapsedAt: expect.any(Number), status: "disconnected" },
             ]);
+            await grantPro(t, owner);
+            await expect(sweepPlan(t)).resolves.toHaveLength(1);
+
+            const [row] = await bankRows(t);
+            expect(row).not.toHaveProperty("grant");
+            await expect(sweepPlan(t)).resolves.toStrictEqual([]);
         });
 
         it("reaches the next account when one key no longer opens", async () => {
@@ -6634,13 +6708,13 @@ describe("bank relink under new ids", () => {
                 balance: { asOf: NOW, currency: "USD", currentMinor: 1 },
                 balances: true,
                 id,
-                relinkedAt: null,
+                linkSeq: 0,
                 status: "active",
             });
             await t.mutation(internal.banking.setStatus, {
                 accountId: "acct_1",
                 id,
-                relinkedAt: null,
+                linkSeq: 0,
                 status: "relink",
             });
             await expect(file(t, id, stale, [charge("late", "2027-01-02")])).resolves.toBeFalsy();
@@ -6690,10 +6764,8 @@ describe("bank relink under new ids", () => {
             await grantPro(t, owner);
             // Before the sweep sees the plan is back, the date is already not promised.
             await expect(banksOf(t, owner)).resolves.toMatchObject({ lapsed: [{ deletesAt: null, id }] });
-            // A sweep that listed the account while the plan was still gone.
             const due = await yearAfterLapse(t);
             vi.setSystemTime(due);
-            await t.mutation(internal.banking.settleLapsed, { id, subscriber: null });
             await sweepPlan(t);
             await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, lapsedAt: null }]);
 
@@ -6713,16 +6785,12 @@ describe("bank relink under new ids", () => {
             await lapsedLink(t);
             const due = await yearAfterLapse(t);
             const endedAt = due - 30 * DAY_MS;
-            vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_revenuecat_test");
             const pro = {
                 expires_date: new Date(endedAt).toISOString(),
                 product_identifier: plan.product,
                 purchase_date: new Date(endedAt - DAY_MS).toISOString(),
             };
-            vi.stubGlobal(
-                "fetch",
-                vi.fn(async () => Response.json({ subscriber: { entitlements: { pro } } }))
-            );
+            answerWith({ entitlements: { pro } });
             vi.setSystemTime(due + DAY_MS);
 
             await sweepPlan(t);
@@ -6745,23 +6813,101 @@ describe("bank relink under new ids", () => {
             expect(row?.lapsedAt).toBeGreaterThan(since);
         });
 
-        it("keeps the records when a payment lands while RevenueCat is still answering", async () => {
+        it("counts from the end of a plan with bank sync that a lower plan replaced", async () => {
+            vi.stubEnv("BANKING_ENTITLEMENT", "true");
             const t = setup();
-            const { id, owner } = await lapsedLink(t);
-            vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_revenuecat_test");
-            vi.stubGlobal(
-                "fetch",
-                vi.fn(async () => {
-                    await grantPro(t, owner);
-                    return Response.json({ subscriber: { entitlements: {} } });
-                })
-            );
-            vi.setSystemTime((await yearAfterLapse(t)) + DAY_MS);
+            await lapsedLink(t);
+            const due = await yearAfterLapse(t);
+            const endedAt = due - 10 * DAY_MS;
+            const plan = (product: string, expiresAt: number) => ({
+                expires_date: new Date(expiresAt).toISOString(),
+                is_sandbox: false,
+                period_type: "normal",
+                product_identifier: product,
+                purchase_date: new Date(endedAt - DAY_MS).toISOString(),
+                store: "app_store",
+            });
+            const lower = plan("com.tryoutlayr.app.pro.v2.monthly", due + 20 * DAY_MS);
+            answerWith({
+                entitlements: { pro: lower },
+                subscriptions: {
+                    "com.tryoutlayr.app.pro.monthly": plan("com.tryoutlayr.app.pro.monthly", endedAt),
+                    "com.tryoutlayr.app.pro.v2.monthly": lower,
+                },
+            });
+            vi.setSystemTime(due + DAY_MS);
 
             await sweepPlan(t);
 
-            await expect(bankRows(t)).resolves.toMatchObject([{ _id: id, lapsedAt: null }]);
+            await expect(bankRows(t)).resolves.toMatchObject([{ lapsedAt: endedAt }]);
         });
+
+        it("starts the clock when RevenueCat revokes a plan the mirror still held", async () => {
+            const t = setup();
+            const { owner } = await lapsedLink(t);
+            vi.setSystemTime(Date.now() + 90 * DAY_MS);
+            await grantPro(t, owner);
+            const since = Date.now();
+            answerWith({ entitlements: {} });
+
+            await sweepPlan(t);
+
+            const [row] = await bankRows(t);
+            expect(row?.lapsedAt).toBeGreaterThanOrEqual(since);
+        });
+
+        it("counts from the day a plan was lost early, not from the expiry it was sold with", async () => {
+            const t = setup();
+            const { owner, userId } = await lapsedLink(t);
+            vi.setSystemTime(Date.now() + 30 * DAY_MS);
+            await grantPro(t, owner, new Date(Date.now() + 365 * DAY_MS).toISOString());
+            const lostAt = Date.now();
+            await t.run((ctx) =>
+                ctx.runMutation(components.revenuecat.webhooks.process, {
+                    event: { environment: "PRODUCTION", id: "evt_transfer", type: "TRANSFER" },
+                    payload: {
+                        environment: "PRODUCTION",
+                        event_timestamp_ms: lostAt,
+                        id: "evt_transfer",
+                        store: "APP_STORE",
+                        transferred_from: [userId],
+                        transferred_to: ["someone_else"],
+                        type: "TRANSFER",
+                    },
+                })
+            );
+            vi.setSystemTime(lostAt + DAY_MS);
+
+            await sweepPlan(t);
+
+            const [row] = await bankRows(t);
+            expect(row?.lapsedAt).toBeGreaterThanOrEqual(lostAt);
+            expect(row?.lapsedAt).toBeLessThanOrEqual(lostAt + DAY_MS);
+        });
+
+        it.each(["linked", "lapsed"])(
+            "leaves a %s account alone when a payment lands while RevenueCat is still answering",
+            async (state) => {
+                const t = setup();
+                const { owner } = await (state === "linked" ? unpaidLink(t) : lapsedLink(t));
+                const before = await bankRows(t);
+                vi.stubEnv("REVENUECAT_SECRET_KEY", "sk_revenuecat_test");
+                vi.stubGlobal(
+                    "fetch",
+                    vi.fn(async () => {
+                        await grantPro(t, owner);
+                        return Response.json({ subscriber: { entitlements: {} } });
+                    })
+                );
+                if (state === "lapsed") {
+                    vi.setSystemTime((await yearAfterLapse(t)) + DAY_MS);
+                }
+
+                await expect(sweepPlan(t)).resolves.toStrictEqual([]);
+
+                await expect(bankRows(t)).resolves.toStrictEqual(before);
+            }
+        );
 
         it("deletes the records once RevenueCat confirms the plan is over", async () => {
             const t = setup();
@@ -6810,6 +6956,41 @@ describe("bank relink under new ids", () => {
             await expect(banksOf(t, owner)).resolves.toStrictEqual({ accounts: [], lapsed: [] });
             await expect(recordsOf(t)).resolves.toStrictEqual([]);
             await expect(live(t)).resolves.toHaveLength(1);
+        });
+
+        it("ends a connection the provider never confirmed when the person unlinks", async () => {
+            const t = setup();
+            const { id, owner } = await unpaidLink(t);
+            await sweepPlan(t, unreachable);
+            const ended: string[] = [];
+            const restore = overrideProvider("plaid", {
+                disconnect: ({ id: accountId }) => {
+                    ended.push(accountId);
+                    return Effect.void;
+                },
+            });
+
+            try {
+                await expect(authenticatedAs(t, owner).action(api.banking.unlink, { id })).resolves.toBeTruthy();
+            } finally {
+                restore();
+            }
+
+            expect(ended).toStrictEqual(["acct_1"]);
+            await expect(bankRows(t)).resolves.toStrictEqual([]);
+        });
+
+        it("hands account deletion the key only while the provider has yet to end the connection", async () => {
+            const t = setup();
+            const { userId } = await unpaidLink(t);
+
+            await sweepPlan(t, unreachable);
+            await expect(t.query(internal.banking.accountsOf, { userId })).resolves.toMatchObject([
+                { accountId: "acct_1", grant: expect.any(String) },
+            ]);
+            await sweepPlan(t);
+
+            await expect(t.query(internal.banking.accountsOf, { userId })).resolves.toStrictEqual([]);
         });
 
         it.each(["lapsed", "paid again"])(

@@ -213,7 +213,7 @@ const takeBanks = Effect.fn("DataErasure.takeBanks")(function* takeBanks(userId:
     }
     const banks = rows
         .filter(isBankRow)
-        .filter((row) => row.status !== "disconnected")
+        .filter((row) => row.status !== "disconnected" || row.releasing === true)
         .map((row) => ({
             accountId: row.accountId,
             connection: row.connection ?? null,

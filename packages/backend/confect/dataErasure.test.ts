@@ -1266,14 +1266,17 @@ describe("what is connected", () => {
         await expect(jobs(t)).resolves.toStrictEqual([]);
     });
 
-    it("erases an account whose plan ended, records and all, with nothing left to ask its provider", async () => {
+    it.each([
+        { asked: [], releasing: undefined, state: "nothing left to ask its provider" },
+        { asked: ["acct_old"], releasing: true, state: "its connection still to end" },
+    ])("erases an account whose plan ended, records and all, with $state", async ({ asked, releasing }) => {
         vi.stubEnv("STRIPE_BANKING_WEBHOOK_SECRET", "whsec_banking_test");
         vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_banking");
         const t = harness();
         const owner = await seedAuthUser(t);
         const id = await linkBank(t, owner, "acct_old");
         await t.run(async (ctx) => {
-            await ctx.db.patch(id, { lapsedAt: START, status: "disconnected" });
+            await ctx.db.patch(id, { lapsedAt: START, releasing, status: "disconnected" });
             await ctx.db.insert("bankEntries", {
                 amount: 1,
                 bankAccountId: id,
@@ -1299,7 +1302,7 @@ describe("what is connected", () => {
 
         await expect(t.run((ctx) => ctx.db.query("bankAccounts").collect())).resolves.toStrictEqual([]);
         await expect(t.run((ctx) => ctx.db.query("bankEntries").collect())).resolves.toStrictEqual([]);
-        expect(ended).toStrictEqual([]);
+        expect(ended).toStrictEqual(asked);
     });
 
     it("hands out no automation from before it while it still has them, and does the ones since", async () => {

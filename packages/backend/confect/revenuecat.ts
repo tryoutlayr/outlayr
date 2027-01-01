@@ -5,6 +5,7 @@ import { productGrantsBanking } from "@outlayr/money/pro-catalog";
 import { RevenueCat } from "convex-revenuecat";
 import type { FunctionReturnType } from "convex/server";
 import type * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -119,14 +120,39 @@ export const bankingEndedAt = Effect.fn("RevenueCat.bankingEndedAt")(function* b
     userId: string
 ) {
     const isSplit = yield* Effect.orDie(bankingEntitlement);
-    const known = yield* Effect.promise(() =>
-        ctx.runQuery(components.revenuecat.entitlements.list, { appUserId: userId })
+    const now = yield* Clock.currentTimeMillis;
+    const appUserId = userId;
+    const [entitlements, subscriptions] = yield* Effect.promise(() =>
+        Promise.all([
+            ctx.runQuery(components.revenuecat.entitlements.list, { appUserId }),
+            ctx.runQuery(components.revenuecat.subscriptions.getByUser, { appUserId }),
+        ])
     );
-    const ends = known
-        .filter((row) => (isSplit ? includesBanking(row) : row.entitlementId === PRO_ENTITLEMENT_ID))
-        .flatMap(({ expiresAtMs }) => expiresAtMs ?? []);
+    const ends = [
+        ...entitlements
+            .filter((row) => (isSplit ? includesBanking(row) : row.entitlementId === PRO_ENTITLEMENT_ID))
+            // A plan lost early, to a refund or a transfer, keeps the expiry it was sold with.
+            .map(({ expiresAtMs, updatedAt }) =>
+                expiresAtMs !== undefined && expiresAtMs <= now ? expiresAtMs : updatedAt
+            ),
+        // A lower plan takes over the `pro` entitlement, and only the old product still says when it ended.
+        ...subscriptions
+            .filter(({ kind, productId }) => kind !== "consumable" && (!isSplit || productGrantsBanking(productId)))
+            .flatMap(
+                ({ expirationAtMs, gracePeriodExpirationAtMs, refundedAtMs }) =>
+                    refundedAtMs ??
+                    (expirationAtMs === undefined ? [] : Math.max(expirationAtMs, gracePeriodExpirationAtMs ?? 0))
+            )
+            .filter((endedAt) => endedAt <= now),
+    ];
     return ends.length === 0 ? null : Math.max(...ends);
 });
+
+// Changes with every write to the person's mirrored plan, so an answer RevenueCat gave before one can be refused.
+export const planMark = (ctx: Parameters<typeof isPro>[0], userId: string) =>
+    Effect.promise(() => ctx.runQuery(components.revenuecat.entitlements.list, { appUserId: userId })).pipe(
+        Effect.map((rows) => JSON.stringify(rows))
+    );
 
 export const requirePro = Effect.fn("RevenueCat.requirePro")(function* requirePro(
     ctx: Parameters<typeof isPro>[0],

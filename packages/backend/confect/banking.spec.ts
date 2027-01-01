@@ -144,6 +144,7 @@ export const PullTarget = Schema.Struct({
     institution: Schema.String,
     isLapsed: Schema.Boolean,
     last4: Schema.NullOr(Schema.String),
+    linkSeq: Schema.Number,
     provider: BankingProviderName,
     // Set while a new link replays history an ended one already filed.
     relinkedAt: Schema.NullOr(Schema.Number),
@@ -153,7 +154,7 @@ export const PullTarget = Schema.Struct({
 
 // The link a provider was asked about. A new one can land on the same row, even under the same account id, while the
 // answer is on its way.
-const AskedOf = { accountId: Schema.String, relinkedAt: PullTarget.fields.relinkedAt };
+const AskedOf = { accountId: Schema.String, linkSeq: Schema.Number };
 
 export const BankAccountConnection = Schema.Struct({
     accountId: Schema.String,
@@ -161,6 +162,9 @@ export const BankAccountConnection = Schema.Struct({
     grant: Schema.NullOr(Schema.String),
     provider: BankingProviderName,
 });
+
+// A connection the plan's end closed that the provider still has to end.
+const HeldConnection = Schema.Struct({ ...BankAccountConnection.fields, id: Id("bankAccounts") });
 
 export const BankInstitutionLogo = Schema.Struct({
     contentType: Schema.String,
@@ -386,7 +390,11 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalAction({
             // `grant` is sealed, as `bankAccounts` stores it.
-            args: () => ({ accountId: Schema.String, grant: Schema.String, provider: BankingProviderName }),
+            args: () => ({
+                accountId: Schema.String,
+                grant: Schema.NullOr(Schema.String),
+                provider: BankingProviderName,
+            }),
             name: "releaseLink",
             returns: () => Schema.Null,
         })
@@ -505,16 +513,25 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...AccountRef, accountId: Schema.String, isReleased: Schema.Boolean }),
-            name: "lapseAccount",
-            returns: () => Schema.Boolean,
+            // `latest` is null when RevenueCat did not answer, and its `subscriber` when none is set up. `seen` is the
+            // plan's mark from before RevenueCat was asked.
+            args: () => ({
+                latest: Schema.NullOr(Schema.Struct({ seen: Schema.String, subscriber: Schema.NullOr(Schema.String) })),
+                userId: Schema.String,
+            }),
+            name: "settlePlan",
+            returns: () => Schema.Array(HeldConnection),
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            // `subscriber` is RevenueCat's own answer, null where none is set up.
-            args: () => ({ ...AccountRef, subscriber: Schema.NullOr(Schema.String) }),
-            name: "settleLapsed",
+            args: () => ({
+                accountId: Schema.String,
+                connection: Schema.NullOr(Schema.String),
+                id: Id("bankAccounts"),
+                provider: BankingProviderName,
+            }),
+            name: "confirmReleased",
             returns: () => Schema.Null,
         })
     )
@@ -551,7 +568,10 @@ export default GroupSpec.make()
             args: () => SweepPage,
             name: "lapsed",
             returns: () =>
-                Schema.Struct({ cursor: Schema.NullOr(Cursor.Cursor), ids: Schema.Array(Id("bankAccounts")) }),
+                Schema.Struct({
+                    cursor: Schema.NullOr(Cursor.Cursor),
+                    people: Schema.Array(Schema.Struct({ seen: Schema.String, userId: Schema.String })),
+                }),
         })
     )
     .addFunction(FunctionSpec.internalAction({ args: () => SweepPage, name: "sweep", returns: () => Schema.Null }))

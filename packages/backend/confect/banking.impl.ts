@@ -87,7 +87,7 @@ import { emitEntriesFiled } from "./lib/webhookEvents";
 import type { FiledEntry } from "./lib/webhookEvents";
 import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
-import { bankingEndedAt, hasBanking } from "./revenuecat";
+import { bankingEndedAt, hasBanking, planMark } from "./revenuecat";
 import revenuecatSpec from "./revenuecat.spec";
 
 const refs = refsTo({
@@ -146,6 +146,7 @@ const SEARCH_MAX_TERMS = 16;
 const WHITESPACE = /\s+/;
 // One bank sign-in's rows are few; this bounds the sibling read without cutting a real connection short.
 const CONNECTION_ROWS = 100;
+const ENDED_CONNECTION = { connection: undefined, grant: undefined, releasing: undefined };
 const LOGO_PREFIX = "data:";
 // Base64 images are large, so each mutation carries a small batch well under the argument limit.
 const LOGO_BATCH = 50;
@@ -388,26 +389,29 @@ const keptUntil = (lapsedAt: number) =>
     DateTime.toEpochMillis(DateTime.add(DateTime.makeUnsafe(lapsedAt), { months: 12 }));
 
 // What a lapsed account needs now: its records deleted, its clock moved, or nothing (null).
-const lapsedStep = Effect.fn("Banking.lapsedStep")(function* lapsedStep(
-    ctx: Entitled,
+const lapsedStep = (
     row: LapsedRow,
-    access: "allowed" | "plan" | "unavailable"
-) {
+    access: "allowed" | "plan" | "unavailable",
+    endedAt: number | null,
+    now: number
+) => {
     // No provider set up says nothing about the plan.
     if (access === "unavailable") {
         return null;
     }
-    const now = yield* Clock.currentTimeMillis;
     let lapsedAt: number | null = null;
     if (access === "plan") {
         // A plan that came back and ended between two sweeps left only its end date behind.
-        lapsedAt = row.lapsedAt === null ? now : Math.max(row.lapsedAt, (yield* bankingEndedAt(ctx, row.userId)) ?? 0);
+        lapsedAt = row.lapsedAt === null ? now : Math.max(row.lapsedAt, endedAt ?? 0);
         if (keptUntil(lapsedAt) <= now) {
-            return "delete" as const;
+            return "delete";
         }
     }
     return lapsedAt === row.lapsedAt ? null : { lapsedAt };
-});
+};
+
+// Whether the provider may still have to end this account's connection.
+const mayHoldConnection = (row: BankAccountsDoc) => !isLapsed(row) || row.releasing === true;
 
 const overviewFor = Effect.fn("Banking.overviewFor")(function* overviewFor(ctx: ConvexQueryCtx, userId: string) {
     const configured = yield* configuredClients();
@@ -1275,6 +1279,7 @@ const continueRow = Effect.fn("Banking.continueRow")(function* continueRow(
         openedAs: ended.openedAs ?? ended.accountId,
         pullAgain: undefined,
         pullLease: undefined,
+        releasing: undefined,
         relinkedAt: now,
         transactionsAsOf: undefined,
     });
@@ -1289,8 +1294,11 @@ const releaseReplaced = Effect.fn("Banking.releaseReplaced")(function* releaseRe
     const reader = yield* DatabaseReader;
     const released = new Set<string>();
     for (const row of ended) {
-        const { accountId, connection, grant } = row;
-        if (!isBankRow(row) || connection === undefined || grant === undefined || released.has(connection)) {
+        const { accountId, connection, grant = null } = row;
+        if (!isBankRow(row) || connection === undefined || released.has(connection)) {
+            continue;
+        }
+        if (grant === null && row.releasing !== true) {
             continue;
         }
         const { provider } = row;
@@ -1334,6 +1342,9 @@ const releaseLink = FunctionImpl.make(
         Effect.orDie
     )
 );
+
+const isRepaired = (row: BankAccountsDoc | null, connection: string) =>
+    row !== null && !isLapsed(row) && (row.connection === undefined || row.connection === connection);
 
 const saveAccounts = FunctionImpl.make(
     spec,
@@ -1394,8 +1405,8 @@ const saveAccounts = FunctionImpl.make(
                 continue;
             }
             // A repair replays the whole Item, so an account the user unlinked must not be brought back, nor one whose
-            // sign-in the plan's end closed while the repair was open.
-            if (repair && (existing === null || isLapsed(existing))) {
+            // sign-in the plan's end closed, or a new link replaced, while the repair was open.
+            if (repair && !isRepaired(existing, account.connection)) {
                 continue;
             }
             const access = { balances: account.balances, status: account.status };
@@ -1456,6 +1467,7 @@ const saveAccounts = FunctionImpl.make(
                     institution: account.institution,
                     kind: account.kind,
                     last4: account.last4,
+                    linkSeq: (existing.linkSeq ?? 0) + (repair ? 0 : 1),
                     name: account.name,
                     persistentId: account.persistentId ?? existing.persistentId,
                     status: account.status,
@@ -1541,6 +1553,7 @@ const pullTarget = FunctionImpl.make(
             institution: row.institution,
             isLapsed: isLapsed(row),
             last4: row.last4,
+            linkSeq: row.linkSeq ?? 0,
             provider: row.provider,
             relinkedAt: row.relinkedAt ?? null,
             status: row.status,
@@ -1549,8 +1562,8 @@ const pullTarget = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// Account deletion calls this to end each provider connection with its own credential. A lapsed account has neither,
-// and Plaid refuses a call without one, which would stop the deletion.
+// Account deletion calls this to end each provider connection with its own credential. Once a lapsed account's has
+// ended it has neither, and Plaid refuses a call without one, which would stop the deletion.
 const accountsOf = FunctionImpl.make(
     spec,
     "accountsOf",
@@ -1559,7 +1572,7 @@ const accountsOf = FunctionImpl.make(
             .table(bankAccountsTable)
             .index("by_userId", (q) => q.eq("userId", userId))
             .collect();
-        const held = rows.filter(isBankRow).filter((row) => !isLapsed(row));
+        const held = rows.filter(isBankRow).filter(mayHoldConnection);
         return held.map((row) => ({
             accountId: row.accountId,
             connection: row.connection ?? null,
@@ -3141,10 +3154,8 @@ const advanceCursor = FunctionImpl.make(
 
 // An answer about a link that a new one has since replaced says nothing about this row, and a late one must not revive
 // an account the plan's end closed.
-const isStaleAnswer = (row: BankAccountsDoc, asked: { accountId: string; relinkedAt: number | null }) =>
-    row.accountId !== asked.accountId ||
-    isLapsed(row) ||
-    (row.relinkedAt !== undefined && row.relinkedAt !== asked.relinkedAt);
+const isStaleAnswer = (row: BankAccountsDoc, asked: { accountId: string; linkSeq: number }) =>
+    row.accountId !== asked.accountId || isLapsed(row) || (row.linkSeq ?? 0) !== asked.linkSeq;
 
 const setStatus = FunctionImpl.make(
     spec,
@@ -3228,21 +3239,20 @@ const removeAccount = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// Every other account that still uses this row's provider connection. A disconnected one no longer does.
-const sharersOf = Effect.fn("Banking.sharersOf")(function* sharersOf(row: BankAccountsDoc) {
+// Whether ending this row's provider connection cuts off no other account. A disconnected sibling no longer uses it.
+const holdsConnectionAlone = Effect.fn("Banking.holdsConnectionAlone")(function* holdsConnectionAlone(
+    row: BankAccountsDoc
+) {
     const { connection, provider } = row;
     if (connection === undefined) {
-        return [];
+        return true;
     }
-    const holders = yield* (yield* DatabaseReader)
+    const siblings = yield* (yield* DatabaseReader)
         .table(bankAccountsTable)
         .index("by_provider_and_connection", (q) => q.eq("provider", provider).eq("connection", connection))
         .take(CONNECTION_ROWS);
-    return holders.filter((holder) => holder._id !== row._id && holder.status !== "disconnected");
+    return !siblings.some((sibling) => sibling._id !== row._id && sibling.status !== "disconnected");
 });
-
-const holdsConnectionAlone = (row: BankAccountsDoc) =>
-    sharersOf(row).pipe(Effect.map((sharers) => sharers.length === 0));
 
 // Check and removal commit together: a racing unlink of the last sibling sees this row gone and calls the provider.
 // Worst case is an extra call if a link lands between check and call, never a missed one.
@@ -3260,8 +3270,8 @@ const detachAccount = FunctionImpl.make(
         if (accountId !== undefined && row.accountId !== accountId) {
             return null;
         }
-        // The sweep already ended a lapsed account's connection.
-        if (!isLapsed(row) && (yield* holdsConnectionAlone(row))) {
+        // The sweep may already have ended a lapsed account's connection.
+        if (mayHoldConnection(row) && (yield* holdsConnectionAlone(row))) {
             return true;
         }
         yield* (yield* DatabaseWriter).table(bankAccountsTable).delete(id);
@@ -3270,73 +3280,114 @@ const detachAccount = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// Keeps the account and its records for a later link to continue, and drops what only the old link could use. True
-// means nothing changed yet: the caller must end the provider connection and call again with `isReleased`.
-const lapseAccount = FunctionImpl.make(
+// Ends the links of a person whose plan ended and moves the clock of those already ended, all at once: every account of
+// a sign-in closes before the provider is asked, so no repair or new link can land on one that is about to go. Gives
+// back the connections the provider still has to end.
+const settlePlan = FunctionImpl.make(
     spec,
-    "lapseAccount",
-    Effect.fn("Banking.lapseAccount")(function* lapseAccount({ accountId, id, isReleased }) {
-        const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        if (row === null || row.accountId !== accountId || isLapsed(row)) {
-            return false;
-        }
-        // The plan came back meanwhile. The row may already hold a new link's key, and a repair may have put another
-        // account back on the sign-in that was ended, so the provider says what each is now.
-        if ((yield* accessForUser(yield* MutationCtx, row.userId, yield* configuredClients())) !== "plan") {
-            if (isReleased) {
-                const scheduler = yield* Scheduler;
-                for (const { _id } of [row, ...(yield* sharersOf(row))]) {
-                    yield* scheduler.runAfter(Duration.zero, refs.internal.banking.refreshAccount, { id: _id });
+    "settlePlan",
+    Effect.fn("Banking.settlePlan")(function* settlePlan({ latest, userId }) {
+        const ctx = yield* MutationCtx;
+        const table = (yield* DatabaseWriter).table(bankAccountsTable);
+        const bankRows = Effect.gen(function* readBankRows() {
+            const rows = yield* (yield* DatabaseReader)
+                .table(bankAccountsTable)
+                .index("by_userId", (q) => q.eq("userId", userId))
+                .collect();
+            return rows.filter(isBankRow);
+        });
+        // The plan changed while RevenueCat was answering, and that answer may predate the change: tomorrow's decides.
+        if (latest !== null && latest.seen === (yield* planMark(ctx, userId))) {
+            const readAccess = accessForUser(ctx, userId, yield* configuredClients());
+            const now = yield* Clock.currentTimeMillis;
+            const accessBefore = yield* readAccess;
+            let endedAt = accessBefore === "plan" ? yield* bankingEndedAt(ctx, userId) : null;
+            if (latest.subscriber !== null) {
+                const { runMutation } = yield* MutationRunner;
+                yield* runMutation(refs.internal.revenuecat.mirrorSubscriber, {
+                    appUserId: userId,
+                    subscriber: latest.subscriber,
+                });
+            }
+            const access = yield* readAccess;
+            if (access === "plan") {
+                // A revoked plan leaves no date, but it was still there until this answer.
+                endedAt =
+                    accessBefore === "allowed"
+                        ? now
+                        : Math.max(endedAt ?? 0, (yield* bankingEndedAt(ctx, userId)) ?? 0);
+            }
+            for (const row of yield* bankRows) {
+                if (isLapsed(row)) {
+                    const step = lapsedStep(row, access, endedAt, now);
+                    if (step === "delete") {
+                        yield* table.delete(row._id);
+                        yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.banking.dropBankEntries, {
+                            bankAccountId: row._id,
+                        });
+                    } else if (step !== null) {
+                        yield* table.patch(row._id, step);
+                    }
+                } else if (access === "plan") {
+                    // Plaid bills a sign-in until its key ends it, even when its accounts are gone.
+                    const isHeld = row.status !== "disconnected" || row.grant !== undefined;
+                    yield* table.patch(row._id, {
+                        balance: undefined,
+                        connection: isHeld ? row.connection : undefined,
+                        cursor: undefined,
+                        historyComplete: undefined,
+                        lapsedAt: now,
+                        pullAgain: undefined,
+                        pullLease: undefined,
+                        releasing: isHeld ? true : undefined,
+                        status: "disconnected",
+                        transactionsAsOf: undefined,
+                    });
                 }
             }
-            return false;
         }
-        // Plaid bills a sign-in until its key ends it, even when its accounts are gone.
-        const mayHoldConnection = row.status !== "disconnected" || row.grant !== undefined;
-        if (!isReleased && mayHoldConnection && (yield* holdsConnectionAlone(row))) {
-            return true;
+        const held = new Map<string, BankAccountsDoc & { provider: BankingProviderName }>();
+        for (const row of yield* bankRows) {
+            if (row.releasing === true) {
+                held.set(`${row.provider}:${row.connection ?? row.accountId}`, row);
+            }
         }
-        yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(id, {
-            balance: undefined,
-            connection: undefined,
-            cursor: undefined,
-            grant: undefined,
-            historyComplete: undefined,
-            lapsedAt: yield* Clock.currentTimeMillis,
-            pullAgain: undefined,
-            pullLease: undefined,
-            status: "disconnected",
-            transactionsAsOf: undefined,
-        });
-        return false;
+        return [...held.values()].map((row) => ({
+            accountId: row.accountId,
+            connection: row.connection ?? null,
+            grant: row.grant ?? null,
+            id: row._id,
+            provider: row.provider,
+        }));
     }, Effect.orDie)
 );
 
-// Reads the plan and the row itself, so a payment or a new link that lands after the sweep listed it keeps the records.
-// A plan already back wins over `subscriber`, which RevenueCat may have answered before the payment.
-const settleLapsed = FunctionImpl.make(
+// The provider ended the connection, so every account that waited on it gives the key up.
+const confirmReleased = FunctionImpl.make(
     spec,
-    "settleLapsed",
-    Effect.fn("Banking.settleLapsed")(function* settleLapsed({ id, subscriber }) {
-        const row = yield* getById((yield* DatabaseReader).table(bankAccountsTable).get(id));
-        if (row === null || !isLapsed(row)) {
-            return null;
-        }
-        const ctx = yield* MutationCtx;
-        const readAccess = accessForUser(ctx, row.userId, yield* configuredClients());
-        let access = yield* readAccess;
-        if (access === "plan" && subscriber !== null) {
-            const { runMutation } = yield* MutationRunner;
-            yield* runMutation(refs.internal.revenuecat.mirrorSubscriber, { appUserId: row.userId, subscriber });
-            access = yield* readAccess;
-        }
-        const step = yield* lapsedStep(ctx, row, access);
-        const table = (yield* DatabaseWriter).table(bankAccountsTable);
-        if (step === "delete") {
-            yield* table.delete(id);
-            yield* dropBankEntriesBatch(id);
-        } else if (step !== null) {
-            yield* table.patch(id, step);
+    "confirmReleased",
+    Effect.fn("Banking.confirmReleased")(function* confirmReleased({ accountId, connection, id, provider }) {
+        const reader = (yield* DatabaseReader).table(bankAccountsTable);
+        const rows =
+            connection === null
+                ? [yield* getById(reader.get(id))]
+                : yield* reader
+                      .index("by_provider_and_connection", (q) =>
+                          q.eq("provider", provider).eq("connection", connection)
+                      )
+                      .take(CONNECTION_ROWS);
+        for (const row of rows) {
+            if (row === null || (connection === null && row.accountId !== accountId)) {
+                continue;
+            }
+            if (row.releasing === true) {
+                yield* (yield* DatabaseWriter).table(bankAccountsTable).patch(row._id, ENDED_CONNECTION);
+            } else if (!isLapsed(row)) {
+                // Stripe names a connection by its account, so a new link to the same one may have been ended with it.
+                yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.banking.refreshAccount, {
+                    id: row._id,
+                });
+            }
         }
         return null;
     }, Effect.orDie)
@@ -3453,7 +3504,7 @@ const pull = FunctionImpl.make(
                                     return runMutation(refs.internal.banking.setStatus, {
                                         accountId: held.accountId,
                                         id,
-                                        relinkedAt: held.relinkedAt,
+                                        linkSeq: held.linkSeq,
                                         status: error.reason,
                                     }).pipe(Effect.as({ kind: "stopped" as const }));
                                 }
@@ -3562,7 +3613,7 @@ const refreshAccount = FunctionImpl.make(
                             return runMutation(refs.internal.banking.setStatus, {
                                 accountId: target.accountId,
                                 id,
-                                relinkedAt: target.relinkedAt,
+                                linkSeq: target.linkSeq,
                                 status: error.reason,
                             }).pipe(Effect.as(null));
                         }
@@ -3579,7 +3630,7 @@ const refreshAccount = FunctionImpl.make(
                 balances: account.balances,
                 id,
                 persistentId: account.persistentId,
-                relinkedAt: target.relinkedAt,
+                linkSeq: target.linkSeq,
                 status: account.status,
             });
             if (target.status !== "active" && account.status === "active") {
@@ -3620,7 +3671,7 @@ const requestBalance = FunctionImpl.make(
                             return runMutation(refs.internal.banking.setStatus, {
                                 accountId: target.accountId,
                                 id,
-                                relinkedAt: target.relinkedAt,
+                                linkSeq: target.linkSeq,
                                 status: error.reason,
                             }).pipe(Effect.as(Option.none<BankAccount>()));
                         }
@@ -3642,7 +3693,7 @@ const requestBalance = FunctionImpl.make(
                     balances: account.balances,
                     id,
                     persistentId: account.persistentId,
-                    relinkedAt: target.relinkedAt,
+                    linkSeq: target.linkSeq,
                     status: account.status,
                 });
             }
@@ -3653,7 +3704,8 @@ const requestBalance = FunctionImpl.make(
     )
 );
 
-// The accounts the sweep has work on: linked or ended by the bank without a plan, or lapsed with a clock to move.
+// The people the sweep has work on: an account linked, or ended by the bank, without a plan, one whose connection the
+// provider still has to end, or one with a clock to move. Each comes with the mark of the plan this was read from.
 const lapsed = FunctionImpl.make(
     spec,
     "lapsed",
@@ -3664,19 +3716,23 @@ const lapsed = FunctionImpl.make(
             .index("by_creation_time")
             .paginate({ cursor, numItems: LAPSED_SCAN });
         const configured = yield* configuredClients();
-        const accessByUser = new Map<string, Effect.Success<ReturnType<typeof accessForUser>>>();
-        const ids = [];
-        for (const row of page.page) {
-            if (!isBankRow(row)) {
-                continue;
-            }
-            const access = accessByUser.get(row.userId) ?? (yield* accessForUser(ctx, row.userId, configured));
-            accessByUser.set(row.userId, access);
-            if (isLapsed(row) ? (yield* lapsedStep(ctx, row, access)) !== null : access === "plan") {
-                ids.push(row._id);
+        const now = yield* Clock.currentTimeMillis;
+        const bankRows = page.page.filter(isBankRow);
+        const people = [];
+        for (const userId of new Set(bankRows.map((row) => row.userId))) {
+            const rows = bankRows.filter((row) => row.userId === userId);
+            const access = yield* accessForUser(ctx, userId, configured);
+            const endedAt = access === "plan" && rows.some(isLapsed) ? yield* bankingEndedAt(ctx, userId) : null;
+            const hasWork = rows.some(
+                (row) =>
+                    row.releasing === true ||
+                    (isLapsed(row) ? lapsedStep(row, access, endedAt, now) !== null : access === "plan")
+            );
+            if (hasWork) {
+                people.push({ seen: yield* planMark(ctx, userId), userId });
             }
         }
-        return { cursor: page.isDone ? null : page.continueCursor, ids };
+        return { cursor: page.isDone ? null : page.continueCursor, people };
     }, Effect.orDie)
 );
 
@@ -3687,59 +3743,38 @@ const sweep = FunctionImpl.make(
         function* sweep({ cursor }) {
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
-            const { cursor: next, ids } = yield* runQuery(refs.internal.banking.lapsed, { cursor });
+            const { cursor: next, people } = yield* runQuery(refs.internal.banking.lapsed, { cursor });
             // Queue the next page before any disconnect: a page that fails halfway must not strand the rest.
             if (next !== null) {
                 yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.banking.sweep, { cursor: next });
             }
             const configured = yield* configuredClients();
-            const refreshed = new Map<string, boolean>();
-            for (const id of ids) {
-                const target = yield* runQuery(refs.internal.banking.pullTarget, { id });
-                if (target === null) {
-                    continue;
-                }
-                if (target.isLapsed) {
-                    const latest = yield* latestSubscriber(target.userId);
-                    if (latest !== null) {
-                        yield* runMutation(refs.internal.banking.settleLapsed, { id, ...latest });
+            for (const { seen, userId } of people) {
+                // A renewal the mirror missed, or a mirror that predates `banking`, must not cost a link or a record.
+                const answer = yield* latestSubscriber(userId);
+                const latest = answer === null ? null : { ...answer, seen };
+                for (const held of yield* runMutation(refs.internal.banking.settlePlan, { latest, userId })) {
+                    const { grant: _, ...connection } = held;
+                    const match = configured.find(({ name }) => name === held.provider);
+                    if (match === undefined) {
+                        yield* Console.warn(`[banking] cannot disconnect ${held.provider}: not configured`);
+                        continue;
                     }
-                    continue;
-                }
-                // A renewal between lapsed and sweep, or a mirror that predates `banking`, must not cost a link.
-                const fresh = refreshed.get(target.userId) ?? (yield* refreshMirror(target.userId));
-                refreshed.set(target.userId, fresh);
-                if (!fresh) {
-                    continue;
-                }
-                if ((yield* runQuery(refs.internal.banking.accessFor, { userId: target.userId })) !== "plan") {
-                    continue;
-                }
-                // A connection shared with a row that stays linked must not be ended at the provider.
-                const account = { accountId: target.accountId, id };
-                if (!(yield* runMutation(refs.internal.banking.lapseAccount, { ...account, isReleased: false }))) {
-                    continue;
-                }
-                const match = configured.find(({ name }) => name === target.provider);
-                if (match === undefined) {
-                    yield* Console.warn(`[banking] cannot disconnect ${target.provider}: not configured`);
-                    continue;
-                }
-                // A failure leaves the row as it is for tomorrow's sweep. Even a key that no longer opens must not stop
-                // the rest of the page.
-                const disconnected = yield* accountRef(target).pipe(
-                    Effect.flatMap((ref) => match.client.disconnect(ref)),
-                    Effect.catchIf(
-                        (error: BankingError) => isAlreadyDisconnected(error),
-                        () => Effect.void
-                    ),
-                    Effect.as(true),
-                    Effect.catchCause((cause) =>
-                        Console.warn("[banking] disconnect failed", cause).pipe(Effect.as(false))
-                    )
-                );
-                if (disconnected) {
-                    yield* runMutation(refs.internal.banking.lapseAccount, { ...account, isReleased: true });
+                    // A failure keeps the key for tomorrow's sweep. One that no longer opens must not stop the rest.
+                    const isReleased = yield* accountRef(held).pipe(
+                        Effect.flatMap((ref) => match.client.disconnect(ref)),
+                        Effect.catchIf(
+                            (error: BankingError) => isAlreadyDisconnected(error),
+                            () => Effect.void
+                        ),
+                        Effect.as(true),
+                        Effect.catchCause((cause) =>
+                            Console.warn("[banking] disconnect failed", cause).pipe(Effect.as(false))
+                        )
+                    );
+                    if (isReleased) {
+                        yield* runMutation(refs.internal.banking.confirmReleased, connection);
+                    }
                 }
             }
             return null;
@@ -4097,7 +4132,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(pullTarget),
     Layer.provide(Layer.mergeAll(claimPull, claimRecords, droppedCharges, fileTransactions, releasePull)),
     Layer.provide(advanceCursor),
-    Layer.provide(Layer.mergeAll(removeAccount, detachAccount, lapseAccount, settleLapsed, dropBankEntries)),
+    Layer.provide(Layer.mergeAll(removeAccount, detachAccount, settlePlan, confirmReleased, dropBankEntries)),
     Layer.provide(Layer.mergeAll(setStatus, saveAccountState, onEvent)),
     Layer.provide(pull),
     Layer.provide(Layer.mergeAll(refreshAccount, requestBalance)),
