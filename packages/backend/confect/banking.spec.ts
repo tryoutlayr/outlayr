@@ -139,6 +139,8 @@ export const PullTarget = Schema.Struct({
     accountId: Schema.String,
     balances: Schema.Boolean,
     cursor: Schema.NullOr(Schema.String),
+    // Set while a new link's first history may match entries an unlink left behind.
+    firstHistoryAt: Schema.NullOr(Schema.Number),
     // Server-only credential for this row's provider connection; never returned by a public function.
     grant: Schema.NullOr(Schema.String),
     institution: Schema.String,
@@ -208,6 +210,10 @@ export const BankHolderRow = Schema.Struct({ holder: Schema.String, provider: Ba
 // `unproven` is that for a record that cannot say its own direction, `merchant` and `renamed` loosen the text, and
 // `settled` is a pending charge that posted, perhaps on a later day.
 export const ClaimPass = Schema.Literals(["kept", "same", "unproven", "merchant", "renamed", "settled"]);
+
+// How a first history is matched to the entries an unlink left without a record. "own" finds the charges whose id still
+// names one, "sameDay" and "dayApart" claim one each, and "unsure" finds what "dayApart" would claim.
+export const RowPass = Schema.Literals(["own", "sameDay", "dayApart", "unsure"]);
 
 const AccountRef = { id: Id("bankAccounts") };
 
@@ -451,6 +457,19 @@ export default GroupSpec.make()
             }),
             name: "claimRecords",
             returns: () => Schema.Boolean,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({
+                ...AccountRef,
+                lease: Schema.String,
+                pass: RowPass,
+                txs: Schema.Array(BankTransaction),
+            }),
+            name: "claimRows",
+            // The ids of the charges that found an entry; null once another pull or link took over.
+            returns: () => Schema.NullOr(Schema.Array(Schema.String)),
         })
     )
     .addFunction(

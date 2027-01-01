@@ -16,6 +16,9 @@ export default Table.make(() =>
         connection: Schema.optional(Schema.String),
         cursor: Schema.optional(Schema.String),
         filesInto: Schema.optional(Schema.NullOr(Schema.String)),
+        // Set while a new link brings in its first history for a ledger account that was already there, where an
+        // unlinked bank may have left entries; cleared once that history is whole.
+        firstHistoryAt: Schema.optional(Schema.Number),
         // The highest sync seq a pull wrote into the ledger for this bank account, so a client can wait for it.
         filedSeq: Schema.optional(Schema.Number),
         // Provider credential for the connection (Plaid's access token), sealed at rest: never returned or logged.

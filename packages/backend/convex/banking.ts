@@ -7,6 +7,7 @@ export const beginInstitutionSync = registeredFunctions.beginInstitutionSync;
 export const cardPayments = registeredFunctions.cardPayments;
 export const claimPull = registeredFunctions.claimPull;
 export const claimRecords = registeredFunctions.claimRecords;
+export const claimRows = registeredFunctions.claimRows;
 export const confirmCardPayment = registeredFunctions.confirmCardPayment;
 export const confirmReleased = registeredFunctions.confirmReleased;
 export const countInstitutionUse = registeredFunctions.countInstitutionUse;

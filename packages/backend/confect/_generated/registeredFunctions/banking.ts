@@ -42,6 +42,7 @@ export default {
 ["claimPull"]: RegisteredConvexFunction.register({ ...definitions["claimPull"], handler: forward(definitions["claimPull"].handler) }),
 ["fileTransactions"]: RegisteredConvexFunction.register({ ...definitions["fileTransactions"], handler: forward(definitions["fileTransactions"].handler) }),
 ["claimRecords"]: RegisteredConvexFunction.register({ ...definitions["claimRecords"], handler: forward(definitions["claimRecords"].handler) }),
+["claimRows"]: RegisteredConvexFunction.register({ ...definitions["claimRows"], handler: forward(definitions["claimRows"].handler) }),
 ["droppedCharges"]: RegisteredConvexFunction.register({ ...definitions["droppedCharges"], handler: forward(definitions["droppedCharges"].handler) }),
 ["releasePull"]: RegisteredConvexFunction.register({ ...definitions["releasePull"], handler: forward(definitions["releasePull"].handler) }),
 ["advanceCursor"]: RegisteredConvexFunction.register({ ...definitions["advanceCursor"], handler: forward(definitions["advanceCursor"].handler) }),
