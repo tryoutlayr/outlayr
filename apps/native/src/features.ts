@@ -1568,7 +1568,7 @@ export const features = {
             { see: "Your plan with bank sync ended" },
             { see: "We keep this data until" },
             { press: 'label="Delete the data of Chase Checking ••4242"' },
-            { see: "Your entries stay in your ledger" },
+            { see: "its entries stay in Outlayr" },
         ],
     },
     "bank-balance": {

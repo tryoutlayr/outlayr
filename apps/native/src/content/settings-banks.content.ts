@@ -203,12 +203,13 @@ const settingsBanks = {
             pt: "Apagar os dados de {account}?",
         }),
         "settings.banks.kept.confirmBody": t({
-            en: "This deletes the account's data and the data of each charge. Your entries stay in your ledger.",
-            de: "Die Daten des Kontos und jedes Umsatzes werden gelöscht. Deine Einträge bleiben in deinem Haushaltsbuch.",
-            es: "Se borrarán los datos de la cuenta y de cada cargo. Tus movimientos se quedan en tu registro.",
-            fr: "Les données du compte et celles envoyées par la banque seront supprimées. Vos opérations restent dans votre journal.",
-            pt: "Os dados da conta e de cada cobrança serão apagados. Seus lançamentos continuam no seu registro.",
-            "pt-PT": "Os dados da conta e de cada débito serão apagados. Os seus registos ficam onde estão.",
+            en: "The account and its entries stay in Outlayr. We delete the bank details we kept and what the bank sent. If you link the bank again, its charges may repeat.",
+            de: "Das Konto und seine Einträge bleiben in Outlayr. Wir löschen die aufbewahrten Bankdaten und was die Bank gesendet hat. Wenn du die Bank wieder verknüpfst, können Umsätze doppelt ankommen.",
+            es: "La cuenta y sus movimientos se quedan en Outlayr. Borramos los datos del banco que guardamos y lo que envió el banco. Si vuelves a vincular el banco, sus cargos pueden repetirse.",
+            fr: "Le compte et ses opérations restent dans Outlayr. Nous supprimons les données bancaires conservées et ce que la banque a envoyé. Si vous liez à nouveau la banque, des opérations peuvent se répéter.",
+            pt: "A conta e os lançamentos ficam no Outlayr. Apagamos os dados do banco que guardamos e o que o banco enviou. Se você vincular o banco de novo, as cobranças podem se repetir.",
+            "pt-PT":
+                "A conta e os registos ficam no Outlayr. Apagamos os dados do banco que guardámos e o que o banco enviou. Se voltar a vincular o banco, os débitos podem repetir-se.",
         }),
         "settings.banks.kept.failed": t({
             en: "Couldn't delete it. Check your connection and try again.",
@@ -419,8 +420,8 @@ const settingsBanks = {
         }),
         "settings.banks.consent": t({
             en: "A banking partner handles the bank sign-in, so Outlayr never sees your login. We keep each account's bank, name and last 4 digits until you unlink it, or for 12 months after your plan ends. We add its transactions to your ledger.",
-            de: "Ein Bankpartner übernimmt die Bank-Anmeldung, Outlayr sieht deine Zugangsdaten nie. Wir speichern Bank, Name und die letzten 4 Ziffern jedes Kontos, bis du es trennst, oder bis 12 Monate nach dem Ende deines Plans. Seine Umsätze tragen wir in dein Haushaltsbuch ein.",
-            es: "Un socio bancario se encarga del inicio de sesión del banco, así que Outlayr nunca ve tus datos de acceso. Guardamos el banco, el nombre y los últimos 4 dígitos de cada cuenta hasta que la desvincules, o por 12 meses después de que termine tu plan. Agregamos sus movimientos a tu registro.",
+            de: "Ein Bankpartner übernimmt die Bank-Anmeldung, Outlayr sieht deine Zugangsdaten nie. Wir speichern Bank, Name und die letzten 4 Ziffern jedes Kontos, bis du es trennst, oder 12 Monate lang nach dem Ende deines Plans. Seine Umsätze tragen wir in dein Haushaltsbuch ein.",
+            es: "Un socio bancario se encarga del inicio de sesión del banco, así que Outlayr nunca ve tus datos de acceso. Guardamos el banco, el nombre y los últimos 4 dígitos de cada cuenta hasta que la desvincules, o durante 12 meses después de que termine tu plan. Agregamos sus movimientos a tu registro.",
             fr: "Un partenaire bancaire gère la connexion à la banque, Outlayr ne voit donc jamais vos identifiants. Nous gardons la banque, le nom et les 4 derniers chiffres de chaque compte jusqu'à ce que vous le déliiez, ou pendant 12 mois après la fin de votre formule. Nous ajoutons ses opérations à votre journal.",
             pt: "Um parceiro bancário cuida do login no banco, então o Outlayr nunca vê seus dados de acesso. Guardamos o banco, o nome e os 4 últimos dígitos de cada conta até você desvinculá-la, ou por 12 meses depois que seu plano terminar. Adicionamos as transações aos seus lançamentos.",
             "pt-PT":
