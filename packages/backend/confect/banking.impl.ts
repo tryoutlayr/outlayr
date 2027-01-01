@@ -3723,7 +3723,7 @@ const pull = FunctionImpl.make(
             const { runMutation } = yield* MutationRunner;
             const { runQuery } = yield* QueryRunner;
             const target = yield* runQuery(refs.internal.banking.pullTarget, { id });
-            if (target === null || target.status !== "active") {
+            if (target === null || target.isLapsed) {
                 return null;
             }
             if (relinkedAt !== undefined) {
@@ -3739,6 +3739,10 @@ const pull = FunctionImpl.make(
                         relinkedAt,
                     });
                 }
+            }
+            // Only now: a repair within the day brings back an account that waits for a new sign-in, and its retries.
+            if (target.status !== "active") {
+                return null;
             }
             const access = yield* runQuery(refs.internal.banking.accessFor, { userId: target.userId });
             if (access !== "allowed") {

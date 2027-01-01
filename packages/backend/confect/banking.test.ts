@@ -7491,6 +7491,39 @@ describe("bank relink under new ids", () => {
             await expect(live(t)).resolves.toStrictEqual(["2026-11-01 Coffee -12.34", "2027-01-01 Coffee -12.34"]);
         });
 
+        it("keeps asking after a repair when the bank wanted a new sign-in on that day", async () => {
+            const t = setup();
+            const { userId } = await unlinked(t, [charge("a", "2027-01-01")]);
+            let pulls = 0;
+            const restore = overrideProvider("plaid", {
+                transactions: () => {
+                    pulls += 1;
+                    return pulls === 2
+                        ? Effect.fail(
+                              new BankingError({ operation: "transactions", provider: "plaid", reason: "relink" })
+                          )
+                        : Effect.succeed({
+                              cursor: Option.some("half"),
+                              historyComplete: false,
+                              refreshedAt: Option.some(NOW),
+                              transactions: [charge("new_b", "2027-01-02")],
+                          });
+                },
+            });
+            try {
+                const id = await linkAgain(t, userId);
+                await passHours(t, 27);
+                await expect(bankRows(t)).resolves.toMatchObject([{ status: "relink" }]);
+                expect(pulls).toBe(2);
+                await t.run((ctx) => ctx.db.patch(id, { status: "active" }));
+                await passHours(t, 2);
+            } finally {
+                restore();
+            }
+
+            await expect(live(t)).resolves.toStrictEqual(["2027-01-01 Coffee -12.34", "2027-01-02 Coffee -12.34"]);
+        });
+
         it("gives up on a first history that never gets whole a day after the wait", async () => {
             const t = setup();
             const { userId } = await unlinked(t, []);
@@ -7510,7 +7543,8 @@ describe("bank relink under new ids", () => {
                 await linkAgain(t, userId);
                 await passHours(t, 50);
                 const asked = pulls;
-                expect(asked).toBeGreaterThan(20);
+                // The link's own pull, then one an hour from the first day's end to the second's.
+                expect(asked).toBe(26);
                 await passHours(t, 10);
                 expect(pulls).toBe(asked);
             } finally {
