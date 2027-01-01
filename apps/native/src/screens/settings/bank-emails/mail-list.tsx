@@ -26,13 +26,14 @@ import type { BankEmailQuestion } from "@/domain/bank-email-questions";
 import { isUnnamed } from "@/domain/bank-email-review";
 import type { BankEmailReviewItem, BankEmailSource } from "@/domain/bank-email-review";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
-import { useBankEmailQuestions, useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
+import { useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
 import { useMailWhen } from "./mail-when";
 import { BankNameMark, BankTile } from "./parts";
+import { useOpenQuestions } from "./use-review-items";
 
 const SHOWN = 8;
 
@@ -74,7 +75,7 @@ const ids = (values: readonly (string | null)[]) => [...new Set(values.filter((v
 export function useMailItems(db: Database): readonly MailItem[] {
     const { recent } = useBankMail();
     const sources = useBankEmailSources();
-    const questions = useBankEmailQuestions();
+    const { questions } = useOpenQuestions(db);
     const rows = useEntriesById(db, ids(sources.map((source) => source.entryId)));
     const transfers = useEmailTransfers(db, ids(sources.map((source) => source.transferId)));
 

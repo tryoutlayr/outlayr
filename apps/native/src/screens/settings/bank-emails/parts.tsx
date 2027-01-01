@@ -58,9 +58,16 @@ export function MailLogo({ service, size = TOP_LOGO }: { service: MailService; s
     );
 }
 
-function useBankMark(name: string): string | null {
+/** A sender Outlayr does not know goes by its domain, and chase.example.org must not wear Chase's logo. */
+function bankDomain(name: string): string | null {
     const known = RECOGNIZED_BANKS.find((bank) => bank.name === name)?.domains[0];
-    return useMerchantMark(null, known ?? resolveInstitutionDomain(merchantKey(name)));
+    const domain = known ?? resolveInstitutionDomain(merchantKey(name));
+    const lookalike = known === undefined && /^\S+\.\S+$/u.test(name) && !`.${name}`.endsWith(`.${domain}`);
+    return lookalike ? null : domain;
+}
+
+function useBankMark(name: string): string | null {
+    return useMerchantMark(null, bankDomain(name));
 }
 
 /** For the rows of these pages. `BankNameMark` is for the Log's, which stay small. */
