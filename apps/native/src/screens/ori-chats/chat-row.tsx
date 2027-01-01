@@ -6,7 +6,8 @@ import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated from "react-native-reanimated";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 
 import { ActionMenu } from "@/components/action-menu";
 import { useInCard } from "@/components/list/card-rows";
@@ -72,24 +73,14 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
     }
     const line = problem ?? (slow ? t("oriChats.deleting") : outcomeOf(chat, t));
 
-    const renderRightActions = () => (
-        // Hidden from screen readers, which would meet it before every row; the row carries the same action.
-        <Pressable
-            accessibilityElementsHidden
-            className={cn(
-                "items-center justify-center px-6",
-                inCard ? "bg-danger" : "bg-danger-fill my-1 ml-3 rounded-xl"
-            )}
-            importantForAccessibility="no-hide-descendants"
+    const renderRightActions = (progress: SharedValue<number>) => (
+        <SwipedDelete
             onPress={() => {
                 swipe.current?.close();
                 onDelete();
             }}
-        >
-            <Text className={cn("font-sans-semibold text-subtitle", inCard ? "text-background" : "text-white")}>
-                {t("common.delete")}
-            </Text>
-        </Pressable>
+            progress={progress}
+        />
     );
 
     return (
@@ -161,6 +152,29 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
                     </Pressable>
                 </ActionMenu>
             </ReanimatedSwipeable>
+        </Animated.View>
+    );
+}
+
+function SwipedDelete({ onPress, progress }: { onPress: () => void; progress: SharedValue<number> }) {
+    const t = useTranslation();
+    const inCard = useInCard();
+    // The menu lifts the row with round corners, and a closed row's button would show behind them.
+    const shown = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
+    return (
+        // Hidden from screen readers, which would meet it before every row; the row carries the same action.
+        <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={shown}>
+            <Pressable
+                className={cn(
+                    "flex-1 items-center justify-center px-6",
+                    inCard ? "bg-danger" : "bg-danger-fill my-1 ml-3 rounded-xl"
+                )}
+                onPress={onPress}
+            >
+                <Text className={cn("font-sans-semibold text-subtitle", inCard ? "text-background" : "text-white")}>
+                    {t("common.delete")}
+                </Text>
+            </Pressable>
         </Animated.View>
     );
 }
