@@ -1,12 +1,13 @@
 import { View } from "react-native";
-import Animated, { Keyframe, LayoutAnimationConfig, LinearTransition, useReducedMotion } from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig, LinearTransition, useReducedMotion } from "react-native-reanimated";
+import type { CSSAnimationProperties } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
+import { Entrance } from "@/components/first-run-entrance";
 import type { FirstRunOri } from "@/components/first-run-parts";
 import { Ori, ORI_HEADROOM } from "@/components/ori";
 import { useTranslation } from "@/i18n/context";
-import { useReopening } from "@/state/onboarding-reopen";
-import { EASE_OUT } from "@/theme/motion";
+import { EASE_OUT, EASE_OUT_CSS } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
 import { DashedRule, ReceiptHeader, ReceiptRow, RECEIPT_SLOT_HEIGHT, useReceiptLines } from "./receipt-parts";
@@ -29,17 +30,21 @@ export interface LiveReceiptProps {
     through: ReceiptThrough;
 }
 
-const LIVE_IN = new Keyframe({
-    0: { opacity: 0, transform: [{ translateY: -8 }] },
-    100: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: 0 }] },
-}).duration(200);
+const LIVE_IN = {
+    animationDuration: 200,
+    animationFillMode: "backwards",
+    animationName: {
+        from: { opacity: 0, transform: [{ translateY: -8 }] },
+        to: { opacity: 1, transform: [{ translateY: 0 }] },
+    },
+    animationTimingFunction: EASE_OUT_CSS,
+} satisfies CSSAnimationProperties;
 
 const PAPER_GROW = LinearTransition.duration(240).easing(EASE_OUT);
 
 /** The plan's receipt, printed up to the step being answered, with its last line still live. */
 export function LiveReceipt({ live, month = 0, ori, through }: LiveReceiptProps) {
     const reduced = useReducedMotion();
-    const reopening = useReopening();
     const dark = useIsDark();
     const t = useTranslation();
     const lines = useReceiptLines({ amount: month });
@@ -94,7 +99,7 @@ export function LiveReceipt({ live, month = 0, ori, through }: LiveReceiptProps)
                         ))}
                     </LayoutAnimationConfig>
                     {through === "done" ? null : (
-                        <Animated.View entering={reduced || reopening ? undefined : LIVE_IN}>
+                        <Entrance motion={LIVE_IN}>
                             <ReceiptRow
                                 iconColor={ink}
                                 label={live?.label ?? labels[through]}
@@ -110,7 +115,7 @@ export function LiveReceipt({ live, month = 0, ori, through }: LiveReceiptProps)
                                 value={live?.value ?? ""}
                                 valueClassName="text-fr-paper-total"
                             />
-                        </Animated.View>
+                        </Entrance>
                     )}
                 </Animated.View>
             </View>

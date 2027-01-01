@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { ScreenPane } from "@/navigation/screen-frame";
-import { useReopening } from "@/state/onboarding-reopen";
 
-import { dockEntering, riseEntering } from "./first-run-motion";
+import { Entrance } from "./first-run-entrance";
+import { DOCK_MOTION, riseMotion } from "./first-run-motion";
 import {
     AsideShownContext,
     ErrorLine,
@@ -37,7 +36,6 @@ const STACK_TITLE_CLASS = "font-sans-semibold text-fr-ink text-center text-[40px
 type Parts = Omit<FirstRunProps, "action" | "error" | "footerHidden" | "footnote" | "links" | "skip"> & {
     dock: ReactNode;
     oriSize: number;
-    reduced: boolean;
     step: ReactNode;
 };
 
@@ -52,8 +50,6 @@ export function FirstRunWide({
     staggered = false,
     ...rest
 }: FirstRunProps) {
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const { height, width } = useWindowDimensions();
     // Halving a portrait iPad leaves two phone-narrow columns under a tall empty band, so it gets one column.
     const split = width > height;
@@ -61,19 +57,16 @@ export function FirstRunWide({
     const cover = rest.layout === "cover";
 
     const dock = (
-        <Animated.View entering={dockEntering(reduced, cover, reopening)}>
+        <Entrance motion={cover ? DOCK_MOTION : undefined}>
             {action ? <InkButton action={action} /> : null}
             <Footer footerHidden={footerHidden} footnote={footnote} links={links} skip={skip} />
-        </Animated.View>
+        </Entrance>
     );
     const step = (
         <>
-            <Animated.View
-                className="flex-1 justify-center"
-                entering={staggered ? undefined : riseEntering(2, reduced, reopening)}
-            >
+            <Entrance className="flex-1 justify-center" motion={staggered ? undefined : riseMotion(2)}>
                 {rest.children}
-            </Animated.View>
+            </Entrance>
             <ErrorLine compact error={error} />
             <View className="pt-4">{dock}</View>
         </>
@@ -82,10 +75,10 @@ export function FirstRunWide({
     if (split) {
         const stepOri = roomy ? ROOMY_STEP_ORI : STEP_ORI;
         const oriSize = cover ? COVER_ORI : stepOri;
-        return <Split {...rest} dock={dock} oriSize={oriSize} reduced={reduced} roomy={roomy} step={step} />;
+        return <Split {...rest} dock={dock} oriSize={oriSize} roomy={roomy} step={step} />;
     }
     const oriSize = cover ? STACK_COVER_ORI : ROOMY_STEP_ORI;
-    return <Stack {...rest} dock={dock} oriSize={oriSize} reduced={reduced} step={step} />;
+    return <Stack {...rest} dock={dock} oriSize={oriSize} step={step} />;
 }
 
 function Split({
@@ -98,19 +91,17 @@ function Split({
     ori,
     oriSize,
     progress,
-    reduced,
     roomy,
     step,
     title,
 }: Parts & { roomy: boolean }) {
-    const reopening = useReopening();
     const cover = layout === "cover";
     const head =
         title === undefined ? null : (
-            <Animated.View className="gap-2" entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}>
+            <Entrance className="gap-2" motion={riseMotion(ori === undefined ? 0 : 1)}>
                 <Title className={WIDE_TITLE_CLASS} title={title} />
                 {body === undefined ? null : <Text className="text-fr-muted text-subtitle leading-snug">{body}</Text>}
-            </Animated.View>
+            </Entrance>
         );
     const asideShown = aside !== undefined && roomy && !cover;
 
@@ -154,16 +145,12 @@ function Split({
                         style={styles.column}
                     >
                         {asideShown ? (
-                            <Animated.View entering={riseEntering(0, reduced, reopening)}>{aside}</Animated.View>
+                            <Entrance motion={riseMotion(0)}>{aside}</Entrance>
                         ) : (
                             <>
                                 {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
                                 {cover && coverLine !== undefined ? (
-                                    <Animated.View
-                                        entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}
-                                    >
-                                        {coverLine}
-                                    </Animated.View>
+                                    <Entrance motion={riseMotion(ori === undefined ? 0 : 1)}>{coverLine}</Entrance>
                                 ) : null}
                                 {cover ? null : head}
                             </>
@@ -176,28 +163,22 @@ function Split({
     );
 }
 
-function Stack({ body, children, coverLine, dock, layout, ori, oriSize, progress, reduced, step, title }: Parts) {
-    const reopening = useReopening();
+function Stack({ body, children, coverLine, dock, layout, ori, oriSize, progress, step, title }: Parts) {
     const oriView = ori === undefined ? null : <Ori {...ori} size={oriSize} />;
     const lineView =
         coverLine === undefined ? null : (
-            <Animated.View entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}>
-                {coverLine}
-            </Animated.View>
+            <Entrance motion={riseMotion(ori === undefined ? 0 : 1)}>{coverLine}</Entrance>
         );
     const head =
         title === undefined ? null : (
-            <Animated.View
-                className="items-center gap-3"
-                entering={riseEntering(ori === undefined ? 0 : 1, reduced, reopening)}
-            >
+            <Entrance className="items-center gap-3" motion={riseMotion(ori === undefined ? 0 : 1)}>
                 <Title className={STACK_TITLE_CLASS} title={title} />
                 {body === undefined ? null : (
                     <View style={styles.stackBody}>
                         <Text className="text-fr-muted text-subtitle text-center leading-snug">{body}</Text>
                     </View>
                 )}
-            </Animated.View>
+            </Entrance>
         );
 
     let content: ReactNode = step;

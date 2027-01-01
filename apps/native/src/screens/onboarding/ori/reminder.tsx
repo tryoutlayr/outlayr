@@ -1,10 +1,10 @@
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Image } from "expo-image";
 import { ScrollView, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import appIcon from "@/assets/images/app-icon-previews/default.png";
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { OriScene } from "@/components/ori-step/ori-scene";
 import { OriStep } from "@/components/ori-step/ori-step";
 import { Text } from "@/components/text";
@@ -14,7 +14,6 @@ import { formatTimeOfDay, REMINDER_EVENING, reminderTime } from "@/domain/remind
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { askForReminderCommand } from "@/state/onboarding-commands";
-import { useReopening } from "@/state/onboarding-reopen";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import { useSavePicks } from "./use-save-picks";
@@ -26,8 +25,6 @@ export function OriReminder() {
     const t = useTranslation();
     const { language } = useLanguage();
     const haptics = useHaptics();
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const { use24Hour } = useDisplaySettings().state;
     const { busy, error, save } = useSavePicks("/onboarding/analytics");
     const askReminder = useAtomCommand(askForReminderCommand);
@@ -66,9 +63,9 @@ export function OriReminder() {
                 contentContainerClassName="grow items-center justify-center gap-3 px-6 pb-2"
             >
                 <OriScene scene="notifications" width={ORI_WIDTH} />
-                <Animated.View
+                <Entrance
                     className="bg-fr-on-brand w-full flex-row items-center gap-3 rounded-[22px] p-4"
-                    entering={riseEntering(6, reduced, reopening)}
+                    motion={riseMotion(6)}
                 >
                     <Image source={appIcon} style={{ borderRadius: 9, height: 38, width: 38 }} />
                     <View className="flex-1">
@@ -80,7 +77,7 @@ export function OriReminder() {
                             {t("reminder.daily.first")}
                         </Text>
                     </View>
-                </Animated.View>
+                </Entrance>
             </ScrollView>
         </OriStep>
     );

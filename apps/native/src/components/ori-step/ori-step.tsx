@@ -10,11 +10,12 @@ import { useCSSVariable } from "uniwind";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useOnMount } from "@/lib/lifecycle";
-import { useReopened, useReopening } from "@/state/onboarding-reopen";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 import { useIsDark } from "@/theme/use-is-dark";
 
-import { riseEntering } from "../first-run-motion";
+import { Entrance } from "../first-run-entrance";
+import { riseMotion } from "../first-run-motion";
 import { ErrorLine, Footer, InkButton, SHORT_SCREEN_HEIGHT } from "../first-run-parts";
 import type { FirstRunProps, FirstRunTone } from "../first-run-parts";
 import { Text } from "../text";
@@ -100,8 +101,6 @@ export function OriStep({
     title,
     tone = "ground",
 }: OriStepProps) {
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const dark = useIsDark();
     const focused = useIsFocused();
     const largeText = useAccessibilityTextSize();
@@ -114,32 +113,32 @@ export function OriStep({
             <View className={cn("gap-2", compact ? "pt-2 pb-4" : "pt-4 pb-6")}>
                 <MarkedTitle compact={compact} key={title} title={title} tone={tone} />
                 {body === undefined ? null : (
-                    <Animated.View entering={riseEntering(1, reduced, reopening)}>
+                    <Entrance motion={riseMotion(1)}>
                         <Text className={cn("text-body leading-snug", brand ? "text-fr-on-brand" : "text-fr-muted")}>
                             {body}
                         </Text>
-                    </Animated.View>
+                    </Entrance>
                 )}
             </View>
         );
     const step = (
-        <Animated.View className="flex-1" entering={staggered ? undefined : riseEntering(2, reduced, reopening)}>
+        <Entrance className="flex-1" motion={staggered ? undefined : riseMotion(2)}>
             {children}
-        </Animated.View>
+        </Entrance>
     );
     const dock = (
         <View className={compact ? "pt-3" : "pt-4"}>
             {brand ? <BrandError error={error} /> : <ErrorLine compact error={error} />}
             {action ? (
-                <Animated.View
+                <Entrance
                     aria-hidden={actionHidden}
                     className={cn(actionHidden && "pointer-events-none opacity-0")}
                     // Only a button that was held back arrives; elsewhere it is there from the first frame.
-                    entering={actionHidden === false ? riseEntering(0, reduced, reopening) : undefined}
+                    motion={actionHidden === false ? riseMotion(0) : undefined}
                     key={actionHidden ? "held" : "shown"}
                 >
                     <InkButton action={action} tone={tone} />
-                </Animated.View>
+                </Entrance>
             ) : null}
             <Footer footerHidden={footerHidden} footnote={footnote} links={links} skip={skip} tone={tone} />
         </View>

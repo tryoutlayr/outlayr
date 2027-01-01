@@ -1,4 +1,4 @@
-import { Easing, ReduceMotion } from "react-native-reanimated";
+import { cubicBezier, Easing, ReduceMotion } from "react-native-reanimated";
 import type { WithSpringConfig } from "react-native-reanimated";
 
 interface PhysicalSpring {
@@ -30,6 +30,9 @@ export function swiftUISpring({ damping, mass, stiffness }: PhysicalSpring) {
 
 /** Fast out, long settle: entrances, exits and anything that travels on a curve instead of a spring. */
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+/** `EASE_OUT` for a CSS animation or transition. */
+export const EASE_OUT_CSS = cubicBezier(0.23, 1, 0.32, 1);
 
 /** The web's `--ease-app-dissolve`, for opacity and colour changes. */
 export const EASE_DISSOLVE = Easing.bezier(0.2, 0, 0, 1);

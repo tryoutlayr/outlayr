@@ -4,12 +4,14 @@ import * as Cause from "effect/Cause";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import Animated, { Keyframe, LinearTransition, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import { LinearTransition, useReducedMotion } from "react-native-reanimated";
+import type { CSSAnimationProperties } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { FirstRun } from "@/components/first-run";
 import { FirstRunCheck } from "@/components/first-run-check";
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { settingsIcon } from "@/components/settings/settings-icons";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { Text } from "@/components/text";
@@ -23,9 +25,8 @@ import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { setMoneyGoalCommand } from "@/state/onboarding-commands";
-import { useReopening } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
-import { EASE_OUT } from "@/theme/motion";
+import { EASE_OUT, EASE_OUT_CSS } from "@/theme/motion";
 
 import { LiveReceipt } from "./live-receipt";
 import { STEP_PROGRESS } from "./progress";
@@ -67,13 +68,16 @@ export const GOALS: readonly GoalRow[] = [
 ];
 
 const ROW_MOVE = LinearTransition.duration(220).easing(EASE_OUT);
-const ANSWER_RISE = new Keyframe({
-    0: { opacity: 0, transform: [{ translateY: 6 }] },
-    100: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: 0 }] },
-})
-    .duration(350)
-    .delay(200)
-    .reduceMotion(ReduceMotion.System);
+const ANSWER_RISE = {
+    animationDelay: 200,
+    animationDuration: 350,
+    animationFillMode: "backwards",
+    animationName: {
+        from: { opacity: 0, transform: [{ translateY: 6 }] },
+        to: { opacity: 1, transform: [{ translateY: 0 }] },
+    },
+    animationTimingFunction: EASE_OUT_CSS,
+} satisfies CSSAnimationProperties;
 
 export function useChooseGoal(editing: boolean, arm: OnboardingArm) {
     const db = useDatabase();
@@ -145,7 +149,6 @@ export function OnboardingGoal() {
     const t = useTranslation();
     const haptics = useHaptics();
     const reduced = useReducedMotion();
-    const reopening = useReopening();
     const stored = useMeta(db, "moneyGoal");
     const { edit } = useLocalSearchParams<{ edit?: string }>();
     const editing = edit === "1";
@@ -185,8 +188,8 @@ export function OnboardingGoal() {
                     {GOALS.map((goal, index) => {
                         const selected = picked === goal.value;
                         return (
-                            <Animated.View
-                                entering={riseEntering(2 + index, reduced, reopening)}
+                            <Entrance
+                                motion={riseMotion(2 + index)}
                                 key={goal.value}
                                 layout={reduced ? undefined : ROW_MOVE}
                             >
@@ -202,16 +205,16 @@ export function OnboardingGoal() {
                                     <View className="flex-1">
                                         <Text className="text-body text-fr-ink">{t(goal.label)}</Text>
                                         {selected ? (
-                                            <Animated.View entering={reopening ? undefined : ANSWER_RISE}>
+                                            <Entrance motion={ANSWER_RISE}>
                                                 <Text className="text-footnote text-fr-muted pt-0.5 leading-snug">
                                                     {t(goal.answer)}
                                                 </Text>
-                                            </Animated.View>
+                                            </Entrance>
                                         ) : null}
                                     </View>
                                     <FirstRunCheck checked={selected} variant="radio" />
                                 </Pressable>
-                            </Animated.View>
+                            </Entrance>
                         );
                     })}
                 </View>

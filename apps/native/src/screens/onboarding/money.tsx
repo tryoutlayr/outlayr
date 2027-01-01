@@ -6,14 +6,14 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { AccountPickMark } from "@/components/account-pick-mark";
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { FirstRun } from "@/components/first-run";
 import { FirstRunCheck } from "@/components/first-run-check";
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -33,7 +33,6 @@ import { firstLocale } from "@/i18n/device-language";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { saveOnboardingMoneyCommand } from "@/state/onboarding-commands";
-import { useReopening } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { LiveReceipt } from "./live-receipt";
@@ -219,8 +218,6 @@ export function OnboardingMoney() {
     const short = useShortOnboarding();
     const { language } = useLanguage();
     const t = useTranslation();
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const {
         code,
         failed,
@@ -283,7 +280,7 @@ export function OnboardingMoney() {
             title={t("onboarding.accounts.title")}
         >
             <View className="flex-1">
-                <Animated.View entering={riseEntering(2, reduced, reopening)}>
+                <Entrance motion={riseMotion(2)}>
                     <Pressable
                         accessibilityHint={t("onboarding.currency.openHint")}
                         accessibilityRole="button"
@@ -295,17 +292,17 @@ export function OnboardingMoney() {
                         </Text>
                         <MonoLabel className="text-fr-muted">{t("onboarding.currency.change")}</MonoLabel>
                     </Pressable>
-                </Animated.View>
+                </Entrance>
                 <ScrollView alwaysBounceVertical={false} className="flex-1">
                     {picks.map((pick, index) => (
-                        <Animated.View entering={riseEntering(3 + index, reduced, reopening)} key={pick.id}>
+                        <Entrance motion={riseMotion(3 + index)} key={pick.id}>
                             <PickRow
                                 checked={isChecked(pick)}
                                 disabled={isHeld(pick) || saving}
                                 onToggle={() => toggle(pick.id)}
                                 pick={pick}
                             />
-                        </Animated.View>
+                        </Entrance>
                     ))}
                 </ScrollView>
                 {picker}
