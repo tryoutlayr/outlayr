@@ -82,6 +82,9 @@ function Last4({ last4 }: { last4: string | null }) {
     return last4 === null ? null : <span className="text-app-muted font-app-mono font-normal"> ••{last4}</span>;
 }
 
+/** Two accounts can share a name, and only the digits tell which one is about to go. */
+const numbered = ({ last4, name }: Pick<Shown, "last4" | "name">) => (last4 === null ? name : `${name} ••${last4}`);
+
 function usePulledAt() {
     const { ledger } = useDashboard();
     const day = useEntryDay();
@@ -338,7 +341,7 @@ function KeptAccounts({
                                 }
                             />
                             <Button
-                                aria-label={copy.deleteDataOf({ account: account.name }).value}
+                                aria-label={copy.deleteDataOf({ account: numbered(account) }).value}
                                 className="text-destructive hover:text-destructive -me-3 max-sm:h-11"
                                 onClick={() => onDelete(account)}
                                 size="sm"
@@ -884,12 +887,12 @@ function useUnlink() {
         }
     };
 
-    const unlink = async (removal: Pick<Removal, "id" | "kept">) => {
+    const unlink = async (removal: Removal) => {
         const account = (removal.kept ? kept : accounts).find((row) => row.id === removal.id);
         if (!account) {
             return;
         }
-        const named = { account: account.name };
+        const named = { account: removal.name };
         const failedText = removal.kept ? copy.deleteDataFailed(named) : copy.unlinkFailed(named);
         clearRecovery(account.id);
         setGone((current) => new Set(current).add(account.id));
@@ -947,8 +950,10 @@ function UnlinkDialog({
             {...words}
             cancel={copy.cancel}
             onAction={() => {
-                onOpenChange(false);
-                return removal ? onUnlink(removal) : undefined;
+                // Not returned: the dialog would wait for it, and then close on the next account it asks about.
+                if (removal) {
+                    void onUnlink(removal);
+                }
             }}
             onOpenChange={onOpenChange}
             open={open}
@@ -1072,7 +1077,7 @@ export function Banks() {
                         key={group.institution}
                         onFile={file}
                         onRetryUnlink={(account) => {
-                            void unlink({ id: account.id, kept: false });
+                            void unlink({ id: account.id, kept: false, name: account.name });
                         }}
                         onSignIn={(account) => {
                             const target = accounts.find((row) => row.id === account.id);
@@ -1114,7 +1119,10 @@ export function Banks() {
                 ) : null}
                 {kept.length > 0 ? (
                     <div className="border-app-rule flex min-w-0 flex-col border-t" data-flow-group>
-                        <KeptAccounts accounts={kept} onDelete={(account) => askToUnlink(account, true)} />
+                        <KeptAccounts
+                            accounts={kept}
+                            onDelete={(account) => askToUnlink({ id: account.id, name: numbered(account) }, true)}
+                        />
                     </div>
                 ) : null}
             </SettingsSection>

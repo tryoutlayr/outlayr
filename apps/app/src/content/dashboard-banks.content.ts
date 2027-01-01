@@ -379,17 +379,17 @@ const dashboardBanks = {
             })
         ),
         deleteDataBody: t({
-            en: "Entries already filed stay. We delete its bank, name, last 4 digits and what the bank sent. If you link the bank again, its charges may repeat.",
-            de: "Bereits erfasste Einträge bleiben. Wir löschen Bank, Name, die letzten 4 Ziffern und was die Bank gesendet hat. Wenn du die Bank wieder verknüpfst, können Abbuchungen doppelt ankommen.",
-            es: "Los movimientos ya registrados se quedan. Borramos su banco, nombre, últimos 4 dígitos y lo que envió el banco. Si vuelves a vincular el banco, sus cargos pueden repetirse.",
-            fr: "Les écritures déjà classées restent. Nous supprimons sa banque, son nom, ses 4 derniers chiffres et ce que la banque a envoyé. Si vous liez à nouveau la banque, ses débits peuvent se répéter.",
-            pt: "Os lançamentos já feitos ficam. Apagamos o banco, o nome, os 4 últimos dígitos e o que o banco enviou. Se você vincular o banco de novo, as cobranças podem se repetir.",
+            en: "The account and its entries stay in Outlayr. We delete the bank details we kept and what the bank sent. If you link the bank again, its charges may repeat.",
+            de: "Das Konto und seine Einträge bleiben in Outlayr. Wir löschen die aufbewahrten Bankdaten und was die Bank gesendet hat. Wenn du die Bank wieder verknüpfst, können Abbuchungen doppelt ankommen.",
+            es: "La cuenta y sus movimientos se quedan en Outlayr. Borramos los datos del banco que guardamos y lo que envió el banco. Si vuelves a vincular el banco, sus cargos pueden repetirse.",
+            fr: "Le compte et ses écritures restent dans Outlayr. Nous supprimons les données bancaires conservées et ce que la banque a envoyé. Si vous liez à nouveau la banque, ses débits peuvent se répéter.",
+            pt: "A conta e os lançamentos ficam no Outlayr. Apagamos os dados do banco que guardamos e o que o banco enviou. Se você vincular o banco de novo, as cobranças podem se repetir.",
             "pt-PT":
-                "Os lançamentos já feitos ficam. Apagamos o banco, o nome, os 4 últimos dígitos e o que o banco enviou. Se voltar a vincular o banco, as cobranças podem repetir-se.",
-            it: "I movimenti già registrati restano. Eliminiamo la banca, il nome, le ultime 4 cifre e ciò che la banca ha inviato. Se colleghi di nuovo la banca, i suoi addebiti possono ripetersi.",
-            nl: "Transacties die al geboekt zijn blijven staan. We verwijderen de bank, de naam, de laatste 4 cijfers en wat de bank heeft gestuurd. Als je de bank opnieuw koppelt, kunnen afschrijvingen dubbel binnenkomen.",
-            ja: "記録済みのものは残ります。銀行名、口座名、下4桁、銀行から届いたデータは削除します。銀行をもう一度連携すると、支払いが重複することがあります。",
-            ko: "이미 기록된 항목은 남아요. 은행, 이름, 끝 4자리와 은행이 보낸 데이터는 삭제해요. 은행을 다시 연결하면 결제가 중복될 수 있어요.",
+                "A conta e os lançamentos ficam no Outlayr. Apagamos os dados do banco que guardámos e o que o banco enviou. Se voltar a vincular o banco, as cobranças podem repetir-se.",
+            it: "Il conto e i suoi movimenti restano in Outlayr. Eliminiamo i dati bancari conservati e ciò che la banca ha inviato. Se colleghi di nuovo la banca, i suoi addebiti possono ripetersi.",
+            nl: "De rekening en de transacties blijven in Outlayr. We verwijderen de bewaarde bankgegevens en wat de bank heeft gestuurd. Als je de bank opnieuw koppelt, kunnen afschrijvingen dubbel binnenkomen.",
+            ja: "口座と記録はOutlayrに残ります。保管している銀行の情報と、銀行から届いたデータを削除します。銀行をもう一度連携すると、支払いが重複することがあります。",
+            ko: "계좌와 기록은 Outlayr에 남아요. 보관하던 은행 정보와 은행이 보낸 데이터는 삭제해요. 은행을 다시 연결하면 결제가 중복될 수 있어요.",
         }),
         dataDeleted: insert(
             t({
@@ -635,6 +635,8 @@ const dashboardBanks = {
             es: "Guardamos el banco, el nombre y los últimos 4 dígitos de cada cuenta hasta que la desvincules, o durante 12 meses después de que termine tu plan.",
             fr: "Nous gardons la banque, le nom et les 4 derniers chiffres de chaque compte jusqu'à ce que vous le déliiez, ou pendant 12 mois après la fin de votre forfait.",
             pt: "Guardamos o banco, o nome e os 4 últimos dígitos de cada conta até você desvinculá-la, ou por 12 meses depois que seu plano terminar.",
+            "pt-PT":
+                "Guardamos o banco, o nome e os 4 últimos dígitos de cada conta até a desvincular, ou durante 12 meses depois de o seu plano terminar.",
             it: "Conserviamo la banca, il nome e le ultime 4 cifre di ogni conto finché non lo scolleghi, o per 12 mesi dopo la fine del tuo piano.",
             nl: "We bewaren de bank, de naam en de laatste 4 cijfers van elke rekening tot je die ontkoppelt, of tot 12 maanden nadat je abonnement is afgelopen.",
             ja: "連携を解除するまで、またはプラン終了後12か月間、各口座の銀行名、口座名、下4桁を保管します。",
