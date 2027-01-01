@@ -45,7 +45,7 @@ export default {
             question: "Do invite months renew?",
         },
         {
-            answer: "Open Settings and search for Export. Choose Export CSV for a spreadsheet, or Export a full archive for a file that carries every entry, category, and budget.",
+            answer: "Open Settings, search for Export and open it. Choose Export CSV for a spreadsheet, or Export a full archive for a file that carries every entry, category, and budget.",
             question: "How do I export my data?",
         },
         {
@@ -53,7 +53,7 @@ export default {
             question: "How do I delete my account?",
         },
         {
-            answer: "English, Spanish, Portuguese, French, and German. Switch between them in Settings › Appearance › Language.",
+            answer: "English, Spanish, Portuguese, French, and German. Switch between them in Settings › Appearance › Language. On Android, that needs Android 13 or later.",
             question: "Which languages does Outlayr speak?",
         },
     ],

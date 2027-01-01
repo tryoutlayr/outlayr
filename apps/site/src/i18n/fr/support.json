@@ -45,7 +45,7 @@
       "question": "Les mois gagnés par invitation se renouvellent-ils ?"
     },
     {
-      "answer": "Ouvrez Réglages et recherchez Exporter. Choisissez Exporter en CSV pour un tableur, ou Exporter une archive complète pour un fichier qui contient chaque opération, catégorie et budget.",
+      "answer": "Ouvrez Réglages, recherchez Exporter et touchez le résultat. Choisissez Exporter en CSV pour un tableur, ou Exporter une archive complète pour un fichier qui contient chaque opération, catégorie et budget.",
       "question": "Comment exporter mes données ?"
     },
     {
@@ -53,7 +53,7 @@
       "question": "Comment supprimer mon compte ?"
     },
     {
-      "answer": "Anglais, espagnol, portugais, français et allemand. Changez de langue dans Réglages › Apparence › Langue.",
+      "answer": "Anglais, espagnol, portugais, français et allemand. Changez de langue dans Réglages › Apparence › Langue. Sur Android, il faut Android 13 ou une version ultérieure.",
       "question": "Dans quelles langues Outlayr est-il disponible ?"
     }
   ],

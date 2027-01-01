@@ -45,7 +45,7 @@
       "question": "Os meses por convites são renovados?"
     },
     {
-      "answer": "Abra Ajustes e busque Exportar. Escolha Exportar CSV para ter uma planilha, ou Exportar um arquivo completo para ter um arquivo com cada lançamento, categoria e orçamento.",
+      "answer": "Abra Ajustes, busque Exportar e toque no resultado. Escolha Exportar CSV para ter uma planilha, ou Exportar um arquivo completo para ter um arquivo com cada lançamento, categoria e orçamento.",
       "question": "Como exporto meus dados?"
     },
     {
@@ -53,7 +53,7 @@
       "question": "Como apago minha conta?"
     },
     {
-      "answer": "Inglês, espanhol, português, francês e alemão. Troque entre eles em Ajustes › Aparência › Idioma.",
+      "answer": "Inglês, espanhol, português, francês e alemão. Troque entre eles em Ajustes › Aparência › Idioma. No Android, é preciso ter o Android 13 ou posterior.",
       "question": "Em quais idiomas o Outlayr está?"
     }
   ],

@@ -5,7 +5,7 @@
       "question": "Brauche ich ein Konto?"
     },
     {
-      "answer": "Öffne die Einstellungen, suche nach Dein Plan, tippe darauf und dann auf Wiederherstellen. Pro folgt dem Konto des App Stores, über das du es gekauft hast. Wenn du es im Web gekauft hast, reicht die Anmeldung.",
+      "answer": "Öffne die Einstellungen, suche nach „Dein Plan“, tippe darauf und dann auf Wiederherstellen. Pro folgt dem Konto des App Stores, über das du es gekauft hast. Wenn du es im Web gekauft hast, reicht die Anmeldung.",
       "question": "Wie bekomme ich Pro auf einem neuen Handy zurück?"
     },
     {
@@ -45,7 +45,7 @@
       "question": "Verlängern sich Einladungsmonate?"
     },
     {
-      "answer": "Öffne die Einstellungen und suche nach Exportieren. Wähle Als CSV exportieren für eine Tabelle oder Vollständiges Archiv exportieren für eine Datei, die jeden Eintrag, jede Kategorie und jedes Budget enthält.",
+      "answer": "Öffne die Einstellungen, suche nach „Exportieren“ und tippe auf das Ergebnis. Wähle Als CSV exportieren für eine Tabelle oder Vollständiges Archiv exportieren für eine Datei, die jeden Eintrag, jede Kategorie und jedes Budget enthält.",
       "question": "Wie exportiere ich meine Daten?"
     },
     {
@@ -53,7 +53,7 @@
       "question": "Wie lösche ich mein Konto?"
     },
     {
-      "answer": "Englisch, Spanisch, Portugiesisch, Französisch und Deutsch. Wechsle unter Einstellungen › Darstellung › Sprache zwischen ihnen.",
+      "answer": "Englisch, Spanisch, Portugiesisch, Französisch und Deutsch. Wechsle unter Einstellungen › Darstellung › Sprache zwischen ihnen. Auf Android brauchst du dafür Android 13 oder neuer.",
       "question": "In welchen Sprachen gibt es Outlayr?"
     }
   ],

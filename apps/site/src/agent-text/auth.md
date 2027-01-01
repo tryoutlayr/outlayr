@@ -123,7 +123,7 @@ HTTP/1.1 201 Created
 {"id": "<endpoint_id>"}
 ```
 
-`url` must be an https URL. `secret` is 32 to 128 characters and signs each delivery; Outlayr never returns it again. Each new entry for a purchase in the past week is sent as an `entry.filed` event: JSON with `id`, `type`, `createdAt` and `data.entry`, which holds `id`, `date`, `amount`, `currency`, `income`, `note`, `category` and `account`. A subscription made with a connection ends when that connection is disconnected. Subscribing the same URL again returns the existing subscription and its `id`, and replaces its secret.
+`url` must be an https URL. `secret` is 32 to 128 characters and signs each delivery; Outlayr never returns it again. Each entry filed after the subscription was made and dated in the past week is sent as an `entry.filed` event: JSON with `id`, `type`, `createdAt` and `data.entry`, which holds `id`, `date`, `amount`, `currency`, `income`, `note`, `category` and `account`. A subscription made with a connection ends when that connection is disconnected. Subscribing the same URL again returns the existing subscription and its `id`, and replaces its secret.
 
 ```http
 DELETE {origin}/hooks/subscriptions/<endpoint_id>

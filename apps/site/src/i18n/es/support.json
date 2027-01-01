@@ -45,15 +45,15 @@
       "question": "¿Los meses por invitaciones se renuevan?"
     },
     {
-      "answer": "Abre Configuración y busca Exportar. Elige Exportar CSV para una hoja de cálculo, o Exportar un archivo completo para guardar cada registro, categoría y presupuesto.",
+      "answer": "Abre Configuración, busca Exportar y ábrelo. Elige Exportar CSV para una hoja de cálculo, o Exportar un archivo completo para guardar cada registro, categoría y presupuesto.",
       "question": "¿Cómo exporto mis datos?"
     },
     {
-      "answer": "Abre Configuración, toca tu cuenta arriba de todo y luego Eliminar cuenta. Esto elimina tu cuenta y todo lo sincronizado en ella. El registro de tu celular se conserva, a menos que también elijas borrar este dispositivo.",
+      "answer": "Abre Configuración, toca tu cuenta en la parte superior y luego Eliminar cuenta. Esto elimina tu cuenta y todo lo sincronizado en ella. El registro de tu celular se conserva, a menos que también elijas borrar este dispositivo.",
       "question": "¿Cómo elimino mi cuenta?"
     },
     {
-      "answer": "Inglés, español, portugués, francés y alemán. Cambia entre ellos en Configuración › Apariencia › Idioma.",
+      "answer": "Inglés, español, portugués, francés y alemán. Cambia entre ellos en Configuración › Apariencia › Idioma. En Android, necesitas Android 13 o posterior.",
       "question": "¿En qué idiomas está Outlayr?"
     }
   ],

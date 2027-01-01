@@ -6,7 +6,7 @@
             "type": "skill-md",
             "description": "Prepare a CSV of transactions that Outlayr, the expense tracker for iPhone, Android and the web, imports cleanly, and look up accurate facts about Outlayr. Use when someone wants to move spending from a bank export, a spreadsheet, or another app into Outlayr, asks what Outlayr does, costs, or supports, or wants an assistant to read their Outlayr spending.",
             "url": "/.well-known/agent-skills/outlayr/SKILL.md",
-            "digest": "sha256:dc1a3976c49c379cca1a8e986983a13b683b61c5dcb5d20ad1f43e57f8c09653"
+            "digest": "sha256:8d18a979c079b369a5c0b7327c78d71768bcd806780e5ecb3bb1e341ce4d664d"
         }
     ]
 }
