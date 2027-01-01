@@ -280,7 +280,7 @@ export function Upcoming() {
                         <MonthTotal currency={currency} empty={!hasEntries} month={figures} />
                     )
                 }
-                title={t("nav.settings.upcoming")}
+                title={t("settings.row.upcoming")}
             >
                 {hasEntries && month !== undefined ? (
                     <>

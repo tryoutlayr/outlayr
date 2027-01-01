@@ -218,7 +218,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "settings/sync", titleKey: "settings.sync.navTitle" },
             { chrome: "titled", name: "settings/time", titleKey: "nav.settings.time" },
             { chrome: "titled", name: "settings/time-zone", titleKey: "settings.time.zoneSection" },
-            { chrome: "titled", name: "settings/upcoming", titleKey: "nav.settings.upcoming" },
+            { chrome: "titled", name: "settings/upcoming", titleKey: "settings.row.upcoming" },
             { chrome: "titled", name: "settings/usage", titleKey: "nav.settings.usage" },
             ...IMPORT_SCREENS,
             { chrome: "pushed", name: "accounts/reorder" },
