@@ -3,6 +3,7 @@ import { createContext, use, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Platform, View } from "react-native";
 import type { ScrollViewInstance, ViewInstance } from "react-native";
+import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useInCard } from "@/components/list/card-rows";
@@ -10,9 +11,13 @@ import { cn } from "@/components/tw";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 import { useInDetailPane } from "@/navigation/list-detail";
 import { useBarInset } from "@/navigation/tab-bar";
+import { withAlpha } from "@/theme/shade";
+import { useColors } from "@/theme/use-colors";
 import { measureInWindow } from "@/tour/measure";
 
-const FLASH_MS = 1000;
+/** How long the mark stays once its row has settled, before it fades. */
+const FLASH_MS = 1200;
+const FLASH_FADE_MS = 300;
 /** Native controls above a row can still grow after the first landing, and push it out of view. */
 const SETTLED_MS = 400;
 /** How far down the page a row lands when the page has to scroll to it. */
@@ -103,10 +108,10 @@ export function RowFocus({ children }: { children: (scroll: RowFocusScroll) => R
         }
         void reveal(row).then(() => {
             setFlashing(true);
-            timers.after(SETTLED_MS, () => {
-                void reveal(row);
+            timers.after(SETTLED_MS, async () => {
+                await reveal(row);
+                timers.after(FLASH_MS, () => setFlashing(false));
             });
-            timers.after(FLASH_MS, () => setFlashing(false));
         });
     });
 
@@ -114,20 +119,29 @@ export function RowFocus({ children }: { children: (scroll: RowFocusScroll) => R
     return <RowFocusContext value={{ flashing, id, node }}>{children({ scrollRef })}</RowFocusContext>;
 }
 
-const FLASH_CLASS = Platform.OS === "android" ? "bg-m3-surface-container-high" : "bg-surface-secondary";
-const PAGE_BLEED = Platform.OS === "android" ? "-mx-4 px-4" : "-mx-5 px-5";
+const PAGE_BLEED = Platform.OS === "android" ? "-inset-x-4" : "-inset-x-5";
+
+// iOS washes with the tint, as the form does behind the active word: its surface steps are too close to be noticed.
+function RowFlash() {
+    const inCard = useInCard();
+    const { tint } = useColors();
+    return (
+        <Animated.View
+            className={cn("bg-m3-primary-container absolute inset-y-0", inCard ? "-inset-x-3" : PAGE_BLEED)}
+            exiting={FadeOut.duration(FLASH_FADE_MS)}
+            pointerEvents="none"
+            style={Platform.OS === "android" ? undefined : { backgroundColor: withAlpha(tint, 0.13) }}
+        />
+    );
+}
 
 /** Marks the row a search entry with this `id` lands on. */
 export function RowAnchor({ children, id }: { children: ReactNode; id: string }) {
     const focus = use(RowFocusContext);
-    const inCard = useInCard();
     const wanted = focus?.id === id;
     return (
-        <View
-            className={wanted && focus.flashing ? cn(FLASH_CLASS, inCard ? "-mx-3 px-3" : PAGE_BLEED) : undefined}
-            collapsable={false}
-            ref={wanted ? focus.node : undefined}
-        >
+        <View collapsable={false} ref={wanted ? focus.node : undefined}>
+            {wanted && focus.flashing ? <RowFlash /> : null}
             {children}
         </View>
     );
