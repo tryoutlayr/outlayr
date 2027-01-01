@@ -371,12 +371,12 @@ const settingsBanks = {
             "pt-PT": "Essa conta ainda precisa que inicie sessão de novo. Tente de novo e escolha a mesma conta.",
         }),
         "settings.banks.failure.unrepairedTitle": t({
-            en: "Your account still needs attention",
-            de: "Dein Konto braucht weiterhin Aufmerksamkeit",
-            es: "Tu cuenta todavía necesita atención",
-            fr: "Votre compte a toujours besoin d'attention",
-            pt: "Sua conta ainda precisa de atenção",
-            "pt-PT": "A sua conta ainda precisa de atenção",
+            en: "Sign-in incomplete",
+            de: "Anmeldung unvollständig",
+            es: "Inicio de sesión incompleto",
+            fr: "Connexion incomplète",
+            pt: "Login incompleto",
+            "pt-PT": "Início de sessão incompleto",
         }),
         "settings.banks.failure.unrepaired": t({
             en: "The bank didn't grant what that sign-in needed. The accounts you added stay linked.",
