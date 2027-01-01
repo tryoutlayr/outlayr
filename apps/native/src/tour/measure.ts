@@ -21,3 +21,7 @@ export function rectVisibleIn(rect: TourRect, window: TourWindow): boolean {
         rect.y < window.height
     );
 }
+
+export function sameRect(a: TourRect, b: TourRect): boolean {
+    return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}

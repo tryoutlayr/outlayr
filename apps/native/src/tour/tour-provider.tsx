@@ -11,7 +11,7 @@ import { useScreenTurn } from "@/state/screen-turn";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import type { TourRect } from "./callout-layout";
-import { measureInWindow, rectVisibleIn } from "./measure";
+import { measureInWindow, rectVisibleIn, sameRect } from "./measure";
 import { stepsFor } from "./steps";
 import type { TourStepTarget } from "./steps";
 import { TourContext } from "./tour-context";
@@ -36,6 +36,7 @@ const RESOLVE_DEADLINE_MS = 2500;
 // A screen still mounting can report a target where it sat before the reveal scrolled it into view.
 const RESOLVE_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 150;
+const FOLLOW_EVERY_MS = 100;
 
 interface ResolvedTarget {
     radius: number;
@@ -91,15 +92,22 @@ export function TourProvider({ children }: { children: ReactNode }) {
             timers.after(ms, resolve);
         });
 
+    const measureTarget = async ({ node, radius }: TourTargetEntry): Promise<ResolvedTarget | null> => {
+        const rect = await measureInWindow(node);
+        return rect && rectVisibleIn(rect, window)
+            ? { radius: radius === "half" ? rect.height / 2 : radius, rect }
+            : null;
+    };
+
     const resolveRegistered = async (id: string, attemptsLeft: number): Promise<ResolvedTarget | null> => {
         const entry = targets.current.get(id);
         if (entry) {
             if (entry.reveal) {
                 await entry.reveal(entry.node);
             }
-            const rect = await measureInWindow(entry.node);
-            if (rect && rectVisibleIn(rect, window)) {
-                return { radius: entry.radius === "half" ? rect.height / 2 : entry.radius, rect };
+            const resolved = await measureTarget(entry);
+            if (resolved) {
+                return resolved;
             }
         }
         if (attemptsLeft <= 1) {
@@ -182,6 +190,36 @@ export function TourProvider({ children }: { children: ReactNode }) {
                 tour: current.tour,
             });
         });
+        return () => {
+            alive = false;
+        };
+    });
+
+    // Android lays a page out under a guessed header height and corrects it later without an event, on a busy phone
+    // after the step is up, so a target on screen is followed.
+    useMirror([stage?.key, window.width, window.height], ([key]) => {
+        const target = stage?.step.target;
+        const id = target?.kind === "slot" ? target.registered : target?.id;
+        if (key === undefined || id === undefined) {
+            return;
+        }
+        let alive = true;
+        const follow = () => {
+            timers.after(FOLLOW_EVERY_MS, async () => {
+                const entry = targets.current.get(id);
+                const found = entry ? await measureTarget(entry) : null;
+                if (!alive) {
+                    return;
+                }
+                if (found) {
+                    setStage((current) =>
+                        current?.key === key && !sameRect(current.rect, found.rect) ? { ...current, ...found } : current
+                    );
+                }
+                follow();
+            });
+        };
+        follow();
         return () => {
             alive = false;
         };
