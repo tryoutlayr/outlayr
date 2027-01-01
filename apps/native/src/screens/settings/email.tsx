@@ -85,6 +85,8 @@ function Field({ accessory, label, ...input }: FieldProps) {
         <SettingsCard>
             <Pressable
                 accessible={false}
+                // TalkBack stops at anything Android can focus, and the field inside is already a stop.
+                focusable={false}
                 className={cn("min-h-13 gap-x-3", stacked ? "py-2" : "flex-row items-center")}
                 onPress={() => field.current?.focus()}
             >
@@ -99,7 +101,7 @@ function Field({ accessory, label, ...input }: FieldProps) {
                         autoFocus
                         // Subtitle's size without its line height, which drops the text below the label on iOS.
                         className={cn(
-                            "font-sans-semibold text-foreground min-h-11 flex-1 text-[15px]",
+                            "font-sans-semibold text-foreground min-h-11 flex-1 px-0 text-[15px]",
                             !stacked && "text-right"
                         )}
                         ref={field}

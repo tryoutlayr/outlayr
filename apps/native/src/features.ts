@@ -1218,7 +1218,7 @@ export const features = {
         proves: "Signing in by email from Settings asks for the address, then the password, and offers creating an account.",
         says: ["sign in with email", "create an account by email", "forgot my password"],
         steps: [
-            { fill: ['label="Email"', "someone@example.com"] },
+            { fill: ['label="Email" editable="true"', "someone@example.com"] },
             { press: 'label="Continue"' },
             { see: "someone@example.com" },
             { press: 'label="New here? Create an account"' },
