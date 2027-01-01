@@ -4,7 +4,6 @@ import { Platform, Pressable, View } from "react-native";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { formatSentenceDate } from "@/domain/dates";
-import { meterFill } from "@/domain/free-plan";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAreaColors } from "@/theme/use-area-colors";
@@ -28,7 +27,7 @@ export function HubAllowance({ reset, used }: HubAllowanceProps) {
     const m3 = useMaterialColors();
     const area = useAreaColors("automation");
     const ink = ANDROID ? m3.primary : area.ink;
-    const { filled } = meterFill(used, FREE_FILLED_PER_MONTH, SEGMENTS);
+    const filled = Math.min(SEGMENTS, Math.round((SEGMENTS * used) / FREE_FILLED_PER_MONTH));
     return (
         <Pressable
             accessibilityRole="button"
