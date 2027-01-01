@@ -9,8 +9,9 @@ import {
 } from "@outlayr/money/contract";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRouter } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, Share, TextInput as NativeTextInput, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
@@ -50,8 +51,14 @@ export function InviteFriends() {
 function InvitePage({ children }: { children?: ReactNode }) {
     const t = useTranslation();
     const scroller = useRef<ScrollViewInstance>(null);
+    const headerHeight = use(HeaderHeightContext) ?? 0;
     return (
-        <KeyboardAvoidingView behavior="padding" className="flex-1">
+        <KeyboardAvoidingView
+            behavior="padding"
+            className="flex-1"
+            // Android's page starts below the app bar, iOS's runs up under it.
+            keyboardVerticalOffset={Platform.OS === "android" ? headerHeight : 0}
+        >
             <View
                 className="flex-1"
                 // The code form ends the page, where the keyboard covers it if the text runs long.
