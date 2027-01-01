@@ -20,6 +20,7 @@ import type { TranslationParams } from "@/i18n/translate";
 import { DEEP_LINKS } from "@/lib/deep-links";
 
 import { approximateAmount, leavesUnvalued, ledgerTotals, loadWidgetFigures, PERIOD_EYEBROW } from "../props";
+import { loadReview, reviewCopy } from "../review-props";
 import { envelope } from "./envelope";
 import type { AndroidWidgetProps, EntriesCopy, EntriesMeasure, EntriesPeriod, TrendsCopy } from "./envelope";
 
@@ -298,6 +299,15 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
         }),
     };
 }
+
+export const buildInboxProps = Effect.fn("Widgets.buildInboxProps")(function* buildInboxProps(
+    db: Database,
+    now: Date,
+    zone = DEVICE_ZONE
+) {
+    const figures = yield* loadReview(db, zone);
+    return envelope((language) => reviewCopy(figures, now, language));
+});
 
 export const buildAndroidWidgetProps = Effect.fn("Widgets.buildAndroidProps")(function* buildAndroidWidgetProps(
     db: Database,

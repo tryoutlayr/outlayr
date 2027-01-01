@@ -4,12 +4,16 @@
  */
 
 export const DEEP_LINKS = {
+    autologPro: "outlayr://paywall?trigger=autolog",
     budgets: "outlayr://budgets",
+    heldPayments: "outlayr://held",
     insights: "outlayr://insights",
     log: "outlayr://log",
     newExpense: "outlayr://new",
     newIncome: "outlayr://new?income=1",
     overallBudget: "outlayr://budgets/overall",
+    pushedDebts: "outlayr://pushed-debts",
+    review: "outlayr://review",
     scan: "outlayr://scan",
     search: "outlayr://search",
     voice: "outlayr://voice",
@@ -38,11 +42,15 @@ const LEGACY_HOSTS = new Map<string, string>([
 const HOSTS = new Map<string, string>([
     ["budgets", BUDGETS_HOME],
     ["explore", "/tools"],
+    ["held", "/autolog-backlog"],
     ["i", "/i"],
     ["insights", "/insights"],
     ["join", "/join"],
     ["log", "/"],
     ["new", "/transactions/create"],
+    ["paywall", "/paywall"],
+    ["pushed-debts", "/balances?view=accounts"],
+    ["review", "/review"],
     ["runway", "/runway"],
     ["scan", "/transactions/scan"],
     ["search", "/search"],

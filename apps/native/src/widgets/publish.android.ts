@@ -13,14 +13,16 @@ import { warnAndContinue } from "@/lib/warn-and-continue";
 import type { publishWidgets as iosPublishWidgets } from "@/widgets/publish";
 
 import EntriesWidget from "./glance/entries";
+import InboxWidget from "./glance/inbox";
 import OverviewWidget from "./glance/overview";
-import { buildAndroidWidgetProps } from "./glance/props";
+import { buildAndroidWidgetProps, buildInboxProps } from "./glance/props";
 import QuickAddWidget from "./glance/quickadd";
 import TodayWidget from "./glance/today";
 import TrendsWidget from "./glance/trends";
 import WalletWidget from "./glance/wallet";
 import { buildWidgetProps } from "./props";
 import { APPLIED_WINDOW_MS, publishWatch } from "./publish-watch";
+import { publishReview } from "./review-props";
 
 const PUSH_CHANNEL = "purchases";
 
@@ -40,6 +42,12 @@ export const publishWidgets: typeof iosPublishWidgets = Effect.fn("Widgets.publi
             QuickAddWidget.updateSnapshot(props.QuickAdd);
         });
     }).pipe(warnAndContinue("[outlayr] widget publish failed"));
+
+    yield* Effect.gen(function* review() {
+        const now = yield* DateTime.nowAsDate;
+        const zone = yield* ledgerZoneOf(db);
+        yield* publishReview(db, InboxWidget, buildInboxProps(db, now, zone), now);
+    }).pipe(warnAndContinue("[outlayr] review widget publish failed"));
 
     yield* Effect.gen(function* watch() {
         const now = yield* DateTime.nowAsDate;

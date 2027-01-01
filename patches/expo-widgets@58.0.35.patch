@@ -655,14 +655,32 @@ index 0000000..b26aff3
 +  private fun parseColor(value: String): Int? = runCatching { Color.parseColor(value) }.getOrNull()
 +}
 diff --git a/android/src/main/java/expo/modules/widgets/WidgetObject.kt b/android/src/main/java/expo/modules/widgets/WidgetObject.kt
-index 881ad3b..9749e28 100644
+index 881ad3b..1dc3579 100644
 --- a/android/src/main/java/expo/modules/widgets/WidgetObject.kt
 +++ b/android/src/main/java/expo/modules/widgets/WidgetObject.kt
-@@ -25,5 +25,6 @@ internal class WidgetObject(
+@@ -1,5 +1,6 @@
+ package expo.modules.widgets
+ 
++import android.appwidget.AppWidgetManager
+ import android.content.Context
+ import expo.modules.kotlin.sharedobjects.SharedObject
+ 
+@@ -25,5 +26,17 @@ internal class WidgetObject(
    fun updateSnapshot(props: Map<String, Any?>) {
      WidgetsStorage.set(context, "__expo_widgets_${name}_props", props)
      reload()
 +    WidgetsPreviews.refresh(context, name)
++  }
++
++  /** One entry per placed widget, with what its own buttons stored on top of the shared snapshot. */
++  fun getTimeline(): List<Map<String, Any?>> {
++    val placed = AppWidgetManager.getInstance(context).getAppWidgetIds(widgetProviderComponentName(context, name))
++    return placed.map { appWidgetId ->
++      mapOf(
++        "timestamp" to 0,
++        "props" to WidgetsLayoutRegistry.props(context, name, appWidgetId).orEmpty()
++      )
++    }
    }
  }
 diff --git a/android/src/main/java/expo/modules/widgets/WidgetsLayoutRegistry.kt b/android/src/main/java/expo/modules/widgets/WidgetsLayoutRegistry.kt
@@ -696,6 +714,21 @@ index 0591e9e..695ad55 100644
    }
  
    private fun initialProps(context: Context, name: String): Map<String, Any?>? {
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetsModule.kt b/android/src/main/java/expo/modules/widgets/WidgetsModule.kt
+index 05d6a9c..ac8b2f9 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetsModule.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetsModule.kt
+@@ -60,6 +60,10 @@ class WidgetsModule : Module() {
+       Function("updateSnapshot") { widget: WidgetObject, props: Map<String, Any?> ->
+         widget.updateSnapshot(props)
+       }
++
++      Function("getTimeline") { widget: WidgetObject ->
++        widget.getTimeline()
++      }
+     }
+ 
+     Class("CustomNotificationFactory", CustomNotificationFactory::class) {
 diff --git a/android/src/main/java/expo/modules/widgets/WidgetsPreviews.kt b/android/src/main/java/expo/modules/widgets/WidgetsPreviews.kt
 new file mode 100644
 index 0000000..9a0da7c
