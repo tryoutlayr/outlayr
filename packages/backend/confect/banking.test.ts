@@ -5193,6 +5193,16 @@ describe("bank relink under new ids", () => {
         return cursors;
     };
 
+    // Running every timer at once would start the later pulls before the first one ends.
+    const passTwoDays = async (t: TestClient) => {
+        vi.advanceTimersByTime(60_000);
+        await t.finishInProgressScheduledFunctions();
+        for (let hour = 0; hour < 50; hour += 1) {
+            vi.advanceTimersByTime(60 * 60_000);
+            await t.finishInProgressScheduledFunctions();
+        }
+    };
+
     const bankRows = (t: TestClient) => t.run((ctx) => ctx.db.query("bankAccounts").collect());
 
     const live = (t: TestClient) =>
@@ -5457,12 +5467,13 @@ describe("bank relink under new ids", () => {
         });
         try {
             await save(t, userId);
-            await t.finishAllScheduledFunctions(vi.runAllTimers);
+            await passTwoDays(t);
         } finally {
             restore();
         }
 
-        expect(pulls).toBe(2);
+        // The first pull, the one after the wait, then once an hour for a day.
+        expect(pulls).toBe(26);
         await expect(live(t)).resolves.toStrictEqual(["2027-01-04 Coffee -12.34"]);
     });
 
@@ -5761,7 +5772,7 @@ describe("bank relink under new ids", () => {
                       )
                     : Effect.succeed({
                           cursor: Option.some("half"),
-                          historyComplete: false,
+                          historyComplete: pulls > 1,
                           refreshedAt: Option.some(NOW),
                           transactions: [charge("gap", "2027-01-04")],
                       });
@@ -5769,12 +5780,46 @@ describe("bank relink under new ids", () => {
         });
         try {
             await save(t, userId);
-            await t.finishAllScheduledFunctions(vi.runAllTimers);
+            await passTwoDays(t);
         } finally {
             restore();
         }
 
         expect(pulls).toBe(expected.pulls);
+    });
+
+    it.each([
+        { first: { cursor: Option.none<string>(), transactions: [] }, name: "nothing" },
+        { first: { cursor: Option.some("half"), transactions: [charge("posted", "2027-01-02")] }, name: "a part" },
+    ])("asks again when the bank has $name ready after the wait and no webhook comes", async ({ first }) => {
+        const t = setup();
+        const { userId } = await endedLink(t, [charge("hold", "2027-01-02", { status: "pending" })]);
+        let pulls = 0;
+        const restore = overrideProvider("plaid", {
+            transactions: () => {
+                pulls += 1;
+                return Effect.succeed(
+                    pulls < 4
+                        ? { ...first, historyComplete: false, refreshedAt: Option.none<number>() }
+                        : {
+                              cursor: Option.some("whole"),
+                              historyComplete: true,
+                              refreshedAt: Option.some(NOW),
+                              transactions: [charge("posted", "2027-01-02"), charge("gap", "2027-01-04")],
+                          }
+                );
+            },
+        });
+        try {
+            await save(t, userId);
+            await passTwoDays(t);
+        } finally {
+            restore();
+        }
+
+        // Once the history is whole nothing asks any more.
+        expect(pulls).toBe(4);
+        await expect(live(t)).resolves.toStrictEqual(["2027-01-02 Coffee -12.34", "2027-01-04 Coffee -12.34"]);
     });
 
     it("reads the ledger only for charges that could match, so months of one fare fit the read limits", async () => {

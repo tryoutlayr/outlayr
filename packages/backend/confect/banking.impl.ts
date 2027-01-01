@@ -127,7 +127,7 @@ const SHORTEST_HISTORY_MS: Partial<Record<BankingProviderName, number>> = { plai
 // Plaid usually has a new link's whole history within minutes.
 const RELINK_WAIT_MS = DAY_MS;
 const MINUTE_MS = 60 * 1000;
-// How long a continued account keeps asking, once an hour, when its bank fails right after that wait.
+// How long a continued account keeps asking, once an hour, when that wait did not bring the whole history.
 const RELINK_RETRY_MS = DAY_MS;
 // The passes half a history can answer: "unproven" needs all of it, to see an equal charge the other way.
 const SURE_PASSES = ["kept", "same"] as const;
@@ -3237,7 +3237,8 @@ const withoutOpposites = (txs: readonly BankTransaction[]) => {
     );
 };
 
-// The pull after the wait may be the last one anything asks for, so a bank that fails then is asked again.
+// The pull after the wait may be the last one anything asks for, so a bank that fails then, or still has only a part
+// of the history, is asked again.
 const askAgain = Effect.fn("Banking.askAgain")(function* askAgain(id: Id<"bankAccounts">, relinkedAt: number | null) {
     const waited = relinkedAt === null ? 0 : (yield* Clock.currentTimeMillis) - relinkedAt;
     if (waited >= RELINK_WAIT_MS && waited < RELINK_WAIT_MS + RELINK_RETRY_MS) {
@@ -3349,6 +3350,9 @@ const pull = FunctionImpl.make(
                     // leaves no cursor and the next pull lists it all again.
                     to: held.relinkedAt !== null && !isWhole ? null : Option.getOrNull(outcome.page.cursor),
                 });
+                if (advanced && !isWhole) {
+                    yield* askAgain(id, held.relinkedAt);
+                }
                 return null;
             }).pipe(
                 // A defect after the claim must not keep the account leased for ten minutes.
