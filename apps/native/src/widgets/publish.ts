@@ -16,6 +16,8 @@ import LedgerWidget from "./ledger";
 import LogWidget from "./log";
 import { buildWidgetProps } from "./props";
 import { APPLIED_WINDOW_MS, publishWatch } from "./publish-watch";
+import ReviewWidget from "./review";
+import { buildReviewProps, publishReview } from "./review-props";
 
 /** Reloads are rationed, so this runs on events, never a timer. Failures are swallowed: a stale tile beats a crash. */
 export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidgets(db: Database) {
@@ -71,6 +73,11 @@ export const publishWidgets = Effect.fn("Widgets.publish")(function* publishWidg
             publishWatch(props, now, zone, { ids: applied, since: appliedSince });
         });
     }).pipe(warnAndContinue("[outlayr] widget publish failed"));
+    yield* Effect.gen(function* review() {
+        const now = yield* DateTime.nowAsDate;
+        const zone = yield* ledgerZoneOf(db);
+        yield* publishReview(db, ReviewWidget, buildReviewProps(db, now, zone), now);
+    }).pipe(warnAndContinue("[outlayr] review widget publish failed"));
     yield* buildWalletPush(db).pipe(
         Effect.flatMap((push) =>
             Effect.sync(() => {

@@ -291,6 +291,10 @@ export const make = Effect.gen(function* make() {
 
         const backgrounds = appStates(watchAppState, "background");
         const settingChanges = signals((listener) => subscribeToSettingChanges(db, listener));
+        // Not settings, so they wake nothing by themselves, but the review widget counts them.
+        const waitingChanges = signals((listener) =>
+            subscribeToSettingChanges(db, listener, ["autologAccess", "autologWaiting", "notificationDebts"])
+        );
         const debounced = (requests: Stream.Stream<unknown>, delay: Duration.Duration) =>
             Stream.merge(requests.pipe(Stream.as(true)), backgrounds.pipe(Stream.as(false))).pipe(
                 Stream.debounce(delay),
@@ -301,6 +305,7 @@ export const make = Effect.gen(function* make() {
             Stream.fromQueue(publishRequests),
             listen(watchTableWrites, affectsWidgets),
             settingChanges,
+            waitingChanges,
         ];
         const publishes = debounced(
             Stream.mergeAll(publishRequested, { concurrency: "unbounded" }),

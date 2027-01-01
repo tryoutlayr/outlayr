@@ -1233,6 +1233,14 @@ const log = {
             pt: "Abre todos os próximos lançamentos",
             "pt-PT": "Abre todos os próximos registos",
         }),
+        "log.widget.allReviewed": t({
+            en: "All reviewed",
+            de: "Alles geprüft",
+            es: "Todo revisado",
+            fr: "Tout est vérifié",
+            pt: "Tudo revisado",
+            "pt-PT": "Tudo revisto",
+        }),
         "log.widget.amount": t({
             en: "Amount",
             de: "Betrag",
@@ -1254,6 +1262,13 @@ const log = {
             es: "Disponible",
             fr: "Disponible",
             pt: "Disponível",
+        }),
+        "log.widget.confirmed": t({
+            en: "Confirmed",
+            de: "Bestätigt",
+            es: "Confirmado",
+            fr: "Confirmé",
+            pt: "Confirmado",
         }),
         "log.widget.entries_one": t({
             en: "1 entry",

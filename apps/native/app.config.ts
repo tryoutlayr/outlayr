@@ -175,6 +175,16 @@ const WIDGETS = [
         android: null,
         name: "Insights",
     },
+    {
+        description: "Payments waiting for you, each confirmed with one tap.",
+        displayName: "To Review",
+        ios: {
+            initialLayout: "src/widgets/review.tsx",
+            supportedFamilies: ["systemMedium", "systemLarge"],
+        },
+        android: null,
+        name: "Review",
+    },
 ];
 
 const ANDROID_WIDGETS = [
@@ -269,6 +279,18 @@ const ANDROID_WIDGETS = [
         },
         name: "QuickAdd",
         size: { minHeight: 40, minWidth: 40, targetCellHeight: 1, targetCellWidth: 1 },
+    },
+    {
+        description: {
+            en: "Payments waiting for you, each confirmed with one tap.",
+            de: "Zahlungen, die auf dich warten, jeweils mit einem Tipp bestätigt.",
+            es: "Pagos que te esperan, cada uno confirmado con un toque.",
+            fr: "Les paiements qui vous attendent, confirmés d'une touche.",
+            pt: "Pagamentos à sua espera, cada um confirmado com um toque.",
+        },
+        displayName: { en: "To Review", de: "Zu prüfen", es: "Por revisar", fr: "À vérifier", pt: "Para revisar" },
+        name: "Inbox",
+        size: { minHeight: 110, minWidth: 250, targetCellHeight: 2, targetCellWidth: 4 },
     },
 ] satisfies (AndroidWidgetCopy & { configurable?: boolean; size: object })[];
 

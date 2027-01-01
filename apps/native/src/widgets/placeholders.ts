@@ -1,6 +1,7 @@
 import { DEEP_LINKS } from "../lib/deep-links";
 import { WIDGET_PALETTE } from "./palette";
 import type { BudgetViewProps, InsightsViewProps, WidgetProps } from "./props";
+import type { ReviewCopy, ReviewWidgetProps } from "./review-props";
 
 const ZERO = "$0.00";
 
@@ -78,3 +79,21 @@ export const PLACEHOLDERS = {
     WidgetProps,
     "categories" | "currency" | "intentBudgets" | "showCents" | "watchEntries" | "week" | "zeroSpent"
 >;
+
+export const NOTHING_TO_REVIEW: ReviewCopy = {
+    confirm: "Confirm",
+    confirmed: "Confirmed",
+    counts: [],
+    empty: "All reviewed",
+    rows: [],
+    title: "To review",
+    total: 0,
+    url: DEEP_LINKS.review,
+};
+
+export const REVIEW_PLACEHOLDER: ReviewWidgetProps = {
+    ...NOTHING_TO_REVIEW,
+    batch: 0,
+    carried: [],
+    chrome: WIDGET_PALETTE,
+};

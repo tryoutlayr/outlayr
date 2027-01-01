@@ -13,6 +13,10 @@ describe("resolveDeepLink", () => {
         expect(resolveDeepLink(DEEP_LINKS.newIncome)).toBe("/transactions/create?income=1");
         expect(resolveDeepLink(DEEP_LINKS.voice)).toBe("/transactions/voice");
         expect(resolveDeepLink(DEEP_LINKS.scan)).toBe("/transactions/scan");
+        expect(resolveDeepLink(DEEP_LINKS.review)).toBe("/review");
+        expect(resolveDeepLink(DEEP_LINKS.heldPayments)).toBe("/autolog-backlog");
+        expect(resolveDeepLink(DEEP_LINKS.pushedDebts)).toBe("/balances?view=accounts");
+        expect(resolveDeepLink(DEEP_LINKS.autologPro)).toBe("/paywall?trigger=autolog");
     });
 
     it("accepts the bare path form expo-router hands it while running", () => {

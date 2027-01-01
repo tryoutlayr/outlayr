@@ -1,7 +1,9 @@
 import type { Language } from "../../i18n/languages";
 import { DEEP_LINKS } from "../../lib/deep-links";
+import { NOTHING_TO_REVIEW } from "../placeholders";
+import type { ReviewCopy, ReviewPresses } from "../review-props";
 import { envelope } from "./envelope";
-import type { AndroidWidgetProps } from "./envelope";
+import type { AndroidWidgetProps, WidgetEnvelope } from "./envelope";
 
 const ZERO = "$0.00";
 
@@ -138,3 +140,9 @@ export const ANDROID_PLACEHOLDERS = {
     })),
     Wallet: envelope(() => ({ ...balance, actions })),
 } satisfies AndroidWidgetProps;
+
+export const INBOX_PLACEHOLDER: WidgetEnvelope<ReviewCopy> & ReviewPresses = {
+    ...envelope(() => NOTHING_TO_REVIEW),
+    batch: 0,
+    carried: [],
+};

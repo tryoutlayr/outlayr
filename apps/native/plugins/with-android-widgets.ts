@@ -23,6 +23,7 @@ const ICONS = {
             width: 1.5,
         },
     ],
+    widget_check: [{ d: "M5 14L8.5 17.5L19 6.5", width: 2 }],
     widget_eye: [
         {
             d: "M21.544 11.045C21.848 11.4713 22 11.6845 22 12C22 12.3155 21.848 12.5287 21.544 12.955C20.1779 14.8706 16.6892 19 12 19C7.31078 19 3.8221 14.8706 2.45604 12.955C2.15201 12.5287 2 12.3155 2 12C2 11.6845 2.15201 11.4713 2.45604 11.045C3.8221 9.12944 7.31078 5 12 5C16.6892 5 20.1779 9.12944 21.544 11.045Z",
@@ -205,6 +206,33 @@ const column = (heightDp: number) => `            <FrameLayout
 const REMOTE_VIEWS_TAGS = new Set(["FrameLayout", "ImageView", "LinearLayout", "TextView"]);
 const XML_TAG = /<(\w+)/g;
 
+const reviewRow = (noteDp: number) => `    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="${noteDp}dp"
+            android:layout_height="8dp"
+            android:background="@drawable/widget_preview_bar" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_preview_circle">
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:src="@drawable/widget_check"
+                android:tint="@color/outlayr_widget_background" />
+        </FrameLayout>
+    </LinearLayout>`;
+
 const PREVIEWS = new Map([
     [
         "Entries",
@@ -248,6 +276,26 @@ const PREVIEWS = new Map([
 ${entryRow(96)}
 ${entryRow(64)}
 ${entryRow(80)}
+</LinearLayout>
+`,
+    ],
+    [
+        "Inbox",
+        `<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_card"
+    android:orientation="vertical"
+    android:padding="14dp">
+    ${bar(72)}
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:background="@color/outlayr_widget_border" />
+${reviewRow(96)}
+${reviewRow(72)}
 </LinearLayout>
 `,
     ],
