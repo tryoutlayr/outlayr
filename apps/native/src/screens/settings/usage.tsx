@@ -131,7 +131,7 @@ export function UsageView({
                 <SettingsCard>
                     <LinkRow
                         icon="UserCircle"
-                        onPress={() => router.push("/auth/sign-in")}
+                        onPress={() => router.push("/settings/account")}
                         tint="teal"
                         title={t("settings.usage.signIn")}
                     />
