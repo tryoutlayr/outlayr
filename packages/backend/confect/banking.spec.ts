@@ -143,6 +143,7 @@ export const PullTarget = Schema.Struct({
     grant: Schema.NullOr(Schema.String),
     institution: Schema.String,
     isLapsed: Schema.Boolean,
+    isReleasing: Schema.Boolean,
     last4: Schema.NullOr(Schema.String),
     linkSeq: Schema.Number,
     provider: BankingProviderName,

@@ -1285,20 +1285,34 @@ const continueRow = Effect.fn("Banking.continueRow")(function* continueRow(
     });
 });
 
+// Ends a connection whose row gives up its key now. The job holds the only copy, so it asks for about a week.
+const releaseLater = Effect.fn("Banking.releaseLater")(function* releaseLater(
+    row: BankAccountsDoc & { readonly provider: BankingProviderName }
+) {
+    const ctx = yield* MutationCtx;
+    yield* Effect.promise(() =>
+        bankSyncPool.enqueueAction(
+            ctx,
+            Ref.getFunctionReference(refs.internal.banking.releaseLink),
+            { accountId: row.accountId, grant: row.grant ?? null, provider: row.provider },
+            { retry: { base: 3, initialBackoffMs: MINUTE_MS, maxAttempts: 10 } }
+        )
+    );
+});
+
 // A continued row holds the new credential, so the old one is ended here or never. A row still naming the old
 // connection has its own copy, and may still be using it.
 const releaseReplaced = Effect.fn("Banking.releaseReplaced")(function* releaseReplaced(
     ended: readonly BankAccountsDoc[]
 ) {
-    const ctx = yield* MutationCtx;
     const reader = yield* DatabaseReader;
     const released = new Set<string>();
     for (const row of ended) {
-        const { accountId, connection, grant = null } = row;
+        const { connection } = row;
         if (!isBankRow(row) || connection === undefined || released.has(connection)) {
             continue;
         }
-        if (grant === null && row.releasing !== true) {
+        if (row.grant === undefined && row.releasing !== true) {
             continue;
         }
         const { provider } = row;
@@ -1310,13 +1324,7 @@ const releaseReplaced = Effect.fn("Banking.releaseReplaced")(function* releaseRe
             continue;
         }
         released.add(connection);
-        yield* Effect.promise(() =>
-            bankSyncPool.enqueueAction(ctx, Ref.getFunctionReference(refs.internal.banking.releaseLink), {
-                accountId,
-                grant,
-                provider,
-            })
-        );
+        yield* releaseLater(row);
     }
 });
 
@@ -1552,6 +1560,7 @@ const pullTarget = FunctionImpl.make(
             grant: row.grant ?? null,
             institution: row.institution,
             isLapsed: isLapsed(row),
+            isReleasing: row.releasing === true,
             last4: row.last4,
             linkSeq: row.linkSeq ?? 0,
             provider: row.provider,
@@ -3270,9 +3279,12 @@ const detachAccount = FunctionImpl.make(
         if (accountId !== undefined && row.accountId !== accountId) {
             return null;
         }
-        // The sweep may already have ended a lapsed account's connection.
-        if (mayHoldConnection(row) && (yield* holdsConnectionAlone(row))) {
+        if (!isLapsed(row) && (yield* holdsConnectionAlone(row))) {
             return true;
+        }
+        // The plan's end closed this one already, so a provider that fails must not keep its records here.
+        if (row.releasing === true && isBankRow(row)) {
+            yield* releaseLater(row);
         }
         yield* (yield* DatabaseWriter).table(bankAccountsTable).delete(id);
         yield* dropBankEntriesBatch(id);
@@ -3321,6 +3333,9 @@ const settlePlan = FunctionImpl.make(
                 if (isLapsed(row)) {
                     const step = lapsedStep(row, access, endedAt, now);
                     if (step === "delete") {
+                        if (row.releasing === true) {
+                            yield* releaseLater(row);
+                        }
                         yield* table.delete(row._id);
                         yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.banking.dropBankEntries, {
                             bankAccountId: row._id,
@@ -3346,13 +3361,8 @@ const settlePlan = FunctionImpl.make(
                 }
             }
         }
-        const held = new Map<string, BankAccountsDoc & { provider: BankingProviderName }>();
-        for (const row of yield* bankRows) {
-            if (row.releasing === true) {
-                held.set(`${row.provider}:${row.connection ?? row.accountId}`, row);
-            }
-        }
-        return [...held.values()].map((row) => ({
+        const held = (yield* bankRows).filter((row) => row.releasing === true);
+        return held.map((row) => ({
             accountId: row.accountId,
             connection: row.connection ?? null,
             grant: row.grant ?? null,
@@ -3704,8 +3714,8 @@ const requestBalance = FunctionImpl.make(
     )
 );
 
-// The people the sweep has work on: an account linked, or ended by the bank, without a plan, one whose connection the
-// provider still has to end, or one with a clock to move. Each comes with the mark of the plan this was read from.
+// The people the sweep has work on: an account without a plan, a connection still to end, or a clock to move or to
+// check. Each comes with the mark of the plan this was read from.
 const lapsed = FunctionImpl.make(
     spec,
     "lapsed",
@@ -3726,6 +3736,8 @@ const lapsed = FunctionImpl.make(
             const hasWork = rows.some(
                 (row) =>
                     row.releasing === true ||
+                    // Nothing else notices a plan that was revoked without a word while its clock is stopped.
+                    row.lapsedAt === null ||
                     (isLapsed(row) ? lapsedStep(row, access, endedAt, now) !== null : access === "plan")
             );
             if (hasWork) {
@@ -3758,6 +3770,10 @@ const sweep = FunctionImpl.make(
                     const match = configured.find(({ name }) => name === held.provider);
                     if (match === undefined) {
                         yield* Console.warn(`[banking] cannot disconnect ${held.provider}: not configured`);
+                        continue;
+                    }
+                    // Another account of this sign-in may have ended it, or a new link may have taken the account over.
+                    if ((yield* runQuery(refs.internal.banking.pullTarget, { id: held.id }))?.isReleasing !== true) {
                         continue;
                     }
                     // A failure keeps the key for tomorrow's sweep. One that no longer opens must not stop the rest.

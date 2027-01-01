@@ -132,8 +132,8 @@ export const bankingEndedAt = Effect.fn("RevenueCat.bankingEndedAt")(function* b
         ...entitlements
             .filter((row) => (isSplit ? includesBanking(row) : row.entitlementId === PRO_ENTITLEMENT_ID))
             // A plan lost early, to a refund or a transfer, keeps the expiry it was sold with.
-            .map(({ expiresAtMs, updatedAt }) =>
-                expiresAtMs !== undefined && expiresAtMs <= now ? expiresAtMs : updatedAt
+            .map(({ expiresAtMs = Number.POSITIVE_INFINITY, isActive, updatedAt }) =>
+                isActive && expiresAtMs <= now ? expiresAtMs : Math.min(expiresAtMs, updatedAt)
             ),
         // A lower plan takes over the `pro` entitlement, and only the old product still says when it ended.
         ...subscriptions

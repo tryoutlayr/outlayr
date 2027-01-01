@@ -6847,6 +6847,8 @@ describe("bank relink under new ids", () => {
             const { owner } = await lapsedLink(t);
             vi.setSystemTime(Date.now() + 90 * DAY_MS);
             await grantPro(t, owner);
+            // The sweep stops the clock, and the webhook about the later revocation never arrives.
+            await sweepPlan(t);
             const since = Date.now();
             answerWith({ entitlements: {} });
 
@@ -6883,6 +6885,11 @@ describe("bank relink under new ids", () => {
             const [row] = await bankRows(t);
             expect(row?.lapsedAt).toBeGreaterThanOrEqual(lostAt);
             expect(row?.lapsedAt).toBeLessThanOrEqual(lostAt + DAY_MS);
+
+            // Past the day it would have run out, had it not been lost.
+            vi.setSystemTime(lostAt + 366 * DAY_MS);
+            await sweepPlan(t);
+            await expect(bankRows(t)).resolves.toStrictEqual([]);
         });
 
         it.each(["linked", "lapsed"])(
@@ -6958,26 +6965,78 @@ describe("bank relink under new ids", () => {
             await expect(live(t)).resolves.toHaveLength(1);
         });
 
-        it("ends a connection the provider never confirmed when the person unlinks", async () => {
+        it.each(["unlinked", "due"])(
+            "deletes an account that is %s at once, and keeps asking the provider to end it",
+            async (state) => {
+                const t = setup();
+                workpoolTest.register(t, "bankSyncPool");
+                const { id, owner } = await unpaidLink(t);
+                await sweepPlan(t, unreachable);
+                let asked = 0;
+                const restore = overrideProvider("plaid", {
+                    // The provider is down for longer than the pool's own three tries.
+                    disconnect: () => {
+                        asked += 1;
+                        return asked < 6 ? unreachable() : Effect.void;
+                    },
+                });
+
+                try {
+                    if (state === "unlinked") {
+                        await authenticatedAs(t, owner).action(api.banking.unlink, { id });
+                    } else {
+                        vi.setSystemTime((await yearAfterLapse(t)) + DAY_MS);
+                        await t.action(internal.banking.sweep, { cursor: null });
+                    }
+                    await expect(bankRows(t)).resolves.toStrictEqual([]);
+                    await t.finishAllScheduledFunctions(vi.runAllTimers);
+                } finally {
+                    restore();
+                }
+
+                expect(asked).toBe(6);
+            }
+        );
+
+        it("tries the key of another account when one of a shared sign-in no longer opens", async () => {
             const t = setup();
-            const { id, owner } = await unpaidLink(t);
-            await sweepPlan(t, unreachable);
-            const ended: string[] = [];
-            const restore = overrideProvider("plaid", {
-                disconnect: ({ id: accountId }) => {
-                    ended.push(accountId);
-                    return Effect.void;
-                },
+            const { userId } = await unpaidLink(t);
+            await insertBank(t, userId, {
+                accountId: "acct_2",
+                connection: "item_old",
+                filesInto: "cash",
+                grant: "not-a-sealed-grant",
+                provider: "plaid",
             });
 
+            await expect(sweepPlan(t)).resolves.toHaveLength(1);
+
+            const rows = await bankRows(t);
+            expect(rows.filter((row) => "grant" in row)).toStrictEqual([]);
+        });
+
+        it("does not end a new link that took an account over while an earlier one was being ended", async () => {
+            configureStripe();
+            const t = setup();
+            const stripe = { grant: undefined, provider: "stripe" } as const;
+            const { owner, userId } = await unpaidLink(t, [], { ...stripe, connection: "acct_1" });
+            await insertBank(t, userId, { accountId: "acct_2", connection: "acct_2", filesInto: "cash", ...stripe });
+            const ended: string[] = [];
+            const restore = overrideProvider("stripe", {
+                disconnect: ({ id }) =>
+                    Effect.promise(async () => {
+                        ended.push(id);
+                        await grantPro(t, owner);
+                        await save(t, userId, [fresh({ connection: "acct_2", id: "acct_2" })], null, "stripe");
+                    }),
+            });
             try {
-                await expect(authenticatedAs(t, owner).action(api.banking.unlink, { id })).resolves.toBeTruthy();
+                await t.action(internal.banking.sweep, { cursor: null });
             } finally {
                 restore();
             }
 
             expect(ended).toStrictEqual(["acct_1"]);
-            await expect(bankRows(t)).resolves.toStrictEqual([]);
         });
 
         it("hands account deletion the key only while the provider has yet to end the connection", async () => {
