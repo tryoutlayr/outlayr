@@ -42,6 +42,15 @@ const update = {
             "pt-PT":
                 "Esta versão já não sincroniza. Os seus registos estão seguros neste telemóvel e sincronizam quando atualizar.",
         }),
+        "update.required.body.tablet": t({
+            en: "This version can no longer sync. Your entries are safe on this device and sync once you update.",
+            de: "Diese Version kann nicht mehr synchronisieren. Deine Einträge sind auf diesem Gerät sicher und werden nach dem Update synchronisiert.",
+            es: "Esta versión ya no puede sincronizar. Tus registros están a salvo en este dispositivo y se sincronizan cuando actualices.",
+            fr: "Cette version ne peut plus synchroniser. Vos opérations sont en sécurité sur cet appareil et se synchroniseront après la mise à jour.",
+            pt: "Esta versão não sincroniza mais. Seus lançamentos estão seguros neste dispositivo e sincronizam quando você atualizar.",
+            "pt-PT":
+                "Esta versão já não sincroniza. Os seus registos estão seguros neste dispositivo e sincronizam quando atualizar.",
+        }),
         "update.required.open": t({
             en: "Open App Store",
             de: "App Store öffnen",

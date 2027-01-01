@@ -326,6 +326,15 @@ const settingsBanks = {
             pt: "As cobranças do banco chegam a este telefone pela sincronização e caem no seu perfil Pessoal.",
             "pt-PT": "As cobranças do banco chegam a este telemóvel pela sincronização e ficam no seu perfil Pessoal.",
         }),
+        "settings.banks.gate.sync.body.tablet": t({
+            en: "Bank charges reach this device through sync and land in your Personal profile.",
+            de: "Bankabbuchungen erreichen dieses Gerät über Sync und landen in deinem persönlichen Profil.",
+            es: "Los cargos del banco llegan a este dispositivo por la sincronización y quedan en tu perfil Personal.",
+            fr: "Les débits bancaires arrivent sur cet appareil via la synchronisation et atterrissent dans votre profil Personnel.",
+            pt: "As cobranças do banco chegam a este dispositivo pela sincronização e caem no seu perfil Pessoal.",
+            "pt-PT":
+                "As cobranças do banco chegam a este dispositivo pela sincronização e ficam no seu perfil Pessoal.",
+        }),
         "settings.banks.gate.sync.action": t({
             en: "Turn on sync",
             de: "Sync einschalten",

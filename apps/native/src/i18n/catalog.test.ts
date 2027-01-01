@@ -65,12 +65,12 @@ describe("catalog parity", () => {
         }
     });
 
-    it("gives every Android twin a base key with the same placeholders", () => {
+    it("gives every platform twin a base key with the same placeholders", () => {
         for (const [key, twin] of Object.entries(EN)) {
-            if (!key.endsWith(".android")) {
+            if (!/\.(android|tablet)$/.test(key)) {
                 continue;
             }
-            const base = EN[key.replace(/\.android$/, "") as keyof typeof EN];
+            const base = EN[key.replace(/\.(android|tablet)$/, "") as keyof typeof EN];
             expect(base).toBeDefined();
             expect([...placeholders(twin)].sort()).toStrictEqual([...placeholders(base ?? "")].sort());
         }

@@ -57,6 +57,17 @@ const settingsNotifications = {
             "pt-PT":
                 "Como já recusou, o Outlayr não pode voltar a perguntar. Ative as notificações do Outlayr nas definições do telemóvel e este botão atualiza-se sozinho.",
         }),
+        "settings.notifications.deniedBody.android.tablet": t({
+            en: "Outlayr cannot ask again once you have declined. Turn notifications on for Outlayr in your device's settings and this switch will follow.",
+            de: "Outlayr kann nach einer Ablehnung nicht erneut fragen. Aktiviere Benachrichtigungen für Outlayr in den Einstellungen deines Geräts, dann folgt dieser Schalter.",
+            es: "Como ya las rechazaste, Outlayr no puede volver a preguntarte. Activa las notificaciones de Outlayr en la configuración del dispositivo y este interruptor se actualizará solo.",
+            "es-ES":
+                "Como ya las has rechazado, Outlayr no puede volver a preguntarte. Activa las notificaciones de Outlayr en los ajustes del dispositivo y este interruptor se actualizará solo.",
+            fr: "Après un refus, Outlayr ne peut plus vous le redemander. Activez les notifications d'Outlayr dans les paramètres de votre appareil, et ce bouton suivra.",
+            pt: "Como você já recusou, o Outlayr não pode perguntar de novo. Ative as notificações do Outlayr nas configurações do dispositivo e este botão se atualiza sozinho.",
+            "pt-PT":
+                "Como já recusou, o Outlayr não pode voltar a perguntar. Ative as notificações do Outlayr nas definições do dispositivo e este botão atualiza-se sozinho.",
+        }),
         "settings.notifications.deniedTitle": t({
             en: "Notifications are off",
             de: "Benachrichtigungen sind aus",

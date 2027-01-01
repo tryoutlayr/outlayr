@@ -36,6 +36,14 @@ const auth = {
             pt: "Este celular tem lançamentos de outra conta",
             "pt-PT": "Este telemóvel tem registos de outra conta",
         }),
+        "auth.adopt.anothers.title.tablet": t({
+            en: "This device has entries from another account",
+            de: "Dieses Gerät enthält Einträge eines anderen Kontos",
+            es: "Este dispositivo tiene entradas de otra cuenta",
+            fr: "Cet appareil contient des opérations d'un autre compte",
+            pt: "Este dispositivo tem lançamentos de outra conta",
+            "pt-PT": "Este dispositivo tem registos de outra conta",
+        }),
         "auth.adopt.body": t({
             en: "Choose what to keep. Only the first option keeps everything; the other two delete entries permanently.",
             de: "Wähle, was du behältst. Nur die erste Option behält alles; die anderen beiden löschen Einträge dauerhaft.",
@@ -65,6 +73,15 @@ const auth = {
             "pt-PT":
                 "Os registos e as conversas com a Ori deste telemóvel serão apagados e não poderão ser recuperados. Só ficam os registos da sua conta.",
         }),
+        "auth.adopt.confirm.keepAccount.tablet": t({
+            en: "This device's entries and chats with Ori will be deleted and cannot be recovered. Your account's ledger is what remains.",
+            de: "Die Einträge und Chats mit Ori auf diesem Gerät werden gelöscht und lassen sich nicht wiederherstellen. Übrig bleibt das Haushaltsbuch deines Kontos.",
+            es: "Las entradas y los chats con Ori de este dispositivo se borrarán y no se podrán recuperar. Solo queda el registro de tu cuenta.",
+            fr: "Les opérations et les discussions avec Ori de cet appareil seront supprimées sans retour possible. Seul le journal de votre compte restera.",
+            pt: "Os lançamentos e as conversas com a Ori deste dispositivo serão apagados e não poderão ser recuperados. Só ficam os lançamentos da sua conta.",
+            "pt-PT":
+                "Os registos e as conversas com a Ori deste dispositivo serão apagados e não poderão ser recuperados. Só ficam os registos da sua conta.",
+        }),
         "auth.adopt.confirm.keepLocal": t({
             en: "Your account's entries will be deleted and cannot be recovered. This phone's ledger is what remains.",
             de: "Die Einträge deines Kontos werden gelöscht und lassen sich nicht wiederherstellen. Übrig bleibt das Haushaltsbuch dieses Handys.",
@@ -75,6 +92,15 @@ const auth = {
             pt: "Os lançamentos da sua conta serão apagados e não poderão ser recuperados. Só ficam os lançamentos deste celular.",
             "pt-PT":
                 "Os registos da sua conta serão apagados e não poderão ser recuperados. Só ficam os registos deste telemóvel.",
+        }),
+        "auth.adopt.confirm.keepLocal.tablet": t({
+            en: "Your account's entries will be deleted and cannot be recovered. This device's ledger is what remains.",
+            de: "Die Einträge deines Kontos werden gelöscht und lassen sich nicht wiederherstellen. Übrig bleibt das Haushaltsbuch dieses Geräts.",
+            es: "Las entradas de tu cuenta se borrarán y no se podrán recuperar. Solo queda el registro de este dispositivo.",
+            fr: "Les opérations de votre compte seront supprimées sans retour possible. Seul le journal de cet appareil restera.",
+            pt: "Os lançamentos da sua conta serão apagados e não poderão ser recuperados. Só ficam os lançamentos deste dispositivo.",
+            "pt-PT":
+                "Os registos da sua conta serão apagados e não poderão ser recuperados. Só ficam os registos deste dispositivo.",
         }),
         "auth.adopt.confirm.proceed": t({
             en: "Delete and continue",
@@ -118,6 +144,15 @@ const auth = {
             "pt-PT":
                 "Apaga todos os registos e as conversas com a Ori deste telemóvel e substitui-os pelos registos da sua conta.",
         }),
+        "auth.adopt.keepAccount.body.tablet": t({
+            en: "Deletes every entry and Ori chat on this device and replaces them with your account's ledger.",
+            de: "Löscht alle Einträge und Chats mit Ori auf diesem Gerät und ersetzt sie durch das Haushaltsbuch deines Kontos.",
+            es: "Borra todas las entradas y los chats con Ori de este dispositivo y los reemplaza con el registro de tu cuenta.",
+            fr: "Supprime toutes les opérations et les discussions avec Ori de cet appareil et les remplace par le journal de votre compte.",
+            pt: "Apaga todos os lançamentos e as conversas com a Ori deste dispositivo e os substitui pelos lançamentos da sua conta.",
+            "pt-PT":
+                "Apaga todos os registos e as conversas com a Ori deste dispositivo e substitui-os pelos registos da sua conta.",
+        }),
         "auth.adopt.keepAccount.title": t({
             en: "Keep only the account's",
             de: "Nur das des Kontos behalten",
@@ -134,6 +169,14 @@ const auth = {
             pt: "Apaga todos os lançamentos da sua conta e os substitui pelos deste celular.",
             "pt-PT": "Apaga todos os registos da sua conta e substitui-os pelos deste telemóvel.",
         }),
+        "auth.adopt.keepLocal.body.tablet": t({
+            en: "Deletes every entry your account holds and replaces it with this device's ledger.",
+            de: "Löscht jeden Eintrag, den dein Konto enthält, und ersetzt ihn durch das Haushaltsbuch dieses Geräts.",
+            es: "Borra cada entrada que tiene tu cuenta y la reemplaza con el registro de este dispositivo.",
+            fr: "Supprime toutes les opérations de votre compte et les remplace par le journal de cet appareil.",
+            pt: "Apaga todos os lançamentos da sua conta e os substitui pelos deste dispositivo.",
+            "pt-PT": "Apaga todos os registos da sua conta e substitui-os pelos deste dispositivo.",
+        }),
         "auth.adopt.keepLocal.title": t({
             en: "Keep only this phone's",
             de: "Nur das dieses Handys behalten",
@@ -142,6 +185,13 @@ const auth = {
             fr: "Garder seulement celui de ce téléphone",
             pt: "Manter só os deste celular",
             "pt-PT": "Manter só os deste telemóvel",
+        }),
+        "auth.adopt.keepLocal.title.tablet": t({
+            en: "Keep only this device's",
+            de: "Nur das dieses Geräts behalten",
+            es: "Conservar solo el de este dispositivo",
+            fr: "Garder seulement celui de cet appareil",
+            pt: "Manter só os deste dispositivo",
         }),
         "auth.adopt.merge.body": t({
             en: "Every entry from this phone and from your account survives. Nothing is deleted. Duplicate categories are yours to tidy up afterwards.",
@@ -153,6 +203,15 @@ const auth = {
             pt: "Todos os lançamentos deste celular e da sua conta continuam. Nada é apagado. Se sobrarem categorias duplicadas, você pode arrumá-las depois.",
             "pt-PT":
                 "Todos os registos deste telemóvel e da sua conta continuam. Nada é apagado. Se sobrarem categorias duplicadas, pode arrumá-las depois.",
+        }),
+        "auth.adopt.merge.body.tablet": t({
+            en: "Every entry from this device and from your account survives. Nothing is deleted. Duplicate categories are yours to tidy up afterwards.",
+            de: "Jeder Eintrag von diesem Gerät und aus deinem Konto bleibt erhalten. Nichts wird gelöscht. Doppelte Kategorien räumst du danach selbst auf.",
+            es: "Se quedan todas las entradas de este dispositivo y de tu cuenta. No se borra nada. Si quedan categorías duplicadas, puedes ordenarlas después.",
+            fr: "Toutes les opérations de cet appareil et de votre compte sont conservées. Rien n'est supprimé. Vous pourrez ranger ensuite les catégories en double.",
+            pt: "Todos os lançamentos deste dispositivo e da sua conta continuam. Nada é apagado. Se sobrarem categorias duplicadas, você pode arrumá-las depois.",
+            "pt-PT":
+                "Todos os registos deste dispositivo e da sua conta continuam. Nada é apagado. Se sobrarem categorias duplicadas, pode arrumá-las depois.",
         }),
         "auth.adopt.merge.title": t({
             en: "Keep both",
@@ -169,6 +228,13 @@ const auth = {
             fr: "Ne change rien sur ce téléphone.",
             pt: "Não muda nada neste celular.",
             "pt-PT": "Não muda nada neste telemóvel.",
+        }),
+        "auth.adopt.signOut.body.tablet": t({
+            en: "Changes nothing on this device.",
+            de: "Ändert nichts auf diesem Gerät.",
+            es: "No cambia nada en este dispositivo.",
+            fr: "Ne change rien sur cet appareil.",
+            pt: "Não muda nada neste dispositivo.",
         }),
         "auth.adopt.startEmpty.body": t({
             en: "Deletes these entries. The other account keeps what it already synced.",
@@ -193,6 +259,14 @@ const auth = {
             fr: "Ce téléphone et votre compte contiennent tous deux des opérations",
             pt: "Este celular e sua conta têm lançamentos",
             "pt-PT": "Este telemóvel e a sua conta têm registos",
+        }),
+        "auth.adopt.title.tablet": t({
+            en: "This device and your account both hold entries",
+            de: "Dieses Gerät und dein Konto enthalten beide Einträge",
+            es: "Este dispositivo y tu cuenta tienen entradas",
+            fr: "Cet appareil et votre compte contiennent tous deux des opérations",
+            pt: "Este dispositivo e sua conta têm lançamentos",
+            "pt-PT": "Este dispositivo e a sua conta têm registos",
         }),
         "auth.adopt.working": t({
             en: "Reconciling…",
