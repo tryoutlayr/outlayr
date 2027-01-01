@@ -153,23 +153,18 @@ function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
     const toursSeen = useAtomValue(seenToursAtom);
     const expenses = useInitialExpenseCount(db, nowMs);
     const tourFirst = base.logInFront && (toursSeen === null || (!toursSeen.has("log") && expenses > 0));
-    const may = mayAskPaymentAlerts({
-        ...base,
-        hasPayments: entries.length > 0,
-        paymentInWeek: inWeek,
-        screenTaken: base.screenTaken || tourFirst,
-    });
+    const may = mayAskPaymentAlerts({ ...base, hasPayments: entries.length > 0, paymentInWeek: inWeek });
     const timers = useTimers();
     const [settled, setSettled] = useState(false);
     // UIKit can drop the sheet while a form is still closing, and that close would count as "Not now".
-    useWhen(may, () => {
+    // Once settled the tour no longer comes first, or an entry synced in would close a sheet already up.
+    useWhen(may && (settled || !tourFirst), () => {
         const stop = timers.after(600, () => setSettled(!reviewRequestedThisSession()));
         return () => {
             stop();
             setSettled(false);
         };
     });
-    const open = useScreenTurn("payment-alerts", may && settled);
     return (
         <PaymentAlertsView
             accounts={accounts}
@@ -177,7 +172,7 @@ function PaymentAlertsProbe({ base, db }: { base: AskBase; db: Database }) {
             entries={shown}
             identities={identities}
             nowMs={nowMs}
-            open={open}
+            open={may && settled}
         />
     );
 }
@@ -223,7 +218,7 @@ function PaymentAlertsView({
         answer({ db, next });
     };
 
-    const shown = !resolved && open;
+    const shown = useScreenTurn("payment-alerts", !resolved && open);
     useWhen(shown, () => {
         appAtomRegistry.set(paymentAlertsOpenAtom, true);
         return () => appAtomRegistry.set(paymentAlertsOpenAtom, false);

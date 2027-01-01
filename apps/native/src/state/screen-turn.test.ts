@@ -46,13 +46,23 @@ describe("useScreenTurn", () => {
         pass(600);
     });
 
-    it("holds the turn from one tour to the next, so a waiting sheet does not slip in between", () => {
-        const { rerender, result, unmount } = both({ sheet: false, tour: true });
-        rerender({ sheet: true, tour: false });
-        pass(300);
-        rerender({ sheet: true, tour: true });
+    it("keeps the turn while one tour takes it before the last gives it back", () => {
+        const { rerender, result, unmount } = renderHook(
+            ({ insights, log }) => {
+                useScreenTurn("tour", log);
+                useScreenTurn("tour", insights);
+                return useScreenTurn("payment-alerts", true);
+            },
+            { initialProps: { insights: false, log: true }, wrapper: withRegistry }
+        );
+        rerender({ insights: true, log: true });
+        rerender({ insights: true, log: false });
         pass(5000);
-        expect(result.current).toStrictEqual({ sheet: false, tour: true });
+        expect(result.current).toBe(false);
+
+        rerender({ insights: false, log: false });
+        pass(600);
+        expect(result.current).toBe(true);
         unmount();
         pass(600);
     });
