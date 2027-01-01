@@ -16,7 +16,7 @@ import { watchable } from "@/lib/test-watch";
 import { Meta } from "./app-meta-core";
 import * as SyncEngine from "./sync-engine";
 import { syncEngineAtom } from "./sync-engine-mount";
-import { setSyncCursor, setSyncEnabled } from "./sync-outbox-core";
+import { enableSyncForAccount, setSyncCursor, setSyncEnabled } from "./sync-outbox-core";
 import * as SyncStore from "./sync-store";
 import { invalidateAll } from "./table-invalidation";
 
@@ -288,23 +288,28 @@ describe("sync engine", () => {
         expect(syncPass()).toMatchObject({ ended: ended + 1, outcome: "synced", running: false });
     });
 
-    it("does not count a pass from before sync went off once it is on again", async () => {
-        const switchOff = async () => {
-            await Effect.runPromise(setSyncEnabled(db, false));
+    it.each([
+        { turnOn: () => setSyncEnabled(db, true), who: "the same account" },
+        { turnOn: () => enableSyncForAccount(db, "ana"), who: "a named account" },
+    ])("does not count a pass from before sync went on for $who", async ({ turnOn }) => {
+        const switchOn = async () => {
+            await Effect.runPromise(turnOn());
             invalidateAll(["appMeta"]);
             await flush();
         };
         await start();
         await setGate(true);
         expect(syncPass()).toMatchObject({ outcome: "synced", running: false });
-        await switchOff();
+        unmount();
+        await setGate(false);
+        await switchOn();
         expect(syncPass()).toMatchObject({ outcome: null });
 
         const finishOld = holdNextPass();
-        await setGate(true);
-        await switchOff();
+        await start();
+        await setGate(false);
         const finishNew = holdNextPass();
-        await setGate(true);
+        await switchOn();
         finishOld();
         await flush();
         expect(syncPass()).toMatchObject({ outcome: null, running: true });

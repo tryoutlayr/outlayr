@@ -53,7 +53,7 @@ export const setSyncEnabled = Effect.fn("SyncOutbox.setSyncEnabled")(function* s
         failedAt("gate")
     );
     // Not in the engine, which is unmounted while the cloud is out of reach and would miss it.
-    if (!enabled) {
+    if (enabled) {
         yield* Effect.sync(syncPassForgotten);
     }
 });
@@ -132,6 +132,7 @@ export const enableSyncForAccount = Effect.fn("SyncOutbox.enableSyncForAccount")
         }),
         failedAt("subject")
     );
+    yield* Effect.sync(syncPassForgotten);
 });
 
 export const hasResidualSyncState = Effect.fn("SyncOutbox.hasResidualSyncState")(function* hasResidualSyncState(

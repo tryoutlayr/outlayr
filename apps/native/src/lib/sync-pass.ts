@@ -32,8 +32,8 @@ export const syncPassEnded = (last: Pick<SyncPass, "held" | "outcome">) =>
     publish({ ...(forgotten ? { held: null, outcome: null } : last), ended: current.ended + 1, running: false });
 
 /**
- * For when sync goes off. Turning it on queues the whole ledger, and until that is counted an old "synced" would read
- * as up to date. A pass still running is from before too.
+ * For when sync goes on, which queues the whole ledger: until that is counted, an old "synced" would read as up to
+ * date. A pass still running is from before too.
  */
 export const syncPassForgotten = () => {
     forgotten = current.running;
