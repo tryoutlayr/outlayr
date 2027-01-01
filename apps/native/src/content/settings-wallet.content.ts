@@ -217,15 +217,15 @@ const settingsWallet = {
             "pt-PT": "Apps",
         }),
         "settings.wallet.guide.appsDirection": t({
-            en: "Google Wallet starts on. After your bank sends a purchase alert, turn it on in Settings › Integrations › Google Wallet and banks.",
-            de: "Google Wallet ist bereits aktiv. Aktiviere deine Bank nach der ersten Kaufmeldung unter Einstellungen › Integrationen › Google Wallet und Banken.",
-            es: "Google Wallet ya está activo. Cuando tu banco te avise de una compra, actívalo en Configuración › Integraciones › Google Wallet y bancos.",
+            en: "Google Wallet starts on. After your bank sends a purchase alert, turn it on in Settings › Automation and AI › Google Wallet and banks.",
+            de: "Google Wallet ist bereits aktiv. Aktiviere deine Bank nach der ersten Kaufmeldung unter Einstellungen › Automatisierung und KI › Google Wallet und Banken.",
+            es: "Google Wallet ya está activo. Cuando tu banco te avise de una compra, actívalo en Configuración › Automatización e IA › Google Wallet y bancos.",
             "es-ES":
-                "Google Wallet ya está activo. Cuando tu banco te avise de una compra, actívalo en Ajustes › Integraciones › Google Wallet y bancos.",
-            fr: "Google Wallet est déjà activé. Après la première alerte d’achat, activez votre banque dans Réglages › Intégrations › Google Wallet et banques.",
-            pt: "O Google Wallet já vem ativo. Após o primeiro aviso de compra, ative o banco em Ajustes › Integrações › Google Wallet e bancos.",
+                "Google Wallet ya está activo. Cuando tu banco te avise de una compra, actívalo en Ajustes › Automatización e IA › Google Wallet y bancos.",
+            fr: "Google Wallet est déjà activé. Après la première alerte d’achat, activez votre banque dans Réglages › Automatisation et IA › Google Wallet et banques.",
+            pt: "O Google Wallet já vem ativo. Após o primeiro aviso de compra, ative o banco em Ajustes › Automação e IA › Google Wallet e bancos.",
             "pt-PT":
-                "O Google Wallet já está ativo. Após o primeiro aviso de compra, ative o banco em Definições › Integrações › Google Wallet e bancos.",
+                "O Google Wallet já está ativo. Após o primeiro aviso de compra, ative o banco em Definições › Automatização e IA › Google Wallet e bancos.",
         }),
         "settings.wallet.guide.automationTab": t({
             en: "Automation",
