@@ -39,6 +39,7 @@ import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { formatAmount } from "@/domain/money";
+import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useBankTexts } from "@/hooks/use-bank-texts";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -58,6 +59,8 @@ const CURVE = [0.23, 1, 0.32, 1] as const;
 const SLIDE_EASING = cubicBezier(...CURVE);
 const ACTION_EASING = Easing.bezier(...CURVE).factory();
 const ACTION_LAYOUT = LinearTransition.duration(280).easing(ACTION_EASING).reduceMotion(ReduceMotion.System);
+/** As large as the largest body text, so a long German word still fits on one line. */
+const STEP_TITLE_SCALE = 2.4;
 const STEP_IN = FadeIn.delay(80).duration(200).reduceMotion(ReduceMotion.System);
 const STEP_OUT = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 
@@ -234,6 +237,9 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
     const foreground = useAppForeground();
     const { height, width } = useScreenSize();
     const { ink } = useAreaColors("automation");
+    // Pinned buttons this large would leave no room for the step they belong to.
+    const large = useAccessibilityTextSize();
+    const bottom = insets.bottom + 16;
     const { chapters, title } = CHAPTERS[path];
     const chapter = chapters[index] ?? chapters[0];
     const visualHeight = Math.round(Math.min(width * 0.56, Math.max(160, height * 0.32), 228));
@@ -304,10 +310,27 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
         setIndex(position);
     };
 
+    const actions = (
+        <>
+            <Animated.View className="pt-3" layout={ACTION_LAYOUT}>
+                <GuideButton label={t(actionLabel)} onPress={advance} variant="primary" />
+            </Animated.View>
+            {android || installing ? null : (
+                <Animated.View className="pt-2" entering={STEP_IN} exiting={STEP_OUT}>
+                    <GuideButton
+                        label={t("settings.wallet.open")}
+                        onPress={() => onOpenShortcuts(index)}
+                        variant="secondary"
+                    />
+                </Animated.View>
+            )}
+        </>
+    );
+
     return (
         <View
             className="ios:bg-background flex-1"
-            style={{ paddingBottom: insets.bottom + 16, paddingTop: android ? 0 : headerHeight }}
+            style={{ paddingBottom: large ? 0 : bottom, paddingTop: android ? 0 : headerHeight }}
         >
             {android ? (
                 <SheetHeader title={t(title)} />
@@ -345,7 +368,7 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                 nestedScrollEnabled
                 contentContainerStyle={{
                     flexGrow: 1,
-                    paddingBottom: 8,
+                    paddingBottom: large ? bottom : 8,
                     paddingHorizontal: 20,
                     paddingTop: 12,
                 }}
@@ -356,7 +379,10 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                     <>
                         <GuideVisual chapters={chapters} height={visualHeight} index={index} />
                         <Animated.View className="gap-1.5 px-1 pt-5" layout={ACTION_LAYOUT}>
-                            <Text className="text-foreground text-title font-sans-semibold leading-tight">
+                            <Text
+                                className="text-foreground text-title font-sans-semibold leading-tight"
+                                maxFontSizeMultiplier={STEP_TITLE_SCALE}
+                            >
                                 {t(chapter.title)}
                             </Text>
                             <Text className="text-foreground text-body leading-snug">{t(chapter.direction)}</Text>
@@ -376,6 +402,7 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                             <Text
                                 accessibilityRole="header"
                                 className="text-foreground text-title font-sans-bold px-1 leading-tight"
+                                maxFontSizeMultiplier={STEP_TITLE_SCALE}
                             >
                                 {t(chapter.title)}
                             </Text>
@@ -384,28 +411,35 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
                         </Animated.View>
                     </LayoutAnimationConfig>
                 )}
+                {large ? <View className="mt-auto pt-3">{actions}</View> : null}
             </ScrollView>
 
-            <Animated.View className="px-5 pt-3" layout={ACTION_LAYOUT}>
-                <Button className="rounded-full" fullWidth onPress={advance} size="lg" variant="primary">
-                    {t(actionLabel)}
-                </Button>
-            </Animated.View>
-
-            {android || installing ? null : (
-                <Animated.View className="px-5 pt-2" entering={STEP_IN} exiting={STEP_OUT}>
-                    <Button
-                        className="rounded-full"
-                        fullWidth
-                        onPress={() => onOpenShortcuts(index)}
-                        size="lg"
-                        variant="secondary"
-                    >
-                        {t("settings.wallet.open")}
-                    </Button>
-                </Animated.View>
-            )}
+            {large ? null : <View className="px-5">{actions}</View>}
         </View>
+    );
+}
+
+function GuideButton({
+    label,
+    onPress,
+    variant,
+}: {
+    label: string;
+    onPress: () => void;
+    variant: "primary" | "secondary";
+}) {
+    return (
+        <Button className="rounded-full" fullWidth onPress={onPress} size="lg" variant={variant}>
+            <Text
+                className={cn(
+                    "text-center text-[18px] font-medium",
+                    variant === "primary" ? "text-primary-foreground" : "text-secondary-foreground"
+                )}
+                maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+            >
+                {label}
+            </Text>
+        </Button>
     );
 }
 

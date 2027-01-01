@@ -1598,10 +1598,10 @@ export const features = {
         says: ["which account a card logs to", "choose the account for my apple pay card", "log my card to an account"],
         steps: [
             { see: "Cards and apps" },
-            { press: 'label="Sapphire"' },
+            { press: 'label="Sapphire, Last used today, Choose an account"' },
             { see: "Log to" },
             { press: 'label="No account"' },
-            { see: "Last logged" },
+            { see: "Sapphire, Last used today, No account" },
         ],
     },
     "subscription-detection": {
