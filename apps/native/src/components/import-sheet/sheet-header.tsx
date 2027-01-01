@@ -6,6 +6,7 @@ import { View } from "react-native";
 import Animated, { FadeInLeft, FadeInRight, Keyframe, ReduceMotion } from "react-native-reanimated";
 
 import { Text } from "@/components/text";
+import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
@@ -41,7 +42,11 @@ export function SheetHeader({ title, forward = true, onBack, onClose }: SheetHea
                 testID="import-sheet-title"
             >
                 <Animated.View entering={titleEntering(forward)} key={title} testID="import-sheet-title-motion">
-                    <Text className="text-foreground text-headline font-medium" numberOfLines={1}>
+                    <Text
+                        className="text-foreground text-headline font-medium"
+                        maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
+                        numberOfLines={1}
+                    >
                         {title}
                     </Text>
                 </Animated.View>

@@ -1,14 +1,16 @@
-import { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
+import { BottomSheetModal, BottomSheetScrollView } from "@expo/ui/community/bottom-sheet";
 import { router } from "expo-router";
 import { useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
-import { Platform, View } from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
 import { canAdvance, IMPORT_STEPS } from "@/domain/import-flow";
 import type { ImportFlowState, ImportStep } from "@/domain/import-flow";
 import { paywallHref } from "@/domain/paywall-trigger";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useImportReview } from "@/hooks/use-import-review";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -58,6 +60,9 @@ function openPaywall() {
     router.push(paywallHref("import"));
 }
 
+/** The grabber, the title row and the space around them, which stay put while a step taller than the sheet scrolls. */
+const LARGE_TEXT_CHROME_HEIGHT = 120;
+
 export interface ImportSheetHandle {
     dismiss: () => void;
     present: () => void;
@@ -103,6 +108,9 @@ interface ImportSheetProps {
 
 export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
     const t = useTranslation();
+    const { height } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const largeText = useAccessibilityTextSize();
     const sheetRef = useRef<BottomSheetModal>(null);
     const toFeatureLab = useRef(false);
     const [presented, setPresented] = useState(false);
@@ -159,6 +167,15 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
     const back = STEP_BACK[step];
     const onBack = back == null ? undefined : () => importDraftStore.setStep(back);
 
+    const body = (
+        <>
+            {draft.ui.resumed ? <ResumeNotice onStartOver={() => importDraftStore.clear()} /> : null}
+            <Animated.View entering={titleEntering(forward)} key={step}>
+                <StepBody onDone={dismiss} onOpenFeatureLab={onOpenFeatureLab} step={step} />
+            </Animated.View>
+        </>
+    );
+
     return (
         <BottomSheetModal
             backgroundStyle={{
@@ -182,10 +199,20 @@ export function ImportSheet({ overSheet = false, ref }: ImportSheetProps) {
                     >
                         <SheetHeader forward={forward} onBack={onBack} onClose={dismiss} title={t(STEP_TITLE[step])} />
 
-                        {draft.ui.resumed ? <ResumeNotice onStartOver={() => importDraftStore.clear()} /> : null}
-                        <Animated.View entering={titleEntering(forward)} key={step}>
-                            <StepBody onDone={dismiss} onOpenFeatureLab={onOpenFeatureLab} step={step} />
-                        </Animated.View>
+                        {largeText ? (
+                            <BottomSheetScrollView
+                                contentContainerStyle={{ gap: 16 }}
+                                key={step}
+                                style={{
+                                    flexGrow: 0,
+                                    maxHeight: height - insets.top - insets.bottom - LARGE_TEXT_CHROME_HEIGHT,
+                                }}
+                            >
+                                {body}
+                            </BottomSheetScrollView>
+                        ) : (
+                            body
+                        )}
                     </View>
                 ) : null}
             </View>
