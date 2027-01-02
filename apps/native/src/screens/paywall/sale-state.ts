@@ -1,5 +1,7 @@
 import type { HeldPlan, Period, SoldTier } from "@outlayr/money/pro-catalog";
 
+import { LIMIT_TRIGGERS } from "@/domain/paywall-limit";
+import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import type { Plan, Plans } from "@/domain/pro-plans";
 
 // upgrade moves a Pro subscription without bank sync to Pro + Banking.
@@ -49,6 +51,10 @@ export const buyableTiers = (mode: PaywallMode, plans: Plans | null): SoldTier[]
     tiersOf(mode, plans).filter(
         (tier) => (plans?.[tier].length ?? 0) > 0 && (mode !== "upgrade" || tier === "pro_banking")
     );
+
+/** Bank sync leads where banks link, except at a limit: plain Pro already lifts it for half the price. */
+export const leadsWithBanking = (trigger: typeof PaywallTrigger.Type, bankRegion: boolean): boolean =>
+    trigger === "banks" || (bankRegion && !LIMIT_TRIGGERS.has(trigger));
 
 // By tier and period, not list position: a guest made at checkout reloads the plans,
 // and a cancelled sheet keeps the pick.

@@ -59,6 +59,13 @@ export interface LimitOfferInput<A extends LimitAccount> {
 
 const ACCOUNT_TRIGGERS: ReadonlySet<typeof PaywallTrigger.Type> = new Set(["accounts", "people", "regular_accounts"]);
 
+/** The limits with a screen of their own. Plain Pro lifts every one of them. */
+export const LIMIT_TRIGGERS: ReadonlySet<typeof PaywallTrigger.Type> = new Set([
+    ...ACCOUNT_TRIGGERS,
+    "captures",
+    "currencies",
+]);
+
 const countsTowardCurrency = (account: LimitAccount) => !isPerson(account) && !isInstallmentAppAccount(account);
 
 function accountHeadingOf<A extends LimitAccount>(
