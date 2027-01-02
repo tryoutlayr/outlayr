@@ -329,6 +329,7 @@ export function WalletGuide({ surface }: { surface: AutologSurface }) {
             <ScrollView
                 ref={scroll}
                 contentInsetAdjustmentBehavior="never"
+                nestedScrollEnabled
                 contentContainerStyle={{
                     flexGrow: 1,
                     paddingBottom: 8,

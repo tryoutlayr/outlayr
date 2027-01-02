@@ -12,7 +12,11 @@ type Options = NativeStackNavigationOptions;
 export interface StackChrome {
     titled: (title: string) => Options;
     pushed: Options;
-    sheet: (sheet: { title: string; detent: number }) => Options;
+    /**
+     * `pinned`: a button sits at its foot. Android lays a sheet out at its tallest detent, which puts that button off
+     * screen at rest, so there it gets `detent` alone and its content scrolls with `nestedScrollEnabled`.
+     */
+    sheet: (sheet: { title: string; detent: number; pinned?: boolean }) => Options;
     /** A sheet with Save at its foot. Android lays a sheet out at its tallest, so there it opens at full height. */
     editor: (sheet: { title: string; detent: number }) => Options;
     /** iOS sets the detents from inside the sheet (`useRestingSheet`); Android reads them only at creation. */

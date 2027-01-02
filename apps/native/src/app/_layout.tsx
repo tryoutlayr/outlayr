@@ -347,7 +347,7 @@ function RootStack() {
                 // Leave room for the native header and both action rows on short phones.
                 const detent =
                     screen.detent === "guide" ? Math.min(0.94, heightDetent(632, windowHeight, insets)) : screen.detent;
-                return chrome.sheet({ detent, title: t(screen.titleKey) });
+                return chrome.sheet({ detent, pinned: screen.pinned, title: t(screen.titleKey) });
             }
             case "pickerSheet":
             case "identityPicker": {
