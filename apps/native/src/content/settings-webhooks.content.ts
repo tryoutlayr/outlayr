@@ -10,6 +10,14 @@ const settingsWebhooks = {
             fr: "Webhooks",
             pt: "Webhooks",
         }),
+        "settings.webhooks.caption": t({
+            en: "Connect almost any app to Outlayr",
+            de: "Verbinde fast jede App mit Outlayr",
+            es: "Conecta casi cualquier app con Outlayr",
+            fr: "Connectez presque toutes vos apps à Outlayr",
+            pt: "Conecte quase qualquer app ao Outlayr",
+            "pt-PT": "Ligue quase qualquer app ao Outlayr",
+        }),
         "settings.webhooks.receive": t({
             en: "Receive",
             de: "Empfangen",
@@ -27,21 +35,24 @@ const settingsWebhooks = {
         "settings.webhooks.add": t({
             en: "Add",
             de: "Hinzufügen",
-            es: "Añadir",
+            es: "Agregar",
+            "es-ES": "Añadir",
             fr: "Ajouter",
             pt: "Adicionar",
         }),
         "settings.webhooks.add.busy": t({
             en: "Adding…",
             de: "Wird hinzugefügt…",
-            es: "Añadiendo…",
+            es: "Agregando…",
+            "es-ES": "Añadiendo…",
             fr: "Ajout…",
             pt: "Adicionando…",
         }),
         "settings.webhooks.addAddress": t({
             en: "Add an address",
             de: "Adresse hinzufügen",
-            es: "Añadir una dirección",
+            es: "Agregar una dirección",
+            "es-ES": "Añadir una dirección",
             fr: "Ajouter une adresse",
             pt: "Adicionar um endereço",
         }),
@@ -234,7 +245,9 @@ const settingsWebhooks = {
         "settings.webhooks.add.disclosure": t({
             en: "Every entry you file from now on for a purchase in the past week sends its amount, currency, date, note, category and account name to this address. Only add an address you control or trust.",
             de: "Jeder Eintrag für einen Kauf aus der letzten Woche, den du ab jetzt speicherst, sendet Betrag, Währung, Datum, Notiz, Kategorie und Kontoname an diese Adresse. Füge nur eine Adresse hinzu, die dir gehört oder der du vertraust.",
-            es: "Cada registro de una compra de la última semana que guardes desde ahora envía su monto, moneda, fecha, nota, categoría y nombre de cuenta a esta dirección. Solo añade una dirección que controles o en la que confíes.",
+            es: "Cada registro de una compra de la última semana que guardes desde ahora envía su monto, moneda, fecha, nota, categoría y nombre de cuenta a esta dirección. Solo agrega una dirección que controles o en la que confíes.",
+            "es-ES":
+                "Cada registro de una compra de la última semana que guardes desde ahora envía su monto, moneda, fecha, nota, categoría y nombre de cuenta a esta dirección. Solo añade una dirección que controles o en la que confíes.",
             fr: "Chaque entrée pour un achat de la semaine passée que vous enregistrez désormais envoie son montant, sa devise, sa date, sa note, sa catégorie et le nom du compte à cette adresse. N'ajoutez qu'une adresse que vous contrôlez ou à laquelle vous faites confiance.",
             pt: "Cada registro de uma compra da última semana que você salvar a partir de agora envia valor, moeda, data, nota, categoria e nome da conta para este endereço. Adicione apenas um endereço que você controle ou em que confie.",
             "pt-PT":
@@ -264,7 +277,8 @@ const settingsWebhooks = {
         "settings.webhooks.add.tooMany": t({
             en: "You can add up to 5 addresses",
             de: "Du kannst bis zu 5 Adressen hinzufügen",
-            es: "Puedes añadir hasta 5 direcciones",
+            es: "Puedes agregar hasta 5 direcciones",
+            "es-ES": "Puedes añadir hasta 5 direcciones",
             fr: "Vous pouvez ajouter jusqu'à 5 adresses",
             pt: "Você pode adicionar até 5 endereços",
             "pt-PT": "Pode adicionar até 5 endereços",
@@ -272,7 +286,8 @@ const settingsWebhooks = {
         "settings.webhooks.add.failed": t({
             en: "Could not add the address. Try again.",
             de: "Adresse konnte nicht hinzugefügt werden. Versuch es erneut.",
-            es: "No se pudo añadir la dirección. Inténtalo de nuevo.",
+            es: "No se pudo agregar la dirección. Inténtalo de nuevo.",
+            "es-ES": "No se pudo añadir la dirección. Inténtalo de nuevo.",
             fr: "Impossible d'ajouter l'adresse. Réessayez.",
             pt: "Não foi possível adicionar o endereço. Tente de novo.",
         }),

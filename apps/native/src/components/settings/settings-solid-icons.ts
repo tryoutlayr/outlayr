@@ -1,7 +1,6 @@
 import AlertCircleIcon from "@hugeicons-pro/core-solid-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-solid-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowDataTransferHorizontalIcon";
-import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowReloadHorizontalIcon";
 import ArrowUpRight01Icon from "@hugeicons-pro/core-solid-rounded/ArrowUpRight01Icon";
 import BadgeCentIcon from "@hugeicons-pro/core-solid-rounded/BadgeCentIcon";
 import BankIcon from "@hugeicons-pro/core-solid-rounded/BankIcon";
@@ -65,6 +64,7 @@ import PartyIcon from "@hugeicons-pro/core-solid-rounded/PartyIcon";
 import PencilEdit02Icon from "@hugeicons-pro/core-solid-rounded/PencilEdit02Icon";
 import PercentIcon from "@hugeicons-pro/core-solid-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-solid-rounded/PlugIcon";
+import PlusSignIcon from "@hugeicons-pro/core-solid-rounded/PlusSignIcon";
 import Refresh01Icon from "@hugeicons-pro/core-solid-rounded/Refresh01Icon";
 import RepeatIcon from "@hugeicons-pro/core-solid-rounded/RepeatIcon";
 import SaleTag01Icon from "@hugeicons-pro/core-solid-rounded/SaleTag01Icon";
@@ -113,7 +113,6 @@ const SOLID = {
     AlertCircle: { glyph: AlertCircleIcon, tint: "red" },
     ArchiveRestore: { glyph: ArchiveRestoreIcon, tint: "teal" },
     ArrowDataTransferHorizontal: { glyph: ArrowDataTransferHorizontalIcon, tint: "teal" },
-    ArrowReloadHorizontal: { glyph: ArrowReloadHorizontalIcon, tint: "teal" },
     ArrowUpRight01: { glyph: ArrowUpRight01Icon, tint: "blue" },
     BadgeCent: { glyph: BadgeCentIcon, tint: "green" },
     Bank: { glyph: BankIcon, tint: "teal" },
@@ -176,6 +175,7 @@ const SOLID = {
     PencilEdit02: { glyph: PencilEdit02Icon, tint: "purple" },
     Percent: { glyph: PercentIcon, tint: "green" },
     Plug: { glyph: PlugIcon, tint: "purple" },
+    Plus: { glyph: PlusSignIcon, tint: "green" },
     Refresh01: { glyph: Refresh01Icon, tint: "teal" },
     Repeat: { glyph: RepeatIcon, tint: "teal" },
     SaleTag01: { glyph: SaleTag01Icon, tint: "orange" },

@@ -280,13 +280,6 @@ const pro = {
             fr: "Outlayr Pro",
             pt: "Outlayr Pro",
         }),
-        "pro.entry.value": t({
-            en: "Free plan",
-            de: "Gratis-Plan",
-            es: "Plan gratis",
-            fr: "Formule gratuite",
-            pt: "Plano grátis",
-        }),
         "pro.failedBody": t({
             en: "The purchase did not finish. If the store charged you, Restore will unlock Pro.",
             de: "Der Kauf wurde nicht abgeschlossen. Falls der Store dir etwas berechnet hat, schaltet „Wiederherstellen“ Pro frei.",
