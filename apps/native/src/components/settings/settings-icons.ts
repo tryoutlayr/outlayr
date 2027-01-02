@@ -55,11 +55,13 @@ import Mail01Icon from "@hugeicons-pro/core-stroke-rounded/Mail01Icon";
 import MapsLocation01Icon from "@hugeicons-pro/core-stroke-rounded/MapsLocation01Icon";
 import Message01Icon from "@hugeicons-pro/core-stroke-rounded/Message01Icon";
 import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
+import MoneySend01Icon from "@hugeicons-pro/core-stroke-rounded/MoneySend01Icon";
 import Moon02Icon from "@hugeicons-pro/core-stroke-rounded/Moon02Icon";
 import NewTwitterIcon from "@hugeicons-pro/core-stroke-rounded/NewTwitterIcon";
 import Notification03Icon from "@hugeicons-pro/core-stroke-rounded/Notification03Icon";
 import PaintBoardIcon from "@hugeicons-pro/core-stroke-rounded/PaintBoardIcon";
 import PartyIcon from "@hugeicons-pro/core-stroke-rounded/PartyIcon";
+import PencilEdit02Icon from "@hugeicons-pro/core-stroke-rounded/PencilEdit02Icon";
 import PercentIcon from "@hugeicons-pro/core-stroke-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-stroke-rounded/PlugIcon";
 import Refresh01Icon from "@hugeicons-pro/core-stroke-rounded/Refresh01Icon";
@@ -78,6 +80,7 @@ import Tap01Icon from "@hugeicons-pro/core-stroke-rounded/Tap01Icon";
 import Target02Icon from "@hugeicons-pro/core-stroke-rounded/Target02Icon";
 import TrashIcon from "@hugeicons-pro/core-stroke-rounded/TrashIcon";
 import UndoIcon from "@hugeicons-pro/core-stroke-rounded/UndoIcon";
+import Unlink01Icon from "@hugeicons-pro/core-stroke-rounded/Unlink01Icon";
 import Upload01Icon from "@hugeicons-pro/core-stroke-rounded/Upload01Icon";
 import UserCircleIcon from "@hugeicons-pro/core-stroke-rounded/UserCircleIcon";
 import UserGroupIcon from "@hugeicons-pro/core-stroke-rounded/UserGroupIcon";
@@ -175,6 +178,9 @@ const REGISTRY = {
     MapsLocation01: MapsLocation01Icon,
     Message01: Message01Icon,
     Party: PartyIcon,
+    PencilEdit02: PencilEdit02Icon,
+    MoneySend01: MoneySend01Icon,
+    Unlink01: Unlink01Icon,
 } satisfies Record<string, IconSvgElement>;
 
 export type SettingsIconName = keyof typeof REGISTRY;

@@ -1,5 +1,5 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
-import { useQueries } from "convex/react";
+import { useMutation, useQueries } from "convex/react";
 
 import { connectedApps } from "@/domain/assistants";
 import type { ConnectedApp, McpConnection } from "@/domain/assistants";
@@ -36,3 +36,16 @@ function useConvexConnections(): McpConnectionsResult {
 
 // Builds without a cloud runtime mount no Convex provider, and useQueries throws without one even when empty.
 export const useMcpConnections = cloudRuntime === null ? () => NO_CONNECTIONS : useConvexConnections;
+
+export type RevokeMcpConnection = (id: string) => Promise<void>;
+
+function useConvexRevoke(): RevokeMcpConnection {
+    const revoke = useMutation(api.mcp.revokeConnection);
+    return async (id) => {
+        await revoke({ id });
+    };
+}
+
+const revokeNothing: RevokeMcpConnection = () => Promise.resolve();
+
+export const useRevokeMcpConnection = cloudRuntime === null ? () => revokeNothing : useConvexRevoke;

@@ -6,7 +6,6 @@ import type { StackChrome } from "@/navigation/stack-chrome";
 
 import {
     ACCOUNT_DETENT,
-    ASSISTANT_DETENT,
     BANK_SEARCH_DETENT,
     CATEGORY_DETENT,
     INSTALLMENT_PAY_DETENT,
@@ -141,9 +140,13 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "contentSheet", name: "settings/haptics", titleKey: "settings.row.haptics" },
             { chrome: "titled", name: "settings/help", titleKey: "settings.section.help" },
             {
-                chrome: "sheet",
-                detent: ASSISTANT_DETENT,
+                chrome: "contentSheet",
                 name: "settings/integrations/assistant/[id]",
+                titleKey: "settings.assistants.title",
+            },
+            {
+                chrome: "titled",
+                name: "settings/integrations/connected/[id]",
                 titleKey: "settings.assistants.title",
             },
             { chrome: "titled", name: "settings/integrations/bank", titleKey: "settings.wallet.bankSection" },
@@ -360,6 +363,8 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "contentSheet", name: "dev/bank-account", titleKey: "settings.banks.title" },
             { chrome: "titled", name: "dev/banks", titleKey: "settings.banks.title" },
             { chrome: "contentSheet", name: "dev/mercado-pago", titleKey: "settings.mercadoPago.title" },
+            { chrome: "contentSheet", name: "dev/assistant-sheet", titleKey: "settings.assistants.title" },
+            { chrome: "titled", name: "dev/connected-assistant", titleKey: "settings.assistants.title" },
             { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
             { chrome: "titled", name: "dev/settings-home", titleKey: "settings.screenTitle" },
             { chrome: "titled", name: "dev/settings-plan", titleKey: "nav.settings.account" },

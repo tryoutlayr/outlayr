@@ -8,12 +8,15 @@ export type AssistantSurface =
     | {
           readonly kind: "chat";
           readonly label: string;
+          /** The name it had when older connections were made. */
+          readonly formerly?: string;
           readonly openUrl?: string;
           readonly steps: readonly AssistantStep[];
       }
     | {
           readonly kind: "cli";
           readonly label: string;
+          readonly formerly?: undefined;
           /** Translated label, for a surface that isn't a product name. */
           readonly labelKey?: TranslationKey;
           readonly command?: string;
@@ -37,6 +40,11 @@ export interface Assistant {
     readonly matches: readonly string[];
     readonly surfaces: readonly AssistantSurface[];
 }
+
+/** Every app the list does not know, and the few it does that are no assistant's own. */
+export const OTHER_ASSISTANTS = "others";
+/** The label of the setup steps that suit any app. */
+export const ANY_APP = "Other";
 
 const SIGN_IN: AssistantStep = { text: "settings.assistants.step.signIn" };
 
@@ -115,6 +123,7 @@ const ASSISTANT_LIST = [
                 ],
             },
             {
+                formerly: "Cursor",
                 kind: "chat",
                 label: "Grok Build",
                 steps: [
@@ -146,7 +155,7 @@ const ASSISTANT_LIST = [
         ],
     },
     {
-        id: "others",
+        id: OTHER_ASSISTANTS,
         mark: "vscode",
         matches: ["visual studio code", "vscode", "vs code"],
         name: "Others",
@@ -163,7 +172,7 @@ const ASSISTANT_LIST = [
             },
             {
                 kind: "cli",
-                label: "Other",
+                label: ANY_APP,
                 labelKey: "settings.assistants.other.label",
                 signIn: "settings.assistants.other.signIn",
             },
@@ -204,6 +213,53 @@ export interface McpConnection {
     readonly kind?: "apiKey" | "oauth";
     readonly lastUsedAt?: number;
     readonly name?: string;
+    /** What the user approved when they connected it. */
+    readonly scopes: readonly string[];
+}
+
+/** What an assistant can do through at least one of its connections. */
+export interface ConnectionAccess {
+    readonly changesBudgets: boolean;
+    readonly changesCategories: boolean;
+    readonly changesGoals: boolean;
+    readonly edits: boolean;
+    /** Repeating entries, installments and existing transfers, which it has to find first. */
+    readonly editsWhatItReads: boolean;
+    readonly logs: boolean;
+    readonly reads: boolean;
+    readonly readsGoals: boolean;
+}
+
+const READ = "ledger:read";
+const READ_GOALS = "ledger:goals:read";
+const LOG = "ledger:write";
+const EDIT = "ledger:edit";
+const MANAGE = "ledger:manage";
+
+/** The scopes each tool asks for are in the backend's `confect/mcp.ts`. One connection must hold all of them. */
+export function connectionAccess(connections: readonly McpConnection[]): ConnectionAccess {
+    const can = (...needed: readonly string[]) =>
+        connections.some(({ scopes }) => needed.every((scope) => scopes.includes(scope)));
+    return {
+        changesBudgets: can(MANAGE, READ),
+        changesCategories: can(MANAGE),
+        changesGoals: can(MANAGE, READ, READ_GOALS),
+        edits: can(EDIT),
+        editsWhatItReads: can(EDIT, READ),
+        logs: can(LOG),
+        reads: can(READ),
+        readsGoals: can(READ_GOALS),
+    };
+}
+
+/** Which of an assistant's apps a client name is. A name that says only the assistant is its first one. */
+export function surfaceForClient(assistant: Assistant, clientName: string | undefined): AssistantSurface | undefined {
+    const name = clientName?.toLowerCase().replaceAll("-", " ") ?? "";
+    // The longest label wins: "Claude Code" also contains "Claude".
+    const [named] = assistant.surfaces
+        .filter(({ formerly, label }) => [label, formerly].some((words) => words && name.includes(words.toLowerCase())))
+        .sort((a, b) => b.label.length - a.label.length);
+    return named ?? assistant.surfaces[0];
 }
 
 export interface ConnectedApp {
@@ -227,7 +283,7 @@ export function connectedApps(connections: readonly McpConnection[]): readonly C
     for (const connection of connections) {
         const assistant = connection.kind === "apiKey" ? null : assistantForClient(connection.name);
         // "Others" covers many apps, so each keeps its own name and row.
-        const named = assistant !== null && assistant.id !== "others";
+        const named = assistant !== null && assistant.id !== OTHER_ASSISTANTS;
         const label = named ? assistant.name : (connection.name?.trim() ?? "");
         const key = named ? `assistant:${assistant.id}` : `client:${label.toLowerCase()}`;
         const group = groups.get(key) ?? { assistant, connections: [], key, label };

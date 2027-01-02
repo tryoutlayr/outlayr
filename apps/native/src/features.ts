@@ -1522,6 +1522,18 @@ export const features = {
             { see: "Copy setup prompt" },
         ],
     },
+    "connected-assistant": {
+        link: "/dev/connected-assistant?show=claude",
+        proves: "A connected assistant says what it may do and when it was last used, and leaves once disconnected.",
+        says: ["what can claude do", "disconnect claude", "remove an assistant's access"],
+        steps: [
+            { see: "Connected. Last used: today" },
+            { see: "Log, correct and delete entries" },
+            { see: "Also on" },
+            { press: 'label="Disconnect"' },
+            { see: "Disconnect Claude?" },
+        ],
+    },
     "automation-connections": {
         link: "/dev/automation?show=many&free=4",
         proves: "The hub lists what is connected with its state, counts the free automatic entries, and a tile that connects leaves the grid for the list.",
