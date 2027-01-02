@@ -98,8 +98,8 @@ export const features = {
             { see: "Save expense" },
             { press: 'label="4"' },
             { press: 'label="Other"' },
-            { press: 'label="Transport"' },
-            { see: "Save in Transport" },
+            { press: 'label="Fuel"' },
+            { see: "Save in Fuel" },
         ],
     },
     "onboarding-ori-plan": {

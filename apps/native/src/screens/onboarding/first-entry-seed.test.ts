@@ -1,8 +1,9 @@
+import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ResolvedReceipt } from "@/domain/receipt-scan";
 
-import { firstEntryHref } from "./first-entry-seed";
+import { firstEntryHref, seededDay } from "./first-entry-seed";
 
 const expense = {
     accountId: null,
@@ -48,11 +49,27 @@ describe("firstEntryHref", () => {
             recurrence: null,
             spokenAccount: null,
         } as const;
-        expect(seedOf(draft, "EUR")).toStrictEqual({ categoryId: "food", merchant: "Corner Café", source: "voice" });
+        expect(seedOf(draft, "EUR")).toStrictEqual({
+            categoryId: "food",
+            date: "2026-11-26T12:00:00.000Z",
+            merchant: "Corner Café",
+            source: "voice",
+        });
         expect(seedOf(draft, "USD")).toMatchObject({ amount: "12.5", source: "voice" });
     });
 
     it("leaves an income receipt out of the expense-only typed step", () => {
         expect(seedOf({ ...receipt, income: true }, "USD")).toStrictEqual({});
+    });
+});
+
+describe("seededDay", () => {
+    it("keeps a receipt's own day unless the ledger is still on it", () => {
+        const zone = namedZone("America/Caracas");
+        const now = new Date("2026-11-27T02:00:00Z");
+        const dayOf = (date: string) => zone && seededDay({ date }, now, zone);
+        expect(dayOf("2026-11-25T23:00:00.000Z")).toStrictEqual(new Date("2026-11-25T23:00:00.000Z"));
+        expect(dayOf("2026-11-26T12:00:00.000Z")).toBeNull();
+        expect(dayOf("2026-12-01T12:00:00.000Z")).toBeNull();
     });
 });

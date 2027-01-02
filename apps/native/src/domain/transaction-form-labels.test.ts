@@ -27,6 +27,8 @@ describe("sameTimeYesterday", () => {
         ["America/Caracas", "2027-01-03T04:05:00Z", "2027-01-02T04:05:00.000Z"],
         // Santiago skips midnight on September 6, so that day is 23 hours long.
         ["America/Santiago", "2026-09-07T03:30:00Z", "2026-09-06T04:30:00.000Z"],
+        // Nuuk skips 23:00 to midnight on March 27, so that time would roll into today.
+        ["America/Nuuk", "2027-03-29T00:30:00Z", "2027-03-28T00:59:59.999Z"],
     ])("lands on the ledger's yesterday in %s at %s", (name, now, yesterday) => {
         const zone = namedZone(name);
         expect(zone).not.toBeNull();

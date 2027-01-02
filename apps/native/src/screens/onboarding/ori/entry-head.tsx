@@ -16,7 +16,7 @@ import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import type { Category, CategoryWithChildren } from "@/data/categories-core";
 import { flattenCategories } from "@/domain/category-choices";
-import { amountDigits, amountParts, formatAmount } from "@/domain/money";
+import { amountDigits, amountParts, formatAmount, symbolPrefix } from "@/domain/money";
 import { LARGEST_STANDARD_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
@@ -113,7 +113,7 @@ export function OriEntryHead({
                             numberOfLines={1}
                         >
                             <Text className={cn("font-sans-semibold", short ? "text-[18px]" : "text-[25px]")}>
-                                {parts.symbol}
+                                {symbolPrefix(parts.symbol)}
                             </Text>
                             {amountDigits(parts)}
                         </Text>
@@ -123,7 +123,7 @@ export function OriEntryHead({
                     accessibilityLabel={t("transaction.field.date")}
                     accessibilityRole="button"
                     accessibilityValue={{ text: dayLabel }}
-                    className="border-fr-ink min-h-11 min-w-11 items-center justify-end border-b pb-1.5 active:opacity-60"
+                    className="border-fr-ink min-h-11 max-w-2/5 min-w-11 items-center justify-end border-b pb-1.5 active:opacity-60"
                     hitSlop={8}
                     onPress={() => {
                         haptics("selection");
@@ -132,8 +132,11 @@ export function OriEntryHead({
                 >
                     <Animated.View entering={reopening ? undefined : valueEntering()} key={dayLabel}>
                         <Text
+                            adjustsFontSizeToFit
                             className="font-sans-semibold text-fr-ink text-[20px]"
                             maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
+                            minimumFontScale={0.6}
+                            numberOfLines={1}
                         >
                             {dayLabel}
                         </Text>
@@ -167,7 +170,7 @@ function CategoryTabs({
     const largeText = useAccessibilityTextSize();
     const { height, width } = useWindowDimensions();
     const tall = height < SHORT_SCREEN_HEIGHT ? "h-9" : "h-11";
-    const face = cn("font-sans-semibold", width < ROOMY_WIDTH ? "text-[15px]" : "text-body");
+    const face = width < ROOMY_WIDTH ? "font-sans-semibold text-[15px]" : "font-sans-semibold text-body";
     const [otherId, setOtherId] = useState(returnedId);
     const [frames, setFrames] = useState<Partial<Record<number, LayoutRectangle>>>({});
     // SAFETY: both are declared in global.css for both schemes, so they always resolve.

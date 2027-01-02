@@ -43,6 +43,7 @@ import { posthog } from "@/lib/posthog";
 import { rememberAttempt } from "@/lib/research";
 import { useColors } from "@/theme/use-colors";
 
+import { seededDay } from "./first-entry-seed";
 import type { FirstEntrySeed } from "./first-entry-seed";
 import { LiveReceipt } from "./live-receipt";
 import { OriEntryHead, ROOMY_WIDTH } from "./ori/entry-head";
@@ -52,7 +53,7 @@ import type { EntryDoor } from "./scan-sign-in";
 import { entryHeldForSignIn, holdEntryForSignIn } from "./scan-sign-in";
 import { EntrySignInSheet } from "./scan-sign-in-sheet";
 
-const SPACING = { body: "gap-5", head: "gap-6", keypad: FIRST_RUN_KEYPAD };
+const SPACING = { body: "gap-5", head: "gap-7", keypad: FIRST_RUN_KEYPAD };
 // Android's keys start from zero height, so without the minimum the rows above take room the keys then overflow.
 const TIGHT_SPACING = { body: "gap-1", head: "ios:gap-3", keypad: `${FIRST_RUN_KEYPAD} android:min-h-46` };
 
@@ -67,8 +68,6 @@ function captureDoor(door: Door) {
 
 export function OnboardingFirstEntry() {
     const seed = useLocalSearchParams<FirstEntrySeed & { scanned?: string }>();
-    // Held out here so the day they picked outlives the remount below. Null follows the clock.
-    const [pickedDate, setPickedDate] = useState<Date | null>(null);
     // A scan that saved the expense returns here only to move on, so Back from Spend skips this form.
     if (seed.scanned === "1") {
         return <Redirect href="/onboarding/spend" />;
@@ -76,9 +75,7 @@ export function OnboardingFirstEntry() {
     // Remount the form when scan or voice returns a new draft.
     return (
         <FirstEntryStep
-            key={`${seed.source}|${seed.amount}|${seed.categoryId}|${seed.merchant}`}
-            onPickDate={setPickedDate}
-            pickedDate={pickedDate}
+            key={`${seed.source}|${seed.amount}|${seed.categoryId}|${seed.date}|${seed.merchant}`}
             seed={seed}
         />
     );
@@ -87,13 +84,7 @@ export function OnboardingFirstEntry() {
 const hasDraft = ({ amount, categoryId, merchant, source }: FirstEntrySeed) =>
     source === "voice" || amount !== undefined || categoryId !== undefined || merchant !== undefined;
 
-interface FirstEntryStepProps {
-    onPickDate: (date: Date | null) => void;
-    pickedDate: Date | null;
-    seed: FirstEntrySeed;
-}
-
-function FirstEntryStep({ onPickDate, pickedDate, seed }: FirstEntryStepProps) {
+function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -107,6 +98,8 @@ function FirstEntryStep({ onPickDate, pickedDate, seed }: FirstEntryStepProps) {
     const ori = useOriOnboarding();
     const zone = useLedgerZone(db);
     const now = new Date(useNow());
+    // Null follows the clock. The other arms never show a day, so they always save today.
+    const [pickedDate, setPickedDate] = useState(() => (ori ? seededDay(seed, now, zone) : null));
     const { priorities } = useMeta(db, "onboardingPicks");
     const shortcuts = ori ? firstEntryShortcuts(categories, now.getHours(), priorities) : [];
     const [typing, setTyping] = useState(!short || hasDraft(seed));
@@ -270,7 +263,7 @@ function FirstEntryStep({ onPickDate, pickedDate, seed }: FirstEntryStepProps) {
                                 figure={figure}
                                 hop={hop}
                                 onCategory={pickCategory}
-                                onDay={() => onPickDate(pickedDate === null ? sameTimeYesterday(now, zone) : null)}
+                                onDay={() => setPickedDate(pickedDate === null ? sameTimeYesterday(now, zone) : null)}
                                 onStep={setStep}
                                 pose={pose}
                                 returnedId={seed.categoryId ?? null}
@@ -424,9 +417,10 @@ function OtherDoors({ long, onAuto, onScan }: { long: boolean; onAuto?: () => vo
     // Two lines of doors would take the Ori step's keypad room on a narrow phone.
     const longAuto = ori ? width >= ROOMY_WIDTH : long;
     return (
-        <View className="flex-row flex-wrap justify-center gap-x-5 gap-y-2">
+        <View className={cn("flex-row flex-wrap justify-center gap-y-2", ori ? "gap-x-2" : "gap-x-5")}>
             {onScan ? (
                 <DoorButton
+                    className={ori ? "px-1.5 py-1" : undefined}
                     color={ink}
                     icon={ori ? ScanIcon : Camera01Icon}
                     label={t(long && !ori ? "onboarding.firstEntry.scan" : "onboarding.firstEntry.shortScan")}
@@ -435,6 +429,7 @@ function OtherDoors({ long, onAuto, onScan }: { long: boolean; onAuto?: () => vo
             ) : null}
             {onAuto ? (
                 <DoorButton
+                    className={ori ? "px-1.5 py-1" : undefined}
                     color={ink}
                     icon={ori ? CreditCardIcon : Wallet01Icon}
                     label={t(longAuto ? "onboarding.firstEntry.auto" : "onboarding.firstEntry.shortAuto")}
@@ -446,11 +441,13 @@ function OtherDoors({ long, onAuto, onScan }: { long: boolean; onAuto?: () => vo
 }
 
 function DoorButton({
+    className,
     color,
     icon,
     label,
     onPress,
 }: {
+    className?: string;
     color: string;
     icon: IconSvgElement;
     label: string;
@@ -458,7 +455,7 @@ function DoorButton({
 }) {
     return (
         <Button
-            className="rounded-full"
+            className={cn("rounded-full", className)}
             onPress={onPress}
             size="sm"
             startContent={<HugeiconsIcon color={color} icon={icon} size={18} strokeWidth={1.9} />}

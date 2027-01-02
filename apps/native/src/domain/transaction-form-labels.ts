@@ -134,9 +134,10 @@ export function whenDay(now: Date, back: number, zone: LedgerZone): Date {
         : new Date(calendar.addLocalDays(now.getTime(), -back));
 }
 
-/** The ledger's yesterday, at the time it is there now. */
+/** The ledger's yesterday, at the time it is there now, or its last moment if the clock skipped that time. */
 export function sameTimeYesterday(now: Date, zone: LedgerZone): Date {
-    return sameTimeOnDay(whenDay(now, 1, zone), now, zone);
+    const today = zonedCalendar(zone).startOfDay(now).getTime();
+    return new Date(Math.min(sameTimeOnDay(whenDay(now, 1, zone), now, zone).getTime(), today - 1));
 }
 
 interface WhenOptions {
