@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createContext, useContext, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useSetting } from "@/contexts/display-settings-context";
@@ -18,6 +18,7 @@ import { useRelock } from "@/lib/use-relock";
 import { SILENT } from "@/state/atom-command";
 import { requestUnlockCommand } from "@/state/cloud-commands";
 import { useAtomAction } from "@/state/use-atom-action";
+import { ScreenFadeLock } from "@/theme/screen-fade";
 import { useColors } from "@/theme/use-colors";
 
 const LockOpenContext = createContext(true);
@@ -127,6 +128,7 @@ function AppLockScreen({ busy, message, onUnlock }: { busy: boolean; message: st
 
     return (
         <View className="bg-background absolute inset-0 items-center justify-center gap-4 px-8">
+            {ScreenFadeLock ? <ScreenFadeLock style={StyleSheet.absoluteFill} /> : null}
             <HugeiconsIcon color={colors.subtle} icon={SquareLock02Icon} size={56} />
             <Text className="font-sans-semibold text-foreground text-title">{t("transaction.lock.title")}</Text>
 

@@ -1,8 +1,8 @@
 import { Uniwind } from "uniwind";
 
 import { useSetting } from "@/contexts/display-settings-context";
-import { useLayoutMirror } from "@/lib/lifecycle";
 
+import { useFadedWrite } from "./screen-fade";
 import { themePreferenceForValue } from "./theme-preference";
 import type { ThemePreference } from "./theme-preference";
 
@@ -10,8 +10,8 @@ import type { ThemePreference } from "./theme-preference";
 export function useApplyThemePreference(): ThemePreference {
     const preference = themePreferenceForValue(useSetting("colorScheme"));
 
-    useLayoutMirror([preference], () => {
-        Uniwind.setTheme(preference);
+    useFadedWrite(preference, (next) => {
+        Uniwind.setTheme(next);
     });
 
     return preference;
