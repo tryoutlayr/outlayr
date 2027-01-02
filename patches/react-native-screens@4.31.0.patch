@@ -1,3 +1,121 @@
+diff --git a/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt b/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt
+index 46f7a72..96401cf 100644
+--- a/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt
++++ b/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt
+@@ -17,6 +17,7 @@ abstract class FabricEnabledViewGroup(
+     private var lastWidth = 0f
+     private var lastHeight = 0f
+     private var lastHeaderHeight = 0f
++    private var lastLeft = 0f
+ 
+     protected var isStateInvalidated = false
+         private set
+@@ -35,6 +36,7 @@ abstract class FabricEnabledViewGroup(
+         width: Int,
+         height: Int,
+         headerHeight: Int,
++        left: Int,
+     ) {
+         // Convert px->dp with this view's own display density (see pxToDp): the global density
+         // mis-scales the frame pushed to the Shadow Tree on displays whose density differs from
+@@ -42,6 +44,7 @@ abstract class FabricEnabledViewGroup(
+         val realWidth: Float = pxToDp(width.toFloat())
+         val realHeight: Float = pxToDp(height.toFloat())
+         val realHeaderHeight: Float = pxToDp(headerHeight.toFloat())
++        val realLeft: Float = pxToDp(left.toFloat())
+ 
+         // Check incoming state values. If they're already the correct value, return early to prevent
+         // an infinite UpdateState/SetState loop. The state-invalidated flag forces the update when the
+@@ -51,7 +54,8 @@ abstract class FabricEnabledViewGroup(
+         if (!isStateInvalidated &&
+             abs(lastWidth - realWidth) < delta &&
+             abs(lastHeight - realHeight) < delta &&
+-            abs(lastHeaderHeight - realHeaderHeight) < delta
++            abs(lastHeaderHeight - realHeaderHeight) < delta &&
++            abs(lastLeft - realLeft) < delta
+         ) {
+             return
+         }
+@@ -61,11 +65,12 @@ abstract class FabricEnabledViewGroup(
+         lastWidth = realWidth
+         lastHeight = realHeight
+         lastHeaderHeight = realHeaderHeight
++        lastLeft = realLeft
+         val map: WritableMap =
+             WritableNativeMap().apply {
+                 putDouble("frameWidth", realWidth.toDouble())
+                 putDouble("frameHeight", realHeight.toDouble())
+-                putDouble("contentOffsetX", 0.0)
++                putDouble("contentOffsetX", realLeft.toDouble())
+                 putDouble("contentOffsetY", realHeaderHeight.toDouble())
+             }
+         stateWrapper.updateState(map)
+diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+index a80aabb..cc531ed 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+@@ -179,7 +179,8 @@ class Screen(
+         height: Int,
+         headerHeight: Int,
+     ) {
+-        updateState(width, height, headerHeight)
++        // A centered sheet starts away from the window's left edge, and touches are measured from there.
++        updateState(width, height, headerHeight, if (usesFormSheetPresentation()) left else 0)
+     }
+ 
+     private fun updateSheetContentHeightWithoutAnimation(
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
+index 1338618..7fe2794 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
+@@ -6,6 +6,7 @@ import android.graphics.Color
+ import android.graphics.drawable.ColorDrawable
+ import android.os.Build
+ import android.os.Bundle
++import android.view.Gravity
+ import android.view.LayoutInflater
+ import android.view.Menu
+ import android.view.MenuInflater
+@@ -39,6 +40,7 @@ import com.swmansion.rnscreens.ext.recycle
+ import com.swmansion.rnscreens.stack.views.ScreensCoordinatorLayout
+ import com.swmansion.rnscreens.utils.DeviceUtils
+ import com.swmansion.rnscreens.utils.RNSLog
++import com.swmansion.rnscreens.utils.dpToPx
+ import com.swmansion.rnscreens.utils.resolveBackgroundColor
+ import kotlin.math.max
+ 
+@@ -214,6 +216,10 @@ class ScreenStackFragment :
+                         } else {
+                             ScrollingViewBehavior()
+                         }
++                    // A sheet narrower than the window sits in its middle, as Material's own does.
++                    if (screen.usesFormSheetPresentation()) {
++                        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
++                    }
+                 }
+ 
+         // This must be called before further sheet configuration.
+@@ -403,7 +409,10 @@ class ScreenStackFragment :
+         return sheetDelegate.createSheetExitAnimator(sheetAnimationContext)
+     }
+ 
+-    private fun createBottomSheetBehaviour(): BottomSheetBehavior<Screen> = ScrollStopsAtTopBottomSheetBehavior()
++    private fun createBottomSheetBehaviour(): BottomSheetBehavior<Screen> =
++        ScrollStopsAtTopBottomSheetBehavior().apply {
++            maxWidth = screen.dpToPx(SHEET_MAX_WIDTH_DP).toInt()
++        }
+ 
+     private fun resolveBackgroundColor(screen: Screen): Int? {
+         val screenColor =
+@@ -635,5 +644,8 @@ class ScreenStackFragment :
+ 
+     companion object {
+         private const val TAG = "ScreenStackFragment"
++
++        // Material's own limit. A behavior created in code gets none, unlike one Material inflates.
++        private const val SHEET_MAX_WIDTH_DP = 640f
+     }
+ }
 diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
 index 049fd22..5e1fa0b 100644
 --- a/ios/RNSScreen.mm
