@@ -22,6 +22,8 @@ export interface PlanChoicesProps {
     onSelect: (period: SoldPeriod) => void;
     plans: readonly Plan[] | null;
     selected: Period | null;
+    /** The New Year saving stays on a compact plan whose caption is its free trial. */
+    trialKeepsSaving: boolean;
     /** Off in onboarding, whose offer stays as the onboarding-short-flow experiment started it. */
     trialPerMonth: boolean;
 }
@@ -55,6 +57,7 @@ function PlanRow({
     onSelect,
     plan,
     selected,
+    trialKeepsSaving,
     trialPerMonth,
 }: {
     compact: boolean;
@@ -62,6 +65,7 @@ function PlanRow({
     onSelect: () => void;
     plan: Plan;
     selected: boolean;
+    trialKeepsSaving: boolean;
     trialPerMonth: boolean;
 }) {
     const t = useTranslation();
@@ -71,6 +75,12 @@ function PlanRow({
     const { trial } = plan;
     const trialLine = trial === null ? null : t("pro.plan.trialThen", { days: trial.days, price: plan.priceString });
     const savings = plan.savingsPercent === null ? null : t("pro.plan.save", { percent: plan.savingsPercent });
+    const trialCaption =
+        trial === null
+            ? null
+            : [t("pro.v2.tile.trial", { days: trial.days }), trialKeepsSaving ? savings : null]
+                  .filter(Boolean)
+                  .join(" · ");
     const label =
         trialLine === null ? [name, note, plan.priceString, unit] : [name, trialLine, trialPerMonth ? note : savings];
     if (compact) {
@@ -110,7 +120,7 @@ function PlanRow({
                     {plan.priceString}
                 </Text>
                 <Text className="text-caption" style={{ color: PAYWALL.muted }}>
-                    {trial ? t("pro.v2.tile.trial", { days: trial.days }) : (note ?? unit)}
+                    {trialCaption ?? note ?? unit}
                 </Text>
             </Pressable>
         );
@@ -228,6 +238,7 @@ export function PlanChoices({
     onSelect,
     plans,
     selected,
+    trialKeepsSaving,
     trialPerMonth,
 }: PlanChoicesProps) {
     const t = useTranslation();
@@ -268,6 +279,7 @@ export function PlanChoices({
                     onSelect={() => onSelect(plan.period)}
                     plan={plan}
                     selected={plan.period === selected}
+                    trialKeepsSaving={trialKeepsSaving}
                     trialPerMonth={trialPerMonth}
                 />
             ))}

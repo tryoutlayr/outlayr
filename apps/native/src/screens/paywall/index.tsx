@@ -437,7 +437,8 @@ export function PaywallView({
     const pitch = atLimit.copy ?? offer;
 
     // An upgrade switches a paid plan, so only a first purchase gets the seasonal offer.
-    const newYear = newYearPaywall(flow.trigger, useNow()) && flow.mode === "buy" && pitch === undefined;
+    const seasonal = newYearPaywall(flow.trigger, useNow()) && flow.mode === "buy";
+    const newYear = seasonal && pitch === undefined;
     const copy = bandCopyOf(flow, pitch, newYear, t);
 
     const sticker = flow.tier === "pro_banking" ? "card" : null;
@@ -503,6 +504,7 @@ export function PaywallView({
                             onSelect={flow.select}
                             plans={flow.plans === null ? null : flow.choices}
                             selected={flow.period}
+                            trialKeepsSaving={seasonal}
                             trialPerMonth={flow.trigger !== "onboarding"}
                         />
                         <StoreTerms plan={flow.plan} />

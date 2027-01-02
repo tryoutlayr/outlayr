@@ -15,6 +15,7 @@ import { formatSignedAmount } from "@/domain/account-display";
 import { formatSentenceDate } from "@/domain/dates";
 import { maskedAmount } from "@/domain/money";
 import type { LimitOffer } from "@/domain/paywall-limit";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { currencyName } from "@/i18n/currency-name";
@@ -64,10 +65,15 @@ export function limitLineKey(limit: LimitOffer): TranslationKey {
 }
 
 function AccountLimitRow({ account }: { account: Account }) {
+    const largeText = useAccessibilityTextSize();
     return (
         <View accessible accessibilityLabel={`${account.name}, ${account.currency}`} style={ROW}>
             <AccountTile account={account} light size={26} />
-            <Text className="text-[15px] leading-[20px]" numberOfLines={1} style={{ color: PAYWALL.ink, flex: 1 }}>
+            <Text
+                className="text-[15px] leading-[20px]"
+                numberOfLines={largeText ? undefined : 1}
+                style={{ color: PAYWALL.ink, flex: 1 }}
+            >
                 {account.name}
             </Text>
             <Text className="text-[13px] leading-[18px]" style={{ color: PAYWALL.muted }}>

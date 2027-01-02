@@ -420,17 +420,14 @@ export function useAccountForm(props: AccountEditorProps) {
     } = useSelector(form.store, (s) => s.values);
     const isSubmitting = useSelector(form.store, (s) => s.isSubmitting);
 
-    // The Pro screen's "Use one of my currencies" comes back with this. A form still on a new currency needs a pick.
+    // The Pro screen's "Use one of my currencies" comes back with this, to pick another one.
     const { pickCurrency } = useLocalSearchParams<{ pickCurrency?: string }>();
     useFocusEffect(() => {
         if (pickCurrency === undefined) {
             return;
         }
         router.setParams({ pickCurrency: undefined });
-        const { currency: code, liability: owed, name: typed } = form.state.values;
-        if (currencyBlocked({ currency: code, kind: formKind(person, owed), name: typed })) {
-            currencySheetRef.current?.present();
-        }
+        currencySheetRef.current?.present();
     });
     const parsedRate = readInterestRate(interestText);
     const loanTerm = readLoanTerm(loanTermText);

@@ -25,7 +25,8 @@ export function useLimitBack(kind: LimitOffer["kind"]): LimitBack {
         return routes.at(own === -1 ? -1 : own - 1);
     });
 
-    if (kind === "captures") {
+    // An installment plan is not an ordinary expense, so its scanner gets plain Back instead of the entry form.
+    if (kind === "captures" && below?.name !== "installments/scan") {
         return { label: "pro.limit.captures.back", onPress: () => router.dismissTo("/transactions/create") };
     }
     if (kind === "accounts" && below?.name === "(tabs)") {

@@ -445,12 +445,12 @@ const pro = {
             "pt-PT": "Partilham o mesmo limite. Volta a ter {count} grátis a {date}.",
         }),
         "pro.limit.captures.shared": t({
-            en: "Voice, receipts and bank alerts",
-            de: "Sprache, Belege und Bank-Mitteilungen",
-            es: "Voz, recibos y alertas del banco",
-            fr: "Voix, tickets et alertes bancaires",
-            pt: "Voz, recibos e alertas do banco",
-            "pt-PT": "Voz, talões e alertas do banco",
+            en: "Voice, receipts, Ori and bank alerts",
+            de: "Sprache, Belege, Ori und Bank-Mitteilungen",
+            es: "Voz, recibos, Ori y alertas del banco",
+            fr: "Voix, tickets, Ori et alertes bancaires",
+            pt: "Voz, recibos, Ori e alertas do banco",
+            "pt-PT": "Voz, talões, Ori e alertas do banco",
         }),
         "pro.limit.captures.title": t({
             en: "Keep dictating and scanning",
