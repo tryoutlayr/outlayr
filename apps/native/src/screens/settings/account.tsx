@@ -18,6 +18,7 @@ import { LinkRow } from "@/components/list/list-row";
 import { AccountPlan } from "@/components/settings/account-plan";
 import { AreaPicture } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
+import { InviteClaimed } from "@/components/settings/invite-claimed";
 import { InviteFriendsRow } from "@/components/settings/invite-row";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
@@ -175,6 +176,7 @@ function AccountContent({ client }: { client: AuthClient }) {
         return (
             <AccountPage caption={email && email !== label ? email : undefined} scrollRef={scroll} title={label}>
                 <Failure failure={failure} />
+                <InviteClaimed />
                 <Animated.View layout={MAKE_ROOM}>
                     <AccountPlan />
                     <SettingsCard>

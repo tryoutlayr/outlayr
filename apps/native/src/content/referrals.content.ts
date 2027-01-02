@@ -46,6 +46,13 @@ const referrals = {
             fr: "1 mois",
             pt: "1 mês",
         }),
+        "referrals.claim.nav": t({
+            en: "Invite",
+            de: "Einladung",
+            es: "Invitación",
+            fr: "Invitation",
+            pt: "Convite",
+        }),
         "referrals.claim.notNow": t({
             en: "Not now",
             de: "Nicht jetzt",
@@ -439,7 +446,7 @@ const referrals = {
         "referrals.row.value": t({
             en: "1 month each",
             de: "Je 1 Monat",
-            es: "1 mes cada uno",
+            es: "1 mes para cada uno",
             fr: "1 mois chacun",
             pt: "1 mês cada",
         }),

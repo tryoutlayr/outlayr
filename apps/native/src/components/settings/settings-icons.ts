@@ -17,6 +17,7 @@ import Camera01Icon from "@hugeicons-pro/core-stroke-rounded/Camera01Icon";
 import ChartBarIncreasingIcon from "@hugeicons-pro/core-stroke-rounded/ChartBarIncreasingIcon";
 import ChartLineData01Icon from "@hugeicons-pro/core-stroke-rounded/ChartLineData01Icon";
 import ChartLineIcon from "@hugeicons-pro/core-stroke-rounded/ChartLineIcon";
+import CheckmarkCircle02Icon from "@hugeicons-pro/core-stroke-rounded/CheckmarkCircle02Icon";
 import Clock01Icon from "@hugeicons-pro/core-stroke-rounded/Clock01Icon";
 import CloudIcon from "@hugeicons-pro/core-stroke-rounded/CloudIcon";
 import CloudUploadIcon from "@hugeicons-pro/core-stroke-rounded/CloudUploadIcon";
@@ -95,6 +96,7 @@ const REGISTRY = {
     CalendarClock: CalendarClockIcon,
     Camera01: Camera01Icon,
     ChartLineData01: ChartLineData01Icon,
+    CheckmarkCircle02: CheckmarkCircle02Icon,
     Clock01: Clock01Icon,
     Cloud: CloudIcon,
     CloudUpload: CloudUploadIcon,

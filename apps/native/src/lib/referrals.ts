@@ -57,8 +57,42 @@ export const markRewardsSeenCommand = createCommand({
     label: "referrals:mark-seen",
 });
 
+/**
+ * A claimed month is confirmed on the account page in front, or in a notice when there is none. `shownOn` is one visit
+ * to that page, so another copy of it, or a later visit, does not say it again. `next` is the visit about to open.
+ */
+export const claimConfirmationAtom = Atom.make<{ front: string | null; shownOn: string | null }>({
+    front: null,
+    shownOn: null,
+}).pipe(Atom.keepAlive, Atom.withLabel("referrals:claim-confirmation"));
+
+const NEXT_VISIT = "next";
+
+/** The caller opens the account page right after. */
+export function confirmClaimOnAccount(): void {
+    appAtomRegistry.update(claimConfirmationAtom, ({ front }) => ({ front, shownOn: front ?? NEXT_VISIT }));
+}
+
+/** A focus effect for the account page. */
+export function holdClaimConfirmation(visit: string): () => void {
+    appAtomRegistry.update(claimConfirmationAtom, ({ shownOn }) => ({
+        front: visit,
+        shownOn: shownOn === NEXT_VISIT ? visit : shownOn,
+    }));
+    return () =>
+        appAtomRegistry.update(claimConfirmationAtom, (now) => (now.front === visit ? { ...now, front: null } : now));
+}
+
+export function endClaimConfirmation(visit: string): void {
+    appAtomRegistry.update(claimConfirmationAtom, (now) => (now.shownOn === visit ? { ...now, shownOn: null } : now));
+}
+
 export function announceClaim(outcome: ClaimOutcome): void {
     if (outcome === "claimed") {
+        if (appAtomRegistry.get(claimConfirmationAtom).front !== null) {
+            confirmClaimOnAccount();
+            return;
+        }
         notifyGift({ title: translateNow("referrals.claim.claimed") });
         return;
     }

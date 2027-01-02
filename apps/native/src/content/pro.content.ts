@@ -96,13 +96,6 @@ const pro = {
             fr: "Pro est actif sur ce compte de la boutique.",
             pt: "O Pro já está ativo nesta conta da loja.",
         }),
-        "pro.also.all": t({
-            en: "Pro, all unlimited",
-            de: "Pro, alles unbegrenzt",
-            es: "Pro, todo ilimitado",
-            fr: "Pro, tout illimité",
-            pt: "Pro, tudo ilimitado",
-        }),
         "pro.also.accounts": t({
             en: "Accounts and people",
             de: "Konten und Personen",

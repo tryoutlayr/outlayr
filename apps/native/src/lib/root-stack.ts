@@ -223,7 +223,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "pushed", name: "accounts/archived" },
             { chrome: "pushed", name: "accounts/[accountId]/index" },
             { chrome: "pushed", name: "accounts/[accountId]/schedule" },
-            { chrome: "headless", name: "i/[code]" },
+            { chrome: "titled", name: "i/[code]", titleKey: "referrals.claim.nav" },
             { chrome: "pushed", name: "installments/[planId]" },
             { chrome: "bareModal", name: "installments/scan" },
             { chrome: "pushed", name: "settings/categories/reorder" },
