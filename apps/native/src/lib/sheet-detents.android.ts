@@ -4,8 +4,8 @@ import { StatusBar } from "react-native";
  * On Android a detent is a fraction of the stack container less the status bar
  * (`SheetDelegate.tryResolveSafeAreaSpaceForSheet`). The fractions are iOS's: smaller ones clip forms on short phones.
  */
-export const CATEGORY_DETENT = 0.65;
-export const SUBCATEGORY_DETENT = 0.55;
+export const CATEGORY_DETENT = 0.35;
+export const SUBCATEGORY_DETENT = 0.3;
 export const ACCOUNT_DETENT = 0.72;
 export const INSTALLMENT_PAY_DETENT = 0.62;
 export const SUBSCRIPTION_SUGGESTIONS_DETENT = 0.62;

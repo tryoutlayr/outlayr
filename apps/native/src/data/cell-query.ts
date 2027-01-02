@@ -1,11 +1,11 @@
 import type { CurrencyCell } from "@outlayr/money/currency-totals";
 import { MICROS } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
-import { and, count, eq, exists, gte, isNotNull, isNull, lte, sql, sum } from "drizzle-orm";
+import { and, count, eq, gte, isNotNull, isNull, lte, sql, sum } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { SpendDb } from "@/data/budget-spent";
-import { transactionSplits, transactions } from "@/db/schema";
+import { transactions } from "@/db/schema";
 
 import { kept, NO_PENDING_DELETES } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
@@ -159,21 +159,4 @@ export function settledAccountsCellQuery(
             )
         )
         .groupBy(transactions.accountId, transactions.currency, transactions.income, UTC_DAY, plotDay);
-}
-
-// Unbounded by date, like Swift's `Category.allTransactions`, which counts future-dated logs too. Only an entry with
-// parts gets a cell of its own, for its parts to share out.
-export function categoryCellQuery(db: SpendDb) {
-    const hasParts = exists(
-        db
-            .select({ one: sql<number>`1` })
-            .from(transactionSplits)
-            .where(and(eq(transactionSplits.transactionId, transactions.id), isNull(transactionSplits.deletedAt)))
-    );
-    const splitId = sql<string | null>`CASE WHEN ${hasParts} THEN ${transactions.id} END`;
-    return db
-        .select({ categoryId: transactions.categoryId, splitId, ...CELL_COLUMNS })
-        .from(transactions)
-        .where(isNull(transactions.deletedAt))
-        .groupBy(transactions.categoryId, transactions.currency, transactions.income, UTC_DAY, splitId);
 }

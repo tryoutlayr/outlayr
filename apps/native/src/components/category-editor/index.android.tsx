@@ -1,78 +1,53 @@
-import { useAtomMount } from "@effect/atom-react/Hooks";
-import CheckmarkCircle02Icon from "@hugeicons-pro/core-solid-rounded/CheckmarkCircle02Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
-import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import type { TextInputInstance } from "react-native";
-import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 
-import { categoryKindKey } from "@/components/category-editor/identity-seed";
-import { IdentityHero } from "@/components/identity-hero";
 import { SaveBar } from "@/components/save-bar";
 import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
-import { Text } from "@/components/text";
-import { identityPickerResetAtom } from "@/contexts/identity-draft-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import type { Category } from "@/data/categories-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
+import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { countCategoryChildrenCommand } from "@/state/categories-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useMaterialColors } from "@/theme/use-material-colors";
 
-import { CategoryDetailsFields } from "./details-fields";
+import { CategoryFormBody } from "./form-body";
 import { useCategoryForm } from "./use-category-form";
 import type { CategoryEditorProps } from "./use-category-form";
 
-const HERO_TOP = 8;
-const HERO_BOTTOM = 24;
-const CAPTION_CLEARANCE = 24;
-
-function categoryTitleKey(mode: CategoryEditorProps["mode"], isSubcategory: boolean, stored: Category | null) {
+function categoryTitleKey(mode: CategoryEditorProps["mode"], isSubcategory: boolean): TranslationKey {
     if (mode === "create") {
         return isSubcategory ? "nav.newSubcategory" : "nav.newCategory";
     }
-    return categoryKindKey(stored);
+    return isSubcategory ? "nav.editSubcategory" : "nav.editCategory";
 }
 
 export default function CategoryEditor(props: CategoryEditorProps) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
-    const m3 = useMaterialColors();
+    const focused = useIsFocused();
     const haptics = useHaptics();
     const { requestDelete } = useDeferredDelete("category");
     const nameRef = useRef<TextInputInstance>(null);
     const {
         canSave,
-        isSubmitting,
+        hasColor,
         ctaLabel,
         draft,
         fields,
-        income,
         isSubcategory,
+        isSubmitting,
         loaded,
         name,
         openPicker,
-        pickerOpen,
-        resetIdentity,
-        showToast,
         submit,
-        symbolEmpty,
+        subcategories,
         tint,
     } = useCategoryForm(props, { ref: nameRef });
-
-    useAtomMount(identityPickerResetAtom);
-
-    // While the picker is up, a tap that reaches this sheet past it must not save, delete, or open a second picker.
-    const pressHero = () => {
-        if (!pickerOpen) {
-            openPicker();
-        }
-    };
 
     // No confirmation: the write is held for the undo window by a toast mounted at the app root, which outlives this
     // sheet. The toast spells out the cascade, so the children are counted first.
@@ -87,71 +62,46 @@ export default function CategoryEditor(props: CategoryEditorProps) {
             }
         },
     });
-    const deleteCategory = (category: Category) => countChildren({ db, id: category.id });
+    const deleteCategory = () => {
+        if (!focused || loaded == null) {
+            return;
+        }
+        countChildren({ db, id: loaded.id });
+    };
 
     return (
         <View className="bg-m3-surface-container-low flex-1">
-            <SheetHeader title={t(categoryTitleKey(props.mode, isSubcategory, loaded))}>
+            <SheetHeader title={t(categoryTitleKey(props.mode, isSubcategory))}>
                 {loaded == null ? null : (
                     <SheetHeaderIconButton
                         accessibilityLabel={t("common.delete")}
                         destructive
-                        disabled={pickerOpen}
+                        disabled={!focused}
                         icon={Delete02Icon}
-                        onPress={() => deleteCategory(loaded)}
+                        onPress={deleteCategory}
                     />
                 )}
             </SheetHeader>
 
             <View className="flex-1">
                 <ScrollView
-                    contentContainerClassName="pb-6"
+                    contentContainerClassName="px-4 pt-2 pb-6"
                     keyboardDismissMode="on-drag"
                     keyboardShouldPersistTaps="handled"
                 >
-                    <View
-                        className="items-center"
-                        style={{
-                            paddingBottom: HERO_BOTTOM + (symbolEmpty ? CAPTION_CLEARANCE : 0),
-                            paddingTop: HERO_TOP,
-                        }}
-                    >
-                        <IdentityHero
-                            color={tint}
-                            emoji={draft.emoji}
-                            icon={draft.icon}
-                            income={income}
-                            onPress={pressHero}
-                            onReset={resetIdentity}
-                            photoUri={null}
-                            variant="category"
-                        />
-                    </View>
-
-                    <View className="px-4">
-                        <CategoryDetailsFields {...fields} name={name} nameFieldRef={nameRef} />
-                    </View>
+                    <CategoryFormBody
+                        hasColor={hasColor}
+                        draft={draft}
+                        fields={fields}
+                        name={name}
+                        nameFieldRef={nameRef}
+                        onOpenPicker={openPicker}
+                        subcategories={subcategories}
+                        tint={tint}
+                    />
                 </ScrollView>
-
-                {/* An M3 snackbar: the add landed and the sheet stays up for the next. */}
-                {showToast ? (
-                    <Animated.View
-                        accessibilityLiveRegion="polite"
-                        className="absolute right-0 bottom-1 left-0 px-4"
-                        entering={FadeInDown.springify()}
-                        exiting={FadeOutDown}
-                        pointerEvents="none"
-                    >
-                        <View className="bg-m3-inverse-surface min-h-12 flex-row items-center gap-3 rounded px-4 py-3">
-                            <HugeiconsIcon color={m3.inverseOnSurface} icon={CheckmarkCircle02Icon} size={18} />
-                            <Text className="text-caption flex-1 font-sans" style={{ color: m3.inverseOnSurface }}>
-                                {t("categories.toast.added")}
-                            </Text>
-                        </View>
-                    </Animated.View>
-                ) : null}
             </View>
-            <SaveBar busy={isSubmitting} disabled={!canSave || pickerOpen} label={ctaLabel} onPress={submit} />
+            <SaveBar busy={isSubmitting} disabled={!canSave || !focused} label={ctaLabel} onPress={submit} />
         </View>
     );
 }

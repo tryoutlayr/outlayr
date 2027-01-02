@@ -34,7 +34,7 @@ export const countCategoryChildrenCommand = createCommand({
 interface CategorySave {
     db: Database;
     onFailure: (error: Error) => void;
-    onSaved: () => void;
+    onSaved: (id: string) => void;
     write:
         | { category: CategoryInput; mode: "create" }
         | { id: string; mode: "edit"; patch: Parameters<typeof categoriesRepo.update>[2] };
@@ -44,10 +44,10 @@ export const saveCategoryCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Categories.save")(function* saveCategory({ db, onFailure, onSaved, write }: CategorySave) {
         const written =
             write.mode === "create"
-                ? categoriesRepo.create(db, write.category).pipe(Effect.asVoid)
-                : categoriesRepo.update(db, write.id, write.patch).pipe(Effect.asVoid);
-        yield* written.pipe(tapFailure(onFailure));
-        yield* Effect.sync(onSaved).pipe(tapFailure(onFailure));
+                ? categoriesRepo.create(db, write.category)
+                : categoriesRepo.update(db, write.id, write.patch).pipe(Effect.as(write.id));
+        const id = yield* written.pipe(tapFailure(onFailure));
+        yield* Effect.sync(() => onSaved(id)).pipe(tapFailure(onFailure));
     }),
     label: "categories:save",
 });

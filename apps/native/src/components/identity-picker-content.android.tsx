@@ -7,7 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import {
     IDENTITY_TAB_LABEL,
@@ -19,14 +19,14 @@ import {
 import type { IdentityPickerContentProps, IdentityTab } from "@/components/identity-picker-shared";
 import {
     ColorSwatch,
-    ICON_COLUMNS,
-    iconCellSize,
-    SYMBOL_COLUMNS,
+    emojiGrid,
+    iconGrid,
+    SYMBOL_CARD_PADDING,
+    SYMBOL_CARD_RADIUS,
     SYMBOL_GAP,
     SYMBOL_MARGIN,
     SymbolEmojiCell,
     SymbolIconCell,
-    symbolCellSize,
 } from "@/components/identity-symbol-cells";
 import { MaterialHost } from "@/components/material-host";
 import { OutlinedTextField } from "@/components/material/outlined-field";
@@ -56,43 +56,51 @@ export { CATEGORY_TABS, TRANSACTION_TABS } from "@/components/identity-picker-sh
 const PHOTO_WELL = 132;
 const PHOTO_WELL_RADIUS = 30;
 const PRESSED_ALPHA = 0.1;
-const MIN_TARGET = 48;
-/** What a 40dp swatch needs on each side to reach `MIN_TARGET`. */
+/** What a 40dp swatch needs on each side to reach 48dp. */
 const SWATCH_SLOP = 4;
 const NO_USED_COLORS: string[] = [];
 
 type GridRow =
     | { key: string; kind: "header"; title: string }
-    | { key: string; kind: "cells"; items: readonly string[] };
+    | { key: string; kind: "cells"; items: readonly string[]; first: boolean; last: boolean };
+
+/** The rows of one card. Each paints its own slice of it, so the list can still recycle them. */
+function cardRows(id: string, items: readonly string[], columns: number): GridRow[] {
+    return chunkRows(items, columns).map((row, index, all) => ({
+        first: index === 0,
+        items: row,
+        key: `${id}:${index}`,
+        kind: "cells" as const,
+        last: index === all.length - 1,
+    }));
+}
 
 function gridRows(groups: readonly { title: string; items: readonly string[] }[], columns: number): GridRow[] {
     return groups.flatMap((group) => [
         { key: `h:${group.title}`, kind: "header" as const, title: group.title },
-        ...chunkRows(group.items, columns).map((items, index) => ({
-            items,
-            key: `${group.title}:${index}`,
-            kind: "cells" as const,
-        })),
+        ...cardRows(group.title, group.items, columns),
     ]);
 }
 
-function glyphRows(tab: IdentityTab, query: string, t: TranslateFn, labelFor: (key: string) => string): GridRow[] {
+function glyphRows(
+    tab: IdentityTab,
+    query: string,
+    t: TranslateFn,
+    labelFor: (key: string) => string,
+    columns: { emoji: number; icon: number }
+): GridRow[] {
     if (tab === "emoji") {
         return gridRows(
             CATEGORY_EMOJI_GROUPS.map((group) => ({ items: group.emoji, title: t(group.titleKey) })),
-            SYMBOL_COLUMNS
+            columns.emoji
         );
     }
     if (query.trim() !== "") {
-        return chunkRows(iconKeysMatching(query, labelFor), ICON_COLUMNS).map((items, index) => ({
-            items,
-            key: `q:${index}`,
-            kind: "cells" as const,
-        }));
+        return cardRows("q", iconKeysMatching(query, labelFor), columns.icon);
     }
     return gridRows(
         CATEGORY_ICON_GROUPS.map((group) => ({ items: group.keys, title: t(group.titleKey) })),
-        ICON_COLUMNS
+        columns.icon
     );
 }
 
@@ -101,7 +109,7 @@ export function IdentityPickerHost({
     value,
     onChange,
     tabs = TRANSACTION_TABS,
-    tint,
+    title,
     usedColors = NO_USED_COLORS,
     showsColorRail = true,
     onDone,
@@ -111,8 +119,8 @@ export function IdentityPickerHost({
     const t = useTranslation();
     const m3 = useMaterialColors();
     const haptics = useHaptics();
-    const iconCell = iconCellSize(width);
-    const emojiCell = symbolCellSize(width);
+    const iconCells = iconGrid(width, useWindowDimensions().fontScale);
+    const emojiCells = emojiGrid(width);
     const [tab, setTab] = useState<IdentityTab>(() => initialIdentityTab(value, tabs));
     const [query, setQuery] = useState("");
     const keyboardRoom = useKeyboardRoom();
@@ -123,18 +131,17 @@ export function IdentityPickerHost({
         haptics
     );
 
-    const glyphTint = tint ?? value.color ?? CATEGORY_PALETTE[0];
-
     const pickGlyph = (item: string) => {
         haptics("selection");
         link.drop();
         onChange(tab === "emoji" ? withEmoji(value, item) : withIcon(value, item));
     };
 
-    const rows = tab === "photo" ? [] : glyphRows(tab, query, t, labelFor);
-    const cell = tab === "emoji" ? emojiCell : iconCell;
-    // Glyph cells shrink below 48dp on narrow phones; the slop restores the target.
-    const cellSlop = Math.max(0, (MIN_TARGET - cell) / 2);
+    const rows =
+        tab === "photo"
+            ? []
+            : glyphRows(tab, query, t, labelFor, { emoji: emojiCells.columns, icon: iconCells.columns });
+    const cell = tab === "emoji" ? emojiCells.cell : iconCells.cell;
 
     let panel: ReactNode;
     if (tab === "photo") {
@@ -168,32 +175,44 @@ export function IdentityPickerHost({
                 keyboardShouldPersistTaps="handled"
                 renderItem={({ item }) =>
                     item.kind === "header" ? (
-                        <Text className="font-sans-medium text-caption py-2" style={{ color: m3.onSurfaceVariant }}>
+                        <Text
+                            accessibilityRole="header"
+                            className="font-sans-bold text-caption px-1 pt-3 pb-2"
+                            style={{ color: m3.onSurfaceVariant }}
+                        >
                             {item.title}
                         </Text>
                     ) : (
-                        <View className="flex-row" style={{ gap: SYMBOL_GAP, paddingBottom: SYMBOL_GAP }}>
+                        <View
+                            className="bg-settings-card flex-row"
+                            style={{
+                                borderBottomLeftRadius: item.last ? SYMBOL_CARD_RADIUS : 0,
+                                borderBottomRightRadius: item.last ? SYMBOL_CARD_RADIUS : 0,
+                                borderTopLeftRadius: item.first ? SYMBOL_CARD_RADIUS : 0,
+                                borderTopRightRadius: item.first ? SYMBOL_CARD_RADIUS : 0,
+                                gap: SYMBOL_GAP,
+                                paddingBottom: item.last ? SYMBOL_CARD_PADDING : SYMBOL_GAP,
+                                paddingHorizontal: SYMBOL_CARD_PADDING,
+                                paddingTop: item.first ? SYMBOL_CARD_PADDING : 0,
+                            }}
+                        >
                             {item.items.map((glyph) =>
                                 tab === "emoji" ? (
                                     <SymbolEmojiCell
                                         emoji={glyph}
-                                        hitSlop={cellSlop}
                                         key={glyph}
                                         onPress={() => pickGlyph(glyph)}
                                         selected={glyph === selected}
                                         size={cell}
-                                        tint={glyphTint}
                                     />
                                 ) : (
                                     <SymbolIconCell
-                                        hitSlop={cellSlop}
                                         iconKey={glyph}
                                         key={glyph}
                                         label={labelFor(glyph)}
                                         onPress={() => pickGlyph(glyph)}
                                         selected={glyph === selected}
                                         size={cell}
-                                        tint={glyphTint}
                                     />
                                 )
                             )}
@@ -207,10 +226,7 @@ export function IdentityPickerHost({
 
     return (
         <View className="bg-m3-surface-container-low flex-1" style={{ paddingBottom: keyboardRoom }}>
-            <SheetHeader
-                onClose={onDone}
-                title={t(tabs.includes("photo") ? "transaction.identity.hero.logo" : "transaction.identity.hero.icon")}
-            />
+            <SheetHeader onClose={onDone} title={title} />
 
             <MaterialHost matchContents={{ vertical: true }} style={{ marginBottom: 12, marginHorizontal: 16 }}>
                 <SingleChoiceSegmentedButtonRow modifiers={[fillMaxWidth()]}>

@@ -1,92 +1,108 @@
-import { useTheme } from "panelui-native/theme";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { CategoryIcon } from "@/components/category-icon";
+import { fittingSize, longestWord, textWidth } from "@/components/settings/fitting-size";
 import { Text } from "@/components/text";
+import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
-import { glyphShade, TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
+import { withAlpha } from "@/theme/shade";
+import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
-export const SYMBOL_COLUMNS = 6;
-export const ICON_COLUMNS = 5;
-export const SYMBOL_GAP = 10;
-export const SYMBOL_MARGIN = 20;
-const ICON_LABEL_LINE_HEIGHT = 14;
-const ICON_LABEL_GAP = 4;
-const ICON_LABEL_SIZE = 11;
-const SYMBOL_CELL_RADIUS = 10;
+export const SYMBOL_GAP = 2;
+export const SYMBOL_MARGIN = 16;
+/** Inside a group's card, around its cells. */
+export const SYMBOL_CARD_PADDING = 8;
+export const SYMBOL_CARD_RADIUS = 20;
+const CELL_RADIUS = 12;
 const EMOJI_SIZE = 26;
-const GLYPH_SIZE = 20;
+const GLYPH_SIZE = 24;
+const LARGEST_NAME_SCALE = 2;
+const NAME_SIZE = 11;
+const NAME_PADDING = 2;
+/** Narrower than this, the longest names shrink too far to read. */
+const MIN_NAMED_CELL = 62;
 
-export function symbolCellSize(width: number): number {
-    return Math.floor((width - SYMBOL_MARGIN * 2 - SYMBOL_GAP * (SYMBOL_COLUMNS - 1)) / SYMBOL_COLUMNS);
+function cellWidth(width: number, columns: number): number {
+    return Math.floor((width - (SYMBOL_MARGIN + SYMBOL_CARD_PADDING) * 2 - SYMBOL_GAP * (columns - 1)) / columns);
 }
 
-export function iconCellSize(width: number): number {
-    return Math.floor((width - SYMBOL_MARGIN * 2 - SYMBOL_GAP * (ICON_COLUMNS - 1)) / ICON_COLUMNS);
+const MIN_CELL = Platform.OS === "android" ? 48 : 44;
+const EMOJI_COLUMNS = 7;
+
+/** Seven to a row, or as many as still make a full touch target on a narrow phone. */
+export function emojiGrid(width: number) {
+    let columns = EMOJI_COLUMNS;
+    while (cellWidth(width, columns) < MIN_CELL && columns > 1) {
+        columns -= 1;
+    }
+    return { cell: cellWidth(width, columns), columns };
+}
+
+/** Fewer to a row as the text grows or the phone narrows, so the names under the icons still fit. */
+export function iconGrid(width: number, fontScale: number) {
+    const usual = cellWidth(width, 5) < MIN_NAMED_CELL ? 4 : 5;
+    const standard = fontScale > LARGEST_STANDARD_FONT_SCALE ? 3 : usual;
+    const columns = fontScale > LARGEST_NAME_SCALE ? 2 : standard;
+    return { cell: cellWidth(width, columns), columns };
 }
 
 interface SymbolCellProps {
-    hitSlop?: number;
     onPress: () => void;
     selected: boolean;
     size: number;
-    tint: string;
-}
-
-function useCellStyle(tint: string, selected: boolean, size: number) {
-    const colors = useColors();
-    return {
-        alignItems: "center" as const,
-        // `colors.surface`, not the grouped-cell colour, which is lighter than the sheet these sit on.
-        backgroundColor: selected ? withAlpha(tint, TILE_WASH_OPACITY) : colors.surface,
-        borderColor: tint,
-        borderRadius: SYMBOL_CELL_RADIUS,
-        borderWidth: selected ? 2 : 0,
-        height: size,
-        justifyContent: "center" as const,
-        width: size,
-    };
 }
 
 export function SymbolIconCell({
     iconKey,
     label,
-    tint,
     selected,
     size,
-    hitSlop,
     onPress,
 }: SymbolCellProps & { iconKey: string; label: string }) {
     const colors = useColors();
-    const { theme } = useTheme();
-    const isDark = theme === "dark";
+    const { ground, ink } = useAreaColors("ledger");
+    const { fontScale } = useWindowDimensions();
+    const singleWord = !label.includes(" ");
     return (
         <Pressable
             accessibilityLabel={label}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            hitSlop={hitSlop}
             onPress={onPress}
-            style={{ alignItems: "center" }}
+            style={{
+                alignItems: "center",
+                backgroundColor: selected ? ground : undefined,
+                borderRadius: CELL_RADIUS,
+                gap: 6,
+                minHeight: Math.min(size, 72),
+                paddingBottom: 6,
+                paddingTop: 10,
+                width: size,
+            }}
         >
-            <View style={useCellStyle(tint, selected, size)}>
-                <CategoryIcon
-                    color={selected ? glyphShade(tint, isDark) : colors.muted}
-                    name={iconKey}
-                    size={GLYPH_SIZE}
-                    type="solid"
-                />
-            </View>
+            <CategoryIcon color={selected ? ink : colors.foreground} name={iconKey} size={GLYPH_SIZE} type="solid" />
+            {/* A single long word shrinks to fit; on two lines it would break in the middle. Android's own shrinking
+                stops early and drops the last letters, so there the size is worked out. */}
             <Text
+                adjustsFontSizeToFit={singleWord && Platform.OS !== "android"}
                 ellipsizeMode="tail"
-                numberOfLines={2}
+                minimumFontScale={0.5}
+                numberOfLines={singleWord ? 1 : 2}
                 style={{
-                    color: selected ? colors.foreground : colors.muted,
-                    fontSize: ICON_LABEL_SIZE,
+                    color: selected ? ink : colors.muted,
+                    fontSize:
+                        Platform.OS === "android"
+                            ? fittingSize(
+                                  NAME_SIZE,
+                                  singleWord ? textWidth(label) : longestWord(label),
+                                  size - NAME_PADDING * 2,
+                                  fontScale
+                              )
+                            : NAME_SIZE,
                     fontWeight: selected ? "600" : "400",
-                    lineHeight: ICON_LABEL_LINE_HEIGHT,
-                    marginTop: ICON_LABEL_GAP,
+                    lineHeight: 14,
+                    paddingHorizontal: NAME_PADDING,
                     textAlign: "center",
                     width: size,
                 }}
@@ -97,22 +113,22 @@ export function SymbolIconCell({
     );
 }
 
-export function SymbolEmojiCell({
-    emoji,
-    tint,
-    selected,
-    size,
-    hitSlop,
-    onPress,
-}: SymbolCellProps & { emoji: string }) {
+export function SymbolEmojiCell({ emoji, selected, size, onPress }: SymbolCellProps & { emoji: string }) {
+    const { ground } = useAreaColors("ledger");
     return (
         <Pressable
             accessibilityLabel={emoji}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            hitSlop={hitSlop}
             onPress={onPress}
-            style={useCellStyle(tint, selected, size)}
+            style={{
+                alignItems: "center",
+                backgroundColor: selected ? ground : undefined,
+                borderRadius: CELL_RADIUS,
+                height: size,
+                justifyContent: "center",
+                width: size,
+            }}
         >
             <Text style={{ fontSize: EMOJI_SIZE }}>{emoji}</Text>
         </Pressable>

@@ -1,31 +1,34 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { use, useState } from "react";
 import type { RefObject } from "react";
 import { Keyboard } from "react-native";
+import type { TextInputInstance } from "react-native";
 
 import { holdAfterSuccess, pressSubmit } from "@/components/form/submit-guard";
+import type { IdentitySelection } from "@/components/identity-picker-shared";
 import {
     EMPTY_DRAFT,
     useIdentityDraft,
     useIdentityDraftScope,
-    useIdentityFlyUp,
     useIdentitySeed,
 } from "@/contexts/identity-draft-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useCategoriesByNamespace } from "@/data/categories";
 import { CATEGORY_PALETTE, getCategoryById, isCategoryValidationError } from "@/data/categories-core";
 import type { Category } from "@/data/categories-core";
+import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { CATEGORY_ERROR_KEYS } from "@/domain/category-error";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
-import { useOnChange, useTimers } from "@/lib/lifecycle";
+import { useOnChange } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
 import { useHaptics } from "@/lib/use-haptics";
 import { runAtomCommand, SILENT } from "@/state/atom-command";
 import { saveCategoryCommand } from "@/state/categories-commands";
+import { pointAtAddedCategory } from "@/state/category-added";
 import { useColors } from "@/theme/use-colors";
 
 import {
@@ -36,30 +39,32 @@ import {
 } from "./identity-seed";
 
 const MAX_EXPENSE_CATEGORIES = 24;
-const TOAST_MS = 2000;
 
 export type CategoryEditorProps =
     | { mode: "create"; income?: boolean; parentId?: string | null }
     | { mode: "edit"; id: string };
 
-export interface CategoryFields {
+export interface CategoryEditorFields {
     caption: string | null;
     expenseLabel: string;
     failure: string | null;
     income: boolean;
     incomeLabel: string;
-    nameLabel: string;
     namePlaceholder: string;
     onIncomeChange: (income: boolean) => void;
     onNameChange: (name: string) => void;
     onSubmitName: () => void;
-    typeLabel: string;
     typePickerVisible: boolean;
 }
 
+export interface CategoryEditorSubcategories {
+    add: () => void;
+    children: readonly Category[];
+    open: (id: string) => void;
+}
+
 interface NameField {
-    clear?: () => void;
-    ref: RefObject<{ focus: () => void } | null>;
+    ref: RefObject<TextInputInstance | null>;
 }
 
 interface CategoryEditorSubject {
@@ -91,14 +96,26 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
     const initialIncome = props.mode === "create" ? !!props.income : false;
     const db = useDatabase();
     const router = useRouter();
+    const focused = useIsFocused();
     const t = useTranslation();
     const colors = useColors();
     const haptics = useHaptics();
     const registry = use(RegistryContext);
+    const { pendingId } = useDeferredDelete("category");
 
     useIdentityDraftScope();
     const { draft, setDraft } = useIdentityDraft();
-    const { pickerOpen, setPickerOpen, floatProgress } = useIdentityFlyUp();
+    // A subcategory sheet seeds the shared draft with its own symbol; hold the parent's while it is on top.
+    const [heldDraft, setHeldDraft] = useState<IdentitySelection | null>(null);
+    const shownDraft = heldDraft ?? draft;
+
+    useOnChange([focused], ([isFocused]) => {
+        if (!isFocused || heldDraft === null) {
+            return;
+        }
+        setDraft(heldDraft);
+        setHeldDraft(null);
+    });
 
     // Lazy `useState`, not `useMemo`: a re-read would re-fire the draft seed below and clobber the user's picks.
     const [loaded] = useState<Category | null>(() =>
@@ -160,10 +177,9 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
     const isSubmitting = useSelector(form.store, (s) => s.isSubmitting);
 
     const [colorTouched, setColorTouched] = useState(false);
-    const [showToast, setShowToast] = useState(false);
-    const timers = useTimers();
 
     const expenseTree = useCategoriesByNamespace(db, false);
+    const incomeTree = useCategoriesByNamespace(db, true);
 
     const allExpense = expenseTree.flatMap((node) => [node, ...node.children]);
     const expenseCount = allExpense.length;
@@ -185,6 +201,7 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
     const [openedAtLimit] = useState(atExpenseLimit);
     const forcedIncome = categoryCreatesIncome(mode, parentId, openedAtLimit);
     const income = mode === "create" ? formIncome || forcedIncome : (loaded?.income ?? false);
+    const namespace = income ? incomeTree : expenseTree;
 
     // A sync can move the live count across the cap under an open create sheet.
     useOnChange([expenseCount], () => {
@@ -195,9 +212,9 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
 
     const nextColor = firstAvailableColor(usedColors);
     const autoColor = categoryColorFollowsSiblings(mode, parentId, colorTouched);
-    const color = autoColor ? nextColor : draft.color;
+    const color = autoColor ? nextColor : shownDraft.color;
 
-    const symbolEmpty = !(draft.icon || draft.emoji);
+    const symbolEmpty = !(shownDraft.icon || shownDraft.emoji);
 
     const { caption, ctaLabel, namePlaceholder } = categoryEditorCopy(t, {
         create: mode === "create",
@@ -207,13 +224,15 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
     });
 
     const openPicker = () => {
+        if (!focused || isSubmitting) {
+            return;
+        }
         Keyboard.dismiss();
         // Freezes the auto-color so a color picked in the picker survives.
         setColorTouched(true);
         if (autoColor) {
             setDraft({ ...EMPTY_DRAFT, color: nextColor });
         }
-        setPickerOpen(true);
         router.push({
             params: {
                 editId: editId ?? "",
@@ -234,24 +253,19 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
                 {
                     db,
                     onFailure: reportSaveFailure,
-                    onSaved: () => {
+                    onSaved: (id) => {
                         posthog?.capture("category_saved", {
                             category_type: income ? "income" : "expense",
                             is_subcategory: isSubcategory,
                             mode: "create",
                         });
                         haptics("success");
-                        if (isSubcategory) {
-                            router.back();
-                            return;
-                        }
-                        nameField.clear?.();
-                        form.setFieldValue("name", "");
-                        // Cleared, not advanced: with `colorTouched` released, the auto color is the first free slot
-                        // after this insert lands, where a value chosen now would come from the pre-insert set.
-                        setColorTouched(false);
-                        setDraft(EMPTY_DRAFT);
-                        flashAdded();
+                        pointAtAddedCategory(
+                            registry,
+                            { id, income, parentId, scroll: true },
+                            t("categories.a11y.added", { name: value.name.trim() })
+                        );
+                        router.back();
                     },
                     write: {
                         category: {
@@ -266,8 +280,7 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
                     },
                 },
                 SILENT
-            ),
-            isSubcategory
+            )
         );
     };
 
@@ -280,22 +293,56 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
         }
     };
 
-    /** Back-to-back adds must not let the first timer clear the second flash. */
-    const flashAdded = () => {
-        timers.clear();
-        setShowToast(true);
-        timers.after(TOAST_MS, () => setShowToast(false));
+    const submit = () => {
+        if (!focused) {
+            return;
+        }
+        pressSubmit(form);
     };
 
-    const submit = () => pressSubmit(form);
+    const openSubcategory = (subcategoryId: string) => {
+        if (!focused || isSubmitting || loaded === null) {
+            return;
+        }
+        setHeldDraft(draft);
+        router.push({
+            params: { categoryId: loaded.id, subcategoryId },
+            pathname: "/settings/categories/[categoryId]/subcategories/[subcategoryId]",
+        });
+    };
 
-    const fields: CategoryFields = {
+    const addSubcategory = () => {
+        if (!focused || isSubmitting || loaded === null) {
+            return;
+        }
+        setHeldDraft(draft);
+        router.push({
+            params: { categoryId: loaded.id },
+            pathname: "/settings/categories/[categoryId]/subcategories/create",
+        });
+    };
+
+    const childCategories =
+        loaded !== null && loaded.parentId === null
+            ? (namespace.find((node) => node.id === loaded.id)?.children ?? []).filter(
+                  (child) => child.id !== pendingId
+              )
+            : null;
+    const subcategories: CategoryEditorSubcategories | null =
+        childCategories === null
+            ? null
+            : {
+                  add: addSubcategory,
+                  children: childCategories,
+                  open: openSubcategory,
+              };
+
+    const fields: CategoryEditorFields = {
         caption,
-        expenseLabel: t("common.expense"),
+        expenseLabel: t("categories.kinds.expense"),
         failure,
         income,
-        incomeLabel: t("common.income"),
-        nameLabel: t("categories.field.name"),
+        incomeLabel: t("categories.kinds.income"),
         namePlaceholder,
         onIncomeChange: (next) => form.setFieldValue("income", next),
         onNameChange: (next) => {
@@ -303,27 +350,22 @@ export function useCategoryForm(props: CategoryEditorProps, nameField: NameField
             form.setFieldValue("name", next);
         },
         onSubmitName: submit,
-        typeLabel: t("categories.field.type"),
         typePickerVisible: mode === "create" && !isSubcategory && !atExpenseLimit,
     };
 
     return {
         canSave: categoryIsSaveable(mode, name, symbolEmpty, loaded) && !isSubmitting,
+        hasColor: !(income || isSubcategory),
         ctaLabel,
-        draft,
+        draft: shownDraft,
         fields,
-        floatProgress,
-        income,
         isSubcategory,
         isSubmitting,
         loaded,
         name,
         openPicker,
-        pickerOpen,
-        resetIdentity: () => setDraft(EMPTY_DRAFT),
-        showToast,
         submit,
-        symbolEmpty,
+        subcategories,
         tint: income ? colors.income : (color ?? CATEGORY_PALETTE[0]),
     };
 }

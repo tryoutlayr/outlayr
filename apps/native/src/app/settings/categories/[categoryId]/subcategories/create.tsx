@@ -8,7 +8,7 @@ export default function SubcategoryCreateScreen() {
 
     return (
         <>
-            <CloseToolbar placement="right" />
+            <CloseToolbar placement="left" />
 
             <CategoryEditor mode="create" parentId={categoryId} />
         </>

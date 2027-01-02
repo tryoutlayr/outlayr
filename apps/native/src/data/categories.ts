@@ -1,15 +1,10 @@
-import { valueCell } from "@outlayr/money/currency-totals";
-import { allocationsFor } from "@outlayr/money/split";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
-import { categories, transactionSplits, transactions } from "@/db/schema";
+import { categories } from "@/db/schema";
 
 import type { Category, CategoryWithChildren } from "./categories-core";
-import { categoryCellQuery, toCurrencyCell } from "./cell-query";
 import { useLiveQuery } from "./live-query";
-import { useParts } from "./splits";
-import { useValuation } from "./use-valuation";
 
 export interface CategoryMetaRow {
     color: string | null;
@@ -49,29 +44,6 @@ export function useCategoryMeta(db: Database): Map<string, CategoryMetaRow> {
         });
     }
     return byId;
-}
-
-// All-time and unfiltered by date, like Swift's `Category.allTransactions`. Each entry is the category's own spend;
-// the caller composes a parent's rolled-up figure.
-export function useCategoryTotals(db: Database): Map<string, number> {
-    // Grouped in SQL, since reducing every transaction in JS each re-run is too slow. Currency and day stay in the
-    // grouping because each part converts at its own day's rate.
-    const rows = useLiveQuery([transactions, transactionSplits], () => categoryCellQuery(db));
-    const categoryMeta = useCategoryMeta(db);
-    const parts = useParts(db, categoryMeta);
-    const { displayCurrency, rates } = useValuation(db);
-    const totals = new Map<string, number>();
-    for (const row of rows) {
-        const cell = toCurrencyCell(row);
-        const whole = { amount: valueCell(cell, displayCurrency, rates), categoryId: row.categoryId };
-        for (const part of allocationsFor(whole, row.splitId === null ? [] : (parts.get(row.splitId) ?? []))) {
-            if (part.categoryId === null) {
-                continue;
-            }
-            totals.set(part.categoryId, (totals.get(part.categoryId) ?? 0) + part.amount);
-        }
-    }
-    return totals;
 }
 
 export function useCategoriesByNamespace(db: Database, income: boolean): CategoryWithChildren[] {

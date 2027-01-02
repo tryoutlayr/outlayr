@@ -1,15 +1,18 @@
 import DragDropVerticalIcon from "@hugeicons-pro/core-stroke-rounded/DragDropVerticalIcon";
+import Menu01Icon from "@hugeicons-pro/core-stroke-rounded/Menu01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import type { AccessibilityActionEvent, LayoutChangeEvent } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { useInCard } from "@/components/list/card-rows";
+import { cn } from "@/components/tw";
 import type { Database } from "@/db/client";
 import { moveItem, slotAt } from "@/domain/reorder";
 import { useTranslation } from "@/i18n/context";
@@ -17,10 +20,23 @@ import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import type { AtomCommand } from "@/state/atom-command";
 import { useAtomAction } from "@/state/use-atom-action";
+import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 const ROW_MIN_HEIGHT = 56;
+const CARD_ROW_MIN_HEIGHT = 48;
 const SETTLE_MS = 180;
+const CARD_GAP = Platform.OS === "android" ? "gap-3" : "gap-2.5";
+const CARD_LINE = Platform.OS === "android" ? "border-m3-outline-variant" : "border-separator";
+const LIFTED =
+    Platform.OS === "android"
+        ? { elevation: 3 }
+        : {
+              shadowColor: "#000000",
+              shadowOffset: { height: 4, width: 0 },
+              shadowOpacity: 0.18,
+              shadowRadius: 10,
+          };
 
 interface ReorderListProps<T> {
     db: Database;
@@ -31,6 +47,8 @@ interface ReorderListProps<T> {
     reorder: AtomCommand<{ db: Database; orderedIds: string[] }, unknown, unknown>;
     /** Keep it to one line: every row takes the first row's height. */
     renderItem: (item: T) => ReactNode;
+    /** In a card, the tile outside the text line, so the line starts at the text. */
+    renderLeading?: (item: T) => ReactNode;
 }
 
 interface DragState {
@@ -43,9 +61,11 @@ interface DragState {
 
 // For Android, where `@expo/ui` has no Compose `onMove`. Rows are placed by the shared `order`, not React's, so a
 // drop reshuffles them on the UI thread and the write that follows re-renders them in the slots they hold.
-export function ReorderList<T>({ db, items, keyOf, labelOf, reorder, renderItem }: ReorderListProps<T>) {
+export function ReorderList<T>({ db, items, keyOf, labelOf, reorder, renderItem, renderLeading }: ReorderListProps<T>) {
     const keys = items.map(keyOf);
-    const [rowHeight, setRowHeight] = useState(ROW_MIN_HEIGHT);
+    const inCard = useInCard();
+    const minHeight = inCard ? CARD_ROW_MIN_HEIGHT : ROW_MIN_HEIGHT;
+    const [rowHeight, setRowHeight] = useState(minHeight);
     const drag: DragState = {
         active: useSharedValue<string | null>(null),
         origin: useSharedValue(0),
@@ -80,7 +100,7 @@ export function ReorderList<T>({ db, items, keyOf, labelOf, reorder, renderItem 
     };
 
     const measure = (event: LayoutChangeEvent) => {
-        const next = Math.max(ROW_MIN_HEIGHT, event.nativeEvent.layout.height);
+        const next = Math.max(minHeight, event.nativeEvent.layout.height);
         if (next !== rowHeight) {
             setRowHeight(next);
         }
@@ -100,6 +120,7 @@ export function ReorderList<T>({ db, items, keyOf, labelOf, reorder, renderItem 
                         key={key}
                         keys={keys}
                         label={labelOf(item)}
+                        leading={renderLeading ? renderLeading(item) : undefined}
                         onLayout={index === 0 ? measure : undefined}
                         rowHeight={rowHeight}
                     >
@@ -120,14 +141,30 @@ interface ReorderRowProps {
     index: number;
     keys: readonly string[];
     label: string;
+    leading?: ReactNode;
     onLayout?: (event: LayoutChangeEvent) => void;
     rowHeight: number;
 }
 
-function ReorderRow({ children, commit, count, drag, id, index, keys, label, onLayout, rowHeight }: ReorderRowProps) {
+function ReorderRow({
+    children,
+    commit,
+    count,
+    drag,
+    id,
+    index,
+    keys,
+    label,
+    leading,
+    onLayout,
+    rowHeight,
+}: ReorderRowProps) {
     const t = useTranslation();
     const haptic = useHaptics();
     const m3 = useMaterialColors();
+    const colors = useColors();
+    const inCard = useInCard();
+    const cardIos = inCard && Platform.OS === "ios";
     const [lifted, setLifted] = useState(false);
     const { active, origin, order, picked, travel } = drag;
     const top = useSharedValue(index * rowHeight);
@@ -204,28 +241,58 @@ function ReorderRow({ children, commit, count, drag, id, index, keys, label, onL
         commit(moveItem(keys, index, index + step));
     };
 
+    const ruledGround = lifted ? "bg-m3-surface-container-high" : "bg-m3-surface";
+    const handle = (
+        <GestureDetector gesture={pan}>
+            <View
+                className={
+                    inCard ? "-my-1.5 h-12 w-12 items-center justify-center" : "h-14 w-14 items-center justify-center"
+                }
+                hitSlop={4}
+            >
+                <HugeiconsIcon
+                    color={cardIos ? colors.muted : m3.onSurfaceVariant}
+                    icon={cardIos ? Menu01Icon : DragDropVerticalIcon}
+                    size={cardIos ? 20 : 24}
+                />
+            </View>
+        </GestureDetector>
+    );
+
     return (
         <Animated.View
             accessibilityActions={actions}
             accessibilityLabel={label}
             accessible
-            className={lifted ? "bg-m3-surface-container-high" : "bg-m3-surface"}
+            className={inCard ? "bg-settings-card" : ruledGround}
             onAccessibilityAction={onAccessibilityAction}
             onLayout={onLayout}
             style={[
-                { left: 0, minHeight: ROW_MIN_HEIGHT, position: "absolute", right: 0, top: 0 },
-                lifted ? { elevation: 3 } : null,
+                {
+                    left: 0,
+                    minHeight: inCard ? CARD_ROW_MIN_HEIGHT : ROW_MIN_HEIGHT,
+                    position: "absolute",
+                    right: 0,
+                    top: 0,
+                },
+                lifted ? LIFTED : null,
                 placed,
             ]}
         >
-            <View className="border-m3-outline-variant flex-1 flex-row items-center border-b pl-4">
-                <View className="flex-1">{children}</View>
-                <GestureDetector gesture={pan}>
-                    <View className="h-14 w-14 items-center justify-center" hitSlop={4}>
-                        <HugeiconsIcon color={m3.onSurfaceVariant} icon={DragDropVerticalIcon} size={24} />
+            {inCard ? (
+                <View className={cn("flex-row items-center", CARD_GAP)}>
+                    {leading}
+                    <View className={cn("min-h-12 flex-1 flex-row items-center border-t py-1.5", CARD_GAP, CARD_LINE)}>
+                        <View className="flex-1">{children}</View>
+                        {handle}
                     </View>
-                </GestureDetector>
-            </View>
+                </View>
+            ) : (
+                <View className="border-m3-outline-variant flex-1 flex-row items-center border-b pl-4">
+                    <View className="flex-1">{children}</View>
+                    {handle}
+                </View>
+            )}
         </Animated.View>
     );
 }

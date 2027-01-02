@@ -30,7 +30,8 @@ export interface IdentityPickerContentProps {
     /** Off for income and for subcategories. */
     showsColorRail?: boolean;
     tabs?: readonly IdentityTab[];
-    tint?: string;
+    /** The route draws it on iOS; Android form sheets have no app bar. */
+    title: string;
     /** Colors sibling expense categories already own; dimmed and unpickable. */
     usedColors?: readonly string[];
     value: IdentitySelection;

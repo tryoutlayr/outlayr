@@ -4,6 +4,7 @@ import type { SharedValue } from "react-native-reanimated";
 
 import { HEADER_HEIGHT, HERO_BOTTOM_PADDING, HERO_TOP_PADDING } from "@/components/editor-style";
 import { IdentityHero } from "@/components/identity-hero";
+import type { HeroVariant } from "@/components/identity-hero";
 
 interface EditorHeroBandProps {
     captionClearance: number;
@@ -16,7 +17,7 @@ interface EditorHeroBandProps {
     onPress: () => void;
     onReset: () => void;
     photoUri: string | null;
-    variant: "category" | "transaction";
+    variant: HeroVariant;
 }
 
 export function EditorHeroBand({

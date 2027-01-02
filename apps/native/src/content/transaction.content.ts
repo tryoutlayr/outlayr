@@ -526,6 +526,22 @@ const transaction = {
             pt: "Detectado automaticamente",
             "pt-PT": "Detetado automaticamente",
         }),
+        "transaction.identity.changeIcon": t({
+            en: "Change icon",
+            de: "Symbol ändern",
+            es: "Cambiar ícono",
+            "es-ES": "Cambiar icono",
+            fr: "Changer l'icône",
+            pt: "Mudar ícone",
+        }),
+        "transaction.identity.chooseIcon": t({
+            en: "Choose an icon",
+            de: "Symbol wählen",
+            es: "Elige un ícono",
+            "es-ES": "Elige un icono",
+            fr: "Choisissez une icône",
+            pt: "Escolha um ícone",
+        }),
         "transaction.identity.changePhoto": t({
             en: "Change photo",
             de: "Foto ändern",
@@ -568,7 +584,7 @@ const transaction = {
             de: "Symbol und Farbe wählen",
             es: "Elige un ícono y color",
             "es-ES": "Elige un icono y color",
-            fr: "Choisissez une icône et une couleur",
+            fr: "Icône et couleur",
             pt: "Escolha um ícone e uma cor",
         }),
         "transaction.identity.hero.icon": t({
@@ -603,14 +619,6 @@ const transaction = {
             fr: "Ouvre le sélecteur de logos",
             pt: "Abre o seletor de logos",
             "pt-PT": "Abre o seletor de logótipos",
-        }),
-        "transaction.identity.hero.removeIcon": t({
-            en: "Remove icon",
-            de: "Symbol entfernen",
-            es: "Quitar ícono",
-            "es-ES": "Quitar icono",
-            fr: "Retirer l'icône",
-            pt: "Remover ícone",
         }),
         "transaction.identity.hero.removeLogo": t({
             en: "Remove logo",

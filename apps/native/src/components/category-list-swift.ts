@@ -10,4 +10,3 @@ export const PARENT_NAME = font({
     textStyle: "body",
     weight: "semibold",
 });
-export const CHILD_NAME = font({ design: "rounded", textStyle: "subheadline" });
