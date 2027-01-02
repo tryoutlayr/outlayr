@@ -819,6 +819,12 @@ export const features = {
         says: ["my weekly recap", "last week's spending", "the weekly notification"],
         steps: [{ see: "Week of" }],
     },
+    "monthly-recap": {
+        link: "/recap",
+        proves: "With an overall monthly budget, last month's recap says how the month ended against it, beside Ori.",
+        says: ["last month's recap", "did I stay under budget last month", "what Ori says about my month"],
+        steps: [{ see: "ended" }],
+    },
     "monthly-recap-offer": {
         link: "/recap-offer",
         proves: "The monthly recap offer opens on last month, with its days, spending and top category above the yearly price.",
@@ -830,6 +836,12 @@ export const features = {
         proves: "The year plan opens and lays out what is left for each month.",
         says: ["plan my budget", "the yearly plan", "what I have left each month"],
         steps: [{ see: "LEFT EACH MONTH" }],
+    },
+    "budget-next-step": {
+        link: "/balances/overall",
+        proves: "On a budget with a forecast, Ori says where the period ends. Over the limit, the day it crossed is a link to that day's entries.",
+        says: ["will my budget last", "when will I run out", "which day took me over budget"],
+        steps: [{ see: "At this pace" }],
     },
     "balances-add-limit": {
         link: "/balances?view=categories",

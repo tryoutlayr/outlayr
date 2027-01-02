@@ -404,6 +404,13 @@ const domain = {
         "dates.month.9": t({ en: "Oct", de: "Okt.", es: "oct", fr: "oct.", pt: "out" }),
         "dates.month.10": t({ en: "Nov", de: "Nov.", es: "nov", fr: "nov.", pt: "nov" }),
         "dates.month.11": t({ en: "Dec", de: "Dez.", es: "dic", fr: "déc.", pt: "dez" }),
+        "dates.longDay": t({
+            en: "{month} {day}",
+            de: "{day} {month}",
+            es: "{day} de {month}",
+            fr: "{day} {month}",
+            pt: "{day} de {month}",
+        }),
         "dates.monthLong.0": t({ en: "January", de: "Januar", es: "enero", fr: "janvier", pt: "janeiro" }),
         "dates.monthLong.1": t({ en: "February", de: "Februar", es: "febrero", fr: "février", pt: "fevereiro" }),
         "dates.monthLong.2": t({ en: "March", de: "März", es: "marzo", fr: "mars", pt: "março" }),

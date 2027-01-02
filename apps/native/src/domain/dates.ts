@@ -202,6 +202,20 @@ export function weekdayColumn(weekday: number, language: Language = runtimeLangu
     return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
+function longDayNumber(date: Date, language: Language, zone: LedgerZone): string {
+    return language === "fr" && zonedCalendar(zone).parts(date.getTime()).date === 1
+        ? "1er"
+        : dayOfMonth(date, language, zone);
+}
+
+/** e.g. "April 20", "20 de abril", for the middle of a sentence. */
+export function formatLongDay(date: Date, language: Language = runtimeLanguage(), zone = DEVICE_ZONE): string {
+    return dateName("dates.longDay", language, {
+        day: longDayNumber(date, language, zone),
+        month: monthLongTitle(date, language, zone),
+    });
+}
+
 /** e.g. "28 December to 3 January", or "1 to 31 December" when the month is the same. */
 export function formatDayRange(
     from: Date,
@@ -210,12 +224,10 @@ export function formatDayRange(
     zone = DEVICE_ZONE
 ): string {
     const { parts } = zonedCalendar(zone);
-    const day = (date: Date) =>
-        language === "fr" && parts(date.getTime()).date === 1 ? "1er" : dayOfMonth(date, language, zone);
     const params = {
-        from: day(from),
+        from: longDayNumber(from, language, zone),
         fromMonth: monthLongTitle(from, language, zone),
-        to: day(to),
+        to: longDayNumber(to, language, zone),
         toMonth: monthLongTitle(to, language, zone),
     };
     const sameMonth = parts(from.getTime()).month === parts(to.getTime()).month;

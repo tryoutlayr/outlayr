@@ -12,6 +12,7 @@ import type { CategoryBudgetDetail, CategoryBudgetView, MainBudgetView } from "@
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { budgetDetailPace, budgetPeriodPhrase, budgetWindowLabel, unpricedLimit } from "@/domain/budget-math";
+import { budgetNextStep } from "@/domain/budget-next-step";
 import { useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
@@ -140,6 +141,7 @@ export function BudgetDetailContent({
                 overBudget={budget.overBudget}
                 period={closed ? budgetWindowLabel(budget.window, budget.type) : t(budgetPeriodPhrase(budget.type))}
                 spent={budget.spent}
+                step={budgetNextStep(budget, burndown, { closed, perDay })}
                 stepper={
                     periodsBack > 0 ? (
                         <BudgetPeriodStepper
@@ -154,6 +156,7 @@ export function BudgetDetailContent({
                 tile={tile}
                 title={inDetailPane ? budget.name : undefined}
                 transactions={transactions}
+                type={budget.type}
                 window={budget.window}
             />
 

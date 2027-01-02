@@ -14,6 +14,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
+import { useMonthSavings } from "@/data/use-month-savings";
 import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
@@ -23,6 +24,7 @@ import { ScreenPane, useScreenSize, useWideScreen } from "@/navigation/screen-fr
 import { InsightsMovers } from "@/screens/insights/components/insights-movers";
 import { changeTone } from "@/screens/recap/change-tone";
 
+import { RecapStep } from "./recap-step";
 import { SavingsBlock } from "./savings-block";
 
 const GRID_COLUMNS = 16;
@@ -62,6 +64,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
     const wide = useWideScreen();
     const month = recapMonth(monthKey, new Date(nowMs), zone);
     const recap = useMonthRecap(db, nowMs, month);
+    const savings = useMonthSavings(db, nowMs, month);
     const monthName = monthLongTitle(month, language, zone);
     const hidden = use(AmountsHiddenContext);
     const mark = recap.exact || hidden ? null : `${currency}?`;
@@ -109,6 +112,8 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
             </View>
         </>
     );
+
+    const step = <RecapStep currency={currency} left={savings.overallLeft} month={monthName} movers={recap.movers} />;
 
     if (wide) {
         // Android's modal keeps an opaque app bar, where a toolbar button would not draw; its row stays in content.
@@ -170,9 +175,11 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                             <View className="border-border flex-1 flex-row border-t pt-3">{statCells}</View>
                         </View>
 
+                        {step}
+
                         <View className="flex-row items-start gap-7 pt-6">
                             <ScreenPane style={styles.column}>
-                                <SavingsBlock flush month={month} nowMs={nowMs} />
+                                <SavingsBlock flush month={month} savings={savings} />
                             </ScreenPane>
                             <ScreenPane style={styles.column}>
                                 <InsightsMovers
@@ -225,7 +232,9 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
 
                     <View className="border-border mt-5 flex-row border-t pt-3">{statCells}</View>
 
-                    <SavingsBlock month={month} nowMs={nowMs} />
+                    {step}
+
+                    <SavingsBlock month={month} savings={savings} />
 
                     <View className="pt-6">
                         <InsightsMovers

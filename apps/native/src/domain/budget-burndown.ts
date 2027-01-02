@@ -65,7 +65,7 @@ export function buildBurndown(rows: readonly ExpenseContribution[], options: Bur
     const endMs = budgetDay(window, elapsedDays + 1).getTime();
     for (const row of rows) {
         const ms = row.date.getTime();
-        if (ms < firstMs || ms >= endMs) {
+        if (ms < startMs || ms >= endMs) {
             continue;
         }
         const day = dayOffset(row.date);

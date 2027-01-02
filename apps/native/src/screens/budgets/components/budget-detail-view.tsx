@@ -1,9 +1,12 @@
 import { SectionList } from "@legendapp/list/section-list";
+import type { SectionListRef } from "@legendapp/list/section-list";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
-import { use, useState } from "react";
+import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { use, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
 import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
@@ -24,6 +27,7 @@ import { useValuation } from "@/data/use-valuation";
 import { budgetDay } from "@/domain/budget-burndown";
 import type { Burndown } from "@/domain/budget-burndown";
 import { leftPerDay } from "@/domain/budget-math";
+import type { BudgetNextStep } from "@/domain/budget-next-step";
 import { asCounted } from "@/domain/counted-row";
 import { groupByDay } from "@/domain/day-sections";
 import { formatAmount } from "@/domain/money";
@@ -37,6 +41,7 @@ import { useColors } from "@/theme/use-colors";
 
 import { BudgetBurndownChart } from "./budget-burndown-chart";
 import { formatDayMonth, HeroVerdict } from "./budget-burndown-hero";
+import { BudgetNextStepRow } from "./budget-next-step";
 import { InlineEditorKeyboard } from "./inline-editor-keyboard";
 
 interface BudgetDetailViewProps {
@@ -53,11 +58,13 @@ interface BudgetDetailViewProps {
     overBudget: boolean;
     period: string;
     spent: number;
+    step: BudgetNextStep | null;
     stepper?: ReactNode;
     /** Set in a detail pane, where the pane carries the title the pushed screen's header would. */
     tile?: ReactNode;
     title?: string;
     transactions: InstallmentRow[];
+    type: number;
     window: BudgetWindow;
 }
 
@@ -78,19 +85,24 @@ export function BudgetDetailView({
     leftPerDayAmount = null,
     own = null,
     closed = false,
+    step,
     stepper = null,
     tile = null,
     title,
+    type,
     window,
 }: BudgetDetailViewProps) {
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
     const barInset = useBarInset();
+    const headerHeight = use(HeaderHeightContext) ?? 0;
     const db = useDatabase();
     const { displayCurrency, rates } = useValuation(db);
     const nowMs = useNow();
+    const reduceMotion = useReducedMotion();
     const { pendingCuotas, pendingId, requestDelete } = usePendingRowDelete(db);
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
+    const listRef = useRef<SectionListRef>(null);
     const rows = transactions.filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
     const sections = groupByDay(rows, currency, rates, window.zone);
     const note = coverageNote(
@@ -102,9 +114,24 @@ export function BudgetDetailView({
         t
     );
 
+    const zone = window.zone ?? DEVICE_ZONE;
+    const crossed = step?.kind === "over" ? zonedCalendar(zone).startOfLocalDay(step.day.getTime()) : null;
+    const crossedSection = crossed === null ? -1 : sections.findIndex(({ day }) => day.getTime() === crossed);
+    const openCrossedDay = () => {
+        listRef.current?.scrollToLocation({
+            animated: !reduceMotion,
+            itemIndex: -1,
+            sectionIndex: crossedSection,
+            // On iOS the list runs under the bar.
+            viewOffset: Platform.OS === "ios" ? headerHeight : 0,
+            viewPosition: 0,
+        });
+    };
+
     return (
         <InlineEditorKeyboard>
             <SectionList
+                ref={listRef}
                 // The editor's name field lives in the list header; without this the keyboard covers it.
                 automaticallyAdjustKeyboardInsets
                 className="bg-background flex-1"
@@ -131,10 +158,14 @@ export function BudgetDetailView({
                         leftPerDayAmount={leftPerDayAmount}
                         closed={closed}
                         note={note}
+                        onPressDay={openCrossedDay}
                         own={own}
+                        // A day whose entries the list doesn't show has nowhere to go.
+                        step={step?.kind === "over" && crossedSection < 0 ? null : step}
                         stepper={stepper}
                         tile={tile}
                         title={title}
+                        type={type}
                         window={window}
                     />
                 }
@@ -175,10 +206,13 @@ function BudgetSummary({
     leftPerDayAmount,
     closed,
     note,
+    onPressDay,
     own,
+    step,
     stepper,
     tile,
     title,
+    type,
     window,
 }: {
     period: string;
@@ -192,10 +226,13 @@ function BudgetSummary({
     closed: boolean;
     editor: ReactNode;
     note: string | null;
+    onPressDay: () => void;
     own: { amount: number; currency: string } | null;
+    step: BudgetNextStep | null;
     stepper: ReactNode;
     tile: ReactNode;
     title: string | undefined;
+    type: number;
     window: BudgetWindow;
 }) {
     const { showCents } = useDisplaySettings().state;
@@ -219,6 +256,7 @@ function BudgetSummary({
     const footnote = scrubLabel ? t("budgets.hero.onDate", { date: scrubLabel, label }) : label;
     const perDay =
         leftPerDayAmount != null && scrubDate ? Math.max(0, leftPerDay(balance, window, scrubDate)) : leftPerDayAmount;
+    const perDayFigure = perDay == null ? null : formatAmount(perDay, currency, perDay < 10, language);
     const limit = own ?? { amount, currency };
     const measures: MeasureStripCell[] = [
         {
@@ -232,9 +270,9 @@ function BudgetSummary({
             label: t("budgets.measure.spent"),
         },
     ];
-    if (perDay != null) {
+    if (perDayFigure !== null) {
         measures.push({
-            figure: formatAmount(perDay, currency, perDay < 10, language),
+            figure: perDayFigure,
             key: "perDay",
             label: t("budgets.measure.perDay"),
         });
@@ -283,7 +321,18 @@ function BudgetSummary({
                 <MeasureStrip cells={measures} />
             </View>
 
-            {scrubbed ? null : <HeroVerdict burndown={burndown} currency={currency} />}
+            {step ? (
+                <BudgetNextStepRow
+                    concealed={scrubbed !== null}
+                    currency={currency}
+                    onPressDay={onPressDay}
+                    perDayFigure={perDayFigure}
+                    step={step}
+                    type={type}
+                    window={window}
+                />
+            ) : null}
+            {step || scrubbed ? null : <HeroVerdict burndown={burndown} currency={currency} />}
 
             {note ? <Text className="text-footnote text-muted pt-3">{note}</Text> : null}
 
