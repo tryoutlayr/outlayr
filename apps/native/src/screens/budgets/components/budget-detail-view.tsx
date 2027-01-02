@@ -2,9 +2,10 @@ import { SectionList } from "@legendapp/list/section-list";
 import type { SectionListRef } from "@legendapp/list/section-list";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { use, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
@@ -94,6 +95,7 @@ export function BudgetDetailView({
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
     const barInset = useBarInset();
+    const headerHeight = use(HeaderHeightContext) ?? 0;
     const db = useDatabase();
     const { displayCurrency, rates } = useValuation(db);
     const nowMs = useNow();
@@ -120,6 +122,8 @@ export function BudgetDetailView({
             animated: !reduceMotion,
             itemIndex: -1,
             sectionIndex: crossedSection,
+            // On iOS the list runs under the bar.
+            viewOffset: Platform.OS === "ios" ? headerHeight : 0,
             viewPosition: 0,
         });
     };
