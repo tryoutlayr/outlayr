@@ -7,9 +7,23 @@ import { translateIn } from "@/i18n/runtime";
 import { readGuide, stepParts } from "./ori-guide";
 import type { GuideContext } from "./ori-guide";
 
-const HERE: GuideContext = { accounts: [], android: false, bankAlerts: false, banks: false, canExchange: false };
+const HERE: GuideContext = {
+    accounts: [],
+    android: false,
+    bankAlerts: false,
+    banks: false,
+    canExchange: false,
+    plan: "free",
+};
 const TWO = ["Banesco", "Zinli"].map((name) => ({ currency: "USD", id: name, name }));
-const ELSEWHERE: GuideContext = { accounts: TWO, android: true, bankAlerts: true, banks: true, canExchange: true };
+const ELSEWHERE: GuideContext = {
+    accounts: TWO,
+    android: true,
+    bankAlerts: true,
+    banks: true,
+    canExchange: true,
+    plan: "pro",
+};
 
 describe("guides", () => {
     it("fills every label into its step, in every language", () => {

@@ -29,7 +29,6 @@ import { NewYearCard } from "@/screens/log/components/log-new-year";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
 import { SyncOffAsk, SyncOffProgress } from "@/screens/log/components/log-sync-off";
 import { ProductNewsSignupView } from "@/screens/product-news/signup";
-import { UsageView } from "@/screens/settings/usage";
 
 const SHEETS = [
     "terms",
@@ -44,7 +43,6 @@ const SHEETS = [
     "session-ended",
     "pro",
     "offer",
-    "usage",
     "held-autolog",
     "autolog-nudge",
     "autolog-paused",
@@ -105,9 +103,6 @@ export function DevSheets() {
                 </ScrollView>
             ) : null}
             {sheet === "session-ended" ? <SessionEndedFixture /> : null}
-            {sheet === "usage" ? (
-                <UsageView locked pro={false} signedOut used={state === "full" ? FREE_FILLED_PER_MONTH : 5} />
-            ) : null}
             {sheet === "offer" ? (
                 <ProStatusFixture onLeave={close} state="annual" sale={state === "trial" ? "trial" : "paid"} />
             ) : null}

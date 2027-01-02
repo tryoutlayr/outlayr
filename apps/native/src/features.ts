@@ -1,3 +1,4 @@
+import { FREE_FILLED_PER_MONTH } from "@outlayr/money/free-limits";
 import type { Href } from "expo-router";
 
 type Selector = `id="${string}"` | `label="${string}"` | `text="${string}"`;
@@ -1206,6 +1207,18 @@ export const features = {
         proves: "The profile row of Settings, in every state of the account and its plan.",
         says: ["my plan in settings", "my trial ends", "my payment failed", "pro without an account"],
         steps: [{ see: "Your payment failed" }, { see: "Not on an account" }],
+    },
+    "settings-plan-states": {
+        link: "/dev/settings-plan",
+        proves: "The plan on the account page in every state the store can report, a failed payment first.",
+        says: ["my plan", "manage my subscription", "switch to monthly", "my plan was cancelled"],
+        steps: [{ see: "Your payment failed. Update it to keep Pro." }, { see: "Pro · Monthly" }, { see: "Manage" }],
+    },
+    "settings-plan-limits": {
+        link: "/dev/settings-plan?limits=full",
+        proves: "The plan page says the automatic entries are used up and lists every limit of the free plan.",
+        says: ["free plan limits", "no automatic entries left", "compare plans"],
+        steps: [{ see: `You’ve used all ${FREE_FILLED_PER_MONTH} automatic entries.` }, { see: "Compare plans" }],
     },
     "account-signed-out": {
         link: "/settings/account",

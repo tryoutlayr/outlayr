@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import { AiConsentPromptSheet } from "@/components/ai-consent";
 import { AssistantMark } from "@/components/assistant-mark";
 import { LinkRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
-import { LimitRow } from "@/components/settings/free-plan-section";
+import { LimitRow } from "@/components/settings/free-plan-card";
 import { RowAnchor, RowFocus } from "@/components/settings/row-focus";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
@@ -79,7 +79,6 @@ export function Integrations() {
             label={t("settings.freePlan.pool")}
             limit={FREE_FILLED_PER_MONTH}
             onPress={() => router.push("/settings/usage")}
-            segments={10}
             used={usage.used}
         />
     ) : null;

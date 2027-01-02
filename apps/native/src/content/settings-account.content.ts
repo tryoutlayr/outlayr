@@ -18,13 +18,6 @@ const settingsAccount = {
             pt: "Neste celular",
             "pt-PT": "Neste telemóvel",
         }),
-        "settings.usage.used": t({
-            en: "{used} of {count} used",
-            de: "{used} von {count} genutzt",
-            es: "{used} de {count} usados",
-            fr: "{used} sur {count} utilisés",
-            pt: "{used} de {count} usados",
-        }),
         "settings.usage.empty": t({
             en: "You’ve used all {count} automatic entries.",
             de: "Du hast alle {count} automatischen Einträge genutzt.",
@@ -1004,13 +997,13 @@ const settingsAccount = {
             fr: "Pro",
             pt: "Pro",
         }),
+        // Beside a title of two lines at most: a longer button cuts the title on a narrow phone.
         "settings.usage.toast.usage": t({
-            en: "Usage",
-            de: "Nutzung",
-            es: "Uso",
-            fr: "Utilisation",
-            pt: "Uso",
-            "pt-PT": "Utilização",
+            en: "See limits",
+            de: "Limits",
+            es: "Límites",
+            fr: "Limites",
+            pt: "Limites",
         }),
         "settings.usage.voice": t({
             en: "Voice",
