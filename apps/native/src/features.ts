@@ -1261,6 +1261,24 @@ export const features = {
         says: ["change the theme", "make the app dark", "appearance settings"],
         steps: [{ see: "Animated charts" }],
     },
+    "settings-privacy": {
+        link: "/settings/privacy",
+        proves: "Security and privacy shows whether the app lock is on, what is shared and the privacy policy.",
+        says: ["the app lock setting", "ask for Face ID", "turn off analytics", "security and privacy settings"],
+        steps: [{ see: "What you share" }, { see: "Privacy policy" }],
+    },
+    "settings-ai-consent": {
+        link: "/settings/privacy",
+        proves: "The AI switch asks first, and the sheet lists what each feature sends beside the same two answers.",
+        says: ["send data to AI providers", "turn on AI from settings", "what the AI gets"],
+        steps: [
+            { press: 'label="Send data to AI providers"' },
+            { see: "Turn on AI features?" },
+            { press: 'label="See what\'s sent"' },
+            { see: "Voice entry" },
+            { see: "Not now" },
+        ],
+    },
     "erase-everything": {
         link: "/settings/erase",
         proves: "Erasing everything says what goes, where and what stays, before it is confirmed.",

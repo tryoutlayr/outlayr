@@ -1,4 +1,5 @@
 import type { Href } from "expo-router";
+import { Platform } from "react-native";
 
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { ORI_CHATS_FROM_SETTINGS } from "@/domain/ori-open";
@@ -335,7 +336,7 @@ export const SETTINGS_SEARCH_INDEX = [
     },
     {
         id: "authentication",
-        title: "settings.row.authentication",
+        title: Platform.OS === "android" ? "settings.privacy.askFingerprint" : "settings.row.authentication",
         icon: "ScanFace",
         section: "settings.section.privacy",
         keywords: "settings.search.keywords.authentication",

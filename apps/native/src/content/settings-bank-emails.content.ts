@@ -337,7 +337,7 @@ const settingsBankEmails = {
         "settings.bankEmails.needsSync": t({
             en: "Turn on sync so entries reach this phone.",
             de: "Aktiviere die Synchronisierung, damit Einträge auf dieses Handy kommen.",
-            es: "Activa la sincronización para que los registros lleguen a este teléfono.",
+            es: "Activa la sincronización para que los registros lleguen a este dispositivo.",
             fr: "Activez la synchronisation pour recevoir les opérations sur ce téléphone.",
             pt: "Ative a sincronização para que os lançamentos cheguem a este celular.",
             "pt-PT": "Ative a sincronização para que os registos cheguem a este telemóvel.",
@@ -681,9 +681,9 @@ const settingsBankEmails = {
         "settings.bankEmails.website": t({
             en: "Use the website on a computer. The app can't create rules. You can try requesting the desktop site in your phone browser.",
             de: "Nutze die Website am Computer. Die App kann keine Regeln erstellen. Du kannst auch versuchen, im Handybrowser die Desktop-Website anzufordern.",
-            es: "Usa el sitio web en una computadora. La app no puede crear reglas. También puedes probar a pedir el sitio de escritorio en el navegador del teléfono.",
+            es: "Usa el sitio web en una computadora. La app no puede crear reglas. También puedes probar a pedir el sitio de escritorio en el navegador del dispositivo.",
             "es-ES":
-                "Usa el sitio web en un ordenador. La app no puede crear reglas. También puedes probar a pedir la versión de escritorio en el navegador del móvil.",
+                "Usa el sitio web en un ordenador. La app no puede crear reglas. También puedes probar a pedir la versión de escritorio en el navegador del dispositivo.",
             fr: "Utilisez le site web sur un ordinateur. L'app ne peut pas créer de règles. Vous pouvez aussi essayer de demander la version pour ordinateur dans le navigateur du téléphone.",
             pt: "Use o site em um computador. O app não cria regras. Você também pode tentar pedir a versão para computador no navegador do celular.",
             "pt-PT":

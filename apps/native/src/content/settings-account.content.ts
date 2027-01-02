@@ -13,7 +13,7 @@ const settingsAccount = {
         "settings.usage.local": t({
             en: "On this phone",
             de: "Auf diesem Gerät",
-            es: "En este teléfono",
+            es: "En este dispositivo",
             fr: "Sur ce téléphone",
             pt: "Neste celular",
             "pt-PT": "Neste telemóvel",
@@ -545,8 +545,7 @@ const settingsAccount = {
         "settings.account.signOutConfirmBody": t({
             en: "This only affects this phone. Every transaction, budget and category stays exactly where it is.",
             de: "Das betrifft nur dieses Handy. Jeder Eintrag, jedes Budget und jede Kategorie bleibt genau dort, wo es ist.",
-            es: "Solo afecta a este celular. Tus transacciones, presupuestos y categorías se quedan tal como están.",
-            "es-ES": "Solo afecta a este móvil. Tus transacciones, presupuestos y categorías se quedan tal como están.",
+            es: "Solo afecta a este dispositivo. Tus transacciones, presupuestos y categorías se quedan tal como están.",
             fr: "Cela ne concerne que ce téléphone. Vos opérations, budgets et catégories restent exactement là où ils sont.",
             pt: "Isso só afeta este celular. Cada lançamento, orçamento e categoria continua exatamente onde está.",
             "pt-PT": "Só afeta este telemóvel. Cada registo, orçamento e categoria continua exatamente onde está.",
@@ -643,9 +642,7 @@ const settingsAccount = {
         "settings.sync.footer": t({
             en: "Turning sync off keeps every transaction, budget and category on this phone; it only stops sending them to your account. Turning it back on hands over everything logged in between.",
             de: "Wenn du die Synchronisierung ausschaltest, bleiben alle Einträge, Budgets und Kategorien auf diesem Handy; sie werden nur nicht mehr an dein Konto gesendet. Beim erneuten Einschalten wird alles übertragen, was dazwischen erfasst wurde.",
-            es: "Si desactivas la sincronización, cada transacción, presupuesto y categoría se queda en este celular; solo deja de enviarse a tu cuenta. Al activarla de nuevo, se envía todo lo que registraste mientras tanto.",
-            "es-ES":
-                "Si desactivas la sincronización, cada transacción, presupuesto y categoría se queda en este móvil; solo deja de enviarse a tu cuenta. Al activarla de nuevo, se envía todo lo que registraste mientras tanto.",
+            es: "Si desactivas la sincronización, cada transacción, presupuesto y categoría se queda en este dispositivo; solo deja de enviarse a tu cuenta. Al activarla de nuevo, se envía todo lo que registraste mientras tanto.",
             fr: "Si vous désactivez la synchronisation, vos opérations, budgets et catégories restent sur ce téléphone ; ils ne sont simplement plus envoyés à votre compte. En la réactivant, tout ce qui a été saisi entre-temps est transmis.",
             pt: "Desativar a sincronização mantém cada lançamento, orçamento e categoria neste celular; só deixa de enviá-los para sua conta. Ao ativar de novo, tudo o que você registrou nesse meio-tempo é enviado.",
             "pt-PT":
@@ -732,8 +729,7 @@ const settingsAccount = {
         "settings.sync.offDetail": t({
             en: "Nothing leaves this phone. Your ledger is complete here and works exactly as it does now.",
             de: "Nichts verlässt dieses Handy. Dein Haushaltsbuch ist hier vollständig und funktioniert genau wie jetzt.",
-            es: "Nada sale de este celular. Tu registro está completo aquí y funciona igual que ahora.",
-            "es-ES": "Nada sale de este móvil. Tu registro está completo aquí y funciona igual que ahora.",
+            es: "Nada sale de este dispositivo. Tu registro está completo aquí y funciona igual que ahora.",
             fr: "Rien ne quitte ce téléphone. Votre journal est complet ici et fonctionne exactement comme maintenant.",
             pt: "Nada sai deste celular. Seus lançamentos estão completos aqui e funcionam exatamente como agora.",
             "pt-PT":
@@ -766,7 +762,7 @@ const settingsAccount = {
         "settings.sync.overLimit.accounts": t({
             en: "Free syncs {count} accounts and people, and this phone has more. Remove one or get Pro to sync again. Nothing here is lost.",
             de: "Gratis synchronisiert {count} Konten und Personen, und auf diesem Handy sind es mehr. Entferne eines oder hol dir Pro, um wieder zu synchronisieren. Hier geht nichts verloren.",
-            es: "El plan gratis sincroniza {count} cuentas y personas, y este teléfono tiene más. Elimina una o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
+            es: "El plan gratis sincroniza {count} cuentas y personas, y este dispositivo tiene más. Elimina una o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
             fr: "La formule gratuite synchronise {count} comptes et personnes, et ce téléphone en a plus. Supprimez-en un ou passez à Pro pour synchroniser à nouveau. Rien n'est perdu ici.",
             pt: "O plano grátis sincroniza {count} contas e pessoas, e este celular tem mais. Remova uma ou assine o Pro para sincronizar de novo. Nada aqui é perdido.",
             "pt-PT":
@@ -775,7 +771,7 @@ const settingsAccount = {
         "settings.sync.overLimit.budgets": t({
             en: "Free syncs {count} budgets, and this phone has more. Remove one or get Pro to sync again. Nothing here is lost.",
             de: "Gratis synchronisiert {count} Budgets, und auf diesem Handy sind es mehr. Entferne eines oder hol dir Pro, um wieder zu synchronisieren. Hier geht nichts verloren.",
-            es: "El plan gratis sincroniza {count} presupuestos, y este teléfono tiene más. Elimina uno o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
+            es: "El plan gratis sincroniza {count} presupuestos, y este dispositivo tiene más. Elimina uno o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
             fr: "La formule gratuite synchronise {count} budgets, et ce téléphone en a plus. Supprimez-en un ou passez à Pro pour synchroniser à nouveau. Rien n'est perdu ici.",
             pt: "O plano grátis sincroniza {count} orçamentos, e este celular tem mais. Remova um ou assine o Pro para sincronizar de novo. Nada aqui é perdido.",
             "pt-PT":
@@ -792,7 +788,7 @@ const settingsAccount = {
         "settings.sync.overLimit.currencies": t({
             en: "Free syncs accounts in {count} currencies, and this phone has more. Remove one or get Pro to sync again. Nothing here is lost.",
             de: "Gratis synchronisiert Konten in {count} Währungen, und auf diesem Handy sind es mehr. Entferne eines oder hol dir Pro, um wieder zu synchronisieren. Hier geht nichts verloren.",
-            es: "El plan gratis sincroniza cuentas en {count} monedas, y este teléfono tiene más. Elimina una o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
+            es: "El plan gratis sincroniza cuentas en {count} monedas, y este dispositivo tiene más. Elimina una o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
             fr: "La formule gratuite synchronise des comptes dans {count} devises, et ce téléphone en a plus. Supprimez-en un ou passez à Pro pour synchroniser à nouveau. Rien n'est perdu ici.",
             pt: "O plano grátis sincroniza contas em {count} moedas, e este celular tem mais. Remova uma ou assine o Pro para sincronizar de novo. Nada aqui é perdido.",
             "pt-PT":
@@ -801,7 +797,7 @@ const settingsAccount = {
         "settings.sync.overLimit.installmentApps": t({
             en: "Free syncs {count} installment apps, and this phone has more. Remove one or get Pro to sync again. Nothing here is lost.",
             de: "Gratis synchronisiert {count} Ratenzahlungs-Apps, und auf diesem Handy sind es mehr. Entferne eine oder hol dir Pro, um wieder zu synchronisieren. Hier geht nichts verloren.",
-            es: "El plan gratis sincroniza {count} apps de cuotas, y este teléfono tiene más. Elimina una o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
+            es: "El plan gratis sincroniza {count} apps de cuotas, y este dispositivo tiene más. Elimina una o hazte Pro para volver a sincronizar. Aquí no se pierde nada.",
             fr: "La formule gratuite synchronise {count} apps de paiement fractionné, et ce téléphone en a plus. Supprimez-en une ou passez à Pro pour synchroniser à nouveau. Rien n'est perdu ici.",
             pt: "O plano grátis sincroniza {count} apps de parcelamento, e este celular tem mais. Remova uma ou assine o Pro para sincronizar de novo. Nada aqui é perdido.",
             "pt-PT":
@@ -850,9 +846,7 @@ const settingsAccount = {
         "settings.sync.sessionEndedDetail": t({
             en: "Your account signed out on this phone. Your ledger is complete here and keeps working; changes wait here until you sign in again.",
             de: "Dein Konto wurde auf diesem Handy abgemeldet. Dein Haushaltsbuch ist hier vollständig und funktioniert weiter; Änderungen warten hier, bis du dich wieder anmeldest.",
-            es: "Tu cuenta se cerró en este celular. Tu registro está completo aquí y sigue funcionando; los cambios esperan aquí hasta que vuelvas a iniciar sesión.",
-            "es-ES":
-                "Tu cuenta se cerró en este móvil. Tu registro está completo aquí y sigue funcionando; los cambios esperan aquí hasta que vuelvas a iniciar sesión.",
+            es: "Tu cuenta se cerró en este dispositivo. Tu registro está completo aquí y sigue funcionando; los cambios esperan aquí hasta que vuelvas a iniciar sesión.",
             fr: "Votre compte a été déconnecté sur ce téléphone. Votre journal est complet ici et continue de fonctionner ; les modifications attendent ici jusqu'à votre reconnexion.",
             pt: "Sua conta saiu neste celular. Seus lançamentos estão completos aqui e continuam funcionando; as mudanças esperam aqui até você entrar de novo.",
             "pt-PT":

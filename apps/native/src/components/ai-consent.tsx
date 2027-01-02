@@ -20,6 +20,7 @@ import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAiConsent } from "@/data/settings";
 import type { Database } from "@/db/client";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
@@ -29,7 +30,7 @@ import { saveAiConsentCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
-const FEATURES = [
+export const AI_CONSENT_FEATURES = [
     { sends: "aiConsent.voiceSends", title: "aiConsent.voice" },
     { sends: "aiConsent.scanSends", title: "aiConsent.scan" },
     { sends: "aiConsent.planScanSends", title: "aiConsent.planScan" },
@@ -87,9 +88,12 @@ export function AiConsentDetails() {
     const { language } = useLanguage();
     return (
         <View>
-            {FEATURES.map((feature, index) => (
+            {AI_CONSENT_FEATURES.map((feature, index) => (
                 <View
-                    className={cn("border-border border-t py-2.5", index === FEATURES.length - 1 && "border-b")}
+                    className={cn(
+                        "border-border border-t py-2.5",
+                        index === AI_CONSENT_FEATURES.length - 1 && "border-b"
+                    )}
                     key={feature.title}
                 >
                     <Text className="text-body text-foreground">{t(feature.title)}</Text>
@@ -164,11 +168,13 @@ function AiConsentPromptBody({ ask }: { ask: AiConsentAsk }) {
     );
 }
 
-function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswer: (allowed: boolean) => void }) {
+export function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswer: (allowed: boolean) => void }) {
     const t = useTranslation();
+    const stacked = useAccessibilityTextSize();
+    const slot = stacked ? undefined : "flex-1";
     return (
-        <View className="flex-row gap-2.5">
-            <View className="flex-1">
+        <View className={stacked ? "gap-2.5" : "flex-row gap-2.5"}>
+            <View className={slot}>
                 <Button
                     className="rounded-full"
                     fullWidth
@@ -179,7 +185,7 @@ function AiConsentActions({ ask, onAnswer }: { ask: AiConsentAsk; onAnswer: (all
                     {t("aiConsent.notNow")}
                 </Button>
             </View>
-            <View className="flex-1">
+            <View className={slot}>
                 <Button className="rounded-full" fullWidth onPress={() => onAnswer(true)} size="md" variant="primary">
                     {t(ASK_COPY[ask].accept)}
                 </Button>
