@@ -11,6 +11,8 @@ export interface SettingsSearchBarProps {
     onOpenChange?: (open: boolean) => void;
     placeholder: string;
     ref?: RefObject<SearchBarCommands | null>;
+    /** On iOS, always a field under the title. An iPad otherwise makes it a button beside the title. */
+    underTitle?: boolean;
     /** On iOS 26 and later the field waits behind the system's search button in the header. */
     waitsInHeader?: boolean;
 }
@@ -21,6 +23,8 @@ const HAS_HEADER_BUTTON = isLiquidGlassAvailable();
 // The toolbar is where the tab bar floats, so the button stays in the header.
 const HEADER_BUTTON = { allowToolbarIntegration: false, placement: "integratedButton" } as const;
 
+const UNDER_TITLE = { placement: "stacked" } as const;
+
 export function SettingsSearchBar({
     autoCapitalize,
     onChangeText,
@@ -28,6 +32,7 @@ export function SettingsSearchBar({
     onOpenChange,
     placeholder,
     ref,
+    underTitle = false,
     waitsInHeader = false,
 }: SettingsSearchBarProps) {
     return (
@@ -35,6 +40,7 @@ export function SettingsSearchBar({
             autoCapitalize={autoCapitalize}
             // UIKit starts a hide-on-scroll bar hidden until pulled down, so nobody would find the search.
             hideWhenScrolling={false}
+            {...(underTitle && UNDER_TITLE)}
             {...(waitsInHeader && HAS_HEADER_BUTTON && HEADER_BUTTON)}
             onCancelButtonPress={() => {
                 onOpenChange?.(false);

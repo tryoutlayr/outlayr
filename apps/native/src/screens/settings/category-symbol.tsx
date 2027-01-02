@@ -1,4 +1,4 @@
-import { Stack, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 
 import { CATEGORY_TABS, IdentityPickerHost } from "@/components/identity-picker-content";
 import { useIdentityDraft } from "@/contexts/identity-draft-context";
@@ -6,6 +6,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useCategoriesByNamespace } from "@/data/categories";
 import type { CategoryWithChildren } from "@/data/categories-core";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 function colorsInUse(tree: readonly CategoryWithChildren[], editId: string | null): string[] {
     const set = new Set<string>();
@@ -33,7 +34,7 @@ export function CategorySymbol({
 }) {
     const db = useDatabase();
     const { draft, setDraft } = useIdentityDraft();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
 
     const expenseTree = useCategoriesByNamespace(db, false);

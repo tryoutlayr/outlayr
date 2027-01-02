@@ -3,12 +3,10 @@ import { Button } from "panelui-native/components/button";
 import { useContext } from "react";
 import type { ReactNode } from "react";
 import { Alert, Platform, ScrollView, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AmountsHiddenContext, RowAmount } from "@/components/amount-text";
 import { BusyText } from "@/components/busy-text";
 import { CloseToolbar } from "@/components/close-toolbar";
-import { SHEET_CARD_GAP } from "@/components/currency-picker-sheet";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow } from "@/components/list/list-row";
 import { RowShell } from "@/components/list/row-shell";
@@ -19,6 +17,7 @@ import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
+import { useSheetRoom } from "@/components/use-sheet-room";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate, formatTime } from "@/domain/dates";
@@ -29,16 +28,12 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
-import { isPad } from "@/lib/is-pad";
 import { useColors } from "@/theme/use-colors";
 
 const HERO_LOGO = 50;
 const SHEET_BOTTOM = 28;
 /** Below this, in split screen, the buttons and a failure would leave no room to scroll. */
 const PINNED_MIN_HEIGHT = 560;
-/** An iPad form sheet stops at this height, and at this far from a shorter window, or its last buttons get cut. */
-const PAD_SHEET_HEIGHT = 720;
-const PAD_SHEET_MARGIN = 112;
 
 export type ConnectGate = "personal" | "pro" | "sync";
 
@@ -70,9 +65,7 @@ export interface MercadoPagoDisconnect {
  */
 export function MercadoPagoFrame({ children }: { children: ReactNode }) {
     const t = useTranslation();
-    const { height } = useWindowDimensions();
-    const insets = useSafeAreaInsets();
-    const room = isPad ? Math.min(height - PAD_SHEET_MARGIN, PAD_SHEET_HEIGHT) : height - insets.top - SHEET_CARD_GAP;
+    const room = useSheetRoom();
     return (
         <View collapsable={false} style={{ maxHeight: room }}>
             <SheetHeader title={t("settings.mercadoPago.title")} />

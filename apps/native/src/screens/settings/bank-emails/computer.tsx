@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { AreaPicture } from "@/components/settings/area-header";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { StepList } from "@/components/settings/step-list";
@@ -7,6 +5,7 @@ import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
@@ -24,7 +23,7 @@ function savedPlace(t: TranslateFn, guide: BankEmailGuide | null): string {
 
 export const BankEmailComputer = withAddress(({ setup }) => {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { guide } = useGuide();
     return (
         <StepScreen

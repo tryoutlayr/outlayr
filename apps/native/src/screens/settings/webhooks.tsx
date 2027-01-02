@@ -2,7 +2,6 @@ import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { endpointState } from "@outlayr/shared/webhooks";
 import type { EndpointState } from "@outlayr/shared/webhooks";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Clipboard, Pressable, View } from "react-native";
@@ -31,6 +30,7 @@ import { useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { endpointAddress, inboundEndpoint, newInboundToken, webhookAgo } from "@/lib/webhook-settings";
 import type { WebhookAgo, WebhookEndpoint, WebhookStatusView } from "@/lib/webhook-settings";
+import { usePageRouter } from "@/navigation/page-router";
 import { useAtomAction } from "@/state/use-atom-action";
 import { revokeInboundTokenCommand, setInboundTokenCommand } from "@/state/webhook-commands";
 import { useColors } from "@/theme/use-colors";
@@ -109,7 +109,7 @@ export function WebhooksPage({ children }: { children: ReactNode }) {
 
 export function PlanPrompts() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const openPaywall = useOpenPaywall();
     const db = useDatabase();
     const { accountId } = useAuthSession();

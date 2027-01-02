@@ -22,6 +22,7 @@ export function AutomationTile(props: HomeTileProps) {
             {...props}
             area="automation"
             art={count === 0 ? undefined : <LogoStack logos={logos} />}
+            artInRow
             detail={count === 0 ? t("settings.home.connectedNone") : t("settings.home.connected", { count })}
             icon="Sparkles"
             title={t("settings.home.automation")}

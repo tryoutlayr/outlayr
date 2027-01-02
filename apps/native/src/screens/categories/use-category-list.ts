@@ -1,5 +1,4 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
-import { useRouter } from "expo-router";
 import { use } from "react";
 
 import { useAppSettings } from "@/contexts/display-settings-context";
@@ -13,6 +12,7 @@ import { useInsights } from "@/data/use-insights";
 import { useNow } from "@/data/use-now";
 import { categoryMonthTotals } from "@/domain/category-month";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { addSuggestedCategoryCommand } from "@/state/categories-commands";
 import { pointAtAddedCategory } from "@/state/category-added";
 import { setBoolSettingCommand } from "@/state/settings-commands";
@@ -39,7 +39,7 @@ export function useCategoryList(income: boolean) {
     const db = useDatabase();
     const registry = use(RegistryContext);
     const setBoolSetting = useAtomCommand(setBoolSettingCommand);
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const currency = useGlobalCurrency(db);
     const showSuggestions = useAppSettings().state.get("categorySuggestions");

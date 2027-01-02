@@ -1,13 +1,17 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRoute, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
+import type { NavigationProp, ParamListBase } from "expo-router/react-navigation";
 import { useState } from "react";
 
 import { useOnMount } from "@/lib/lifecycle";
+import { usePageRouter } from "@/navigation/page-router";
 
 export interface ShownSecret {
     kind: "signing" | "token";
     value: string;
 }
+
+type Navigation = NavigationProp<ParamListBase>;
 
 const ADD = "settings/integrations/webhooks/add";
 const ADDRESS = "settings/integrations/webhooks/address";
@@ -107,13 +111,28 @@ export function secretPlace(top: string | undefined, page: string, askedBy?: str
     return top !== undefined && top === askedBy ? "replace" : "wait";
 }
 
+/** The stack that holds the page's sheets, and what they cover there: the page, or the tabs when it is in a pane. */
+function sheetStack(own: Navigation, page: string) {
+    let navigation: Navigation | undefined = own;
+    while (navigation !== undefined) {
+        const state = navigation.getState();
+        if (state?.routeNames.includes(ADD)) {
+            const under = navigation === own ? undefined : state.routes.find(({ name }) => name === "(tabs)");
+            return { key: under?.key ?? page, navigation };
+        }
+        navigation = navigation.getParent();
+    }
+    return { key: page, navigation: own };
+}
+
 /**
  * The page's own session and the ways to open its sheets. They go straight to the stack, because the router queues its
  * calls and runs them against whatever is on top by then.
  */
 export function useWebhookSession() {
-    const navigation = useNavigation();
-    const { key } = useRoute();
+    const own = useNavigation<Navigation>();
+    const route = useRoute();
+    const [{ key, navigation }] = useState(() => sheetStack(own, route.key));
     const [session] = useState(() => new WebhookSession());
     const params = { session: session.id };
 
@@ -162,7 +181,7 @@ export function useCloseSheet() {
 /** The session of the page that opened this sheet. Without one the page takes the sheet's place. */
 export function useSheetSession(): WebhookSession | null {
     const { session: id } = useLocalSearchParams<{ session?: string }>();
-    const router = useRouter();
+    const router = usePageRouter();
     const [session] = useState(() => (id === undefined ? null : (sessions.get(id) ?? null)));
     useOnMount(() => {
         if (session === null) {

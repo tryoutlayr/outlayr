@@ -1,5 +1,4 @@
 import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
-import { useRouter } from "expo-router";
 
 import { useBankAccounts } from "@/data/accounts";
 import { useMeta } from "@/data/app-meta";
@@ -7,6 +6,7 @@ import { profileRegistry } from "@/data/profile-registry";
 import type { Database } from "@/db/client";
 import { isWatching, RECOGNIZED_BANKS } from "@/domain/bank-email-guide";
 import type { BankEmailGuide, MailService } from "@/domain/bank-email-guide";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { saveBankEmailGuideCommand } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -28,7 +28,7 @@ export function useGuide() {
 }
 
 export function useOpenGuide() {
-    const router = useRouter();
+    const router = usePageRouter();
     return (guide: BankEmailGuide) => {
         const { service } = guide;
         if (guide.step === 0) {

@@ -1,18 +1,17 @@
-import { useRouter } from "expo-router";
-
 import { ConnectionLogo } from "@/components/settings/connection-logo";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useNow } from "@/data/use-now";
 import { useWalletState } from "@/data/use-wallet-state";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { momentInWords } from "./connections";
 import type { usePurchaseSource as useIosPurchaseSource } from "./use-purchase-source";
 
 /** The notifications of Google Wallet and of the bank apps the user picked. */
 export const usePurchaseSource: typeof useIosPurchaseSource = (db) => {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;

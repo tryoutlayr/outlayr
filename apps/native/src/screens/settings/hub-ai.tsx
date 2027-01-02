@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -16,6 +15,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useAuthSession } from "@/lib/auth-session";
 import { legalUrl } from "@/lib/legal-url";
+import { usePageRouter } from "@/navigation/page-router";
 import { saveAiConsentCommand, setBoolSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -24,7 +24,7 @@ const LINE_CLASS = ANDROID ? "border-m3-outline-variant border-t pt-2" : "border
 const LINK_CLASS = ANDROID ? "text-m3-primary" : "text-tint";
 
 function OriChatsRow() {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { chats, more } = useOriChats({ everywhere: true });
     const count = chats?.length ?? 0;

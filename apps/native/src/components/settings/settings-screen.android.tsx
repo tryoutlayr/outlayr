@@ -3,6 +3,7 @@ import { ScrollView } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from "react-native";
 
 import { Text } from "@/components/text";
+import { CARDS_WIDTH, useReadableGutter } from "@/navigation/screen-frame";
 
 interface SettingsScreenProps {
     children: ReactNode;
@@ -22,10 +23,12 @@ export function SettingsScreen({
     onScroll,
     scrollRef,
 }: SettingsScreenProps) {
+    const paddingHorizontal = useReadableGutter(16, CARDS_WIDTH);
     return (
         <ScrollView
             className="bg-m3-surface flex-1"
-            contentContainerClassName="px-4 pb-safe-offset-10"
+            contentContainerClassName="pb-safe-offset-10"
+            contentContainerStyle={{ paddingHorizontal }}
             keyboardShouldPersistTaps={keyboardShouldPersistTaps}
             onScroll={onScroll}
             ref={scrollRef}

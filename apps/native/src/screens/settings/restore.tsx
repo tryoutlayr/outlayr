@@ -1,5 +1,4 @@
 import * as Cause from "effect/Cause";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 
@@ -18,7 +17,7 @@ import { archiveRowCount, parseArchive } from "@/lib/archive";
 import type { ArchiveDocument } from "@/lib/archive";
 import { TransferError } from "@/lib/data-transfer";
 import { photoFiles, writePhotosBase64 } from "@/lib/photo-storage";
-import { useInDetailPane } from "@/navigation/list-detail";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { restoreFromArchiveCommand } from "@/state/settings-flow-commands";
 import { pickArchiveFileCommand } from "@/state/transfer-commands";
@@ -26,9 +25,8 @@ import { useAtomAction } from "@/state/use-atom-action";
 
 export function RestoreData() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
-    const inDetailPane = useInDetailPane();
     const owned = ownsActiveLedger();
     const profile = useOpenProfile();
     const { language } = useLanguage();
@@ -43,12 +41,7 @@ export function RestoreData() {
                 fail({ body: t("settings.restore.failedBody"), title: t("settings.restore.failedTitle") });
             },
             onSettled: () => setRestoring(null),
-            onSuccess: () => {
-                // A detail pane has no screen to pop: it stays, showing the ledger the archive brought back.
-                if (!inDetailPane) {
-                    router.back();
-                }
-            },
+            onSuccess: () => router.back(),
         },
         SILENT
     );

@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { ToggleRow } from "@/components/list/list-row";
@@ -7,6 +7,7 @@ import { SettingsCard } from "@/components/settings/settings-card";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { MailService, RecognizedBank } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { withAddress } from "./gate";
 import { useBankChoices, useGuide } from "./guide-place";
@@ -18,7 +19,7 @@ export function serviceOf(param: string | undefined): MailService {
 
 export const BankEmailSenders = withAddress(() => {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const service = serviceOf(useLocalSearchParams<{ service?: string }>().service);
     const { guide, reach } = useGuide();

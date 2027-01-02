@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { LinkRow } from "@/components/list/list-row";
 import { AreaPicture } from "@/components/settings/area-header";
 import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
@@ -7,6 +5,7 @@ import { LogoStack } from "@/components/settings/logo-tile";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { MailService } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { withAddress } from "./gate";
 import { MAIL_NAMES, MailLogo, Note, StepScreen, useGetHelp } from "./parts";
@@ -15,7 +14,7 @@ const STACKED = 30;
 
 export const BankEmailForwarding = withAddress(() => {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const help = useGetHelp();
     return (
         <StepScreen

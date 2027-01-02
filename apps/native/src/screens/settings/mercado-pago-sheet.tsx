@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useState } from "react";
 
 import { useDatabase } from "@/contexts/local-data-context";
@@ -11,6 +10,7 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { activeProfileId } from "@/lib/active-profile";
 import type { MercadoPagoFailureReason } from "@/lib/mercado-pago-link";
 import { useHaptics } from "@/lib/use-haptics";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { connectMercadoPagoCommand, disconnectMercadoPagoCommand } from "@/state/mercado-pago-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -41,7 +41,7 @@ function useConnectGate(allowed: boolean): ConnectGate | null {
 }
 
 function useConnect(allowed: boolean): MercadoPagoConnect {
-    const router = useRouter();
+    const router = usePageRouter();
     const openPaywall = useOpenPaywall();
     const { openPersonal, switching } = useOpenPersonal();
     const gate = useConnectGate(allowed);

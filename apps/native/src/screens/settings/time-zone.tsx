@@ -3,7 +3,6 @@ import { zoneChoices } from "@outlayr/money/zone-choices";
 import { DEVICE_ZONE, namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useCalendars } from "expo-localization";
-import { Redirect, useRouter } from "expo-router";
 import { useDeferredValue, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
@@ -25,6 +24,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 import { readSecondClock, subscribeSecondClock } from "@/lib/second-clock";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { setHomeTimeZoneCommand } from "@/state/time-zone-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -106,12 +106,12 @@ function ZoneClock({ city, time }: { city: string; time: string }) {
 
 export function TimeZonePicker() {
     // Members read the owner's zone in Settings; a deep link here must not let them move it.
-    return activeLedgerIsJoined() ? <Redirect href="/settings/time" /> : <TimeZoneList />;
+    return activeLedgerIsJoined() ? <PageRedirect href="/settings/time" /> : <TimeZoneList />;
 }
 
 function TimeZoneList() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;

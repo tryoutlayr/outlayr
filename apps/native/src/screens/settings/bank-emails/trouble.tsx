@@ -1,16 +1,17 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 
 import { AreaPicture } from "@/components/settings/area-header";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { StepList } from "@/components/settings/step-list";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { withAddress } from "./gate";
 import { CopyCard, MailLogo, StepScreen, useGetHelp } from "./parts";
 
 export const BankEmailTrouble = withAddress(({ setup }) => {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const topic = useLocalSearchParams<{ topic?: string }>().topic === "google" ? "google" : "arrived";
     return (
         <StepScreen

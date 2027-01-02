@@ -1,5 +1,4 @@
 import { useAtomSet } from "@effect/atom-react/Hooks";
-import { useRouter } from "expo-router";
 
 import { LinkRow } from "@/components/list/list-row";
 import { AreaPicture } from "@/components/settings/area-header";
@@ -11,12 +10,13 @@ import { openInAppBrowser } from "@/lib/app-handoff";
 import { APP_BUILD, APP_VERSION } from "@/lib/app-version";
 import { legalUrl } from "@/lib/legal-url";
 import { emailSupport, SUPPORT_EMAIL } from "@/lib/support-link";
+import { usePageRouter } from "@/navigation/page-router";
 import { replayPendingAtom } from "@/tour/tour-state";
 
 import { HelpOri } from "./help-ori";
 
 export function HelpSettings() {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const setReplayPending = useAtomSet(replayPendingAtom);

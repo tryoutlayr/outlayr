@@ -1,5 +1,5 @@
 import { LegendList } from "@legendapp/list/react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { View } from "react-native";
 
 import { LinkRow } from "@/components/list/list-row";
@@ -7,7 +7,8 @@ import { ScreenHeader } from "@/components/screen-header";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
-import { useReadableGutter } from "@/navigation/screen-frame";
+import { usePageRouter } from "@/navigation/page-router";
+import { CARDS_WIDTH, useReadableGutter } from "@/navigation/screen-frame";
 
 import licenses from "./licenses.json";
 
@@ -23,8 +24,8 @@ const CARDS: License[][] = Array.from({ length: Math.ceil(licenses.length / PER_
 );
 
 export function Licenses() {
-    const router = useRouter();
-    const paddingHorizontal = useReadableGutter(16);
+    const router = usePageRouter();
+    const paddingHorizontal = useReadableGutter(16, CARDS_WIDTH);
     return (
         <LegendList
             className="ios:bg-background android:bg-m3-surface"

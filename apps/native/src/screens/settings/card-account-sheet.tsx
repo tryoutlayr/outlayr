@@ -1,5 +1,5 @@
 import * as Cause from "effect/Cause";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useContext, useRef } from "react";
 import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
@@ -20,6 +20,7 @@ import { cardStatus } from "@/data/wallet-state-core";
 import { pickerOrder } from "@/domain/account-order";
 import { useTranslation } from "@/i18n/context";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { pickCardAccountCommand } from "@/state/lifecycle-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -33,7 +34,7 @@ const ANDROID = Platform.OS === "android";
 export function CardAccountSheet() {
     const params = useLocalSearchParams<{ card?: string }>();
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
     const bottom = useSheetBottomPadding(SHEET_BOTTOM);

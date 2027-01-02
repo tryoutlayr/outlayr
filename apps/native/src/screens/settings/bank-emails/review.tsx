@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
@@ -35,6 +35,7 @@ import { useBankEmailSources } from "@/hooks/use-bank-emails";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useWhen } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { answerBankEmailQuestionCommand } from "@/state/bank-email-commands";
 import { markReviewedCommand } from "@/state/review-commands";
@@ -70,7 +71,7 @@ export const BankEmailReviewer = inPersonal(() => {
 function Stepper({ start }: { start: string }) {
     const db = useDatabase();
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const focused = useIsFocused();
     const { pendingId, requestDelete } = useDeferredDelete("row");
     const sources = useBankEmailSources();
@@ -228,7 +229,7 @@ function EmailOrigin({ bank, trust }: { bank: string; trust: BankEmailSource["tr
 function EntryStep({ row, source, stepper }: { row: ReviewRow; source: BankEmailSource; stepper: StepperProps }) {
     const db = useDatabase();
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const haptics = useHaptics();
     const money = useMoney();
     const whenText = useMailWhen();

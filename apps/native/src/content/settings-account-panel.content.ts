@@ -26,6 +26,14 @@ const settingsAccountPanel = {
             pt: "Seus lançamentos ficam neste celular",
             "pt-PT": "Os seus registos ficam neste telemóvel",
         }),
+        "settings.panel.signedOutDetail.tablet": t({
+            en: "Ledger lives on this device",
+            de: "Deine Einträge liegen auf diesem Gerät",
+            es: "Tu registro vive en este dispositivo",
+            fr: "Le journal reste sur cet appareil",
+            pt: "Seus lançamentos ficam neste dispositivo",
+            "pt-PT": "Os seus registos ficam neste dispositivo",
+        }),
         "settings.panel.signInToSync": t({
             en: "Sign in to sync",
             de: "Zum Synchronisieren anmelden",

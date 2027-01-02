@@ -1,4 +1,3 @@
-import { Redirect } from "expo-router";
 import type { ComponentType } from "react";
 
 import { AreaPicture } from "@/components/settings/area-header";
@@ -7,6 +6,7 @@ import { useBankEmailSetup } from "@/hooks/use-bank-emails";
 import { useOpenPersonal } from "@/hooks/use-open-personal";
 import { useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
+import { PageRedirect } from "@/navigation/page-router";
 
 import { LoadingStep, StepScreen, useGetHelp } from "./parts";
 
@@ -36,7 +36,7 @@ function PersonalGate({ Screen }: GatedProps<BankEmailState>) {
     if (activeProfileId() !== undefined) {
         return <InPersonal />;
     }
-    return setup.kind === "unavailable" ? <Redirect href="/settings" /> : <Screen setup={setup} />;
+    return setup.kind === "unavailable" ? <PageRedirect href="/settings" /> : <Screen setup={setup} />;
 }
 
 /** A link opens any of these routes directly, so each one passes the gate by itself. */
@@ -49,7 +49,7 @@ function AddressGate({ Screen, setup }: GatedProps<BankEmailOn> & { setup: BankE
     if (setup.kind === "loading") {
         return <LoadingStep />;
     }
-    return setup.kind === "on" ? <Screen setup={setup} /> : <Redirect href="/settings/integrations/emails" />;
+    return setup.kind === "on" ? <Screen setup={setup} /> : <PageRedirect href="/settings/integrations/emails" />;
 }
 
 /** For the screens that mean nothing without an address. The first screen says what is missing. */

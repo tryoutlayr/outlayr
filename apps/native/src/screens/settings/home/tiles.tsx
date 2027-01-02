@@ -8,6 +8,7 @@ import oriNotifications from "@/assets/images/ori/notifications.webp";
 import { AccountTile } from "@/components/account-tile";
 import type { PressScaleProps } from "@/components/press-scale";
 import { AreaTile } from "@/components/settings/area-tile";
+import type { AreaTileProps } from "@/components/settings/area-tile";
 import { useBiometricLock, useBiometricName } from "@/components/settings/biometric-lock";
 import { CurrencyCoins } from "@/components/settings/currency-coin";
 import { LogoStack } from "@/components/settings/logo-tile";
@@ -29,7 +30,7 @@ import { useIsDark } from "@/theme/use-is-dark";
 import { useNoticesOn } from "./notices-on";
 
 /** What reaches the pressable, so a tile can be the child of a link. */
-export type HomeTileProps = Omit<PressScaleProps, "children" | "className">;
+export type HomeTileProps = Omit<PressScaleProps, "children" | "className"> & Pick<AreaTileProps, "selected">;
 
 const ACCOUNT_LOGOS = 2;
 const ACCOUNT_LOGO = 20;
@@ -148,6 +149,7 @@ export function NotificationsTile(props: HomeTileProps) {
             {...props}
             area="notifications"
             art={ORI_WITH_A_BELL}
+            artInRow
             detail={count === 0 ? t("settings.home.noticesNone") : t("settings.home.notices", { count })}
             icon="Bell"
             title={t("settings.row.notifications")}

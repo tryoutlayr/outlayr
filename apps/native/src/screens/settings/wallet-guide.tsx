@@ -3,7 +3,7 @@ import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Image } from "expo-image";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
 import { useContext, useRef, useState } from "react";
@@ -52,6 +52,7 @@ import type { AutologSurface } from "@/lib/autolog-events";
 import { useOnChange } from "@/lib/lifecycle";
 import { openListenerAccess, usePurchaseListener } from "@/lib/use-purchase-listener";
 import { TRIGGERS_IN_SHORTCUTS, WALLET_SHORTCUT_URL } from "@/lib/wallet-shortcut";
+import { usePageRouter } from "@/navigation/page-router";
 import { useScreenSize } from "@/navigation/screen-frame";
 import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
@@ -223,7 +224,7 @@ function guidePath(requested: string | undefined, canUseTexts: boolean): WalletG
 }
 
 export function WalletGuide({ surface }: { surface: AutologSurface }) {
-    const router = useRouter();
+    const router = usePageRouter();
     const params = useLocalSearchParams<{ path?: string }>();
     const t = useTranslation();
     const insets = useSafeAreaInsets();

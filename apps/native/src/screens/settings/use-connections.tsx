@@ -1,10 +1,8 @@
-import type { useRouter as useExpoRouter } from "expo-router";
-import { useRouter } from "expo-router";
-
 import { ConnectionLogo } from "@/components/settings/connection-logo";
 import type { Database } from "@/db/client";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import type { Connection, ConnectionOffer } from "./connections";
 import { useAssistantSource } from "./use-assistant-source";
@@ -14,7 +12,7 @@ import { useMercadoPagoSource } from "./use-mercado-pago-source";
 import { usePurchaseSource } from "./use-purchase-source";
 
 /** The apps that post entries to the user's own token. Outlayr cannot tell whether one is in use. */
-function webhookOffers(router: ReturnType<typeof useExpoRouter>, t: TranslateFn): readonly ConnectionOffer[] {
+function webhookOffers(router: ReturnType<typeof usePageRouter>, t: TranslateFn): readonly ConnectionOffer[] {
     const onPress = () => router.push("/settings/integrations/webhooks");
     return [
         { id: "zapier", label: "Zapier", logo: <ConnectionLogo id="zapier" />, onPress },
@@ -44,7 +42,7 @@ export function useConnected(db: Database): readonly Connection[] {
 }
 
 function useSources(db: Database, offered: boolean): Connections {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const purchases = usePurchaseSource(db);
     const banks = useBankSource(offered);

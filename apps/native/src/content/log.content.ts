@@ -972,6 +972,15 @@ const log = {
             "pt-PT":
                 "Os novos registos ficam apenas neste telemóvel. Ative a sincronização para os ver nos seus outros dispositivos e na web.",
         }),
+        "log.syncOff.body.tablet": t({
+            en: "New entries stay on this device only. Turn on sync to see them on your other devices and the web.",
+            de: "Neue Einträge bleiben nur auf diesem Gerät. Schalte die Synchronisierung ein, um sie auf deinen anderen Geräten und im Web zu sehen.",
+            es: "Los movimientos nuevos se guardan solo en este dispositivo. Activa la sincronización para verlos en tus otros dispositivos y en la web.",
+            fr: "Les nouvelles opérations restent uniquement sur cet appareil. Activez la synchronisation pour les voir sur vos autres appareils et sur le web.",
+            pt: "Os novos lançamentos ficam só neste dispositivo. Ative a sincronização para vê-los nos seus outros dispositivos e na web.",
+            "pt-PT":
+                "Os novos registos ficam apenas neste dispositivo. Ative a sincronização para os ver nos seus outros dispositivos e na web.",
+        }),
         "log.syncOff.failedBody": t({
             en: "Sync is on and your entries are still on this phone. Outlayr will try again.",
             de: "Die Synchronisierung ist an und deine Einträge sind weiterhin auf diesem Handy. Outlayr versucht es erneut.",
@@ -980,6 +989,15 @@ const log = {
             pt: "A sincronização está ativada e seus lançamentos continuam neste celular. O Outlayr vai tentar de novo.",
             "pt-PT":
                 "A sincronização está ativada e os seus registos continuam neste telemóvel. A Outlayr vai tentar novamente.",
+        }),
+        "log.syncOff.failedBody.tablet": t({
+            en: "Sync is on and your entries are still on this device. Outlayr will try again.",
+            de: "Die Synchronisierung ist an und deine Einträge sind weiterhin auf diesem Gerät. Outlayr versucht es erneut.",
+            es: "La sincronización está activada y tus movimientos siguen en este dispositivo. Outlayr lo intentará de nuevo.",
+            fr: "La synchronisation est activée et vos opérations sont toujours sur cet appareil. Outlayr réessaiera.",
+            pt: "A sincronização está ativada e seus lançamentos continuam neste dispositivo. O Outlayr vai tentar de novo.",
+            "pt-PT":
+                "A sincronização está ativada e os seus registos continuam neste dispositivo. A Outlayr vai tentar novamente.",
         }),
         "log.syncOff.failedTitle": t({
             en: "Sync didn't finish",
@@ -1010,6 +1028,14 @@ const log = {
             fr: "Vos opérations seront synchronisées quand ce téléphone sera de nouveau en ligne.",
             pt: "Seus lançamentos serão sincronizados quando este celular voltar a ter conexão.",
             "pt-PT": "Os seus registos serão sincronizados quando este telemóvel voltar a ter ligação.",
+        }),
+        "log.syncOff.offlineDetail.tablet": t({
+            en: "Your entries will sync when this device is back online.",
+            de: "Deine Einträge werden synchronisiert, sobald dieses Gerät wieder online ist.",
+            es: "Tus movimientos se sincronizarán cuando este dispositivo vuelva a tener conexión.",
+            fr: "Vos opérations seront synchronisées quand cet appareil sera de nouveau en ligne.",
+            pt: "Seus lançamentos serão sincronizados quando este dispositivo voltar a ter conexão.",
+            "pt-PT": "Os seus registos serão sincronizados quando este dispositivo voltar a ter ligação.",
         }),
         "log.syncOff.onTitle": t({
             en: "Sync is on",

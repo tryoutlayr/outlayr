@@ -6,7 +6,7 @@ import { merchantKey } from "@outlayr/money/merchant-key";
 import type { InstitutionGroup } from "@outlayr/shared/linked-banks";
 import { useQueries } from "convex/react";
 import { Image } from "expo-image";
-import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { Fragment, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Keyboard, Platform, View } from "react-native";
@@ -64,6 +64,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { BANKING_READY, institutionSearchArgs, repairProviders } from "@/lib/banking-providers";
 import { legalUrl } from "@/lib/legal-url";
 import { ScreenChrome } from "@/navigation/list-detail";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { useWaitedOffline } from "@/screens/transaction/use-ori-thread";
 import { useColors } from "@/theme/use-colors";
 
@@ -163,7 +164,7 @@ function BankFrame({
 
 function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: string; repair?: string }) {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { accountId } = useAuthSession();
     const syncOn = useSyncStatus(db).enabled;
@@ -202,7 +203,7 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
     );
 
     if (screen.kind === "hidden") {
-        return <Redirect href="/settings/integrations" />;
+        return <PageRedirect href="/settings/integrations" />;
     }
     if (linking && ready !== null && repairing.kind === "missing") {
         return (
@@ -252,7 +253,7 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
 
 /** The link step a new Pro reaches from onboarding; a finished link moves on to watch the first charges land. */
 export function OnboardingLinkBank() {
-    const router = useRouter();
+    const router = usePageRouter();
     const overview = useBankOverview();
     const ready = overview.kind === "ready" ? overview.overview : null;
     const bankLink = useBankLink({
@@ -287,7 +288,7 @@ function Eyebrow({ children }: { children: string }) {
 
 export function BankGateView({ gate, kept, place = "page" }: { gate: BankGate; kept?: ReactNode; place?: BankPlace }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const openPaywall = useOpenPaywall();
     const { openPersonal, switching } = useOpenPersonal();
     const copy = GATE_COPY[gate];
@@ -592,7 +593,7 @@ const GRID_BANKS = {
 /** The link sheet, by a bank's name or empty. Each tile only types the name into its search. */
 function LinkAnother({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const colors = useColors();
     const region = useRegionCode();
     const consent = useBankConsent();
@@ -689,7 +690,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
 
 export function BanksList({ accounts, kept }: { accounts: readonly LinkedBankAccount[]; kept?: ReactNode }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const groups = byInstitution(accounts);
     const working = accounts.every((account) => account.status === "active");
     const hidden = useSetting("hideAmounts");
@@ -719,7 +720,7 @@ export function BanksList({ accounts, kept }: { accounts: readonly LinkedBankAcc
 /** One bank's accounts, and what each one that stopped needs. `only` when the page's header is about this bank. */
 function BankCard({ group, only }: { group: InstitutionGroup<LinkedBankAccount>; only: boolean }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { language } = useLanguage();
     const { accounts, institution, linkedAt } = group;
     const total = only && bankTotal(accounts) !== null;
@@ -780,7 +781,7 @@ export function useBankRowDetail(account: LinkedBankAccount, figureAt?: number):
 /** `total` when the header already says how fresh every figure is. */
 function BankAccountRow({ account, total }: { account: LinkedBankAccount; total: boolean }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const hidden = useContext(AmountsHiddenContext);

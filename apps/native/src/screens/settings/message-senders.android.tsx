@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { LinkRow } from "@/components/list/list-row";
@@ -12,6 +11,7 @@ import { useTranslation } from "@/i18n/context";
 import { posthog } from "@/lib/posthog";
 import { purchaseListener } from "@/lib/purchase-listener";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { SourceRow } from "./source-row";
 
@@ -35,7 +35,7 @@ function SenderChip({ name }: { name: string }) {
 }
 
 export function MessageSenders() {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const [listener, refreshListener] = usePurchaseListener();
     const texts = listener.senders.flatMap((sender) =>

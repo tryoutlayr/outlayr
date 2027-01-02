@@ -412,6 +412,31 @@ export default defineConfig({
                 },
             },
             {
+                files: [
+                    "apps/native/src/app/settings/**",
+                    "apps/native/src/components/settings/**",
+                    "apps/native/src/screens/categories/**",
+                    "apps/native/src/screens/settings/**",
+                ],
+                excludeFiles: ["apps/native/src/screens/settings/index.tsx"],
+                rules: {
+                    "no-restricted-imports": [
+                        "error",
+                        {
+                            paths: [
+                                ...NATIVE_RESTRICTED_IMPORTS,
+                                {
+                                    importNames: ["Redirect", "useRouter"],
+                                    message:
+                                        "Use PageRedirect or usePageRouter from @/navigation/page-router: on a wide screen a page opens in the pane, not over it.",
+                                    name: "expo-router",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+            {
                 files: ["apps/native/src/lib/app-icon.android.ts", "apps/native/src/navigation/stack-chrome.ts"],
                 rules: {
                     "outlayr/no-hookless-use-function": "off",

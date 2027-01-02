@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-
 import { LinkRow } from "@/components/list/list-row";
 import { AreaCentered } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
@@ -12,6 +10,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useAutologUsage } from "@/data/autolog-cap";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { workingFirst } from "./connections";
 import { HubAi } from "./hub-ai";
@@ -39,7 +38,7 @@ export function Integrations() {
 
 export function HubPage({ apps, assistants, connected, locked, usage }: HubPageProps) {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const allowance = locked ? <HubAllowance reset={usage.reset} used={usage.used} /> : null;
     const anyConnected = connected.length > 0;

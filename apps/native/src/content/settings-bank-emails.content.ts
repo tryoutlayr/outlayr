@@ -329,6 +329,14 @@ const settingsBankEmails = {
             pt: "Ative a sincronização para que os lançamentos cheguem a este celular.",
             "pt-PT": "Ative a sincronização para que os registos cheguem a este telemóvel.",
         }),
+        "settings.bankEmails.needsSync.tablet": t({
+            en: "Turn on sync so entries reach this device.",
+            de: "Aktiviere die Synchronisierung, damit Einträge auf dieses Gerät kommen.",
+            es: "Activa la sincronización para que los registros lleguen a este dispositivo.",
+            fr: "Activez la synchronisation pour recevoir les opérations sur cet appareil.",
+            pt: "Ative a sincronização para que os lançamentos cheguem a este dispositivo.",
+            "pt-PT": "Ative a sincronização para que os registos cheguem a este dispositivo.",
+        }),
         "settings.bankEmails.full.title": t({
             en: "No addresses left right now",
             de: "Gerade keine Adressen frei",
@@ -668,6 +676,17 @@ const settingsBankEmails = {
             pt: "Use o site em um computador. O app não cria regras. Você também pode tentar pedir a versão para computador no navegador do celular.",
             "pt-PT":
                 "Use o site num computador. A app não cria regras. Também pode tentar pedir a versão para computador no navegador do telemóvel.",
+        }),
+        "settings.bankEmails.website.tablet": t({
+            en: "Use the website on a computer. The app can't create rules. You can try requesting the desktop site in your browser.",
+            de: "Nutze die Website am Computer. Die App kann keine Regeln erstellen. Du kannst auch versuchen, im Browser die Desktop-Website anzufordern.",
+            es: "Usa el sitio web en una computadora. La app no puede crear reglas. También puedes probar a pedir el sitio de escritorio en el navegador.",
+            "es-ES":
+                "Usa el sitio web en un ordenador. La app no puede crear reglas. También puedes probar a pedir la versión de escritorio en el navegador.",
+            fr: "Utilisez le site web sur un ordinateur. L'app ne peut pas créer de règles. Vous pouvez aussi essayer de demander la version pour ordinateur dans le navigateur.",
+            pt: "Use o site em um computador. O app não cria regras. Você também pode tentar pedir a versão para computador no navegador.",
+            "pt-PT":
+                "Use o site num computador. A app não cria regras. Também pode tentar pedir a versão para computador no navegador.",
         }),
         "settings.bankEmails.onlyNew": t({
             en: "Only new emails will be forwarded.",

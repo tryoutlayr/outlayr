@@ -1,38 +1,35 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks";
 import * as Atom from "effect/reactivity/Atom";
 import { randomUUID } from "expo-crypto";
-import { Redirect, Stack, useIsFocused, useLocalSearchParams, useNavigation, useRoute, useRouter } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRoute } from "expo-router";
 import { HeaderHeightContext, StackActions } from "expo-router/react-navigation";
 import { useContext, useId, useRef, useState } from "react";
-import { AccessibilityInfo, Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Platform, ScrollView, View } from "react-native";
 import type { ViewInstance } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AI_CONSENT_FEATURES, AiConsentActions } from "@/components/ai-consent";
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { CloseToolbar } from "@/components/close-toolbar";
-import { SHEET_CARD_GAP } from "@/components/currency-picker-sheet";
 import { LinkRow } from "@/components/list/list-row";
 import { Ori } from "@/components/ori";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
+import { useSheetRoom } from "@/components/use-sheet-room";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
-import { isPad } from "@/lib/is-pad";
 import { legalUrl } from "@/lib/legal-url";
 import { useOnMount, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { SHEET_HEADER_HEIGHT } from "@/navigation/material-chrome";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { saveAiConsentCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 const ORI_SIZE = 44;
 const SHEET_BOTTOM = 28;
-/** An iPad form sheet grows no taller, however tall the window is. */
-const PAD_SHEET_HEIGHT = 720;
 
 function useAppCovered(): boolean {
     const lockOpen = useAppLockOpen();
@@ -56,7 +53,7 @@ const questionAtom = Atom.make<PendingQuestion | null>(null).pipe(
 
 /** Opens the AI question over this page. It leaves when the app locks and comes back, unanswered, once it is open. */
 export function useAiConsentQuestion() {
-    const router = useRouter();
+    const router = usePageRouter();
     const owner = useId();
     const focused = useIsFocused();
     const covered = useAppCovered();
@@ -86,7 +83,7 @@ export function AiConsentSheet() {
     const { question: id } = useLocalSearchParams<{ question?: string }>();
     const question = useAtomValue(questionAtom);
     const [asked] = useState(() => question !== null && !question.suspended && question.id === id);
-    return asked && id !== undefined ? <QuestionSheet id={id} /> : <Redirect href="/settings/privacy" />;
+    return asked && id !== undefined ? <QuestionSheet id={id} /> : <PageRedirect href="/settings/privacy" />;
 }
 
 /** What the AI features send, asked before any of it is turned on. Closing it any way but Yes saves nothing. */
@@ -100,14 +97,11 @@ function QuestionSheet({ id }: { id: string }) {
     const [details, setDetails] = useState(false);
     const headerHeight = useContext(HeaderHeightContext) ?? 0;
     const sheetBottom = useSheetBottomPadding(SHEET_BOTTOM);
-    const insets = useSafeAreaInsets();
-    const { height } = useWindowDimensions();
     const [actionsHeight, setActionsHeight] = useState(0);
     const covered = useAppCovered();
     const title = t(details ? "aiConsent.details" : "settings.privacy.ai");
     const header = Platform.OS === "android" ? SHEET_HEADER_HEIGHT : headerHeight;
-    const room = height - insets.top - SHEET_CARD_GAP;
-    const sheetHeight = isPad ? Math.min(room, PAD_SHEET_HEIGHT) : room;
+    const room = useSheetRoom();
 
     // However the sheet closes, the question goes with it, unless the lock is what closed it.
     useOnUnmount(() => setQuestion((question) => (question?.id === id && !question.suspended ? null : question)));
@@ -134,7 +128,7 @@ function QuestionSheet({ id }: { id: string }) {
                 contentInsetAdjustmentBehavior="never"
                 nestedScrollEnabled
                 showsVerticalScrollIndicator={false}
-                style={{ maxHeight: sheetHeight - header - actionsHeight }}
+                style={{ maxHeight: room - header - actionsHeight }}
             >
                 {details ? <WhatIsSent /> : <Question onDetails={() => setDetails(true)} />}
             </ScrollView>

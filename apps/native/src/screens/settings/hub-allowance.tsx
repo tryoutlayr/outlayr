@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
@@ -6,6 +5,7 @@ import { cn } from "@/components/tw";
 import { formatSentenceDate } from "@/domain/dates";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { usePageRouter } from "@/navigation/page-router";
 import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -20,7 +20,7 @@ export interface HubAllowanceProps {
 
 /** What is left of the free plan's automatic entries this month. */
 export function HubAllowance({ reset, used }: HubAllowanceProps) {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const colors = useColors();

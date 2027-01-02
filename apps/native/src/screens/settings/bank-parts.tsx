@@ -4,7 +4,7 @@ import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { useIsFocused, useNavigation, useRouter } from "expo-router";
+import { useIsFocused, useNavigation } from "expo-router";
 import { useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -27,6 +27,7 @@ import type { Language } from "@/i18n/languages";
 import { useWhen } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import { linkBankCommand, setFilesIntoCommand } from "@/state/banking-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -196,7 +197,7 @@ interface BankLinkOptions {
  */
 export function useBankLink({ accounts, failedRoute, onAdded, onFinished, replaces = false }: BankLinkOptions) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const navigation = useNavigation();
     const { language } = useLanguage();
     const haptics = useHaptics();

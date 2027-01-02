@@ -173,6 +173,17 @@ const pro = {
             "pt-PT":
                 "Estão guardados neste telemóvel. Com o Pro adiciona-os com um toque e o registo automático não pausa.",
         }),
+        "pro.autolog.held.sub.tablet": t({
+            en: "Saved on this device. With Pro you add them in one tap, and auto-log never pauses.",
+            de: "Auf diesem Gerät gespeichert. Mit Pro fügst du sie mit einem Tipp hinzu, und die Auto-Erfassung pausiert nie.",
+            es: "Están guardados en este dispositivo. Con Pro los agregas con un toque y el registro automático no se pausa.",
+            "es-ES":
+                "Están guardados en este dispositivo. Con Pro los añades con un toque y el registro automático no se pausa.",
+            fr: "Gardés sur cet appareil. Avec Pro, vous les ajoutez d'un geste et la saisie auto ne s'arrête plus.",
+            pt: "Estão salvos neste dispositivo. Com o Pro você os adiciona com um toque e o registro automático não pausa.",
+            "pt-PT":
+                "Estão guardados neste dispositivo. Com o Pro adiciona-os com um toque e o registo automático não pausa.",
+        }),
         "pro.autolog.held.title_one": t({
             en: "{count} payment waiting",
             de: "{count} Zahlung wartet",
@@ -1353,6 +1364,14 @@ const pro = {
             fr: "Votre journal n'existe que sur ce téléphone. Activez la synchro pour le protéger.",
             pt: "Seus Lançamentos vivem só neste telefone. Ative a sincronização para mantê-los seguros.",
             "pt-PT": "Os seus Registos estão só neste telemóvel. Ative a sincronização para os manter seguros.",
+        }),
+        "reminder.setup.sync.day7.body.tablet": t({
+            en: "Your Log lives only on this device. Turn on sync to keep it safe.",
+            de: "Dein Verlauf lebt nur auf diesem Gerät. Schalte Sync ein, damit er sicher bleibt.",
+            es: "Tu registro solo vive en este dispositivo. Activa la sincronización para mantenerlo seguro.",
+            fr: "Votre journal n'existe que sur cet appareil. Activez la synchro pour le protéger.",
+            pt: "Seus Lançamentos vivem só neste dispositivo. Ative a sincronização para mantê-los seguros.",
+            "pt-PT": "Os seus Registos estão só neste dispositivo. Ative a sincronização para os manter seguros.",
         }),
         "reminder.setup.sync.day7.title": t({
             en: "Sync is still off",

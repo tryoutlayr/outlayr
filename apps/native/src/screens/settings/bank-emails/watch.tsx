@@ -1,5 +1,3 @@
-import { Redirect, useRouter } from "expo-router";
-
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { LinkRow } from "@/components/list/list-row";
 import { AreaPicture } from "@/components/settings/area-header";
@@ -12,6 +10,7 @@ import { isWatching, RECOGNIZED_BANKS } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
 import { useBankMail } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 
 import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
@@ -25,7 +24,7 @@ export const BankEmailWatch = withAddress(({ setup }) => {
     const { recent } = useBankMail();
     const hidden = useSetting("hideAmounts");
     if (guide === null || !isWatching(guide)) {
-        return <Redirect href={HOME} />;
+        return <PageRedirect href={HOME} />;
     }
     const first = firstAutomatic(recent, guide);
     return first === null ? (
@@ -39,7 +38,7 @@ export const BankEmailWatch = withAddress(({ setup }) => {
 
 function Watching({ guide, setup }: { guide: BankEmailGuide; setup: BankEmailOn }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const banks = RECOGNIZED_BANKS.filter((bank) => bank.domains.some((domain) => guide.senders.includes(domain)));
     return (
         <StepScreen
@@ -77,7 +76,7 @@ function Watching({ guide, setup }: { guide: BankEmailGuide; setup: BankEmailOn 
 
 function Works({ finish, first, setup }: { finish: () => void; first: BankEmailMessage; setup: BankEmailOn }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const item = useMailItems(db).find(
         (candidate) =>

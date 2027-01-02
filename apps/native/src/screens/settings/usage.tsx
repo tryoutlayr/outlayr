@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { Platform, Pressable } from "react-native";
 
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -29,6 +28,7 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { useCloudAccount } from "@/lib/convex";
+import { usePageRouter } from "@/navigation/page-router";
 
 import { AccountOri } from "./account-ori";
 
@@ -82,7 +82,7 @@ export function UsageView({
     locked,
     pro,
 }: UsagePlan & { limits?: UsageLimits | Error | null; signedOut?: boolean }) {
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const now = useNow();

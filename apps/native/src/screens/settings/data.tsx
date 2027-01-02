@@ -1,5 +1,4 @@
 import type { ImportApp } from "@outlayr/importer/import-app";
-import { useRouter } from "expo-router";
 
 import { UndoImportRow } from "@/components/import-flow/undo-import-row";
 import { LinkRow } from "@/components/list/list-row";
@@ -16,6 +15,7 @@ import { IMPORT_APP_NAMES } from "@/domain/import-apps";
 import { IMPORT_PATHS } from "@/domain/import-paths";
 import { useTranslation } from "@/i18n/context";
 import { appImportSession } from "@/lib/app-import-session";
+import { usePageRouter } from "@/navigation/page-router";
 import { SourceLogo } from "@/screens/import/components/parts";
 
 const LOGO = 44;
@@ -32,7 +32,7 @@ const SOURCES = [
 
 export function DataSettings() {
     const db = useDatabase();
-    const router = useRouter();
+    const router = usePageRouter();
     const t = useTranslation();
     const count = useTransactionCount(db);
     const deletedCount = useDeletedCount(db);

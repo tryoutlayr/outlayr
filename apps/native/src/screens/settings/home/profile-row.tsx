@@ -3,7 +3,6 @@ import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Ico
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
 import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import oriWave from "@/assets/images/ori/wave.webp";
@@ -24,7 +23,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient, useAuthClientSession } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
 import { proTermAtom, UNKNOWN_PRO_TERM } from "@/lib/pro-status";
-import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
+import { CARDS_WIDTH, useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
@@ -54,13 +53,20 @@ function Badge({ kind }: { kind: NonNullable<ProfileView["badge"]> }) {
     );
 }
 
-export function ProfileCard({ onPress, view }: { onPress: () => void; view: ProfileView }) {
+interface ProfileCardProps {
+    onPress: () => void;
+    /** Its page is beside the list on a wide screen. */
+    selected?: boolean;
+    view: ProfileView;
+}
+
+export function ProfileCard({ onPress, selected = false, view }: ProfileCardProps) {
     const t = useTranslation();
     const colors = useColors();
     const { ground } = useAreaColors("account");
     const largeText = useAccessibilityTextSize();
     const { fontScale } = useWindowDimensions();
-    const room = useScreenSize().width - useReadableGutter(16) * 2;
+    const room = useScreenSize().width - useReadableGutter(16, CARDS_WIDTH) * 2;
     const { badge, detail, failed, title } = view;
     const badgeText = badge === null ? null : t(BADGE_TEXT[badge]);
     return (
@@ -68,8 +74,11 @@ export function ProfileCard({ onPress, view }: { onPress: () => void; view: Prof
         <Pressable
             accessibilityLabel={[title, detail, badgeText].filter(Boolean).join(", ")}
             accessibilityRole="button"
+            accessibilityState={{ selected }}
             className={cn(
                 "min-h-[52px] gap-3 py-1 active:opacity-60",
+                // Bleeds past its own inset, which stays what it is on a phone.
+                selected && "bg-surface-secondary -mx-2 rounded-[14px] px-2",
                 largeText ? "items-start" : "flex-row items-center"
             )}
             key={largeText ? "stacked" : "row"}
@@ -127,9 +136,8 @@ function useAccountState(): AccountState {
 
 const useAccount: () => AccountState = authClient === null ? () => ({ kind: "signed-out" }) : useAccountState;
 
-export function ProfileRow() {
+export function ProfileRow({ onPress, selected }: Omit<ProfileCardProps, "view">) {
     const db = useDatabase();
-    const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
     const account = useAccount();
@@ -154,5 +162,5 @@ export function ProfileRow() {
         t,
         language
     );
-    return <ProfileCard onPress={() => router.push("/settings/account")} view={view} />;
+    return <ProfileCard onPress={onPress} selected={selected} view={view} />;
 }

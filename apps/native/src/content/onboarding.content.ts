@@ -68,6 +68,15 @@ const onboarding = {
             pt: "Valores, estabelecimentos e notas nunca saem do seu celular.",
             "pt-PT": "Valores, comerciantes e notas nunca saem do seu telemóvel.",
         }),
+        "onboarding.analytics.body.tablet": t({
+            en: "Amounts, merchants and notes never leave your device.",
+            de: "Beträge, Händler und Notizen verlassen dein Gerät nie.",
+            es: "Los montos, comercios y notas nunca salen de tu dispositivo.",
+            "es-ES": "Los importes, comercios y notas nunca salen de tu dispositivo.",
+            fr: "Les montants, les commerçants et les notes ne quittent jamais votre appareil.",
+            pt: "Valores, estabelecimentos e notas nunca saem do seu dispositivo.",
+            "pt-PT": "Valores, comerciantes e notas nunca saem do seu dispositivo.",
+        }),
         "onboarding.analytics.crashReports": t({
             en: "Crash reports",
             de: "Absturzberichte",

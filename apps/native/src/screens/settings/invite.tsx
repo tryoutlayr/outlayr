@@ -8,7 +8,7 @@ import {
     referralsEarnOnPayment,
 } from "@outlayr/money/contract";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useNavigation, useRouter } from "expo-router";
+import { useNavigation } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -40,6 +40,7 @@ import { useReferralOverview } from "@/hooks/use-referral-overview";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { inviteCodeAtom } from "@/lib/referrals";
+import { usePageRouter } from "@/navigation/page-router";
 import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
@@ -272,7 +273,7 @@ function EnterCode() {
 
 function CodeForm() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const colors = useColors();
     const largeText = useAccessibilityTextSize();
     const [typed, setTyped] = useState("");

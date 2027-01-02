@@ -1,6 +1,6 @@
 import type { ReferralOverview } from "@outlayr/backend/confect/referrals.spec";
 import { REFERRAL_DAYS_TO_EARN, REFERRAL_YEARLY_CAP, referralsEarnOnPayment } from "@outlayr/money/contract";
-import { useIsFocused, useRouter } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -9,6 +9,7 @@ import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { LinkRow } from "@/components/list/list-row";
 import { PromptSheet } from "@/components/prompt-sheet";
+import { AreaRow } from "@/components/settings/area-row";
 import { textWidth } from "@/components/settings/fitting-size";
 import { ICON_TILE_SIZE } from "@/components/settings/icon-tile";
 import { Text } from "@/components/text";
@@ -22,6 +23,8 @@ import { useTickingNow } from "@/hooks/use-usage-limits";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { markRewardsSeenCommand } from "@/lib/referrals";
+import { useInDetailPane } from "@/navigation/list-detail";
+import { usePageRouter } from "@/navigation/page-router";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { useScreenTurn } from "@/state/screen-turn";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -42,35 +45,52 @@ function useFitsAtEnd(value: string): boolean {
     return textWidth(value) * VALUE_SIZE * fontScale <= row * VALUE_SHARE - AROUND_VALUE;
 }
 
-export function InviteFriendsRow() {
+/** Given in the list of a wide screen, where the page opens beside it. */
+type InviteFriendsRowProps = { onPress: () => void; selected: boolean } | { onPress?: never; selected?: never };
+
+export function InviteFriendsRow(props: InviteFriendsRowProps) {
     const { accountId } = useAuthSession();
-    return accountId === null ? null : <SignedInInvite />;
+    return accountId === null ? null : <SignedInInvite {...props} />;
 }
 
-function SignedInInvite() {
-    const router = useRouter();
+function SignedInInvite({ onPress, selected }: InviteFriendsRowProps) {
+    const router = usePageRouter();
     const t = useTranslation();
     const overview = useReferralOverview();
+    const inPane = useInDetailPane();
     const reward = t("referrals.row.value");
     const atEnd = useFitsAtEnd(reward);
+    const open = onPress ?? (() => router.push("/settings/invite"));
     if (overview?.earns === false) {
         return null;
     }
     return (
         <>
-            <LinkRow
-                detail={atEnd ? undefined : reward}
-                icon="Gift"
-                onPress={() => router.push("/settings/invite")}
-                title={t("referrals.title")}
-                value={atEnd ? reward : undefined}
-            />
-            {overview ? <RewardLanded overview={overview} /> : null}
+            {onPress === undefined ? (
+                <LinkRow
+                    detail={atEnd ? undefined : reward}
+                    icon="Gift"
+                    onPress={open}
+                    title={t("referrals.title")}
+                    value={atEnd ? reward : undefined}
+                />
+            ) : (
+                <AreaRow
+                    area="account"
+                    detail={reward}
+                    icon="Gift"
+                    onPress={onPress}
+                    selected={selected}
+                    title={t("referrals.title")}
+                />
+            )}
+            {/* Beside the list, whose own row already tells it. */}
+            {overview && !inPane ? <RewardLanded onInvite={open} overview={overview} /> : null}
         </>
     );
 }
 
-function RewardLanded({ overview }: { overview: ReferralOverview }) {
+function RewardLanded({ onInvite, overview }: { onInvite: () => void; overview: ReferralOverview }) {
     const db = useDatabase();
     const seenAt = useMeta(db, "referralRewardSeen");
     const focused = useIsFocused();
@@ -94,22 +114,25 @@ function RewardLanded({ overview }: { overview: ReferralOverview }) {
         markSeen({ db, seenAt: shown.at });
     };
 
-    return <LandedSheet friends={shown.friends} onDismiss={dismiss} open={open} overview={overview} />;
+    return (
+        <LandedSheet friends={shown.friends} onDismiss={dismiss} onInvite={onInvite} open={open} overview={overview} />
+    );
 }
 
 function LandedSheet({
     friends,
     onDismiss,
+    onInvite,
     open,
     overview,
 }: {
     friends: readonly ReferredFriend[];
     onDismiss: () => void;
+    onInvite: () => void;
     open: boolean;
     overview: ReferralOverview;
 }) {
     const t = useTranslation();
-    const router = useRouter();
     const { language } = useLanguage();
     const now = useTickingNow(false);
     const count = friends.length;
@@ -164,7 +187,7 @@ function LandedSheet({
                 fullWidth
                 onPress={() => {
                     onDismiss();
-                    router.push("/settings/invite");
+                    onInvite();
                 }}
                 variant="ghost"
             >

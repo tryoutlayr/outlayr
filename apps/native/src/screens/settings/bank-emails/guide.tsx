@@ -1,4 +1,4 @@
-import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -12,6 +12,7 @@ import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-
 import { useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useWhen } from "@/lib/lifecycle";
+import { PageRedirect, usePageRouter } from "@/navigation/page-router";
 import { withAlpha } from "@/theme/shade";
 
 import { DrawnAddAddress, DrawnForwardTo, DrawnQuickSettings, DrawnSearchOptions, DrawnVerify } from "./drawn-gmail";
@@ -103,7 +104,7 @@ interface GuidePageProps {
 
 function GuidePage({ action, body, children, service, step, title }: GuidePageProps) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     return (
         <StepScreen
             action={action}
@@ -125,7 +126,7 @@ function Picture({ children }: { children: ReactNode }) {
 }
 
 function useStepper(service: MailService, step: number) {
-    const router = useRouter();
+    const router = usePageRouter();
     const { guide, reach } = useGuide();
     const senders = guide?.service === service ? guide.senders : [];
     const last = step === GUIDE_STEPS[service];
@@ -153,7 +154,7 @@ interface StepProps {
 
 function GmailStep({ setup, step }: StepProps) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const focused = useIsFocused();
     const { furthest, next, senders } = useStepper("gmail", step);
     const { address, forwarding, forwardingAt } = setup;
@@ -225,7 +226,7 @@ function GmailStep({ setup, step }: StepProps) {
         return <GmailConfirm next={next} page={page} setup={setup} />;
     }
     if (senders.length === 0) {
-        return <Redirect href="/settings/integrations/emails/senders?service=gmail" />;
+        return <PageRedirect href="/settings/integrations/emails/senders?service=gmail" />;
     }
     if (step === 4) {
         return (
@@ -351,7 +352,7 @@ function OutlookStep({ setup, step }: StepProps) {
         );
     }
     if (senders.length === 0) {
-        return <Redirect href="/settings/integrations/emails/senders?service=outlook" />;
+        return <PageRedirect href="/settings/integrations/emails/senders?service=outlook" />;
     }
     if (step === 2) {
         return (

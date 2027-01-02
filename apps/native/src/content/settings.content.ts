@@ -1605,6 +1605,13 @@ const settings = {
             pt: "este telefone",
             "pt-PT": "este telemóvel",
         }),
+        "settings.time.thisPhone.tablet": t({
+            en: "this device",
+            de: "dieses Gerät",
+            es: "este dispositivo",
+            fr: "cet appareil",
+            pt: "este dispositivo",
+        }),
         "settings.time.week": t({
             en: "Week starts on",
             de: "Woche beginnt am",

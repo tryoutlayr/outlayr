@@ -996,6 +996,13 @@ const voice = {
             pt: "Não disponível neste celular.",
             "pt-PT": "Não disponível neste telemóvel.",
         }),
+        "voice.plan.problem.notHere.tablet": t({
+            en: "Not available on this device.",
+            de: "Auf diesem Gerät nicht verfügbar.",
+            es: "No está disponible en este dispositivo.",
+            fr: "Non disponible sur cet appareil.",
+            pt: "Não disponível neste dispositivo.",
+        }),
         "voice.plan.problem.same": t({
             en: "Already like that.",
             de: "Ist schon so.",

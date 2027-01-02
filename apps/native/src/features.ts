@@ -1254,6 +1254,16 @@ export const features = {
             { see: "Show cents" },
         ],
     },
+    "settings-split": {
+        link: "/settings",
+        proves: "On a tablet or an open foldable, Settings lists the areas beside the page of the one picked.",
+        says: ["settings on a tablet", "settings on iPad", "settings on the iPhone Duo", "settings in two columns"],
+        steps: [
+            { press: 'label="Notifications, No alerts"' },
+            { see: "Remind me to log" },
+            { see: "Accounts and log" },
+        ],
+    },
     "settings-profile-states": {
         link: "/dev/settings-home",
         proves: "The profile row of Settings, in every state of the account and its plan.",

@@ -1,6 +1,5 @@
 import ShoppingCart01Icon from "@hugeicons-pro/core-solid-rounded/ShoppingCart01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Platform, Switch, View } from "react-native";
@@ -34,6 +33,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { legalUrl } from "@/lib/legal-url";
 import { useHaptics } from "@/lib/use-haptics";
+import { usePageRouter } from "@/navigation/page-router";
 import { SILENT } from "@/state/atom-command";
 import {
     keepBankEmailByHandCommand,
@@ -72,7 +72,7 @@ export const BankEmails = inPersonal(({ setup }) => {
     const hidden = useSetting("hideAmounts");
     const help = useGetHelp();
     const entitled = useProEntitled();
-    const router = useRouter();
+    const router = usePageRouter();
 
     switch (setup.kind) {
         // The gate already sends the second one back to Settings.
@@ -193,7 +193,7 @@ function ProWords() {
 
 function ProIntro() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const openPaywall = useOpenPaywall();
     return (
         <StepScreen
@@ -329,7 +329,7 @@ function ConsentRow({ onValueChange, value }: { onValueChange: (value: boolean) 
 /** Entries reach the phone by sync, so with sync off the emails would be read and never seen here. */
 function SyncRow() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     if (useSyncStatus(db).enabled) {
         return null;
@@ -463,7 +463,7 @@ function AddressCard({ footer, setup }: { footer?: string; setup: BankEmailOn })
 
 function Waiting({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEmailOn }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const openGuide = useOpenGuide();
     return (
         <StepScreen
@@ -499,7 +499,7 @@ function Waiting({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEm
 
 function FirstLanded() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const items = useMailItems(db);
     const waiting = useBankEmailReview(db).length;
@@ -545,7 +545,7 @@ function FirstLanded() {
 
 function Working({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEmailOn }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const openGuide = useOpenGuide();
     const synced = useSyncStatus(db).enabled;
@@ -664,7 +664,7 @@ function TurnOffLink() {
 
 function ProEnded() {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const openPaywall = useOpenPaywall();
     const items = useMailItems(db);
@@ -743,7 +743,7 @@ function PausedByUser() {
 
 function DailyLimit({ setup }: { setup: BankEmailOn }) {
     const t = useTranslation();
-    const router = useRouter();
+    const router = usePageRouter();
     const db = useDatabase();
     const items = useMailItems(db).filter((item) => item.kind !== "message");
     const waiting = useBankEmailReview(db).length > 0;
