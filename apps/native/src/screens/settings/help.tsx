@@ -2,16 +2,18 @@ import { useAtomSet } from "@effect/atom-react/Hooks";
 import { useRouter } from "expo-router";
 
 import { LinkRow } from "@/components/list/list-row";
+import { AreaPicture } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
 import { RowAnchor, RowFocus } from "@/components/settings/row-focus";
 import { SettingsCard } from "@/components/settings/settings-card";
-import { SettingsFooterLinks } from "@/components/settings/settings-footer-links";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { APP_BUILD, APP_VERSION } from "@/lib/app-version";
 import { legalUrl } from "@/lib/legal-url";
-import { emailSupport } from "@/lib/support-link";
+import { emailSupport, SUPPORT_EMAIL } from "@/lib/support-link";
 import { replayPendingAtom } from "@/tour/tour-state";
+
+import { HelpOri } from "./help-ori";
 
 export function HelpSettings() {
     const router = useRouter();
@@ -21,23 +23,37 @@ export function HelpSettings() {
     return (
         <RowFocus>
             {(scroll) => (
-                <AreaPage {...scroll} area="help" title={t("settings.section.help")}>
+                <AreaPage
+                    {...scroll}
+                    area="help"
+                    footer={`Outlayr ${APP_VERSION} (${APP_BUILD})`}
+                    header={
+                        <AreaPicture
+                            art={<HelpOri />}
+                            caption={t("settings.help.caption")}
+                            title={t("settings.help.headline")}
+                        />
+                    }
+                    title={t("settings.section.help")}
+                >
                     <SettingsCard>
                         <RowAnchor id="contactSupport">
                             <LinkRow
-                                icon="Lifebuoy"
+                                detail={SUPPORT_EMAIL}
+                                external
+                                icon="Message01"
                                 onPress={() => emailSupport(t("settings.support.subject"))}
                                 title={t("settings.row.contactSupport")}
                             />
                         </RowAnchor>
                         <LinkRow
-                            icon="Lightbulb"
+                            icon="Bulb"
                             onPress={() => router.push("/settings/suggest")}
                             title={t("settings.row.suggest")}
                         />
                         <RowAnchor id="tour">
                             <LinkRow
-                                icon="Tap01"
+                                icon="MapsLocation01"
                                 onPress={() => {
                                     setReplayPending(true);
                                     router.dismissTo("/");
@@ -51,16 +67,30 @@ export function HelpSettings() {
                             title={t("settings.row.featureLab")}
                         />
                     </SettingsCard>
-                    <RowAnchor id="privacy">
+                    <SettingsCard>
+                        <LinkRow
+                            icon="InformationCircle"
+                            onPress={() => router.push("/settings/about")}
+                            title={t("nav.settings.about")}
+                        />
                         <RowAnchor id="terms">
-                            <SettingsFooterLinks
-                                onCredits={() => router.push("/settings/about")}
-                                onPrivacy={() => openInAppBrowser(legalUrl("privacy", language))}
-                                onTerms={() => openInAppBrowser(legalUrl("terms", language))}
-                                version={`Outlayr ${APP_VERSION} (${APP_BUILD})`}
+                            <LinkRow
+                                external
+                                icon="File01"
+                                onPress={() => openInAppBrowser(legalUrl("terms", language))}
+                                title={t("settings.row.terms")}
                             />
                         </RowAnchor>
-                    </RowAnchor>
+                        <RowAnchor id="privacy">
+                            <LinkRow
+                                external
+                                icon="Shield01"
+                                onPress={() => openInAppBrowser(legalUrl("privacy", language))}
+                                tint="green"
+                                title={t("settings.row.privacy")}
+                            />
+                        </RowAnchor>
+                    </SettingsCard>
                 </AreaPage>
             )}
         </RowFocus>

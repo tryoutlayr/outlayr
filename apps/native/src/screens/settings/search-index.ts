@@ -431,7 +431,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "featureLabConfetti",
         title: "settings.featureLab.confetti",
-        icon: "Sparkles",
+        icon: "Party",
         section: "settings.section.help",
         trail: ["settings.row.featureLab"],
         target: { page: "/settings/feature-lab" },
@@ -439,7 +439,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "featureLabLineGraph",
         title: "settings.featureLab.lineGraph",
-        icon: "ChartLineData01",
+        icon: "ChartLine",
         section: "settings.section.help",
         trail: ["settings.row.featureLab"],
         target: { page: "/settings/feature-lab" },
@@ -447,7 +447,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "featureLabBudgetRows",
         title: "settings.featureLab.budgetRows",
-        icon: "LayoutTable01",
+        icon: "ListView",
         section: "settings.section.help",
         trail: ["settings.row.featureLab"],
         target: { page: "/settings/feature-lab" },
@@ -455,7 +455,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "featureLabSwapTime",
         title: "settings.featureLab.swapTime",
-        icon: "TextFont",
+        icon: "Clock01",
         section: "settings.section.help",
         trail: ["settings.row.featureLab"],
         target: { page: "/settings/feature-lab" },
@@ -463,14 +463,14 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "suggest",
         title: "settings.row.suggest",
-        icon: "Lightbulb",
+        icon: "Bulb",
         section: "settings.section.help",
         target: { page: "/settings/suggest" },
     },
     {
         id: "contactSupport",
         title: "settings.row.contactSupport",
-        icon: "Lifebuoy",
+        icon: "Message01",
         section: "settings.section.help",
         keywords: "settings.search.keywords.contactSupport",
         target: { page: "/settings/help", row: true },
@@ -478,7 +478,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "tour",
         title: "settings.row.tour",
-        icon: "Tap01",
+        icon: "MapsLocation01",
         section: "settings.section.help",
         keywords: "settings.search.keywords.tour",
         target: { page: "/settings/help", row: true },
@@ -494,14 +494,14 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "privacy",
         title: "settings.row.privacy",
-        icon: "LegalDocument01",
+        icon: "Shield01",
         section: "settings.section.help",
         target: { page: "/settings/help", row: true },
     },
     {
         id: "terms",
         title: "settings.row.terms",
-        icon: "LegalDocument01",
+        icon: "File01",
         section: "settings.section.help",
         target: { page: "/settings/help", row: true },
     },

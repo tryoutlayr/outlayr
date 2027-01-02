@@ -1,21 +1,23 @@
 import type { KnownFeature } from "@outlayr/backend/confect/featureFinder";
 import { router, Stack } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { Button } from "panelui-native/components/button";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppSymbol } from "@/components/app-symbol";
+import { CloseToolbar } from "@/components/close-toolbar";
+import { HEADER_HEIGHT } from "@/components/editor-style";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { StepCta } from "@/components/import-sheet/step-cta";
 import { LinkRow, ToggleRow } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
 import { revealEntering } from "@/components/sentence/sentence-motion";
+import { SettingsCard } from "@/components/settings/settings-card";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { Text, TextInput } from "@/components/text";
-import { cn } from "@/components/tw";
 import { newId } from "@/domain/ids";
 import { useLongWait } from "@/hooks/use-long-wait";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -73,29 +75,46 @@ const FEATURE_DESTINATIONS = {
     installments: () => router.replace("/installments/new"),
 } satisfies Record<KnownFeature, () => void>;
 
+/**
+ * Clears the iOS header drawn over the content. Not an automatic inset: React Native leaves that one out when it
+ * limits the scroll, so closing the keyboard left the first label under the title.
+ */
+const HEADER_INSET = Platform.select({
+    ios: {
+        contentInset: { top: HEADER_HEIGHT },
+        contentInsetAdjustmentBehavior: "never",
+        contentOffset: { x: 0, y: -HEADER_HEIGHT },
+    } as const,
+});
+
 function SuggestFrame({ children }: { children: ReactNode }) {
-    const t = useTranslation();
     const insets = useSafeAreaInsets();
+    const headerHeight = useContext(HeaderHeightContext) ?? 0;
     const { height: windowHeight } = useWindowDimensions();
     const [contentHeight, setContentHeight] = useState<number | null>(null);
     // One detent, re-declared as the content changes: UIKit applies a selected detent only once.
-    const detents = contentHeight === null ? LARGE_ONLY : [heightDetent(contentHeight, windowHeight, insets)];
+    const detents =
+        contentHeight === null ? LARGE_ONLY : [heightDetent(HEADER_HEIGHT + contentHeight, windowHeight, insets)];
     return (
         <KeyboardAvoidingView
             behavior="padding"
-            className="flex-1"
+            className="ios:bg-background android:bg-m3-surface flex-1"
             enabled={Platform.OS === "android"}
-            keyboardVerticalOffset={insets.top}
+            keyboardVerticalOffset={headerHeight}
         >
+            <Stack.Screen options={{ sheetAllowedDetents: detents, sheetGrabberVisible: true }} />
+            <CloseToolbar placement="left" />
+            {/* react-native-screens resizes a ScrollView on a formSheet's first-child chain to the whole sheet. */}
+            <View collapsable={false} />
             <ScrollView
+                {...HEADER_INSET}
                 automaticallyAdjustKeyboardInsets
-                className="ios:bg-background flex-1"
-                contentContainerClassName="gap-6 px-5 pt-8 pb-10"
+                className="flex-1"
+                contentContainerClassName="gap-4 px-4 pt-3 pb-safe-offset-6"
                 keyboardShouldPersistTaps="handled"
                 onContentSizeChange={(_, height) => setContentHeight(height)}
+                showsVerticalScrollIndicator={false}
             >
-                <Stack.Screen options={{ sheetAllowedDetents: detents }} />
-                <MonoLabel accessibilityRole="header">{t("settings.row.suggest")}</MonoLabel>
                 {children}
             </ScrollView>
         </KeyboardAvoidingView>
@@ -183,8 +202,10 @@ export function SuggestFeature() {
                     <Text className="text-foreground text-title font-sans-semibold">
                         {t("settings.suggest.matchTitle")}
                     </Text>
-                    <LinkRow detail={t(copy.detail)} icon={copy.icon} onPress={showMatch} title={t(copy.title)} />
-                    <StepCta className="mt-4" label={t("settings.suggest.matchYes")} onPress={showMatch} />
+                    <SettingsCard>
+                        <LinkRow detail={t(copy.detail)} icon={copy.icon} onPress={showMatch} title={t(copy.title)} />
+                    </SettingsCard>
+                    <StepCta label={t("settings.suggest.matchYes")} onPress={showMatch} />
                     <Button className="rounded-full" fullWidth onPress={dismissMatch} variant="secondary">
                         {t("settings.suggest.matchNo")}
                     </Button>
@@ -227,19 +248,17 @@ export function SuggestFeature() {
                 value={reason}
             />
             {profile ? (
-                <ToggleRow
-                    detail={profile.email}
-                    icon="Mail01"
-                    onValueChange={setNotify}
-                    title={t("settings.suggest.notify")}
-                    value={notify}
-                />
-            ) : null}
-            <View>
-                <Text className="text-muted text-footnote">
-                    {t(profile ? "settings.suggest.privacyAccount" : "settings.suggest.privacy")}
-                </Text>
-            </View>
+                <SettingsCard footer={t("settings.suggest.privacyAccount")}>
+                    <ToggleRow
+                        detail={profile.email}
+                        onValueChange={setNotify}
+                        title={t("settings.suggest.notify")}
+                        value={notify}
+                    />
+                </SettingsCard>
+            ) : (
+                <Text className="text-muted text-footnote px-1">{t("settings.suggest.privacy")}</Text>
+            )}
             <View>
                 <InlineFailure message={failure} />
                 <StepCta
@@ -268,22 +287,25 @@ function SentenceField({
     editable: boolean;
 }) {
     const colors = useColors();
-    const [focused, setFocused] = useState(false);
     return (
-        <View className={cn("gap-1 border-b pb-2", focused ? "border-tint" : "border-border")}>
-            <Text className="text-muted text-title">{prompt}</Text>
+        <View className="gap-1.5">
+            <Text aria-hidden className="text-caption font-sans-bold text-muted px-1">
+                {prompt}
+            </Text>
             <TextInput
                 accessibilityLabel={prompt}
                 autoFocus={autoFocus}
-                className="text-foreground text-title font-sans-medium p-0"
+                className="ios:bg-separator android:bg-m3-surface-container-high text-foreground text-body min-h-16 rounded-xl px-3 py-2.5"
                 editable={editable}
                 maxLength={MAX_TEXT}
                 multiline
-                onBlur={() => setFocused(false)}
                 onChangeText={onChangeText}
-                onFocus={() => setFocused(true)}
+                placeholder="…"
+                placeholderTextColor={colors.muted}
                 scrollEnabled={false}
                 selectionColor={colors.tint}
+                style={{ borderCurve: "continuous" }}
+                textAlignVertical="top"
                 value={value}
             />
         </View>

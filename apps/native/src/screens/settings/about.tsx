@@ -2,9 +2,12 @@ import { SITE_URL } from "@outlayr/shared/urls";
 import { useRouter } from "expo-router";
 import { Share, View } from "react-native";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { LinkRow } from "@/components/list/list-row";
+import { OutlayrMark } from "@/components/outlayr-mark";
+import { AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { LogoTile } from "@/components/settings/logo-tile";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useTranslation } from "@/i18n/context";
 import { expectHandoff, openInAppBrowser } from "@/lib/app-handoff";
@@ -25,21 +28,33 @@ export function About() {
     const t = useTranslation();
     const router = useRouter();
     return (
-        <SettingsScreen footer={t("settings.about.version", { version: APP_VERSION })}>
-            <View className="pt-6">
-                <Text className="text-body text-foreground leading-relaxed">{t("settings.about.intro")}</Text>
-            </View>
+        <AreaPage
+            area="help"
+            header={
+                <AreaPicture
+                    art={
+                        <LogoTile background="#f2efe8" size={58}>
+                            <OutlayrMark color="#17150f" size={37} />
+                        </LogoTile>
+                    }
+                    caption={t("settings.about.version", { version: APP_VERSION })}
+                    title={t("settings.about.outlayr")}
+                />
+            }
+            title={t("nav.settings.about")}
+        >
+            <Text className="text-caption text-foreground px-1 pt-1.5 pb-3">{t("settings.about.intro")}</Text>
 
-            <SettingsSection title={t("settings.about.outlayr")}>
+            <SettingsCard title={t("settings.about.outlayr")}>
                 <LinkRow
-                    icon="Star"
+                    external
                     onPress={() => {
                         fireAtomCommand(appAtomRegistry, openStoreReviewCommand, undefined, {}, SILENT);
                     }}
                     title={t("settings.row.rate")}
                 />
                 <LinkRow
-                    icon="Share08"
+                    external
                     onPress={() => {
                         expectHandoff();
                         Share.share({
@@ -49,39 +64,35 @@ export function About() {
                     }}
                     title={t("settings.row.share")}
                 />
-                <LinkRow icon="Globe" onPress={() => openWebLink(WEB_APP)} title={t("settings.row.useWeb")} />
-                <LinkRow icon="NewTwitter" onPress={() => openWebLink(X_PROFILE)} title={t("settings.row.followX")} />
-            </SettingsSection>
+                <LinkRow external onPress={() => openWebLink(WEB_APP)} title={t("settings.row.useWeb")} />
+                <LinkRow external onPress={() => openWebLink(X_PROFILE)} title={t("settings.row.followX")} />
+            </SettingsCard>
 
-            <SettingsSection title={t("settings.about.links")}>
+            <SettingsCard title={t("settings.about.links")}>
                 <LinkRow
-                    icon="SourceCode"
+                    external
                     onPress={() => openInAppBrowser(OUTLAYR_REPO)}
                     title={t("settings.about.outlayrRepo")}
                 />
+                <LinkRow external onPress={() => openInAppBrowser(DIME_REPO)} title={t("settings.about.dimeRepo")} />
+                <LinkRow external onPress={() => openInAppBrowser(GPL_LICENSE)} title={t("settings.about.gplLink")} />
                 <LinkRow
-                    icon="Favourite"
-                    onPress={() => openInAppBrowser(DIME_REPO)}
-                    title={t("settings.about.dimeRepo")}
-                />
-                <LinkRow
-                    icon="License"
-                    onPress={() => openInAppBrowser(GPL_LICENSE)}
-                    title={t("settings.about.gplLink")}
-                />
-                <LinkRow
-                    icon="LegalDocument01"
                     onPress={() => router.push("/settings/licenses")}
                     title={t("settings.about.openSourceLicenses")}
                 />
-            </SettingsSection>
+            </SettingsCard>
 
-            <View className="gap-2 pt-8">
-                <MonoLabel>{t("settings.about.licenceHeading")}</MonoLabel>
-                <Text className="text-muted text-subtitle leading-relaxed">{t("settings.about.fork")}</Text>
-                <Text className="text-muted text-subtitle leading-relaxed">{t("settings.about.copyright")}</Text>
-                <Text className="text-muted text-subtitle leading-relaxed">{t("settings.about.warranty")}</Text>
+            <View className="gap-1.5 px-1 pt-1">
+                <Text
+                    accessibilityRole="header"
+                    className="text-caption font-sans-bold ios:text-muted android:text-m3-primary"
+                >
+                    {t("settings.about.licenceHeading")}
+                </Text>
+                <Text className="text-footnote text-muted">{t("settings.about.fork")}</Text>
+                <Text className="text-footnote text-muted">{t("settings.about.copyright")}</Text>
+                <Text className="text-footnote text-muted">{t("settings.about.warranty")}</Text>
             </View>
-        </SettingsScreen>
+        </AreaPage>
     );
 }

@@ -2,7 +2,7 @@ import { useRoute } from "expo-router";
 import { useNavigationState } from "expo-router/react-navigation";
 import { Platform } from "react-native";
 
-import { ROOT_STACK, SUGGEST_SCREEN } from "@/lib/root-stack";
+import { ROOT_STACK } from "@/lib/root-stack";
 
 import type { StackChrome } from "./stack-chrome";
 
@@ -26,12 +26,9 @@ const IOS_CARDS = [
 
 const BELOW_CLOCK: ReadonlySet<string> = new Set(Platform.OS === "ios" ? [...FORM_SHEETS, ...IOS_CARDS] : FORM_SHEETS);
 
-const SHEETS: ReadonlySet<string> = new Set([
-    SUGGEST_SCREEN,
-    ...ROOT_STACK.flatMap(({ screens }) =>
-        screens.filter(({ chrome }) => BELOW_CLOCK.has(chrome)).map(({ name }) => name)
-    ),
-]);
+const SHEETS: ReadonlySet<string> = new Set(
+    ROOT_STACK.flatMap(({ screens }) => screens.filter(({ chrome }) => BELOW_CLOCK.has(chrome)).map(({ name }) => name))
+);
 
 /** Whether the clock still sits over this page: it does under a sheet, not under a page pushed on top. */
 export function useStatusBarInView(): boolean {
