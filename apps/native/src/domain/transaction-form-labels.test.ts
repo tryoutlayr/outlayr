@@ -1,10 +1,11 @@
+import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import { EN } from "@/i18n/catalog";
 import type { TranslateFn } from "@/i18n/context";
 import { translate } from "@/i18n/translate";
 
-import { rateDeltaLine, transactionWhenLabel } from "./transaction-form-labels";
+import { rateDeltaLine, sameTimeYesterday, transactionWhenLabel } from "./transaction-form-labels";
 
 const en: TranslateFn = (key, params) => translate(key, { catalog: EN, fallback: EN, params });
 
@@ -16,6 +17,20 @@ describe("rateDeltaLine", () => {
         expect(line("JPY", 0.3)).toBe("Same as official");
         expect(line("JPY", 0.6)).toBe("Same as official · ¥1 more than at official");
         expect(line("USD", 0.3)).toBe("Same as official · $0.30 more than at official");
+    });
+});
+
+describe("sameTimeYesterday", () => {
+    it.each([
+        // Late evening in Caracas is already the next day in UTC.
+        ["America/Caracas", "2027-01-03T03:45:00Z", "2027-01-02T03:45:00.000Z"],
+        ["America/Caracas", "2027-01-03T04:05:00Z", "2027-01-02T04:05:00.000Z"],
+        // Santiago skips midnight on September 6, so that day is 23 hours long.
+        ["America/Santiago", "2026-09-07T03:30:00Z", "2026-09-06T04:30:00.000Z"],
+    ])("lands on the ledger's yesterday in %s at %s", (name, now, yesterday) => {
+        const zone = namedZone(name);
+        expect(zone).not.toBeNull();
+        expect(zone && sameTimeYesterday(new Date(now), zone).toISOString()).toBe(yesterday);
     });
 });
 

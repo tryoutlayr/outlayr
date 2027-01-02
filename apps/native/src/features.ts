@@ -90,6 +90,18 @@ export const features = {
             { see: "Cash" },
         ],
     },
+    "onboarding-ori-first-entry": {
+        link: "/onboarding/first-entry",
+        proves: "With the redesign on, a category picked behind Other takes a shortcut's place and names the button.",
+        says: ["the category shortcuts in onboarding", "first expense with the redesign", "log yesterday's expense"],
+        steps: [
+            { see: "Save expense" },
+            { press: 'label="4"' },
+            { press: 'label="Other"' },
+            { press: 'label="Transport"' },
+            { see: "Save in Transport" },
+        ],
+    },
     "onboarding-ori-plan": {
         link: "/onboarding/spend",
         proves: "With the redesign on, the month typed fills the plan's dashed slots, then Continue appears.",
