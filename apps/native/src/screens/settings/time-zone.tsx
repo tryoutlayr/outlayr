@@ -1,20 +1,25 @@
-import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { LegendList } from "@legendapp/list/react-native";
 import { zoneChoices } from "@outlayr/money/zone-choices";
 import { DEVICE_ZONE, namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useCalendars } from "expo-localization";
-import { Redirect, Stack, useRouter } from "expo-router";
-import { useState, useSyncExternalStore } from "react";
-import { Pressable, View } from "react-native";
+import { Redirect, useRouter } from "expo-router";
+import { useDeferredValue, useRef, useState, useSyncExternalStore } from "react";
+import { View } from "react-native";
+import type { SearchBarCommands } from "react-native-screens";
 
+import { ChoiceRow } from "@/components/list/list-row";
+import { useArea } from "@/components/settings/area-context";
+import { AreaPage } from "@/components/settings/area-page";
+import { SettingsCard } from "@/components/settings/settings-card";
+import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
+import { solidIcon } from "@/components/settings/settings-solid-icons";
 import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { formatTime } from "@/domain/dates";
+import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
@@ -22,7 +27,6 @@ import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 import { readSecondClock, subscribeSecondClock } from "@/lib/second-clock";
 import { setHomeTimeZoneCommand } from "@/state/time-zone-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useColors } from "@/theme/use-colors";
 
 const WEEKDAY_KEYS: readonly TranslationKey[] = [
     "dates.weekday.0",
@@ -39,7 +43,9 @@ type ZoneChoice = ReturnType<typeof zoneChoices>[number];
 // The shared now only wakes at the ledger's midnight, so other zones' clocks need their own minute.
 const readMinute = () => Math.floor(readSecondClock() / 60_000) * 60_000;
 
-type PickerRow = { key: string; kind: "gap" } | { choice: ZoneChoice; key: string; kind: "zone"; phone: boolean };
+/** Enough to fill the page while the rest of the list renders behind it. */
+const FIRST_ROWS = 14;
+const GLOBE = 76;
 
 function fold(value: string): string {
     return value
@@ -66,48 +72,35 @@ function timeLabel(
     return `${t(weekday)} ${time}`;
 }
 
-interface ZoneRowProps {
-    choice: ZoneChoice;
-    nowMs: number;
-    onPress: () => void;
-    phone: boolean;
-    selected: boolean;
-    todayKey: string;
-    use24Hour: boolean;
-    language: Language;
-}
-
-function ZoneRow({ choice, nowMs, onPress, phone, selected, todayKey, use24Hour, language }: ZoneRowProps) {
-    const colors = useColors();
-    const t = useTranslation();
-    const label = timeLabel(choice, nowMs, todayKey, use24Hour, language, t);
-    const description = phone ? `${choice.city}, ${t("settings.time.thisPhone")}` : choice.city;
+function ZoneClock({ city, time }: { city: string; time: string }) {
+    const { ink } = useArea();
+    const largeText = useAccessibilityTextSize();
     return (
-        <Pressable
-            accessibilityLabel={`${description}, ${label}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            className="border-border flex-row items-center gap-3 border-b py-3 active:opacity-60"
-            onPress={onPress}
-            testID={`time-zone-${choice.id}`}
-        >
-            <View className="flex-1 flex-row items-baseline">
-                <Text className={cn("text-body text-foreground", (phone || selected) && "font-sans-bold")}>
-                    {choice.city}
+        <View className="flex-row items-center gap-3">
+            <View accessible className="flex-1">
+                <Text
+                    adjustsFontSizeToFit
+                    className="font-sans-bold text-[38px] leading-[42px] tracking-tight tabular-nums"
+                    maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                    numberOfLines={1}
+                    style={{ color: ink }}
+                >
+                    {time}
                 </Text>
-                {phone ? <Text className="text-body text-muted">{` · ${t("settings.time.thisPhone")}`}</Text> : null}
+                <Text className="text-caption font-sans-semibold" style={{ color: ink }}>
+                    {city}
+                </Text>
             </View>
-            <View className="flex-row items-center gap-1.5">
-                <Text className="text-body text-muted tabular-nums" numberOfLines={1}>
-                    {label}
-                </Text>
-                <View className="w-5 items-center">
-                    {selected ? (
-                        <HugeiconsIcon color={colors.tint} icon={Tick02Icon} size={20} strokeWidth={2.4} />
-                    ) : null}
+            {largeText ? null : (
+                <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{ opacity: 0.18 }}
+                >
+                    <HugeiconsIcon color={ink} icon={solidIcon("Globe").glyph} size={GLOBE} />
                 </View>
-            </View>
-        </Pressable>
+            )}
+        </View>
     );
 }
 
@@ -122,74 +115,73 @@ function TimeZoneList() {
     const t = useTranslation();
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
+    const largeText = useAccessibilityTextSize();
     const nowMs = useSyncExternalStore(subscribeSecondClock, readMinute);
     const phoneZone = useCalendars()[0]?.timeZone ?? null;
     const home = useLedgerZone(db).timeZone;
     const selected = home ?? phoneZone;
+    // The rows keep the order they opened in: a pick must not jump to the top while the page closes.
+    const [first] = useState(selected);
+    const searchBar = useRef<SearchBarCommands>(null);
     const [query, setQuery] = useState("");
     const setHome = useAtomAction(setHomeTimeZoneCommand, {
         onSuccess: () => router.back(),
     });
     const choices = zoneChoices(nowMs, [home, phoneZone]);
-    const phoneChoice = phoneZone === null ? null : (choices.find((choice) => choice.id === phoneZone) ?? null);
-    const normalizedQuery = fold(query.trim());
-    const matches = (choice: ZoneChoice) =>
-        normalizedQuery === "" ||
-        fold(choice.city).includes(normalizedQuery) ||
-        fold(choice.id).includes(normalizedQuery) ||
-        fold(choice.id.replaceAll("_", " ")).includes(normalizedQuery);
-    const phoneMatches = phoneChoice !== null && matches(phoneChoice);
-    const options = choices.filter((choice) => choice.id !== phoneZone && matches(choice));
-    const rows: PickerRow[] = [];
-    if (phoneMatches && phoneChoice !== null) {
-        rows.push({ choice: phoneChoice, key: `phone:${phoneChoice.id}`, kind: "zone", phone: true });
-        if (options.length > 0) {
-            rows.push({ key: "gap", kind: "gap" });
-        }
-    }
-    for (const choice of options) {
-        rows.push({ choice, key: `zone:${choice.id}`, kind: "zone", phone: false });
-    }
+    const current = choices.find(({ id }) => id === selected) ?? choices.find(({ id }) => id === "UTC");
+    const wanted = fold(query.trim());
+    const matches = choices
+        .filter(({ city, id }) => [city, id, id.replaceAll("_", " ")].some((name) => fold(name).includes(wanted)))
+        .sort(
+            (a, b) =>
+                Number(b.id === first) - Number(a.id === first) ||
+                Number(b.id === phoneZone) - Number(a.id === phoneZone) ||
+                a.city.localeCompare(b.city, language)
+        );
+    const shown = useDeferredValue(matches.length, FIRST_ROWS);
     const todayKey = zonedCalendar(DEVICE_ZONE).dayKey(nowMs);
+    const clockOf = (choice: ZoneChoice) => timeLabel(choice, nowMs, todayKey, use24Hour, language, t);
 
     return (
-        <View className="bg-background flex-1">
-            <Stack.SearchBar
-                autoCapitalize="none"
-                hideWhenScrolling={false}
-                onChangeText={(event) => setQuery(event.nativeEvent.text)}
-                // Android only: collapsing the field back into its icon drops the filter with it.
-                onClose={() => setQuery("")}
+        <>
+            <SettingsSearchBar
+                onChangeText={setQuery}
+                onClear={() => setQuery("")}
                 placeholder={t("settings.time.zoneSearch")}
+                ref={searchBar}
             />
-            <LegendList
-                contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 20 }}
-                contentInsetAdjustmentBehavior="automatic"
-                data={rows}
-                extraData={`${selected ?? ""}|${nowMs}|${use24Hour}|${language}|${todayKey}`}
-                getItemType={(row: PickerRow) => row.kind}
-                keyboardDismissMode="on-drag"
+            <AreaPage
+                area="ledger"
+                header={current ? <ZoneClock city={current.city} time={clockOf(current)} /> : null}
                 keyboardShouldPersistTaps="handled"
-                keyExtractor={(row: PickerRow) => row.key}
-                renderItem={({ item }: { item: PickerRow }) =>
-                    item.kind === "gap" ? (
-                        <View className="h-3" />
-                    ) : (
-                        <ZoneRow
-                            choice={item.choice}
-                            language={language}
-                            nowMs={nowMs}
-                            onPress={() => {
-                                setHome({ db, zone: item.choice.id });
-                            }}
-                            phone={item.phone}
-                            selected={item.choice.id === selected}
-                            todayKey={todayKey}
-                            use24Hour={use24Hour}
-                        />
-                    )
-                }
-            />
-        </View>
+                title={t("settings.time.zoneSection")}
+            >
+                {matches.length === 0 ? (
+                    <Text className="text-subtitle text-muted px-1 pt-1">
+                        {t("settings.search.empty", { query: query.trim() })}
+                    </Text>
+                ) : (
+                    <SettingsCard>
+                        {matches.slice(0, shown).map((choice) => (
+                            <View collapsable={false} key={choice.id} testID={`time-zone-${choice.id}`}>
+                                <ChoiceRow
+                                    detail={largeText ? clockOf(choice) : undefined}
+                                    label={
+                                        choice.id === phoneZone
+                                            ? `${choice.city} · ${t("settings.time.thisPhone")}`
+                                            : choice.city
+                                    }
+                                    onPress={() => {
+                                        setHome({ db, zone: choice.id });
+                                    }}
+                                    selected={choice.id === selected}
+                                    value={largeText ? undefined : clockOf(choice)}
+                                />
+                            </View>
+                        ))}
+                    </SettingsCard>
+                )}
+            </AreaPage>
+        </>
     );
 }

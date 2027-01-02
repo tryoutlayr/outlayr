@@ -185,6 +185,43 @@ export function weekdayShort(weekday: number, language: Language = runtimeLangua
     return dateName(`dates.weekday.${weekday}`, language);
 }
 
+const COLUMN_LETTERS = {
+    de: 2,
+    en: 3,
+    es: 2,
+    "es-ES": 2,
+    fr: 2,
+    // Two letters would make Monday and Friday the same, and Wednesday and Thursday.
+    pt: 3,
+    "pt-PT": 3,
+} as const satisfies Record<Language, number>;
+
+/** e.g. "Lu", over a calendar's column. The shortest name that is still one day only. */
+export function weekdayColumn(weekday: number, language: Language = runtimeLanguage()): string {
+    const name = weekdayShort(weekday, language).slice(0, COLUMN_LETTERS[language]);
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+}
+
+/** e.g. "28 December to 3 January", or "1 to 31 December" when the month is the same. */
+export function formatDayRange(
+    from: Date,
+    to: Date,
+    language: Language = runtimeLanguage(),
+    zone = DEVICE_ZONE
+): string {
+    const { parts } = zonedCalendar(zone);
+    const day = (date: Date) =>
+        language === "fr" && parts(date.getTime()).date === 1 ? "1er" : dayOfMonth(date, language, zone);
+    const params = {
+        from: day(from),
+        fromMonth: monthLongTitle(from, language, zone),
+        to: day(to),
+        toMonth: monthLongTitle(to, language, zone),
+    };
+    const sameMonth = parts(from.getTime()).month === parts(to.getTime()).month;
+    return dateName(sameMonth ? "dates.range.oneMonth" : "dates.range.twoMonths", language, params);
+}
+
 export function formatUpcomingDate(date: Date, language: Language = runtimeLanguage(), zone = DEVICE_ZONE): string {
     return `${dayOfMonth(date, language, zone)} ${monthAbbrev(date, language, zone)}`;
 }

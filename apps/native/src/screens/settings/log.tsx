@@ -1,18 +1,79 @@
 import { useRouter } from "expo-router";
+import { View } from "react-native";
 
+import { AmountsHiddenContext } from "@/components/amount-text";
 import { LinkRow, ToggleRow } from "@/components/list/list-row";
+import { AreaAmount } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
 import { RowAnchor, RowFocus } from "@/components/settings/row-focus";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { useAppSettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import { useBankAccounts } from "@/data/accounts";
-import { shownHiddenLabel, WEEKDAY_OPTIONS } from "@/data/settings-core";
+import { useBankAccounts, useOverviewOf } from "@/data/accounts";
+import { useGlobalCurrency } from "@/data/app-meta";
+import { usePaymentsToPay } from "@/data/payments-to-pay";
 import { useCategoryCount } from "@/data/settings-counts";
+import { useNow } from "@/data/use-now";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { useTranslation } from "@/i18n/context";
 import { setBoolSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
+
+const MONDAY = 2;
+const CARD = { height: 53, width: 84 };
+/** Back to front, on the picture's own 110 by 68. */
+const CARDS = [
+    { color: "#a8566c", right: 26, rotate: "-15deg", top: 0 },
+    { color: "#ac7137", right: 14, rotate: "-5deg", top: 6 },
+    { color: "#2f6fa8", right: 0, rotate: "6deg", top: 15 },
+] as const;
+
+const CARD_PILE = (
+    <View style={{ height: 68, width: 110 }}>
+        {CARDS.map(({ color, right, rotate, top }) => (
+            <View
+                className="absolute"
+                key={color}
+                style={{
+                    ...CARD,
+                    backgroundColor: color,
+                    borderCurve: "continuous",
+                    borderRadius: 10,
+                    boxShadow: "-1px 1px 4px rgba(23, 21, 15, 0.17)",
+                    right,
+                    top,
+                    transform: [{ rotate }],
+                }}
+            >
+                <View
+                    className="absolute rounded-[2px]"
+                    style={{ backgroundColor: "rgba(255, 255, 255, 0.65)", height: 6, left: 5, top: 6, width: 8 }}
+                />
+            </View>
+        ))}
+    </View>
+);
+
+function LedgerTotal({ hidden }: { hidden: boolean }) {
+    const db = useDatabase();
+    const t = useTranslation();
+    const currency = useGlobalCurrency(db);
+    const accounts = useBankAccounts(db);
+    const { overview } = useOverviewOf(db, accounts, currency, useNow());
+    const caption = t("settings.log.inAccounts", { count: accounts.length });
+    return (
+        <AmountsHiddenContext value={hidden}>
+            <AreaAmount
+                // No accounts means no overview, and a total of zero.
+                amount={overview?.total ?? 0}
+                art={CARD_PILE}
+                // An account in a currency with no rate counts as zero in the total, as on the Settings tile.
+                caption={hidden || (overview?.exact ?? true) ? caption : `${caption} · ${currency}?`}
+                code={currency}
+            />
+        </AmountsHiddenContext>
+    );
+}
 
 export function LogSettings() {
     const db = useDatabase();
@@ -21,24 +82,31 @@ export function LogSettings() {
     const setBool = useAtomAction(setBoolSettingCommand);
     const accountCount = useBankAccounts(db).length;
     const categoryCount = useCategoryCount(db);
+    const toPay = usePaymentsToPay(db, useNow());
     const { state: settings } = useAppSettings();
-    const firstWeekday = settings.get("firstWeekday");
-    const weekdayOption = WEEKDAY_OPTIONS.find((option) => option.value === firstWeekday);
+    const upcoming = toPay === 0 ? t("settings.log.nothingToPay") : t("settings.log.toPay", { count: toPay });
     return (
         <RowFocus>
             {(scroll) => (
-                <AreaPage {...scroll} area="ledger" title={t("settings.section.ledger")}>
+                <AreaPage
+                    {...scroll}
+                    area="ledger"
+                    header={<LedgerTotal hidden={settings.get("hideAmounts")} />}
+                    title={t("settings.section.ledger")}
+                >
                     <SettingsCard>
                         <RowAnchor id="accounts">
                             <LinkRow
-                                icon="Landmark"
+                                icon="CreditCard"
                                 onPress={() => router.dismissTo(BALANCES_ACCOUNTS)}
                                 title={t("settings.row.accounts")}
                                 value={String(accountCount)}
                             />
                         </RowAnchor>
+                    </SettingsCard>
+                    <SettingsCard title={t("settings.log.section")}>
                         <LinkRow
-                            icon="DashboardSquare01"
+                            icon="SaleTag01"
                             onPress={() => router.push("/settings/categories")}
                             title={t("settings.row.categories")}
                             value={String(categoryCount)}
@@ -47,13 +115,17 @@ export function LogSettings() {
                             icon="Calendar01"
                             onPress={() => router.push("/settings/time")}
                             title={t("settings.row.timeFrames")}
-                            value={weekdayOption ? t(weekdayOption.label) : undefined}
+                            value={t(
+                                settings.get("firstWeekday") === MONDAY
+                                    ? "settings.log.fromMonday"
+                                    : "settings.log.fromSunday"
+                            )}
                         />
                         <LinkRow
-                            icon="Sunrise"
+                            icon="Clock01"
                             onPress={() => router.push("/settings/upcoming")}
                             title={t("settings.row.upcoming")}
-                            value={t(shownHiddenLabel(settings.get("showUpcoming")))}
+                            value={settings.get("showUpcoming") ? upcoming : t("common.hidden")}
                         />
                     </SettingsCard>
                     <SettingsCard>
@@ -70,7 +142,7 @@ export function LogSettings() {
                         <RowAnchor id="installmentsByMonth">
                             <ToggleRow
                                 detail={t("settings.row.installmentsByMonthDetail")}
-                                icon="Calendar01"
+                                icon="Calendar03"
                                 onValueChange={(next) => {
                                     setBool({ db, key: "installmentsByMonth", value: next });
                                 }}

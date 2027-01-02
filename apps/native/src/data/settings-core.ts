@@ -36,8 +36,8 @@ export const HAPTICS_OPTIONS: readonly NotedChoiceOption[] = [
 ];
 
 export const WEEKDAY_OPTIONS: readonly ChoiceOption[] = [
-    { label: "settings.time.sunday", value: 1 },
     { label: "settings.time.monday", value: 2 },
+    { label: "settings.time.sunday", value: 1 },
 ];
 
 const LAST_MONTH_START_DAY = 28;
@@ -73,10 +73,6 @@ export function remoteEnrichmentOn(setting: (key: "aiConsentV2" | "aiEnrichment"
 
 export function onOffLabel(value: boolean): TranslationKey {
     return value ? "common.on" : "common.off";
-}
-
-export function shownHiddenLabel(value: boolean): TranslationKey {
-    return value ? "common.shown" : "common.hidden";
 }
 
 export const readRemoteEnrichment = Effect.fn("Settings.readRemoteEnrichment")(function* readRemoteEnrichment(

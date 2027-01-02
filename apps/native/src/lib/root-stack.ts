@@ -211,6 +211,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "settings/licenses/index", titleKey: "settings.about.openSourceLicenses" },
             { chrome: "titled", name: "settings/log", titleKey: "settings.section.ledger" },
             { chrome: "titled", name: "settings/money", titleKey: "settings.section.money" },
+            { chrome: "contentSheet", name: "settings/month-start", titleKey: "settings.time.month" },
             { chrome: "titled", name: "settings/notifications", titleKey: "nav.settings.notifications" },
             { chrome: "titled", name: "settings/privacy", titleKey: "settings.section.privacy" },
             { chrome: "titled", name: "settings/restore", titleKey: "nav.settings.restore" },

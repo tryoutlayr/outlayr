@@ -344,7 +344,7 @@ export const features = {
         says: ["count installments by month", "installments by due date", "use due dates in budgets and insights"],
         steps: [
             { see: "Count installments by month" },
-            { see: "Use due dates in budgets and insights." },
+            { see: "By the date they are due." },
             { press: 'id="toggle-installments-by-month"' },
         ],
     },
@@ -1323,9 +1323,30 @@ export const features = {
         steps: [
             { see: "Time zone" },
             { press: 'id="home-time-zone"' },
+            // Android keeps its search behind an icon until it is pressed.
+            { press: 'label="Search" || label="Search city or zone"' },
             { fill: ['text="Search city or zone" || label="Search city or zone"', "Tokyo"] },
             { press: 'id="time-zone-Asia/Tokyo"' },
-            { see: "Tokyo, UTC+9" },
+            { see: "Decides when the day changes." },
+            { see: "Tokyo" },
+        ],
+    },
+    "week-and-month-start": {
+        link: "/settings/time",
+        proves: "Time frames moves the week to start on Sunday, and the month sheet says which days a new first day covers.",
+        says: [
+            "week starts on Sunday",
+            "first day of the week",
+            "first day of the month",
+            "my month starts on the 15th",
+        ],
+        steps: [
+            { see: "Week starts on" },
+            { press: 'label="Sunday"' },
+            { press: 'id="month-start"' },
+            { see: "This month: " },
+            { press: 'label="15th"' },
+            { see: "This month: 15" },
         ],
     },
     "settings-notifications": {
