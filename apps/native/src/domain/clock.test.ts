@@ -100,7 +100,16 @@ describe("next clock tick", () => {
             ],
             hours: [1, 1],
         },
-    ])("wakes at the first instant of the next day around a skipped hour in $zone", ({ zone, dateArgs, hours }) => {
+        // November 2, 2025 has two midnights, an hour apart.
+        {
+            zone: "America/Havana",
+            dateArgs: [
+                [2025, 10, 1, 23],
+                [2025, 10, 2, 0],
+            ],
+            hours: [1, 25],
+        },
+    ])("wakes at the first instant of the next day around a clock change in $zone", ({ zone, dateArgs, hours }) => {
         const ledgerZone = namedZone(zone);
         if (ledgerZone === null) {
             throw new Error(`expected ${zone}`);
