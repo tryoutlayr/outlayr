@@ -34,6 +34,7 @@ import { PendingProfileJoin } from "@/components/pending-profile-join";
 import { PolicyNoticeSheet } from "@/components/policy-notice-sheet";
 import { ProductNewsSheet } from "@/components/product-news-sheet";
 import { RecapOfferOpener } from "@/components/recap-offer-opener";
+import { StillEntrances } from "@/components/still-entrances";
 import { Text } from "@/components/text";
 import { UpdateRequiredGate } from "@/components/update-required-gate";
 import { UpdateSheet } from "@/components/update-sheet";
@@ -439,15 +440,17 @@ export default function RootLayout() {
                         Uniwind.updateInsets(insets);
                     }}
                 >
-                    <PanelUIProvider>
-                        <LanguageProvider>
-                            <CloudRuntimeProvider>
-                                <DeferredDeleteProvider>
-                                    <RootNavigator fontsLoaded={fontsLoaded} />
-                                </DeferredDeleteProvider>
-                            </CloudRuntimeProvider>
-                        </LanguageProvider>
-                    </PanelUIProvider>
+                    <StillEntrances>
+                        <PanelUIProvider>
+                            <LanguageProvider>
+                                <CloudRuntimeProvider>
+                                    <DeferredDeleteProvider>
+                                        <RootNavigator fontsLoaded={fontsLoaded} />
+                                    </DeferredDeleteProvider>
+                                </CloudRuntimeProvider>
+                            </LanguageProvider>
+                        </PanelUIProvider>
+                    </StillEntrances>
                 </SafeAreaListener>
             </SafeAreaProvider>
         </RegistryContext>
