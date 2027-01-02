@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 
 import { LinkRow } from "@/components/list/list-row";
-import { accountRowValue } from "@/domain/account";
+import { accountLabel, accountRowValue } from "@/domain/account";
 import type { AccountState } from "@/domain/account";
 import { useTranslation } from "@/i18n/context";
 import { authClient, useAuthClientSession } from "@/lib/auth-client";
@@ -9,7 +9,7 @@ import { useAuthSession } from "@/lib/auth-session";
 
 export function AccountRow() {
     if (authClient === null) {
-        return <Row state={{ kind: "signed-out" }} />;
+        return <AccountStateRow state={{ kind: "signed-out" }} />;
     }
     return <SessionRow />;
 }
@@ -19,18 +19,33 @@ function SessionRow() {
     const { accountId } = useAuthSession();
 
     if (session && accountId !== null) {
-        return <Row state={{ kind: "signed-in", user: session.user }} />;
+        return <AccountStateRow state={{ kind: "signed-in", user: session.user }} />;
     }
-    return <Row state={{ kind: isPending ? "pending" : "signed-out" }} />;
+    return <AccountStateRow state={{ kind: isPending ? "pending" : "signed-out" }} />;
 }
 
-function Row({ state }: { state: AccountState }) {
+export function AccountStateRow({ state }: { state: AccountState }) {
     const router = useRouter();
     const t = useTranslation();
+    const open = () => router.push("/settings/account");
+    if (state.kind === "signed-in") {
+        const name = accountLabel(state.user, t);
+        const email = state.user?.email ?? undefined;
+        return (
+            <LinkRow
+                detail={email === name ? undefined : email}
+                icon="UserCircle"
+                onPress={open}
+                tint="teal"
+                title={name}
+            />
+        );
+    }
     return (
         <LinkRow
             icon="UserCircle"
-            onPress={() => router.push("/settings/account")}
+            onPress={open}
+            tint="teal"
             title={t("settings.account.rowTitle")}
             value={accountRowValue(state, t)}
         />

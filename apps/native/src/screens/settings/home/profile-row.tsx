@@ -18,6 +18,7 @@ import type { AccountState } from "@/domain/account";
 import { profileView } from "@/domain/settings-profile";
 import type { ProfileView } from "@/domain/settings-profile";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useEverythingSynced } from "@/hooks/use-everything-synced";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient, useAuthClientSession } from "@/lib/auth-client";
@@ -136,6 +137,7 @@ export function ProfileRow() {
     const locked = useProLocked();
     const usage = useAutologUsage(db);
     const sync = useSyncStatus(db);
+    const everythingSynced = useEverythingSynced(db, sync);
     const term = AsyncResult.getOrElse(
         useAtomValue(proTermAtom(entitlement.kind !== "unconfigured")),
         () => UNKNOWN_PRO_TERM
@@ -147,7 +149,7 @@ export function ProfileRow() {
             paymentFailed: term.fixPaymentUrl !== null,
             plan: entitlement.kind === "pro" || entitlement.kind === "free" ? entitlement.kind : null,
             status: term.status,
-            sync: { ...sync, heldByLimit: sync.heldByLimit !== null },
+            sync: { ...sync, everythingSynced, heldByLimit: sync.heldByLimit !== null },
         },
         t,
         language

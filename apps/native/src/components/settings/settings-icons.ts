@@ -19,6 +19,7 @@ import ChartLineData01Icon from "@hugeicons-pro/core-stroke-rounded/ChartLineDat
 import ChartLineIcon from "@hugeicons-pro/core-stroke-rounded/ChartLineIcon";
 import Clock01Icon from "@hugeicons-pro/core-stroke-rounded/Clock01Icon";
 import CloudIcon from "@hugeicons-pro/core-stroke-rounded/CloudIcon";
+import CloudUploadIcon from "@hugeicons-pro/core-stroke-rounded/CloudUploadIcon";
 import Coins01Icon from "@hugeicons-pro/core-stroke-rounded/Coins01Icon";
 import ComputerPhoneSyncIcon from "@hugeicons-pro/core-stroke-rounded/ComputerPhoneSyncIcon";
 import CreditCardIcon from "@hugeicons-pro/core-stroke-rounded/CreditCardIcon";
@@ -96,6 +97,7 @@ const REGISTRY = {
     ChartLineData01: ChartLineData01Icon,
     Clock01: Clock01Icon,
     Cloud: CloudIcon,
+    CloudUpload: CloudUploadIcon,
     CreditCard: CreditCardIcon,
     Currency: CurrencyIcon,
     Delete02: Delete02Icon,

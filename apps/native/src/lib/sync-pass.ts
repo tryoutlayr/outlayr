@@ -12,6 +12,7 @@ interface SyncPass {
     readonly running: boolean;
 }
 
+let forgotten = false;
 let current: SyncPass = { ended: 0, held: null, outcome: null, running: false };
 const listeners = new Set<() => void>();
 
@@ -22,10 +23,22 @@ function publish(next: SyncPass): void {
     }
 }
 
-export const syncPassStarted = () => publish({ ...current, running: true });
+export const syncPassStarted = () => {
+    forgotten = false;
+    publish({ ...current, running: true });
+};
 
 export const syncPassEnded = (last: Pick<SyncPass, "held" | "outcome">) =>
-    publish({ ...last, ended: current.ended + 1, running: false });
+    publish({ ...(forgotten ? { held: null, outcome: null } : last), ended: current.ended + 1, running: false });
+
+/**
+ * For when sync goes on, which queues the whole ledger: until that is counted, an old "synced" would read as up to
+ * date. A pass still running is from before too.
+ */
+export const syncPassForgotten = () => {
+    forgotten = current.running;
+    publish({ ...current, held: null, outcome: null });
+};
 
 export const syncPass = () => current;
 

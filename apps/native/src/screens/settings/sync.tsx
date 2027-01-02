@@ -1,79 +1,142 @@
 import { useRouter } from "expo-router";
-import { View } from "react-native";
+import type { ReactNode } from "react";
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig } from "react-native-reanimated";
 
-import { LinkRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
+import { LinkRow, ToggleRow } from "@/components/list/list-row";
 import { AccountRow } from "@/components/settings/account-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useSyncStatus } from "@/data/use-sync-status";
-import { formatDayHeader, formatTime } from "@/domain/dates";
-import { syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
+import type { SyncStatus } from "@/data/use-sync-status";
+import { formatDayTitle, formatTime } from "@/domain/dates";
+import { syncHeadline, syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
+import type { EffectiveCapabilityStatus } from "@/domain/sync-status";
+import { useEverythingSynced } from "@/hooks/use-everything-synced";
+import { useLongWait } from "@/hooks/use-long-wait";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useSyncSwitch } from "@/hooks/use-sync-switch";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { DISSOLVE_MS, EASE_DISSOLVE } from "@/theme/motion";
+
+const STATUS_IN = FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE);
+const STATUS_OUT = FadeOut.duration(DISSOLVE_MS).easing(EASE_DISSOLVE);
 
 export function Sync() {
     const db = useDatabase();
+    const { busy, kind, owned, toggle } = useSyncSwitch(db);
+    const status = useSyncStatus(db);
+    const everythingSynced = useEverythingSynced(db, status);
+    return (
+        <SyncView
+            accountRow={<AccountRow />}
+            busy={busy}
+            everythingSynced={everythingSynced}
+            kind={kind}
+            onToggle={toggle}
+            owned={owned}
+            status={status}
+        />
+    );
+}
+
+export interface SyncViewProps {
+    accountRow: ReactNode;
+    busy: boolean;
+    everythingSynced: boolean;
+    kind: EffectiveCapabilityStatus["kind"];
+    onToggle: (next: boolean) => void;
+    owned: boolean;
+    status: SyncStatus;
+}
+
+export function SyncView({ accountRow, busy, everythingSynced, kind, onToggle, owned, status }: SyncViewProps) {
     const t = useTranslation();
     const router = useRouter();
     const openPaywall = useOpenPaywall();
     const { language } = useLanguage();
-    const { busy, enabled, kind, owned, toggle } = useSyncSwitch(db);
-    const { heldByLimit, pending, signedOut, syncedAt } = useSyncStatus(db);
     const { use24Hour } = useDisplaySettings().state;
+    const slow = useLongWait(busy);
+    const { enabled, heldByLimit, pending, signedOut, syncedAt } = status;
     const presentation = syncPresentation(kind, { enabled, limit: heldByLimit, signedOut });
+    const headline = syncHeadline(presentation, {
+        enabled,
+        everythingSynced,
+        heldByLimit: heldByLimit !== null,
+        pending,
+        signedOut,
+        syncedAt,
+    });
 
     return (
-        <SettingsScreen>
-            <View className="gap-1.5 pt-6">
-                <MonoLabel>{t("settings.sync.eyebrow")}</MonoLabel>
-                <Text className="font-sans-semibold text-foreground text-title">{t(presentation.title)}</Text>
-                <Text className="text-muted text-subtitle pt-1 leading-snug">
-                    {t(presentation.detail, { count: presentation.count ?? 0 })}
-                </Text>
-            </View>
+        <AreaPage
+            area="account"
+            header={
+                <AreaPicture
+                    caption={t("settings.sync.eyebrow")}
+                    title={t(headline.key, { count: headline.count ?? 0 })}
+                />
+            }
+            title={t("settings.sync.navTitle")}
+        >
+            <Text className="text-foreground text-caption px-1 pt-1 pb-3">
+                {t(presentation.detail, { count: presentation.count ?? 0 })}
+            </Text>
 
-            <SettingsSection footer={owned ? t("settings.sync.footer") : undefined} title={t("settings.sync.section")}>
+            <SettingsCard footer={owned ? t("settings.sync.footer") : undefined} title={t("settings.sync.section")}>
                 {enabled && signedOut ? (
                     <LinkRow
                         icon="UserCircle"
                         onPress={() => router.push("/settings/account")}
+                        tint="teal"
                         title={t("settings.sync.signInAgain")}
                     />
                 ) : (
-                    <AccountRow />
+                    accountRow
                 )}
                 {owned ? (
-                    <ToggleRow icon="Cloud" onValueChange={toggle} title={t("settings.sync.toggle")} value={enabled} />
+                    <ToggleRow
+                        icon="Cloud"
+                        onValueChange={onToggle}
+                        tint="blue"
+                        title={t("settings.sync.toggle")}
+                        value={enabled}
+                    />
                 ) : null}
                 {heldByLimit !== null && presentation.title === "settings.sync.overLimit" ? (
                     <LinkRow
-                        icon="Sparkles"
+                        icon="Star"
                         onPress={() => openPaywall(syncLimitTrigger(heldByLimit))}
+                        tint="stone"
                         title={t("settings.sync.overLimit.cta")}
                     />
                 ) : null}
-            </SettingsSection>
+            </SettingsCard>
 
-            {busy ? <Text className="text-muted text-subtitle pt-2">{t("settings.sync.working")}</Text> : null}
+            {slow ? <Text className="text-footnote text-muted px-1 pb-2.5">{t("settings.sync.working")}</Text> : null}
 
-            {kind === "active" || (enabled && signedOut) ? (
-                <SettingsSection title={t("settings.sync.statusSection")}>
-                    <LinkRow icon="Cloud" title={t("settings.sync.waiting")} value={String(pending)} />
-                    <LinkRow
-                        icon="CalendarClock"
-                        title={t("settings.sync.lastSynced")}
-                        value={
-                            syncedAt == null
-                                ? t("settings.sync.neverSynced")
-                                : `${formatDayHeader(syncedAt, undefined, language)} ${formatTime(syncedAt, use24Hour, language)}`
-                        }
-                    />
-                </SettingsSection>
-            ) : null}
-        </SettingsScreen>
+            {/* The card arrives with the switch, not with the page. */}
+            <LayoutAnimationConfig skipEntering>
+                {kind === "active" || (enabled && signedOut) ? (
+                    <Animated.View entering={STATUS_IN} exiting={STATUS_OUT}>
+                        <SettingsCard title={t("settings.sync.statusSection")}>
+                            <LinkRow icon="CloudUpload" title={t("settings.sync.waiting")} value={String(pending)} />
+                            <LinkRow
+                                icon="Calendar03"
+                                title={t("settings.sync.lastSynced")}
+                                value={
+                                    syncedAt === null
+                                        ? t("settings.sync.neverSynced")
+                                        : `${formatDayTitle(syncedAt, undefined, language)}, ${formatTime(syncedAt, use24Hour, language)}`
+                                }
+                            />
+                        </SettingsCard>
+                    </Animated.View>
+                ) : null}
+            </LayoutAnimationConfig>
+        </AreaPage>
     );
 }
