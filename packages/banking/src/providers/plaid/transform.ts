@@ -95,6 +95,7 @@ export const toBankAccount = (
     kind: kindOf(raw.type),
     last4: raw.mask ?? null,
     name: raw.name || raw.official_name || raw.name,
+    ...(raw.persistent_account_id && { persistentId: raw.persistent_account_id }),
     // Plaid carries the sign-in problem on the Item, not on each account, so every account shares it.
     status,
 });

@@ -106,6 +106,8 @@ export const PlaidAccount = Schema.Struct({
     mask: Schema.optional(Schema.NullOr(Schema.String)),
     name: Schema.String,
     official_name: Schema.optional(Schema.NullOr(Schema.String)),
+    // Only deposit accounts at Chase, PNC and US Bank carry one; `account_id` is new in every Item.
+    persistent_account_id: Schema.optional(Schema.NullOr(Schema.String)),
     subtype: Schema.optional(Schema.NullOr(Schema.String)),
     type: Schema.String,
 });

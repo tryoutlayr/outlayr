@@ -45,6 +45,8 @@ export const BankAccount = Schema.Struct({
     kind: BankAccountKind,
     last4: Schema.NullOr(Schema.String),
     name: Schema.String,
+    // The provider's name for the account itself, the same in every link of it. Few banks report one.
+    persistentId: Schema.optional(Schema.String),
     status: BankAccountStatus,
 });
 export type BankAccount = typeof BankAccount.Type;

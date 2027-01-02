@@ -114,7 +114,10 @@ export const FinishedLink = Schema.Union([
 ]);
 
 export const SavedAccounts = Schema.Union([
-    Schema.Struct({ added: Schema.Array(Id("bankAccounts")), kind: Schema.Literal("saved") }),
+    Schema.Struct({
+        added: Schema.Array(Id("bankAccounts")),
+        kind: Schema.Literal("saved"),
+    }),
     // The user started deletion, so nothing was written and a just-billed connection must be released.
     Schema.Struct({ kind: Schema.Literal("refused") }),
 ]);
@@ -128,6 +131,8 @@ export const PullTarget = Schema.Struct({
     institution: Schema.String,
     last4: Schema.NullOr(Schema.String),
     provider: BankingProviderName,
+    // Set while a new link replays history an ended one already filed.
+    relinkedAt: Schema.NullOr(Schema.Number),
     status: BankAccountStatus,
     userId: Schema.String,
 });
@@ -159,6 +164,7 @@ export const PendingLink = Schema.Struct({
 export const AccountState = Schema.Struct({
     balance: Schema.NullOr(BankBalance),
     balances: Schema.Boolean,
+    persistentId: Schema.optional(Schema.String),
     status: BankAccountStatus,
 });
 
@@ -175,7 +181,15 @@ export const SavedHolder = Schema.Union([
 
 export const BankHolderRow = Schema.Struct({ holder: Schema.String, provider: BankingProviderName });
 
+// Strictest first. `kept` is a charge the provider reports under its old id, `same` is the same day, amount and text,
+// `unproven` is that for a record that cannot say its own direction, `merchant` and `renamed` loosen the text, and
+// `settled` is a pending charge that posted, perhaps on a later day.
+export const ClaimPass = Schema.Literals(["kept", "same", "unproven", "merchant", "renamed", "settled"]);
+
 const AccountRef = { id: Id("bankAccounts") };
+
+// `accountId` is what the caller read before it waited on the provider; a row since given to a new link stays.
+const RemovalTarget = { ...AccountRef, accountId: Schema.optional(Schema.String) };
 
 const SweepPage = { cursor: Schema.NullOr(Cursor.Cursor) };
 
@@ -352,6 +366,14 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalAction({
+            // `grant` is sealed, as `bankAccounts` stores it.
+            args: () => ({ accountId: Schema.String, grant: Schema.String, provider: BankingProviderName }),
+            name: "releaseLink",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({ userId: Schema.String }),
             name: "dropAccounts",
@@ -388,6 +410,25 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
+            args: () => ({
+                ...AccountRef,
+                lease: Schema.String,
+                pass: ClaimPass,
+                txs: Schema.Array(BankTransaction),
+            }),
+            name: "claimRecords",
+            returns: () => Schema.Boolean,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => ({ ...AccountRef, since: Schema.Number }),
+            name: "droppedCharges",
+            returns: () => Schema.Array(BankTransaction),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
             args: () => ({ ...AccountRef, lease: Schema.String }),
             name: "releasePull",
             returns: () => Schema.Null,
@@ -409,14 +450,14 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...AccountRef, status: BankAccountStatus }),
+            args: () => ({ ...AccountRef, accountId: Schema.String, status: BankAccountStatus }),
             name: "setStatus",
             returns: () => Schema.Null,
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ ...AccountRef, ...AccountState.fields }),
+            args: () => ({ ...AccountRef, ...AccountState.fields, accountId: Schema.String }),
             name: "saveAccountState",
             returns: () => Schema.Null,
         })
@@ -437,13 +478,19 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => AccountRef,
+            args: () => RemovalTarget,
             name: "detachAccount",
-            returns: () => Schema.Boolean,
+            // True when the connection is the caller's to end, false when the row is gone and it is not, null when a
+            // new link already replaced the account.
+            returns: () => Schema.NullOr(Schema.Boolean),
         })
     )
     .addFunction(
-        FunctionSpec.internalMutation({ args: () => AccountRef, name: "removeAccount", returns: () => Schema.Null })
+        FunctionSpec.internalMutation({
+            args: () => RemovalTarget,
+            name: "removeAccount",
+            returns: () => Schema.Boolean,
+        })
     )
     .addFunction(
         FunctionSpec.internalMutation({
@@ -452,7 +499,14 @@ export default GroupSpec.make()
             returns: () => Schema.Null,
         })
     )
-    .addFunction(FunctionSpec.internalAction({ args: () => AccountRef, name: "pull", returns: () => Schema.Null }))
+    .addFunction(
+        FunctionSpec.internalAction({
+            // `relinkedAt` is the link a scheduled retry belongs to.
+            args: () => ({ ...AccountRef, relinkedAt: Schema.optional(Schema.Number) }),
+            name: "pull",
+            returns: () => Schema.Null,
+        })
+    )
     .addFunction(
         FunctionSpec.internalAction({ args: () => AccountRef, name: "refreshAccount", returns: () => Schema.Null })
     )
