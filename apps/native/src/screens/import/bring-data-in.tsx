@@ -1,6 +1,5 @@
-import { useAtomValue } from "@effect/atom-react/Hooks";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { ImportSheet } from "@/components/import-sheet/import-sheet";
@@ -8,22 +7,17 @@ import type { ImportSheetHandle } from "@/components/import-sheet/import-sheet";
 import { SettingsSection } from "@/components/list/list-row";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { IMPORT_APP_NAMES } from "@/domain/import-apps";
-import type { ImportFlowEvent } from "@/domain/import-flow";
 import type { ImportSourceId } from "@/domain/import-sources";
-import { useProEntitled } from "@/hooks/use-pro-locked";
 import { useTranslation } from "@/i18n/context";
 import { appImportSession } from "@/lib/app-import-session";
-import { useAuthSession } from "@/lib/auth-session";
 import { emailSupport } from "@/lib/support-link";
-import { notionConnectionAtom } from "@/state/notion-commands";
 import { useColors } from "@/theme/use-colors";
 
 import { ImportRow } from "./components/import-row";
 import { SourceLogo } from "./components/parts";
-import { NotionSheet, notionWorkspace } from "./notion-sheet";
-import type { NotionSheetHandle } from "./notion-sheet";
 import { useImportPaths } from "./paths";
-import { startFileImport, startNotionImport } from "./start-file-import";
+import { startFileImport } from "./start-file-import";
+import { notionWorkspace, useNotionConnection } from "./use-notion-connection";
 
 export function BringDataIn() {
     const router = useRouter();
@@ -31,20 +25,11 @@ export function BringDataIn() {
     const colors = useColors();
     const { paths } = useImportPaths();
     const csvSheet = useRef<ImportSheetHandle>(null);
-    const notionSheet = useRef<NotionSheetHandle>(null);
-    const { accountId, gate } = useAuthSession();
-    const entitled = useProEntitled();
-    const [attempt, setAttempt] = useState(0);
-    const notion = useAtomValue(notionConnectionAtom({ accountId, attempt, entitled }));
+    const notion = useNotionConnection();
     const workspace = notionWorkspace(notion);
 
     const openFileImport = (sourceId: ImportSourceId) => {
         startFileImport(sourceId);
-        csvSheet.current?.present();
-    };
-
-    const importFromNotion = (event: ImportFlowEvent) => {
-        startNotionImport(event);
         csvSheet.current?.present();
     };
 
@@ -67,7 +52,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="moneyManager" />}
                     onPress={() => {
                         appImportSession.selectApp("moneyManager");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-money-manager"
                     title={t("appImport.nav.moneyManager")}
@@ -77,7 +62,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="rial" />}
                     onPress={() => {
                         appImportSession.selectApp("rial");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-rial"
                     title={IMPORT_APP_NAMES.rial}
@@ -87,7 +72,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="tuCaja" />}
                     onPress={() => {
                         appImportSession.selectApp("tuCaja");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-tu-caja"
                     title={IMPORT_APP_NAMES.tuCaja}
@@ -97,7 +82,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="churupitos" />}
                     onPress={() => {
                         appImportSession.selectApp("churupitos");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-churupitos"
                     title={IMPORT_APP_NAMES.churupitos}
@@ -107,7 +92,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="bluecoins" />}
                     onPress={() => {
                         appImportSession.selectApp("bluecoins");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-bluecoins"
                     title={IMPORT_APP_NAMES.bluecoins}
@@ -117,7 +102,7 @@ export function BringDataIn() {
                     leading={<SourceLogo source="moneyPro" />}
                     onPress={() => {
                         appImportSession.selectApp("moneyPro");
-                        router.push(paths.intro);
+                        router.navigate(paths.intro);
                     }}
                     testID="import-source-money-pro"
                     title={IMPORT_APP_NAMES.moneyPro}
@@ -126,12 +111,8 @@ export function BringDataIn() {
                     detail={notionDetail()}
                     leading={<SourceLogo source="notion" />}
                     onPress={() => {
-                        if (gate === "unconfigured") {
-                            openFileImport("notion");
-                            return;
-                        }
-                        setAttempt((count) => count + 1);
-                        notionSheet.current?.present();
+                        notion.refresh();
+                        router.navigate(paths.notion);
                     }}
                     testID="import-source-notion"
                     title={t("appImport.sources.notion")}
@@ -158,13 +139,6 @@ export function BringDataIn() {
                 />
             </SettingsSection>
             <ImportSheet ref={csvSheet} />
-            <NotionSheet
-                connection={notion}
-                onImport={importFromNotion}
-                onRefresh={() => setAttempt((count) => count + 1)}
-                onUpload={() => openFileImport("notion")}
-                ref={notionSheet}
-            />
         </SettingsScreen>
     );
 }

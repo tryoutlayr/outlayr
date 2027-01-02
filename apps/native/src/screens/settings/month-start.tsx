@@ -1,6 +1,7 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { View } from "react-native";
 
+import { ContentSheet } from "@/components/content-sheet";
 import { MonthDayGrid } from "@/components/settings/month-day-grid";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { useAppSettings } from "@/contexts/display-settings-context";
@@ -10,7 +11,6 @@ import { useNow } from "@/data/use-now";
 import { formatDayRange } from "@/domain/dates";
 import { currentPeriod } from "@/domain/period-range";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { CalculatorSheet } from "@/screens/calculator/sheet-body";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -27,19 +27,24 @@ export function MonthStart() {
     const { last, start } = currentPeriod(useNow(), BUDGET_TYPE.month, calendar, zone);
     const range = formatDayRange(start, last, language, zone);
     return (
-        <CalculatorSheet title={t("settings.time.month")}>
-            <SettingsCard
-                footer={t("settings.time.monthNote", { range: `${range.charAt(0).toLowerCase()}${range.slice(1)}` })}
-            >
-                <View className="py-2">
-                    <MonthDayGrid
-                        onChange={(next) => {
-                            setNumberSetting({ db, key: "firstDayOfMonth", value: next });
-                        }}
-                        value={firstDayOfMonth}
-                    />
-                </View>
-            </SettingsCard>
-        </CalculatorSheet>
+        <ContentSheet title={t("settings.time.month")}>
+            {/* iOS blurs what starts right under the sheet's title. */}
+            <View className="ios:pt-5">
+                <SettingsCard
+                    footer={t("settings.time.monthNote", {
+                        range: `${range.charAt(0).toLowerCase()}${range.slice(1)}`,
+                    })}
+                >
+                    <View className="py-2">
+                        <MonthDayGrid
+                            onChange={(next) => {
+                                setNumberSetting({ db, key: "firstDayOfMonth", value: next });
+                            }}
+                            value={firstDayOfMonth}
+                        />
+                    </View>
+                </SettingsCard>
+            </View>
+        </ContentSheet>
     );
 }

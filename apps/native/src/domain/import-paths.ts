@@ -9,6 +9,7 @@ type ImportPath =
     | "done"
     | "importing"
     | "intro"
+    | "notion"
     | "open"
     | "overview"
     | "root"
@@ -25,6 +26,7 @@ const LEDGER = {
     done: "/import/money-manager/done",
     importing: "/import/money-manager/importing",
     intro: "/import/money-manager",
+    notion: "/import/notion",
     open: "/import/money-manager/open",
     overview: "/import/money-manager/overview",
     root: "/import",
@@ -43,6 +45,7 @@ const ONBOARDING = {
     done: "/onboarding/import/money-manager/done",
     importing: "/onboarding/import/money-manager/importing",
     intro: "/onboarding/import/money-manager",
+    notion: "/onboarding/import/notion",
     open: "/onboarding/import/money-manager/open",
     overview: "/onboarding/import/money-manager/overview",
     root: "/onboarding/import",

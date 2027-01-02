@@ -20,14 +20,14 @@ export function SettingsAction({ busy, busyLabel, disabled, label, onPress }: Se
     return (
         <PressScale
             accessibilityRole="button"
-            className="bg-foreground min-h-14 items-center justify-center rounded-[28px] px-6 py-3"
+            className="bg-foreground min-h-14 items-center justify-center rounded-[28px] px-5 py-3"
             disabled={disabled}
             onPress={onPress}
             restOpacity={disabled && !busy ? DISABLED_OPACITY : 1}
         >
             <SwapLabel swapKey={busy}>
                 {busy ? (
-                    <BusyText className="font-sans-semibold text-callout" color={colors.background}>
+                    <BusyText className="font-sans-semibold text-callout text-center" color={colors.background}>
                         {busyLabel}
                     </BusyText>
                 ) : (

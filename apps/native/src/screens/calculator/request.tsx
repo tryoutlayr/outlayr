@@ -1,10 +1,10 @@
 import { Stack } from "expo-router";
 
+import { ContentSheet } from "@/components/content-sheet";
 import { useTranslation } from "@/i18n/context";
 
 import { useDetailsOnly } from "./session-store";
 import { SharePane } from "./share-pane";
-import { CalculatorSheet } from "./sheet-body";
 
 export function CalculatorRequestScreen() {
     const t = useTranslation();
@@ -13,9 +13,9 @@ export function CalculatorRequestScreen() {
     return (
         <>
             <Stack.Screen options={{ title }} />
-            <CalculatorSheet title={title}>
+            <ContentSheet title={title}>
                 <SharePane editing />
-            </CalculatorSheet>
+            </ContentSheet>
         </>
     );
 }

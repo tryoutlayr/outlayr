@@ -10,8 +10,6 @@ import { authClient } from "./auth-client";
 import type { CloudError } from "./cloud-error";
 import { cloudAction, cloudQuery } from "./convex";
 
-const NOTION_CALLBACK_PATH = "/import";
-
 export const NotionFailure = Schema.Literals([
     "notConnected",
     "proRequired",
@@ -51,14 +49,15 @@ export const isNotionConnected = Effect.fn("Notion.isConnected")(function* isNot
     return yield* cloudQuery(api.notion.connected, {}).pipe(Effect.mapError(notionFailure));
 });
 
-export const connectNotion = Effect.fn("Notion.connect")(function* connectNotion() {
+/** Android's router also follows the link that ends the sign-in, so `returnPath` is the screen that asked. */
+export const connectNotion = Effect.fn("Notion.connect")(function* connectNotion(returnPath: string) {
     if (authClient === null) {
         return yield* new NotionConnectError({ reason: "signedOut" });
     }
     const client = authClient;
     yield* Effect.tryPromise({
         catch: (cause) => new NotionConnectError({ cause, reason: "unavailable" }),
-        try: () => client.linkSocial({ callbackURL: NOTION_CALLBACK_PATH, provider: "notion" }),
+        try: () => client.linkSocial({ callbackURL: returnPath, provider: "notion" }),
     });
     return yield* isNotionConnected();
 });

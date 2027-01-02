@@ -22,7 +22,7 @@ const loadConnection = Effect.fn("Notion.loadConnection")(function* loadConnecti
 });
 
 export const notionConnectionAtom = Atom.family(
-    (key: { readonly accountId: string | null; readonly attempt: number; readonly entitled: boolean }) =>
+    (key: { readonly accountId: string | null; readonly entitled: boolean }) =>
         Atom.make(
             key.accountId === null
                 ? Effect.succeed<NotionConnection>({ kind: "signedOut" })
@@ -31,7 +31,7 @@ export const notionConnectionAtom = Atom.family(
 );
 
 export const connectNotionCommand = createCommand({
-    execute: (_input: undefined) => connectNotion(),
+    execute: (returnPath: string) => connectNotion(returnPath),
     label: "notion:connect",
 });
 

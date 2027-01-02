@@ -2,12 +2,12 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 
+import { ContentSheet } from "@/components/content-sheet";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 import { useTranslation } from "@/i18n/context";
 
 import { ProfileEditor } from "./profile-editor";
 import { calculatorSession, useCalculatorSession } from "./session-store";
-import { CalculatorSheet } from "./sheet-body";
 
 export function CalculatorProfileScreen() {
     const t = useTranslation();
@@ -76,7 +76,7 @@ export function CalculatorProfileScreen() {
     return (
         <>
             <Stack.Screen options={{ title }} />
-            <CalculatorSheet title={title}>
+            <ContentSheet title={title}>
                 <ProfileEditor
                     onCancel={() => router.back()}
                     onDelete={remove}
@@ -87,7 +87,7 @@ export function CalculatorProfileScreen() {
                     saveError={error}
                     saving={saving}
                 />
-            </CalculatorSheet>
+            </ContentSheet>
         </>
     );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { Pressable, View } from "react-native";
 
+import { ContentSheet } from "@/components/content-sheet";
 import { Text } from "@/components/text";
 import type { CalculatorProfile } from "@/data/calculator-profiles";
 import { paymentCurrency, paymentFields } from "@/domain/calculator-share";
@@ -13,7 +14,6 @@ import { useColors } from "@/theme/use-colors";
 import { ChoiceRow } from "./choice-row";
 import { calculatorSession, useCalculatorSession } from "./session-store";
 import { useShareContent } from "./share-content";
-import { CalculatorSheet } from "./sheet-body";
 
 export function CalculatorPaymentScreen() {
     const t = useTranslation();
@@ -32,7 +32,7 @@ export function CalculatorPaymentScreen() {
     };
 
     return (
-        <CalculatorSheet title={t("calculator.payment.title")}>
+        <ContentSheet title={t("calculator.payment.title")}>
             <DetailsStep
                 amountLine={content.unavailable ? "" : content.amountLine}
                 error={content.unavailable}
@@ -52,7 +52,7 @@ export function CalculatorPaymentScreen() {
                 requesting={requesting}
                 selectedId={selectedId}
             />
-        </CalculatorSheet>
+        </ContentSheet>
     );
 }
 
