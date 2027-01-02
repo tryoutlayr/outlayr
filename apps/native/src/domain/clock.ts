@@ -4,11 +4,10 @@ const DAY_MS = 86_400_000;
 
 /** Milliseconds to the next local midnight, via the local calendar: DST days run 23 and 25 hours. */
 export function nextClockTick(nowMs: number, zone = DEVICE_ZONE): number {
-    const { addDays, startOfDay, addLocalDays } = zonedCalendar(zone);
-    const delay =
-        zone.timeZone === null
-            ? addDays(startOfDay(new Date(nowMs)), 1).getTime() - nowMs
-            : addLocalDays(nowMs, 1) - nowMs;
+    const { startOfLocalDay, addLocalDays } = zonedCalendar(zone);
+    // Cut to the day's start twice: where midnight is skipped today starts at 01:00, and tomorrow must not.
+    // From today's start, not from now: a time that tomorrow skips (Nuuk, 23:00) would land on the day after.
+    const delay = addLocalDays(startOfLocalDay(nowMs), 1) - nowMs;
     // A zone that repeats 00:00 can put the earlier midnight behind `nowMs`, and a zero delay would re-arm and spin.
     return delay > 0 ? delay : DAY_MS;
 }

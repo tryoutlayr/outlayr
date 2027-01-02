@@ -1,3 +1,4 @@
+import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import { clockAdvances, nextClockTick, nextClockWake } from "./clock";
@@ -17,9 +18,8 @@ interface DstProbeResult {
 }
 
 /** Wall-clock tuples, not epoch ms, so this process's zone cannot shift "local midnight". */
-function ticksInNewYork(dateArgs: [number, number, number, number][]): DstProbeResult[] {
-    const out = probeIn("America/New_York", ["clock"], JSON.stringify(dateArgs));
-    return JSON.parse(out);
+function ticksIn(zone: string, dateArgs: [number, number, number, number][]): DstProbeResult[] {
+    return JSON.parse(probeIn(zone, ["clock"], JSON.stringify(dateArgs)));
 }
 
 describe("next clock tick", () => {
@@ -40,7 +40,7 @@ describe("next clock tick", () => {
     });
 
     it("spans 23 hours on the day a clock springs forward, not 24", () => {
-        const [before, after] = ticksInNewYork([
+        const [before, after] = ticksIn("America/New_York", [
             [2026, 2, 8, 0],
             [2026, 2, 9, 0],
         ]);
@@ -53,7 +53,7 @@ describe("next clock tick", () => {
     });
 
     it("spans 25 hours on the day a clock falls back", () => {
-        const [before, after] = ticksInNewYork([
+        const [before, after] = ticksIn("America/New_York", [
             [2026, 10, 1, 0],
             [2026, 10, 2, 0],
         ]);
@@ -73,11 +73,45 @@ describe("next clock tick", () => {
             }
         }
 
-        const misses = ticksInNewYork(dateArgs).flatMap(({ tick, arrival }, index) =>
+        const misses = ticksIn("America/New_York", dateArgs).flatMap(({ tick, arrival }, index) =>
             tick > 0 && arrival.every((part) => part === 0) ? [] : [dateArgs[index]]
         );
 
         expect(misses).toStrictEqual([]);
+    });
+
+    it.each<{ zone: string; dateArgs: [number, number, number, number][]; hours: number[] }>([
+        // 23:59 on September 5 is followed by 01:00 on the 6th.
+        {
+            zone: "America/Santiago",
+            dateArgs: [
+                [2026, 8, 5, 22],
+                [2026, 8, 6, 1],
+                [2026, 8, 6, 22],
+            ],
+            hours: [2, 23, 2],
+        },
+        // 22:59 on March 28 is followed by 00:00 on the 29th.
+        {
+            zone: "America/Nuuk",
+            dateArgs: [
+                [2026, 2, 27, 23],
+                [2026, 2, 28, 22],
+            ],
+            hours: [1, 1],
+        },
+    ])("wakes at the first instant of the next day around a skipped hour in $zone", ({ zone, dateArgs, hours }) => {
+        const ledgerZone = namedZone(zone);
+        if (ledgerZone === null) {
+            throw new Error(`expected ${zone}`);
+        }
+        const { at } = zonedCalendar(ledgerZone);
+
+        const named = dateArgs.map((args) => nextClockTick(at(...args).getTime(), ledgerZone) / HOUR_MS);
+        const device = ticksIn(zone, dateArgs).map(({ tick }) => tick / HOUR_MS);
+
+        expect(named).toStrictEqual(hours);
+        expect(device).toStrictEqual(hours);
     });
 });
 
