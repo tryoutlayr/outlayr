@@ -6,7 +6,7 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RateTable } from "@outlayr/money/valuation";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
@@ -41,6 +41,8 @@ import {
 import type { LogPeriod } from "@/data/log-totals";
 import { useAiConsent } from "@/data/settings";
 import type { AiConsent } from "@/data/settings-core";
+import { useStreakDays } from "@/data/streak-days";
+import type { StreakDays } from "@/data/streak-days";
 import { useSubscriptionSuggestions } from "@/data/subscription-suggestions";
 import { useInitialExpenseCount, useLoggedTransactions } from "@/data/transactions";
 import type { LoggedTransactions, TransactionWithCategory } from "@/data/transactions";
@@ -68,6 +70,7 @@ import { scopeHasFigures, scopeTotals } from "@/domain/log-scope-figures";
 import { sparklineSeries } from "@/domain/log-sparkline";
 import type { AutologAccess } from "@/domain/meta-values";
 import { paywallHref } from "@/domain/paywall-trigger";
+import { dayNumberStart, keyDayNumber } from "@/domain/streak";
 import { mergeByRecency } from "@/domain/transfer-log-rows";
 import type { TransferLogRow } from "@/domain/transfer-log-rows";
 import { useAiGate } from "@/hooks/use-ai-gate";
@@ -81,6 +84,7 @@ import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { useScreenSize, useTablet, useWideScreen } from "@/navigation/screen-frame";
 import { useTabScroll } from "@/navigation/tab-bar";
 import { selectedOrFirst } from "@/navigation/wide-split";
+import { NothingSpentButton } from "@/screens/streak/components/nothing-spent-button";
 import { markReviewedCommand } from "@/state/review-commands";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
@@ -105,6 +109,7 @@ import { LogShortcut, LogSurvey } from "./components/log-research";
 import { LogReview } from "./components/log-review";
 import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
+import { LogStreakLink, useCountLift } from "./components/log-streak-link";
 import { LogSuggestPrompt } from "./components/log-suggest-prompt";
 import { LogSyncOff } from "./components/log-sync-off";
 import { LogTip } from "./components/log-tip";
@@ -246,6 +251,36 @@ function useLogSections(
               groupByDay([...visibleRows, ...visibleTail], currency, rates, zone)
           );
     return { hasRows: listRows.length + tailRows.length > 0, sections, visibleRows, visibleTail };
+}
+
+type LogDaySection = ReturnType<typeof useLogSections>["sections"][number];
+
+/** Puts the streak on today's section, and adds an empty one for it while today has no entries. */
+function withToday(sections: readonly LogDaySection[], streakDays: StreakDays | null, today: number) {
+    const key = String(today);
+    const missing =
+        streakDays !== null &&
+        streakDays.streak.today !== "entries" &&
+        !sections.some((section) => section.key === key);
+    const empty: LogDaySection[] = missing ? [{ data: [], day: new Date(today), key, total: 0, totals: [] }] : [];
+    return [...empty, ...sections].map((section) => ({
+        ...section,
+        streakDays: section.key === key ? streakDays : null,
+    }));
+}
+
+/** A day picked on the streak screen. `opened` tells a second pick of the same day from the first. */
+function usePickedDay(onPick: (day: number) => void) {
+    const { day, opened } = useLocalSearchParams<{ day?: string; opened?: string }>();
+    const [shown, setShown] = useState<string | undefined>();
+    if (opened === shown) {
+        return;
+    }
+    setShown(opened);
+    const picked = keyDayNumber(day ?? "");
+    if (picked !== null) {
+        onPick(picked);
+    }
 }
 
 function nothingToList(sectionCount: number, filter: LogMenuFilter, upcomingCount: number) {
@@ -440,6 +475,12 @@ export function Log() {
         week: new Date(nowMs),
     }));
 
+    usePickedDay((day) => {
+        setNarrowed(null);
+        setFilter("day");
+        setCursors((current) => ({ ...current, day: dayNumberStart(day, zone) }));
+    });
+
     const [days, setDays] = useState(LOG_PAGE_DAYS);
     // One flag behind every `not all` branch: the head/tail reads are Log's money, and filters read none of them.
     const readingHead = listFilter === "all";
@@ -536,11 +577,13 @@ export function Log() {
     // LegendList's SectionList keeps `extraData` to itself, so what rows read rides on each section.
     const view = { ...cardOptions, authorKey, language, monthly, suggestId, threeColumn };
     const today = zonedCalendar(zone).startOfLocalDay(nowMs);
-    const listSections = sections.map((section, index) => ({
+    const streakDays = useStreakDays(db, nowMs, readingHead);
+    const countLift = useCountLift(streakDays);
+    const listSections = withToday(sections, streakDays, today).map((section, index) => ({
         ...section,
         first: index === 0,
-        // Above the second day group, or null where the offer has no place.
-        offerDue: readingHead && index === 1 ? offerDue : null,
+        // Above the second day with entries, or null where the offer has no place.
+        offerDue: readingHead && section.key === sections[1]?.key ? offerDue : null,
         today,
         view,
     }));
@@ -777,8 +820,25 @@ export function Log() {
                         section={section}
                         first={section.first}
                         plain
+                        beside={
+                            section.streakDays ? (
+                                <LogStreakLink lift={countLift} streak={section.streakDays.streak} />
+                            ) : undefined
+                        }
                         label={monthly ? formatMonthTitle(section.day, language, zone) : undefined}
-                        onShare={monthly ? undefined : () => shareDayCard(section, cardOptions)}
+                        onShare={
+                            monthly || section.data.length === 0 ? undefined : () => shareDayCard(section, cardOptions)
+                        }
+                        trailing={
+                            section.streakDays && section.data.length === 0 ? (
+                                <NothingSpentButton
+                                    confirmed={section.streakDays.streak.today === "nothing"}
+                                    day={section.streakDays.today}
+                                    surface="log"
+                                    today
+                                />
+                            ) : undefined
+                        }
                     />
                 </>
             )}

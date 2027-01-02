@@ -1,4 +1,5 @@
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -14,6 +15,8 @@ import { Text } from "./text";
 import { cn } from "./tw";
 
 interface DaySectionHeaderProps {
+    /** On the day name's line, after it. */
+    beside?: ReactNode;
     first?: boolean;
     zone?: LedgerZone;
     /** Replaces the day name on a section that spans more than one day. */
@@ -22,15 +25,19 @@ interface DaySectionHeaderProps {
     plain?: boolean;
     onShare?: () => void;
     section: DaySection<unknown>;
+    /** In place of the day's total. */
+    trailing?: ReactNode;
 }
 
 export function DaySectionHeader({
+    beside,
     section,
     zone,
     first = false,
     label,
     onShare,
     plain = false,
+    trailing,
 }: DaySectionHeaderProps) {
     const { showCents } = useDisplaySettings().state;
     // Consuming the language re-renders this on a change; `formatDayHeader`'s default is invisible to React.
@@ -38,17 +45,31 @@ export function DaySectionHeader({
     const t = useTranslation();
     const largeText = useAccessibilityTextSize();
     const dayName = label ?? (plain ? formatDayTitle : formatDayHeader)(section.day, undefined, language, zone);
+    const name = plain ? (
+        <Text className="text-muted text-footnote font-sans" numberOfLines={1}>
+            {dayName}
+        </Text>
+    ) : (
+        <MonoLabel>{dayName}</MonoLabel>
+    );
     const body = (
         <>
-            <View className={cn("flex-row items-baseline justify-between gap-2", largeText && "flex-wrap")}>
-                {plain ? (
-                    <Text className="text-muted text-footnote font-sans" numberOfLines={1}>
-                        {dayName}
-                    </Text>
-                ) : (
-                    <MonoLabel>{dayName}</MonoLabel>
+            <View
+                className={cn(
+                    "flex-row justify-between gap-2",
+                    beside ? "items-center" : "items-baseline",
+                    largeText && "flex-wrap"
                 )}
-                <DayTotal showCents={showCents} totals={section.totals} />
+            >
+                {beside ? (
+                    <View className={cn("shrink flex-row items-center gap-x-2.5", largeText && "flex-wrap")}>
+                        {name}
+                        {beside}
+                    </View>
+                ) : (
+                    name
+                )}
+                {trailing ?? <DayTotal showCents={showCents} totals={section.totals} />}
             </View>
             {plain ? (
                 <View className="bg-border h-px" />

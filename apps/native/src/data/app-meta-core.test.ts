@@ -75,6 +75,7 @@ const STORED_TODAY = {
     dayZone: ["Europe/Madrid"],
     dismissedPaydays: [JSON.stringify(["acme payroll|USD"]), "[]"],
     dismissedSubscriptions: [JSON.stringify(["netflix|USD"]), "[]"],
+    nothingSpentDays: [JSON.stringify(["2026-09-11"]), "[]"],
     notificationDebts: [
         JSON.stringify([
             {

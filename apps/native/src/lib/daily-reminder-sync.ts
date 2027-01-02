@@ -26,6 +26,9 @@ const DAILY_REMINDER_SETTINGS = [
     "weeklyRecap",
     "firstWeekday",
     "proSetupStartedAt",
+    "nothingSpentDays",
+    "homeTimeZone",
+    "timeZone",
 ] as const;
 
 const RESYNC_DEBOUNCE = Duration.millis(PUBLISH_DEBOUNCE_MS);

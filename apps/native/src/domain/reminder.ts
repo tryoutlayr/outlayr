@@ -1,4 +1,5 @@
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { CATALOGS, EN } from "@/i18n/catalog";
 import type { Language } from "@/i18n/languages";
@@ -12,6 +13,7 @@ import { daysBetween } from "./local-day";
 import { formatAmount, roundToMinorUnits } from "./money";
 import { recapMonthKey } from "./recap-month";
 import { recapWeekKey } from "./recap-week";
+import { dayNumber, dayNumberStart, keyDayNumber } from "./streak";
 import type { WeekRecap } from "./week-recap";
 
 // Daily nudges and recaps follow the person when they travel, even with a fixed ledger zone.
@@ -143,6 +145,10 @@ export interface DailyReminderInput {
     hideAmounts: boolean;
     language?: Language;
     last: LastEntry | null;
+    /** The ledger's zone, which the days in `nothingSpent` are named in. */
+    ledgerZone?: LedgerZone;
+    /** Days confirmed as "Nothing spent", as `YYYY-MM-DD`. */
+    nothingSpent?: readonly string[];
     now: Date;
     secondEntryAfter?: Date | null;
     time: TimeOfDay;
@@ -152,15 +158,19 @@ export function dailyReminderNotices({
     hideAmounts,
     language = runtimeLanguage(),
     last,
+    ledgerZone = DEVICE_ZONE,
+    nothingSpent = [],
     now,
     secondEntryAfter = null,
     time,
 }: DailyReminderInput): DatedReminder[] {
+    const confirmed = new Set(nothingSpent.map(keyDayNumber));
     const say = (key: string, params?: TranslationParams) =>
         translate(key, { catalog: CATALOGS[language], fallback: EN, params });
     const weekday = (day: Date) => say(`dates.weekdayLong.${day.getDay()}`);
     const morning = time.hour < MORNING_ENDS_HOUR;
     const lastDay = last === null ? null : startOfDay(last.date);
+    const lastLedgerDay = last === null ? 0 : dayNumber(last.date.getTime(), ledgerZone);
     const secondEntryDay = secondEntryAfter === null ? null : startOfDay(secondEntryAfter);
     const entry =
         last === null
@@ -180,8 +190,11 @@ export function dailyReminderNotices({
             fireAt.setHours(time.hour, time.minute, 0, 0);
             const subject = morning ? addDays(fireDay, -1) : fireDay;
             const quiet = lastDay === null ? 0 : daysBetween(lastDay.getTime(), fireDay.getTime());
+            // What the Log will call today or yesterday when this is read, which on a trip is not the phone's day.
+            const subjectDay = dayNumber(fireAt.getTime(), ledgerZone) - (morning ? 1 : 0);
             if (
                 fireAt.getTime() <= now.getTime() ||
+                confirmed.has(subjectDay) ||
                 (lastDay !== null && (lastDay.getTime() >= subject.getTime() || quiet > MAX_QUIET_DAYS))
             ) {
                 return [];
@@ -224,14 +237,19 @@ export function dailyReminderNotices({
             const data: Record<string, string> = morning
                 ? { date: String(addDays(fireAt, -1).getTime()), kind: "daily", open: "create" }
                 : { kind: "daily", open: "create" };
-            if (daysBetween(lastDay.getTime(), subject.getTime()) > 1) {
+            // Since the last day that is accounted for: an entry, or a day confirmed as nothing spent.
+            let accounted = subjectDay - 1;
+            while (accounted > lastLedgerDay && !confirmed.has(accounted)) {
+                accounted -= 1;
+            }
+            if (accounted < subjectDay - 1) {
                 return [
                     {
                         body: say("reminder.daily.catchUp", { entry }),
                         data,
                         fireAt,
                         id,
-                        title: say("reminder.daily.since", { day: weekday(lastDay) }),
+                        title: say("reminder.daily.since", { day: weekday(dayNumberStart(accounted, DEVICE_ZONE)) }),
                     },
                 ];
             }

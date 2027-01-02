@@ -1,0 +1,165 @@
+import { t } from "intlayer";
+import type { Dictionary } from "intlayer";
+
+const streak = {
+    content: {
+        "streak.best": t({
+            en: "Best streak",
+            de: "Längste Serie",
+            es: "Mejor racha",
+            fr: "Meilleure série",
+            pt: "Melhor sequência",
+        }),
+        "streak.covered": t({
+            en: "Covered automatically",
+            de: "Automatisch überbrückt",
+            es: "Cubierto automáticamente",
+            fr: "Couvert automatiquement",
+            pt: "Coberto automaticamente",
+        }),
+        "streak.days_one": t({
+            en: "{count} day",
+            de: "{count} Tag",
+            es: "{count} día",
+            fr: "{count} jour",
+            pt: "{count} dia",
+        }),
+        "streak.days_other": t({
+            en: "{count} days",
+            de: "{count} Tage",
+            es: "{count} días",
+            fr: "{count} jours",
+            pt: "{count} dias",
+        }),
+        "streak.entries": t({
+            en: "Entries",
+            de: "Einträge",
+            es: "Registros",
+            fr: "Opérations",
+            pt: "Lançamentos",
+            "pt-PT": "Registos",
+        }),
+        "streak.label.best_one": t({
+            en: "Best: {count} day",
+            de: "Rekord: {count} Tag",
+            es: "Récord: {count} día",
+            fr: "Record : {count} jour",
+            pt: "Recorde: {count} dia",
+        }),
+        "streak.label.best_other": t({
+            en: "Best: {count} days",
+            de: "Rekord: {count} Tage",
+            es: "Récord: {count} días",
+            fr: "Record : {count} jours",
+            pt: "Recorde: {count} dias",
+        }),
+        // Only on the first day after a streak ended, so the count is always one.
+        "streak.label.fresh": t({
+            en: "{count} day · Best {best}",
+            de: "{count} Tag · Rekord {best}",
+            es: "{count} día · Récord {best}",
+            fr: "{count} jour · Record {best}",
+            pt: "{count} dia · Recorde {best}",
+        }),
+        // Passing an earlier best takes two days or more.
+        "streak.label.record": t({
+            en: "{count} days · New best",
+            de: "{count} Tage · Neuer Rekord",
+            es: "{count} días · Nuevo récord",
+            fr: "{count} jours · Nouveau record",
+            pt: "{count} dias · Novo recorde",
+        }),
+        "streak.label.running_one": t({
+            en: "{count}-day streak",
+            de: "{count} Tag in Folge",
+            es: "Racha de {count} día",
+            fr: "Série de {count} jour",
+            pt: "Sequência de {count} dia",
+        }),
+        "streak.label.running_other": t({
+            en: "{count}-day streak",
+            de: "{count} Tage in Folge",
+            es: "Racha de {count} días",
+            fr: "Série de {count} jours",
+            pt: "Sequência de {count} dias",
+        }),
+        "streak.nothing": t({
+            en: "Nothing spent",
+            de: "Nichts ausgegeben",
+            es: "No gasté nada",
+            "es-ES": "No he gastado nada",
+            fr: "Rien dépensé",
+            pt: "Não gastei nada",
+        }),
+        "streak.nothing.hint": t({
+            en: "Counts this day in your streak",
+            de: "Zählt diesen Tag zu deiner Serie",
+            es: "Cuenta este día en tu racha",
+            fr: "Compte ce jour dans votre série",
+            pt: "Conta este dia na sua sequência",
+        }),
+        "streak.nothing.undo": t({
+            en: "Tap again to undo",
+            de: "Zum Rückgängigmachen erneut tippen",
+            es: "Toca de nuevo para deshacer",
+            fr: "Touchez à nouveau pour annuler",
+            pt: "Toque de novo para desfazer",
+            "pt-PT": "Toque de novo para anular",
+        }),
+        "streak.open": t({
+            en: "Opens your streak",
+            de: "Öffnet deine Serie",
+            es: "Abre tu racha",
+            fr: "Ouvre votre série",
+            pt: "Abre a sua sequência",
+        }),
+        "streak.rule": t({
+            en: "One missed day in any 7 is covered. Tap a date to see what counted.",
+            de: "Ein verpasster Tag innerhalb von 7 Tagen wird überbrückt. Tippe auf ein Datum, um zu sehen, was gezählt hat.",
+            es: "Se cubre un día sin registrar en cualquier período de 7 días. Toca una fecha para ver qué contó.",
+            fr: "Un jour manqué sur 7 jours de suite est couvert. Touchez une date pour voir ce qui a compté.",
+            pt: "Um dia sem registro a cada 7 dias seguidos é coberto. Toque em uma data para ver o que contou.",
+            "pt-PT": "Um dia sem registo em cada 7 dias seguidos fica coberto. Toque numa data para ver o que contou.",
+        }),
+        "streak.showEntries": t({
+            en: "Shows this day in the Log",
+            de: "Zeigt diesen Tag im Verlauf",
+            es: "Muestra este día en el registro",
+            fr: "Affiche ce jour dans le journal",
+            pt: "Mostra este dia nos lançamentos",
+            "pt-PT": "Mostra este dia nos registos",
+        }),
+        "streak.since": t({
+            en: "Since",
+            de: "Seit",
+            es: "Desde",
+            fr: "Depuis",
+            pt: "Desde",
+        }),
+        // In place of the count while no streak is running.
+        "streak.start": t({
+            en: "Start today",
+            de: "Starte heute",
+            es: "Empieza hoy",
+            fr: "Commencez aujourd'hui",
+            pt: "Comece hoje",
+        }),
+        "streak.title": t({
+            en: "Streak",
+            de: "Serie",
+            es: "Racha",
+            fr: "Série",
+            pt: "Sequência",
+        }),
+        "streak.todayCounted": t({
+            en: "Today counted",
+            de: "Heute zählt",
+            es: "Hoy ya cuenta",
+            fr: "Aujourd'hui compté",
+            pt: "Hoje já conta",
+        }),
+    },
+    key: "streak" as const,
+} satisfies Dictionary;
+
+export default streak;
