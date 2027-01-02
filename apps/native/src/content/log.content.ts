@@ -799,6 +799,32 @@ const log = {
             pt: "Chegaram {arrived} após tarifas de {fee} e {otherFee}",
             "pt-PT": "Chegaram {arrived} após comissões de {fee} e {otherFee}",
         }),
+        "log.regulars.body": t({
+            en: "People count too. With Pro you can add accounts without a limit. The ones you have stay free.",
+            de: "Personen zählen auch. Mit Pro kannst du unbegrenzt Konten hinzufügen. Deine bisherigen bleiben gratis.",
+            es: "Las personas también cuentan. Con Pro puedes agregar cuentas sin límite. Las que tienes siguen siendo gratis.",
+            "es-ES":
+                "Las personas también cuentan. Con Pro puedes añadir cuentas sin límite. Las que tienes siguen siendo gratis.",
+            fr: "Les personnes comptent aussi. Avec Pro, vous ajoutez des comptes sans limite. Ceux que vous avez restent gratuits.",
+            pt: "Pessoas também contam. Com o Pro, você adiciona contas sem limite. As que você já tem continuam grátis.",
+            "pt-PT":
+                "As pessoas também contam. Com o Pro, pode adicionar contas sem limite. As que já tem continuam grátis.",
+        }),
+        "log.regulars.no": t({
+            en: "No thanks",
+            de: "Nein, danke",
+            es: "No, gracias",
+            fr: "Non merci",
+            pt: "Não quero",
+        }),
+        "log.regulars.title": t({
+            en: "You use {used} of {limit} free accounts",
+            de: "Du nutzt {used} von {limit} Gratis-Konten",
+            es: "Usas {used} de {limit} cuentas gratis",
+            fr: "Vous utilisez {used} comptes gratuits sur {limit}",
+            pt: "Você usa {used} de {limit} contas grátis",
+            "pt-PT": "Usa {used} de {limit} contas grátis",
+        }),
         "log.review.allReviewed": t({
             en: "All reviewed · {bank} synced {when}",
             de: "Alles geprüft · {bank} synchronisiert {when}",

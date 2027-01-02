@@ -258,6 +258,7 @@ const BOOKKEEPING = defineMeta({
     referralRewardSeen: { default: 0, schema: NumberText, scope: "device" },
     reminderAsked: { default: false, schema: BoolText, scope: "device" },
     reminderChosen: { default: false, schema: BoolText, scope: "device" },
+    regularsOfferDismissed: { default: false, schema: BoolText, scope: "device" },
     repricedSubscriptions: { elements: RepricedSubscription, scope: "device" },
     reviewPending: { default: false, schema: BitText, scope: "device" },
     // Once per ledger and account: `starting-categories.ts` has given the account the ones it never held.

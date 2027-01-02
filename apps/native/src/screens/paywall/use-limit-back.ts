@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import type { LimitOffer } from "@/domain/paywall-limit";
+import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import type { TranslationKey } from "@/i18n/catalog";
 
 const ACCOUNT_EDITORS: ReadonlySet<string> = new Set(["accounts/create", "accounts/[accountId]/edit"]);
@@ -14,7 +15,7 @@ interface LimitBack {
 }
 
 /** These limits open from tabs, forms, voice and Settings, so the button names only what it can really go back to. */
-export function useLimitBack(kind: LimitOffer["kind"]): LimitBack {
+export function useLimitBack(kind: LimitOffer["kind"], trigger: typeof PaywallTrigger.Type): LimitBack {
     const router = useRouter();
     const navigation = useNavigation();
     const { key } = useRoute();
@@ -29,7 +30,8 @@ export function useLimitBack(kind: LimitOffer["kind"]): LimitBack {
     if (kind === "captures" && below?.name !== "installments/scan") {
         return { label: "pro.limit.captures.back", onPress: () => router.dismissTo("/transactions/create") };
     }
-    if (kind === "accounts" && below?.name === "(tabs)") {
+    // The Log's own offer goes back to the Log, not to the accounts.
+    if (kind === "accounts" && trigger !== "regular_accounts" && below?.name === "(tabs)") {
         return { label: "pro.limit.accounts.back", onPress: () => router.dismissTo(BALANCES_ACCOUNTS) };
     }
     if (kind === "currencies" && below !== undefined && ACCOUNT_EDITORS.has(below.name)) {

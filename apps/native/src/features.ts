@@ -640,6 +640,28 @@ export const features = {
             { see: "Look up merchant" },
         ],
     },
+    "log-regulars-offer": {
+        link: "/dev/sheets?sheet=regulars-offer",
+        proves: "A free regular using every free account gets one offer between two day groups; it opens the accounts paywall.",
+        says: ["the accounts offer on the Log", "4 of 4 free accounts", "the regulars offer"],
+        steps: [
+            { see: "Today" },
+            { relaunch: "You use 4 of 4 free accounts" },
+            { press: 'id="regulars-offer-open"' },
+            { see: "Add your fifth account" },
+        ],
+    },
+    "log-regulars-offer-closed": {
+        link: "/dev/sheets?sheet=regulars-offer",
+        proves: "No thanks closes the accounts offer, and it stays closed after a relaunch.",
+        says: ["close the accounts offer", "no thanks on the Log offer"],
+        steps: [
+            { see: "Today" },
+            { relaunch: "You use 4 of 4 free accounts" },
+            { press: 'id="regulars-offer-close"' },
+            { relaunch: "Yesterday" },
+        ],
+    },
     "log-empty-first-entry": {
         link: "/",
         proves: "An empty Log opens the regular entry form from Type an amount.",

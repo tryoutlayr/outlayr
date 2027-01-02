@@ -31,16 +31,19 @@ import { useColors } from "@/theme/use-colors";
 // The Log can remount the card many times a day, and each one would count another view.
 let reportedDay = 0;
 
-/** The New Year offer for a settled free ledger; `fallback` keeps the slot whenever the offer is not showing. */
-export function LogNewYear({ db, fallback }: { db: Database; fallback: ReactNode }) {
+export function useNewYearDue(db: Database): boolean {
     const nowMs = useNow();
     const zone = useLedgerZone(db);
     const { accountId } = useAuthSession();
     const enabled = useProLocked() && newYearOpen(nowMs);
     const firstEntryAt = useFirstEntryAt(db, accountId, enabled);
     const closedAt = useMeta(db, "newYearBannerClosedAt");
-    const due = enabled && newYearBannerDue({ closedAt, firstEntryAt, nowMs, zone });
-    return due ? <NewYearOffer db={db} fallback={fallback} /> : fallback;
+    return enabled && newYearBannerDue({ closedAt, firstEntryAt, nowMs, zone });
+}
+
+/** The New Year offer for a settled free ledger; `fallback` keeps the slot whenever the offer is not showing. */
+export function LogNewYear({ db, fallback }: { db: Database; fallback: ReactNode }) {
+    return useNewYearDue(db) ? <NewYearOffer db={db} fallback={fallback} /> : fallback;
 }
 
 function NewYearOffer({ db, fallback }: { db: Database; fallback: ReactNode }) {

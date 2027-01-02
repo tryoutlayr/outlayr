@@ -6,6 +6,7 @@ import { firstWeekEnd, firstWeekOf, SHOWN_THROUGH_DAY } from "@/domain/first-wee
 import type { FirstWeek } from "@/domain/first-week";
 import { growing } from "@/domain/growing";
 import { addLocalDays } from "@/domain/local-day";
+import { REGULAR_ENTRIES } from "@/domain/regulars-offer";
 
 import { useCategoryMeta } from "./categories";
 import type { CategoryMetaRow } from "./categories";
@@ -22,6 +23,7 @@ import {
     logTailRowsQuery,
     logWindowDaysQuery,
     logWindowRowsQuery,
+    regularEntriesQuery,
 } from "./transactions-core";
 import type { LOG_COLUMNS, Transaction } from "./transactions-core";
 
@@ -197,4 +199,14 @@ export function useFirstWeek(db: Database, me: string | null, nowMs: number, ena
     }
     const entries = rows.map((row) => ({ categoryId: row.categoryId, date: row.date.getTime() }));
     return firstWeekOf(since, entries, nowMs, zone);
+}
+
+/** How many entries the owner logged themselves, up to `REGULAR_ENTRIES`; reads nothing while `enabled` is off. */
+export function useRegularEntries(db: Database, me: string | null, nowMs: number, enabled: boolean): number {
+    return useLiveValue(
+        transactions,
+        () => (enabled ? regularEntriesQuery(db, me, nowMs, REGULAR_ENTRIES) : NO_READ),
+        (rows) => rows.length,
+        [enabled, me, nowMs]
+    );
 }

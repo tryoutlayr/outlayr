@@ -22,6 +22,7 @@ import { LedgerQuestion } from "@/screens/auth/adopt";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { PurchasesFixture } from "@/screens/dev/purchases-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
+import { RegularsOfferFixture } from "@/screens/dev/regulars-offer-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
 import {
     CAPTURE_LIMIT_FIXTURE,
@@ -61,6 +62,7 @@ const SHEETS = [
     "voice-account",
     "first-week",
     "new-year",
+    "regulars-offer",
     "sync-off",
     "research-shortcut",
     "research-entry",
@@ -144,6 +146,7 @@ export function DevSheets() {
                     />
                 </ScrollView>
             ) : null}
+            {sheet === "regulars-offer" ? <RegularsOfferFixture /> : null}
             <SyncOffFixture onDone={close} open={sheet === "sync-off"} state={state} />
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}

@@ -15,6 +15,7 @@ import { formatSignedAmount } from "@/domain/account-display";
 import { formatSentenceDate } from "@/domain/dates";
 import { maskedAmount } from "@/domain/money";
 import type { LimitOffer } from "@/domain/paywall-limit";
+import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -157,9 +158,17 @@ function CaptureLimitRow({ count, reset }: { count: number; reset: Date | null }
     );
 }
 
-export function LimitBlock({ lead, limit }: { lead: string | null; limit: LimitOffer }) {
+export function LimitBlock({
+    lead,
+    limit,
+    trigger,
+}: {
+    lead: string | null;
+    limit: LimitOffer;
+    trigger: typeof PaywallTrigger.Type;
+}) {
     const t = useTranslation();
-    const back = useLimitBack(limit.kind);
+    const back = useLimitBack(limit.kind, trigger);
     let label: string;
     let usage: string;
     let free: string;
