@@ -10,10 +10,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseToolbar } from "@/components/close-toolbar";
 import { FirstExpenseComposer } from "@/components/first-expense-composer";
 import { Text } from "@/components/text";
+import { useDatabase } from "@/contexts/local-data-context";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
+import { localDayKey } from "@/domain/local-day";
 import { useTranslation } from "@/i18n/context";
 import { posthog } from "@/lib/posthog";
 import { useHaptics } from "@/lib/use-haptics";
+import { setNothingSpentCommand } from "@/state/streak-commands";
+import { useAtomCommand } from "@/state/use-atom-command";
 import { useColors } from "@/theme/use-colors";
 
 // The reminder fires on the device's day, whatever the ledger's zone.
@@ -25,6 +30,9 @@ export function FirstExpenseReminder() {
     const router = useRouter();
     const t = useTranslation();
     const haptics = useHaptics();
+    const db = useDatabase();
+    const zone = useLedgerZone(db);
+    const setNothingSpent = useAtomCommand(setNothingSpentCommand);
     const today = startOfDay(new Date(useNow())).getTime();
     // Holds the day it was said, since tomorrow's reminder reuses a screen left open.
     const [spentNothingOn, setSpentNothingOn] = useState<number | null>(null);
@@ -47,6 +55,8 @@ export function FirstExpenseReminder() {
                         posthog?.capture("first_expense_reminder_nothing_spent");
                         haptics("success");
                         setSpentNothingOn(today);
+                        // Already counted by the event above, so it sends none of its own.
+                        void setNothingSpent({ confirmed: true, day: localDayKey(Date.now(), zone), db });
                     }}
                     secondaryLabel={t("reminder.firstExpense.nothing")}
                     title={t("log.firstExpense.title")}

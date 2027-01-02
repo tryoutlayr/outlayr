@@ -626,6 +626,26 @@ export const features = {
         says: ["the log", "my transactions list", "the home screen"],
         steps: [{ see: "Log" }],
     },
+    "log-streak": {
+        link: "/",
+        proves: "Nothing spent counts an empty today in the streak, and a second tap takes it back.",
+        says: ["the streak on the Log", "nothing spent today", "days in a row"],
+        steps: [
+            { press: 'id="nothing-spent"' },
+            { press: 'id="log-streak"' },
+            { see: "Best streak" },
+            { back: true },
+            { press: 'id="nothing-spent"' },
+            { press: 'id="log-streak"' },
+            { see: "Best streak" },
+        ],
+    },
+    "streak-calendar": {
+        link: "/streak",
+        proves: "The streak screen shows its month, steps back to an earlier one and keeps the legend.",
+        says: ["the streak calendar", "my best streak", "which days counted"],
+        steps: [{ see: "Best streak" }, { press: 'label="Previous month"' }, { see: "Covered automatically" }],
+    },
     "log-entry-detail": {
         link: "/transactions/create",
         proves: "On a landscape tablet, a new entry opens in the Log's third column, and Edit opens it.",

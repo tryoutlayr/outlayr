@@ -1,3 +1,4 @@
+import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -89,6 +90,44 @@ describe("daily reminder", () => {
         expect(plan({ last: null, time: { hour: 8, minute: 0 } })[0]?.data).toStrictEqual({
             kind: "daily",
             open: "create",
+        });
+    });
+
+    it("skips a day confirmed as nothing spent, and counts the silence from it", () => {
+        const evening = plan({ nothingSpent: ["2026-10-14"] });
+        expect(evening.map(({ fireAt, title }) => [fireAt.getDate(), title]).slice(0, 2)).toStrictEqual([
+            [15, "Nothing logged today"],
+            [16, "Nothing logged since Wednesday"],
+        ]);
+
+        const morning = plan({ nothingSpent: ["2026-10-14"], time: { hour: 8, minute: 0 } });
+        expect(morning[0]?.fireAt).toStrictEqual(new Date(2026, 9, 16, 8, 0));
+    });
+
+    it("matches a confirmed day in the ledger's zone while the phone is in another", () => {
+        // 20:00 on the phone is already the 15th, or still the 14th, somewhere.
+        const ahead = namedZone("Pacific/Kiritimati");
+        const behind = namedZone("Pacific/Pago_Pago");
+        if (ahead === null || behind === null) {
+            throw new Error("zones missing");
+        }
+        const fireAt = new Date(2026, 9, 14, 20, 0);
+        for (const ledgerZone of [ahead, behind]) {
+            const key = zonedCalendar(ledgerZone).dayKey(fireAt.getTime());
+            expect(plan({ ledgerZone, nothingSpent: [key] })[0]?.fireAt).toStrictEqual(new Date(2026, 9, 15, 20, 0));
+        }
+    });
+
+    it("names the last accounted day by the ledger's calendar, not the phone's", () => {
+        const ledgerZone = namedZone("Pacific/Kiritimati");
+        if (ledgerZone === null) {
+            throw new Error("zone missing");
+        }
+        // Wednesday 20:00 on the phone is Thursday the 15th in the ledger, with Tuesday confirmed and Wednesday open.
+        const last = { ...mercadona, date: new Date(2026, 9, 12, 2, 0) };
+        expect(plan({ last, ledgerZone, nothingSpent: ["2026-10-13"] })[0]).toMatchObject({
+            fireAt: new Date(2026, 9, 14, 20, 0),
+            title: "Nothing logged since Tuesday",
         });
     });
 

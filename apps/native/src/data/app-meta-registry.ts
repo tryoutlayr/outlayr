@@ -169,6 +169,8 @@ const BOOKKEEPING = defineMeta({
     dismissedPaydays: { elements: Schema.String, scope: "synced" },
     dismissedSubscriptions: { elements: Schema.String, scope: "synced" },
     notificationDebts: { elements: NotificationDebt, scope: "device" },
+    // Days confirmed as "Nothing spent", as `YYYY-MM-DD` in the ledger's zone.
+    nothingSpentDays: { elements: Schema.String, scope: "synced" },
     // When this ledger was put into its account on purpose, by adopting it or restoring a backup. An account that was
     // erased before that takes the older rows, instead of refusing them as leftovers.
     broughtAt: { default: null, schema: NumberText, scope: "device" },

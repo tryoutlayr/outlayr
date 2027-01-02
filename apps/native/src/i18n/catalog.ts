@@ -61,6 +61,7 @@ type SettingsBanks = typeof import("@/content/settings-banks.content").default;
 type SettingsWallet = typeof import("@/content/settings-wallet.content").default;
 type SettingsWebhooks = typeof import("@/content/settings-webhooks.content").default;
 type Sharing = typeof import("@/content/sharing.content").default;
+type Streak = typeof import("@/content/streak.content").default;
 type Subscriptions = typeof import("@/content/subscriptions.content").default;
 type Tour = typeof import("@/content/tour.content").default;
 type Transaction = typeof import("@/content/transaction.content").default;
@@ -123,6 +124,7 @@ export const DICTIONARY_KEYS = [
     "settings-wallet",
     "settings-webhooks",
     "sharing",
+    "streak",
     "subscriptions",
     "tour",
     "transaction",
@@ -185,6 +187,7 @@ type Content =
     | SettingsWallet["content"]
     | SettingsWebhooks["content"]
     | Sharing["content"]
+    | Streak["content"]
     | Subscriptions["content"]
     | Tour["content"]
     | Transaction["content"]

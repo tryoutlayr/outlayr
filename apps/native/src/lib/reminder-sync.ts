@@ -3,6 +3,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { Meta } from "@/data/app-meta-core";
+import { ledgerZoneOf } from "@/data/ledger-zone";
 import { hasEntriesBetween, lastLoggedEntry, liveEntryCount } from "@/data/transactions-core";
 import { loadWeekRecap } from "@/data/week-recap-core";
 import type { Database } from "@/db/client";
@@ -116,6 +117,8 @@ export const reconcileDailyReminder = Effect.fn("ReminderSync.reconcileDailyRemi
             ...dailyReminderNotices({
                 hideAmounts,
                 last: yield* lastLoggedEntry(db, now),
+                ledgerZone: yield* ledgerZoneOf(db),
+                nothingSpent: yield* Meta.get(db, "nothingSpentDays"),
                 now,
                 secondEntryAfter,
                 time,

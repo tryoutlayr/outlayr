@@ -124,6 +124,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "paywall", name: "paywall" },
             // Outside `(tabs)` so pushing one drops the tab bar, and on the root stack so they keep a back button.
             { chrome: "titled", name: "accounts/index", titleKey: "accounts.title" },
+            { chrome: "titled", name: "streak", titleKey: "streak.title" },
             { chrome: "titled", name: "settings/about", titleKey: "nav.settings.about" },
             { chrome: "titled", name: "settings/account", titleKey: "nav.settings.account" },
             { chrome: "contentSheet", name: "settings/ai-consent", titleKey: "settings.privacy.ai" },
