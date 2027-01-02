@@ -139,6 +139,8 @@ export const PullTarget = Schema.Struct({
     accountId: Schema.String,
     balances: Schema.Boolean,
     cursor: Schema.NullOr(Schema.String),
+    // Set while a new link's first history may match entries an unlink left behind.
+    firstHistoryAt: Schema.NullOr(Schema.Number),
     // Server-only credential for this row's provider connection; never returned by a public function.
     grant: Schema.NullOr(Schema.String),
     institution: Schema.String,
@@ -209,10 +211,20 @@ export const BankHolderRow = Schema.Struct({ holder: Schema.String, provider: Ba
 // `settled` is a pending charge that posted, perhaps on a later day.
 export const ClaimPass = Schema.Literals(["kept", "same", "unproven", "merchant", "renamed", "settled"]);
 
+// How a first history is matched to the entries an unlink left without a record. "own" finds the charges whose id still
+// names one. "sameText" (on the same day), "sameDay" and "dayApart" claim one each, from sure to looser, and "unsure"
+// finds what "dayApart" would claim.
+export const RowPass = Schema.Literals(["own", "sameText", "sameDay", "dayApart", "unsure"]);
+
 const AccountRef = { id: Id("bankAccounts") };
 
-// `accountId` is what the caller read before it waited on the provider; a row since given to a new link stays.
-const RemovalTarget = { ...AccountRef, accountId: Schema.optional(Schema.String) };
+// `accountId` and `linkSeq` are what the caller read before it waited on the provider; a row since given to a new link
+// stays, even when that link kept the account's id.
+const RemovalTarget = {
+    ...AccountRef,
+    accountId: Schema.optional(Schema.String),
+    linkSeq: Schema.optional(Schema.Number),
+};
 
 const SweepPage = { cursor: Schema.NullOr(Cursor.Cursor) };
 
@@ -454,6 +466,19 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({
+                ...AccountRef,
+                lease: Schema.String,
+                pass: RowPass,
+                txs: Schema.Array(BankTransaction),
+            }),
+            name: "claimRows",
+            // The ids of the charges that found an entry; null once another pull or link took over.
+            returns: () => Schema.NullOr(Schema.Array(Schema.String)),
+        })
+    )
+    .addFunction(
         FunctionSpec.internalQuery({
             args: () => ({ ...AccountRef, since: Schema.Number }),
             name: "droppedCharges",
@@ -558,7 +583,7 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalAction({
-            // `relinkedAt` is the link a scheduled retry belongs to.
+            // The `relinkedAt` or `firstHistoryAt` a scheduled retry belongs to.
             args: () => ({ ...AccountRef, relinkedAt: Schema.optional(Schema.Number) }),
             name: "pull",
             returns: () => Schema.Null,
