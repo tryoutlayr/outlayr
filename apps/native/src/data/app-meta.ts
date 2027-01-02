@@ -17,7 +17,9 @@ export function useMetaText(db: Database | null, name: MetaName): string | null 
 }
 
 export function useMeta<K extends MetaName>(db: Database | null, name: K): MetaValue<K> {
-    return Meta.decode(name, useMetaText(db, name));
+    // On its own line, or React Compiler cannot cache the decode, and a stored list is a new array on every render.
+    const text = useMetaText(db, name);
+    return Meta.decode(name, text);
 }
 
 /** Live `Meta.hasSync`: whether the row exists at all, not what it holds. */

@@ -1,21 +1,25 @@
 import { LegendList } from "@legendapp/list/react-native";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { FAVOURITE_CURRENCY_LIMIT } from "@outlayr/money/favourite-currencies";
-import { useRef, useState } from "react";
-import { View } from "react-native";
+import { useDeferredValue, useRef, useState } from "react";
+import { Platform, View } from "react-native";
 import type { HostInstance, StyleProp, ViewInstance, ViewStyle } from "react-native";
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { currencyPickerRows } from "@/domain/currency-picker-rows";
 import type { CurrencyCode, CurrencyPickerRow } from "@/domain/currency-picker-rows";
-import { useMirror, useTimers } from "@/lib/lifecycle";
+import { useLatest, useMirror, useOnChange, useTimers } from "@/lib/lifecycle";
 import { EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 
 import { CurrencyHint, CurrencyRow, CurrencyRowCopy, CurrencySectionHeader } from "./currency-picker-row";
 
 // One fade keyed on the query, not one per row: a per-row fade also fires on every row scrolling into view.
 const RESULTS_SETTLE = FadeIn.duration(180).easing(EASE_DISSOLVE.factory()).reduceMotion(ReduceMotion.System);
+
+// Android keeps one list for every query, without the fade: in a Compose sheet, a list removed on each quick keystroke
+// crashes the draw.
+const KEEPS_LIST = Platform.OS === "android";
 
 const TRAVEL = {
     duration: 260,
@@ -54,16 +58,23 @@ interface CurrencyPickerListProps {
 // stood to where it landed. A landing outside the visible range just moves at once.
 export function CurrencyPickerList({
     favourites,
-    query,
+    query: typed,
     selected,
     onSelect,
     onToggleFavourite,
     style,
     contentContainerStyle,
 }: CurrencyPickerListProps) {
+    // Drawing a search takes longer than the gap between two quick letters. Deferred, the letters in between are
+    // dropped, not drawn one after the other behind the typing.
+    const query = useDeferredValue(typed);
     const rows: readonly CurrencyPickerRow[] = currencyPickerRows(favourites, query);
     // The list is rebuilt for these two inputs; a primitive key keeps the landing watcher off the array's identity.
     const rowsKey = JSON.stringify([favourites, query]);
+
+    // A row keeps the handlers it was drawn with, and a form's change with what is typed in it.
+    const select = useLatest(onSelect);
+    const toggle = useLatest(onToggleFavourite);
 
     const full = favourites.length >= FAVOURITE_CURRENCY_LIMIT;
 
@@ -72,6 +83,15 @@ export function CurrencyPickerList({
     const [travel, setTravel] = useState<Travel | null>(null);
     const travelled = useSharedValue(0);
     const timers = useTimers();
+
+    // What a new list would have reset; a row swiped open closes itself.
+    useOnChange([query], () => {
+        if (!KEEPS_LIST) {
+            return;
+        }
+        setTravel(null);
+        void listRef.current?.scrollToOffset({ animated: false, offset: 0 });
+    });
 
     const travelStyle = useAnimatedStyle(() => ({
         transform: [{ translateY: travelled.value }],
@@ -141,20 +161,24 @@ export function CurrencyPickerList({
                   if (query.trim() === "") {
                       lift(code);
                   }
-                  onToggleFavourite(code, favourite);
+                  toggle.current?.(code, favourite);
               };
 
     return (
         <View className="bg-background flex-1" ref={wrapperRef} style={style}>
-            <Animated.View className="flex-1" entering={RESULTS_SETTLE} key={query}>
+            <Animated.View
+                className="flex-1"
+                entering={KEEPS_LIST ? undefined : RESULTS_SETTLE}
+                key={KEEPS_LIST ? undefined : query}
+            >
                 <LegendList
                     contentContainerStyle={contentContainerStyle}
                     contentInsetAdjustmentBehavior="automatic"
                     // SAFETY: Legend List widens its `data` generic on the way in; `rows` is already narrowed.
                     data={rows as CurrencyPickerRow[]}
                     // A container re-renders only on its own item or `extraData`, so without this the departed row is
-                    // never told the copy has landed and stays held back.
-                    extraData={travel?.code}
+                    // never told the copy has landed and stays held back, and the tick stays where it was.
+                    extraData={`${travel?.code} ${selected}`}
                     // Separate pools: recycling across header, hint and row layouts is what makes a mixed list stutter.
                     getItemType={(row: CurrencyPickerRow) => row.kind}
                     keyboardDismissMode="on-drag"
@@ -164,9 +188,8 @@ export function CurrencyPickerList({
                     nestedScrollEnabled
                     // A copy in flight is pinned to where the list stood when it took off.
                     onScroll={travel === null ? undefined : () => setTravel(null)}
-                    // `ReanimatedSwipeable` keeps its open/closed offset inside the row
-                    // instance, so a recycled row would inherit the previous row's swipe.
-                    recycleItems={false}
+                    // Mounting its rows is most of what a search costs. iPhone mounts a new list for each anyway.
+                    recycleItems={KEEPS_LIST}
                     ref={listRef}
                     renderItem={({ item: row }: { item: CurrencyPickerRow }) => {
                         if (row.kind === "header") {
@@ -181,10 +204,11 @@ export function CurrencyPickerList({
                                 favourite={row.favourite}
                                 full={full}
                                 last={row.last}
-                                onPress={() => onSelect(row.code)}
+                                onPress={() => select.current(row.code)}
                                 onToggleFavourite={
                                     toggleFavourite === null ? null : () => toggleFavourite(row.code, row.favourite)
                                 }
+                                query={query}
                                 selected={row.code === selected}
                                 travelling={row.code === travel?.code}
                             />
