@@ -209,7 +209,7 @@ export function LimitBlock({ lead, limit }: { lead: string | null; limit: LimitO
                 <View
                     accessible
                     accessibilityLabel={`${label}, ${usage}`}
-                    style={{ ...ROW, alignItems: "flex-start", paddingTop: 0 }}
+                    style={{ ...ROW, alignItems: "flex-start", minHeight: 0, paddingTop: 0 }}
                 >
                     <Text className="font-sans-bold text-[15px] leading-[20px]" style={{ color: PAYWALL.ink, flex: 1 }}>
                         {label}

@@ -1,4 +1,4 @@
-import { useNavigation, useRouter } from "expo-router";
+import { useNavigation, useRoute, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
 import { useState } from "react";
 
@@ -17,13 +17,16 @@ interface LimitBack {
 export function useLimitBack(kind: LimitOffer["kind"]): LimitBack {
     const router = useRouter();
     const navigation = useNavigation();
+    const { key } = useRoute();
+    // The first render runs before this screen is in the navigator's state, so "one below the top" would skip a route.
     const [below] = useState(() => {
-        const state = navigation.getState();
-        return state?.routes[state.index - 1];
+        const routes = navigation.getState()?.routes ?? [];
+        const own = routes.findIndex((route) => route.key === key);
+        return routes.at(own === -1 ? -1 : own - 1);
     });
 
     if (kind === "captures") {
-        return { label: "pro.limit.captures.back", onPress: () => router.replace("/transactions/create") };
+        return { label: "pro.limit.captures.back", onPress: () => router.dismissTo("/transactions/create") };
     }
     if (kind === "accounts" && below?.name === "(tabs)") {
         return { label: "pro.limit.accounts.back", onPress: () => router.dismissTo(BALANCES_ACCOUNTS) };

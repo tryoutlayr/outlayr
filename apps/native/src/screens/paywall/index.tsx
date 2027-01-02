@@ -562,7 +562,8 @@ export function PaywallView({
                 body={body}
                 copy={copy}
                 dock={dock}
-                pro={flow.mode === "pro"}
+                // A limit's rows push the plans below the fold on a landscape iPad.
+                pinDock={flow.mode === "pro" || atLimit.block !== null}
                 sticker={sticker}
                 tiles={tiles}
             />

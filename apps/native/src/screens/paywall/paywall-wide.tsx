@@ -39,7 +39,7 @@ export function PaywallWide({
     body,
     copy,
     dock,
-    pro,
+    pinDock,
     sticker,
     tiles,
 }: {
@@ -47,7 +47,7 @@ export function PaywallWide({
     body: ReactNode;
     copy: BandCopy;
     dock: ReactNode;
-    pro: boolean;
+    pinDock: boolean;
     sticker: "card" | null;
     tiles: readonly ReactNode[];
 }) {
@@ -152,7 +152,7 @@ export function PaywallWide({
                         paddingTop: PANE_TOP,
                     }}
                 >
-                    {pro ? (
+                    {pinDock ? (
                         <>
                             <ScrollView
                                 alwaysBounceVertical={false}

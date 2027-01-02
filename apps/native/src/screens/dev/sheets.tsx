@@ -23,12 +23,18 @@ import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fi
 import { PurchasesFixture } from "@/screens/dev/purchases-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
-import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/screens/dev/sheets-fixtures";
+import {
+    CAPTURE_LIMIT_FIXTURE,
+    heldCapturesFixture,
+    TERMS_NOTICE_FIXTURE,
+    UPDATE_FIXTURE,
+} from "@/screens/dev/sheets-fixtures";
 import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { FirstWeekCard } from "@/screens/log/components/log-first-week";
 import { NewYearCard } from "@/screens/log/components/log-new-year";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
 import { SyncOffAsk, SyncOffProgress } from "@/screens/log/components/log-sync-off";
+import { Paywall } from "@/screens/paywall";
 import { ProductNewsSignupView } from "@/screens/product-news/signup";
 
 const SHEETS = [
@@ -47,6 +53,7 @@ const SHEETS = [
     "held-autolog",
     "autolog-nudge",
     "autolog-paused",
+    "limit-captures",
     "purchases",
     "free-sync",
     "product-news",
@@ -112,6 +119,7 @@ export function DevSheets() {
             {sheet === "held-autolog" ? <HeldAutologFixture /> : null}
             {sheet === "autolog-nudge" ? <FreeAutologFixture state="nudge" /> : null}
             {sheet === "autolog-paused" ? <FreeAutologFixture state="paused" /> : null}
+            {sheet === "limit-captures" ? <Paywall limit={CAPTURE_LIMIT_FIXTURE} /> : null}
             <PurchasesFixture open={sheet === "purchases"} state={state} />
             {sheet === "free-sync" ? <FreeSyncSheetView onSeen={close} onTurnOn={close} open /> : null}
             {sheet === "product-news" ? <ProductNewsSheetView onAnswer={close} open /> : null}

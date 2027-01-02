@@ -748,6 +748,17 @@ export const features = {
             { see: "4 payments waiting" },
         ],
     },
+    "paywall-capture-limit": {
+        link: "/dev/sheets?sheet=limit-captures",
+        proves: "With the free automatic entries used up, the Pro screen names that limit and its button opens the manual entry form.",
+        says: ["the free limit paywall", "out of voice and receipts", "log it by hand from Pro"],
+        steps: [
+            { see: "Keep dictating and scanning" },
+            { see: "10 of 10" },
+            { press: 'id="paywall-limit-back"' },
+            { see: "Spent" },
+        ],
+    },
     "search-ledger": {
         link: "/search",
         proves: "Search opens from the ledger and waits for a note, category, or amount.",
