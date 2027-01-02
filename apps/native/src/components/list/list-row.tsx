@@ -5,8 +5,10 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { ReactNode } from "react";
 import { Pressable, Switch, View } from "react-native";
 
+import { useInCard } from "@/components/list/card-rows";
 import { RowShell } from "@/components/list/row-shell";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
+import type { IconTint } from "@/components/settings/settings-solid-icons";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
@@ -64,19 +66,29 @@ export function SettingsSection({
     );
 }
 
-function valueTextClass(tone: "danger" | "muted" | undefined): string {
-    return tone === "danger" ? "text-body text-danger" : "text-body text-muted";
+type ValueTone = "danger" | "muted" | "strong";
+
+const VALUE_COLOR = {
+    danger: "text-danger",
+    muted: "text-muted",
+    strong: "text-foreground font-sans-bold tabular-nums",
+} as const satisfies Record<ValueTone, string>;
+
+function RowValue({ lines, tone = "muted", value }: { lines?: number; tone?: ValueTone; value: string }) {
+    const inCard = useInCard();
+    return (
+        <Text className={cn(inCard ? "text-caption shrink" : "text-body", VALUE_COLOR[tone])} numberOfLines={lines}>
+            {value}
+        </Text>
+    );
 }
 
-function Disclosure({ external, tone, value }: { external?: boolean; tone?: "danger" | "muted"; value?: string }) {
+function Disclosure({ external, tone, value }: { external?: boolean; tone?: ValueTone; value?: string }) {
     const colors = useColors();
+    const inCard = useInCard();
     return (
-        <View className="flex-row items-center gap-1.5">
-            {value ? (
-                <Text className={valueTextClass(tone)} numberOfLines={1}>
-                    {value}
-                </Text>
-            ) : null}
+        <View className={cn("flex-row items-center gap-1.5", inCard && "shrink")}>
+            {value ? <RowValue lines={1} tone={tone} value={value} /> : null}
             <HugeiconsIcon
                 color={colors.subtle}
                 icon={external ? ArrowUpRight01Icon : ArrowRight01Icon}
@@ -95,19 +107,33 @@ function RowTrailing({
 }: {
     external?: boolean;
     interactive: boolean;
-    tone?: "danger" | "muted";
+    tone?: ValueTone;
     value?: string;
 }) {
     if (interactive) {
         return <Disclosure external={external} tone={tone} value={value} />;
     }
     if (value) {
-        return <Text className={valueTextClass(tone)}>{value}</Text>;
+        return <RowValue tone={tone} value={value} />;
     }
     return null;
 }
 
-interface LinkRowProps {
+/** What a row takes only inside a `SettingsCard`. */
+interface CardRowProps {
+    /** The line above the row. */
+    divider?: boolean;
+    /** The icon's tile. Defaults to the icon's own colour. */
+    tint?: IconTint;
+}
+
+/** For a row whose text reads badly aloud, such as a hidden amount. Without a label, the row reads its own text. */
+interface RowSpeechProps {
+    accessibilityHint?: string;
+    accessibilityLabel?: string;
+}
+
+interface LinkRowProps extends CardRowProps, RowSpeechProps {
     destructive?: boolean;
     detail?: string;
     external?: boolean;
@@ -119,10 +145,13 @@ interface LinkRowProps {
     selected?: boolean;
     title: string;
     value?: string;
-    valueTone?: "danger" | "muted";
+    /** `strong` is for an amount. */
+    valueTone?: ValueTone;
 }
 
 export function LinkRow({
+    accessibilityHint,
+    accessibilityLabel,
     icon,
     leading,
     title,
@@ -130,19 +159,24 @@ export function LinkRow({
     valueTone,
     detail,
     destructive,
+    divider,
     external,
     noChevron,
     onPress,
     selected,
+    tint,
 }: LinkRowProps) {
+    const inCard = useInCard();
     const stacked = useAccessibilityTextSize() && Boolean(value);
     const body = (
         <RowShell
-            below={stacked ? <Text className={valueTextClass(valueTone)}>{value}</Text> : undefined}
+            below={stacked && value ? <RowValue tone={valueTone} value={value} /> : undefined}
             destructive={destructive}
             detail={detail}
+            divider={divider}
             icon={icon}
             leading={leading}
+            tint={tint}
             title={title}
         >
             <RowTrailing
@@ -160,10 +194,16 @@ export function LinkRow({
 
     return (
         <Pressable
-            accessibilityRole="button"
+            accessibilityHint={accessibilityHint}
+            accessibilityLabel={accessibilityLabel}
+            accessibilityRole={external ? "link" : "button"}
             accessibilityState={{ selected }}
-            // The screen insets rows by 20pt, so a selected one bleeds back out and its fill reaches the pane's edge.
-            className={cn("active:opacity-60", selected && "bg-surface-secondary -mx-5 px-5")}
+            // A selected row bleeds back over its inset, 20pt on the screen and 12pt in a card, to fill to the edge.
+            className={cn(
+                "active:opacity-60",
+                selected && "bg-surface-secondary",
+                selected && (inCard ? "-mx-3 px-3" : "-mx-5 px-5")
+            )}
             onPress={onPress}
         >
             {body}
@@ -172,15 +212,17 @@ export function LinkRow({
 }
 
 export function ToggleRow({
+    divider,
     icon,
     leading,
+    tint,
     title,
     detail,
     value,
     onValueChange,
     testID,
     titleLines,
-}: {
+}: CardRowProps & {
     icon?: SettingsIconName;
     leading?: ReactNode;
     title: string;
@@ -191,11 +233,22 @@ export function ToggleRow({
     titleLines?: number;
 }) {
     const colors = useColors();
+    const inCard = useInCard();
     return (
-        <RowShell detail={detail} icon={icon} leading={leading} title={title} titleLines={titleLines}>
+        <RowShell
+            detail={detail}
+            divider={divider}
+            icon={icon}
+            leading={leading}
+            tint={tint}
+            title={title}
+            titleLines={titleLines}
+        >
             <Switch
                 accessibilityLabel={title}
                 onValueChange={onValueChange}
+                // React Native's iOS switch pins itself to the top of its row.
+                style={inCard && { alignSelf: "center" }}
                 testID={testID}
                 trackColor={{ false: colors.subtle, true: colors.tint }}
                 value={value}
@@ -205,13 +258,15 @@ export function ToggleRow({
 }
 
 export function ChoiceRow({
+    accessibilityHint,
+    accessibilityLabel,
     label,
     detail,
     leading,
     selected,
     value,
     onPress,
-}: {
+}: RowSpeechProps & {
     label: string;
     detail?: string;
     leading?: ReactNode;
@@ -220,8 +275,31 @@ export function ChoiceRow({
     onPress: () => void;
 }) {
     const colors = useColors();
+    const inCard = useInCard();
+    if (inCard) {
+        return (
+            <Pressable
+                accessibilityHint={accessibilityHint}
+                accessibilityLabel={accessibilityLabel}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                className="active:opacity-60"
+                onPress={onPress}
+            >
+                <RowShell detail={detail} leading={leading} title={label}>
+                    {value ? <RowValue value={value} /> : null}
+                    {/* Kept in the row when it is not the choice, so picking another moves no value sideways. */}
+                    <View className={selected ? undefined : "opacity-0"}>
+                        <HugeiconsIcon color={colors.tint} icon={Tick02Icon} size={20} strokeWidth={2.4} />
+                    </View>
+                </RowShell>
+            </Pressable>
+        );
+    }
     return (
         <Pressable
+            accessibilityHint={accessibilityHint}
+            accessibilityLabel={accessibilityLabel}
             accessibilityRole="button"
             accessibilityState={{ selected }}
             className="border-border flex-row items-center gap-3 border-b py-3.5 active:opacity-60"

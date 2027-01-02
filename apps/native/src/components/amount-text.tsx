@@ -27,12 +27,15 @@ const FIT_WIDTH_FLOOR = 14;
 
 export const AmountsHiddenContext = createContext(false);
 
-function intlDecimal(tag: string): string {
+/** The decimal mark the rolling digits' own `Intl` locale uses, which a device setting can differ from. */
+export function intlDecimal(tag: string): string {
     return new Intl.NumberFormat(tag, { minimumFractionDigits: 1, useGrouping: false }).format(1.5).charAt(1);
 }
 
 interface FlowFigureProps {
     className?: string;
+    /** Over `className`'s, for a colour no class names. */
+    color?: string;
     fontFamily?: string;
     format: Intl.NumberFormatOptions;
     locale: NumberLocale;
@@ -47,6 +50,7 @@ interface FlowFigureProps {
 
 export function FlowFigure({
     className,
+    color,
     flush,
     fontFamily,
     format,
@@ -57,7 +61,7 @@ export function FlowFigure({
     value,
 }: FlowFigureProps) {
     const resolved = useResolveClassNames(className ?? "");
-    const { color, fontSize, fontVariant, fontWeight } = resolved;
+    const { fontSize, fontVariant, fontWeight } = resolved;
     const fontScaleCap = use(FontScaleCapContext);
     const { fontScale } = useWindowDimensions();
     const figureSize = size ?? fontSize;
@@ -68,7 +72,11 @@ export function FlowFigure({
                 adjustsFontSizeToFit={fontScale > LARGEST_STANDARD_FONT_SCALE}
                 className={className}
                 numberOfLines={1}
-                style={[size == null ? undefined : { fontSize: size }, fontFamily == null ? undefined : { fontFamily }]}
+                style={[
+                    size == null ? undefined : { fontSize: size },
+                    fontFamily == null ? undefined : { fontFamily },
+                    color == null ? undefined : { color },
+                ]}
             >
                 {prefix}
                 {text}
@@ -93,7 +101,7 @@ export function FlowFigure({
                 locales={locale.tag}
                 prefix={prefix}
                 style={{
-                    color,
+                    color: color ?? resolved.color,
                     fontFamily: fontFamily ?? resolved.fontFamily,
                     fontSize: overCap ? (figureSize * fontScaleCap) / fontScale : figureSize,
                     fontVariant,

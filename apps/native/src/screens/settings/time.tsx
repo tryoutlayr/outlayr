@@ -6,10 +6,12 @@ import { useCalendars } from "expo-localization";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
-import { LinkRow, SettingsSection } from "@/components/list/list-row";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaCentered } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
 import { MonthRow } from "@/components/settings/month-day-grid";
 import { SegmentedRow } from "@/components/settings/segmented-row";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
@@ -72,26 +74,16 @@ export function TimeFrames() {
     const joined = active !== undefined && joinedProfiles.some(({ profileId }) => profileId === active);
 
     return (
-        <SettingsScreen>
-            <SettingsSection title={t("settings.time.zoneSection")}>
-                <View collapsable={false} testID="home-time-zone">
-                    <LinkRow
-                        detail={joined ? t("settings.time.homeOwner") : t("settings.time.homeSubtitle")}
-                        icon="Globe"
-                        onPress={
-                            joined
-                                ? undefined
-                                : () => {
-                                      router.push("/settings/time-zone");
-                                  }
-                        }
-                        title={t("settings.time.home")}
-                        value={zoneValue}
-                    />
-                </View>
-            </SettingsSection>
-
-            <SettingsSection title={t("settings.time.startsSection")}>
+        <AreaPage
+            area="ledger"
+            header={
+                <AreaCentered
+                    caption={currentRangeLabel(BUDGET_TYPE.week, { firstDayOfMonth, firstWeekday }, language)}
+                />
+            }
+            title={t("nav.settings.time")}
+        >
+            <SettingsCard title={t("settings.time.startsSection")}>
                 <SegmentedRow
                     icon="Calendar01"
                     onChange={(next) => {
@@ -122,9 +114,25 @@ export function TimeFrames() {
                     title={t("settings.time.month")}
                     value={firstDayOfMonth}
                 />
-            </SettingsSection>
-
-            <SettingsSection title={t("settings.time.formatSection")}>
+            </SettingsCard>
+            <SettingsCard title={t("settings.time.zoneSection")}>
+                <View collapsable={false} testID="home-time-zone">
+                    <LinkRow
+                        detail={joined ? t("settings.time.homeOwner") : t("settings.time.homeSubtitle")}
+                        icon="Globe"
+                        onPress={
+                            joined
+                                ? undefined
+                                : () => {
+                                      router.push("/settings/time-zone");
+                                  }
+                        }
+                        title={t("settings.time.home")}
+                        value={zoneValue}
+                    />
+                </View>
+            </SettingsCard>
+            <SettingsCard title={t("settings.time.formatSection")}>
                 <SegmentedRow
                     icon="Clock01"
                     onChange={(next) => {
@@ -138,7 +146,7 @@ export function TimeFrames() {
                     title={t("clock.section")}
                     value={use24HourClock ? 1 : 0}
                 />
-            </SettingsSection>
-        </SettingsScreen>
+            </SettingsCard>
+        </AreaPage>
     );
 }

@@ -1,0 +1,184 @@
+import ArchiveRestoreIcon from "@hugeicons-pro/core-solid-rounded/ArchiveRestoreIcon";
+import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowDataTransferHorizontalIcon";
+import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowReloadHorizontalIcon";
+import BadgeCentIcon from "@hugeicons-pro/core-solid-rounded/BadgeCentIcon";
+import BankIcon from "@hugeicons-pro/core-solid-rounded/BankIcon";
+import BanknoteIcon from "@hugeicons-pro/core-solid-rounded/BanknoteIcon";
+import BellIcon from "@hugeicons-pro/core-solid-rounded/BellIcon";
+import BubbleChatIcon from "@hugeicons-pro/core-solid-rounded/BubbleChatIcon";
+import Bug01Icon from "@hugeicons-pro/core-solid-rounded/Bug01Icon";
+import Calculator01Icon from "@hugeicons-pro/core-solid-rounded/Calculator01Icon";
+import Calendar01Icon from "@hugeicons-pro/core-solid-rounded/Calendar01Icon";
+import Calendar03Icon from "@hugeicons-pro/core-solid-rounded/Calendar03Icon";
+import CalendarCheckOut01Icon from "@hugeicons-pro/core-solid-rounded/CalendarCheckOut01Icon";
+import CalendarClockIcon from "@hugeicons-pro/core-solid-rounded/CalendarClockIcon";
+import Camera01Icon from "@hugeicons-pro/core-solid-rounded/Camera01Icon";
+import ChartBarIncreasingIcon from "@hugeicons-pro/core-solid-rounded/ChartBarIncreasingIcon";
+import ChartLineData01Icon from "@hugeicons-pro/core-solid-rounded/ChartLineData01Icon";
+import ChartLineIcon from "@hugeicons-pro/core-solid-rounded/ChartLineIcon";
+import Clock01Icon from "@hugeicons-pro/core-solid-rounded/Clock01Icon";
+import CloudIcon from "@hugeicons-pro/core-solid-rounded/CloudIcon";
+import Coins01Icon from "@hugeicons-pro/core-solid-rounded/Coins01Icon";
+import ComputerPhoneSyncIcon from "@hugeicons-pro/core-solid-rounded/ComputerPhoneSyncIcon";
+import CreditCardIcon from "@hugeicons-pro/core-solid-rounded/CreditCardIcon";
+import CrownIcon from "@hugeicons-pro/core-solid-rounded/CrownIcon";
+import CurrencyIcon from "@hugeicons-pro/core-solid-rounded/CurrencyIcon";
+import DashboardSquare01Icon from "@hugeicons-pro/core-solid-rounded/DashboardSquare01Icon";
+import Delete02Icon from "@hugeicons-pro/core-solid-rounded/Delete02Icon";
+import DollarCircleIcon from "@hugeicons-pro/core-solid-rounded/DollarCircleIcon";
+import FavouriteIcon from "@hugeicons-pro/core-solid-rounded/FavouriteIcon";
+import FileExportIcon from "@hugeicons-pro/core-solid-rounded/FileExportIcon";
+import FileImportIcon from "@hugeicons-pro/core-solid-rounded/FileImportIcon";
+import FileInputIcon from "@hugeicons-pro/core-solid-rounded/FileInputIcon";
+import FingerprintPatternIcon from "@hugeicons-pro/core-solid-rounded/FingerprintPatternIcon";
+import FlaskConicalIcon from "@hugeicons-pro/core-solid-rounded/FlaskConicalIcon";
+import GiftIcon from "@hugeicons-pro/core-solid-rounded/GiftIcon";
+import GlobeIcon from "@hugeicons-pro/core-solid-rounded/GlobeIcon";
+import HandIcon from "@hugeicons-pro/core-solid-rounded/HandIcon";
+import HelpCircleIcon from "@hugeicons-pro/core-solid-rounded/HelpCircleIcon";
+import HistoryIcon from "@hugeicons-pro/core-solid-rounded/HistoryIcon";
+import InformationCircleIcon from "@hugeicons-pro/core-solid-rounded/InformationCircleIcon";
+import Key01Icon from "@hugeicons-pro/core-solid-rounded/Key01Icon";
+import LandmarkIcon from "@hugeicons-pro/core-solid-rounded/LandmarkIcon";
+import LanguagesIcon from "@hugeicons-pro/core-solid-rounded/LanguagesIcon";
+import LayoutTable01Icon from "@hugeicons-pro/core-solid-rounded/LayoutTable01Icon";
+import LegalDocument01Icon from "@hugeicons-pro/core-solid-rounded/LegalDocument01Icon";
+import LicenseIcon from "@hugeicons-pro/core-solid-rounded/LicenseIcon";
+import LifebuoyIcon from "@hugeicons-pro/core-solid-rounded/LifebuoyIcon";
+import LightbulbIcon from "@hugeicons-pro/core-solid-rounded/LightbulbIcon";
+import Link01Icon from "@hugeicons-pro/core-solid-rounded/Link01Icon";
+import Logout01Icon from "@hugeicons-pro/core-solid-rounded/Logout01Icon";
+import Mail01Icon from "@hugeicons-pro/core-solid-rounded/Mail01Icon";
+import Mic01Icon from "@hugeicons-pro/core-solid-rounded/Mic01Icon";
+import Moon02Icon from "@hugeicons-pro/core-solid-rounded/Moon02Icon";
+import NewTwitterIcon from "@hugeicons-pro/core-solid-rounded/NewTwitterIcon";
+import Notification03Icon from "@hugeicons-pro/core-solid-rounded/Notification03Icon";
+import PaintBoardIcon from "@hugeicons-pro/core-solid-rounded/PaintBoardIcon";
+import PercentIcon from "@hugeicons-pro/core-solid-rounded/PercentIcon";
+import PlugIcon from "@hugeicons-pro/core-solid-rounded/PlugIcon";
+import RepeatIcon from "@hugeicons-pro/core-solid-rounded/RepeatIcon";
+import SaleTag01Icon from "@hugeicons-pro/core-solid-rounded/SaleTag01Icon";
+import ScanFaceIcon from "@hugeicons-pro/core-solid-rounded/ScanFaceIcon";
+import Share08Icon from "@hugeicons-pro/core-solid-rounded/Share08Icon";
+import Shield01Icon from "@hugeicons-pro/core-solid-rounded/Shield01Icon";
+import SmartphoneIcon from "@hugeicons-pro/core-solid-rounded/SmartphoneIcon";
+import SourceCodeIcon from "@hugeicons-pro/core-solid-rounded/SourceCodeIcon";
+import SparklesIcon from "@hugeicons-pro/core-solid-rounded/SparklesIcon";
+import StarIcon from "@hugeicons-pro/core-solid-rounded/StarIcon";
+import Sun01Icon from "@hugeicons-pro/core-solid-rounded/Sun01Icon";
+import SunriseIcon from "@hugeicons-pro/core-solid-rounded/SunriseIcon";
+import SwatchBookIcon from "@hugeicons-pro/core-solid-rounded/SwatchBookIcon";
+import Tap01Icon from "@hugeicons-pro/core-solid-rounded/Tap01Icon";
+import Target02Icon from "@hugeicons-pro/core-solid-rounded/Target02Icon";
+import TextFontIcon from "@hugeicons-pro/core-solid-rounded/TextFontIcon";
+import TrashIcon from "@hugeicons-pro/core-solid-rounded/TrashIcon";
+import UserCircleIcon from "@hugeicons-pro/core-solid-rounded/UserCircleIcon";
+import UserRemove01Icon from "@hugeicons-pro/core-solid-rounded/UserRemove01Icon";
+import VibrateIcon from "@hugeicons-pro/core-solid-rounded/VibrateIcon";
+import Wallet01Icon from "@hugeicons-pro/core-solid-rounded/Wallet01Icon";
+import WandSparklesIcon from "@hugeicons-pro/core-solid-rounded/WandSparklesIcon";
+import type { IconSvgElement } from "@hugeicons/react-native";
+
+import type { SettingsIconName } from "./settings-icons";
+
+/** A tile's colour carries no meaning, so it is the same in both themes and under any Android wallpaper. */
+export const ICON_TINTS = {
+    blue: "#2f7fd0",
+    graphite: "#5a5346",
+    green: "#2f9e5b",
+    orange: "#e5851b",
+    pink: "#d4568f",
+    purple: "#5d5bd4",
+    red: "#e0533d",
+    stone: "#8a8373",
+    teal: "#149a9c",
+} as const;
+
+export type IconTint = keyof typeof ICON_TINTS;
+
+/** Each icon owns its colour, so the bell is red on every page without a page having to say so. */
+const SOLID = {
+    ArchiveRestore: { glyph: ArchiveRestoreIcon, tint: "teal" },
+    ArrowDataTransferHorizontal: { glyph: ArrowDataTransferHorizontalIcon, tint: "teal" },
+    ArrowReloadHorizontal: { glyph: ArrowReloadHorizontalIcon, tint: "teal" },
+    BadgeCent: { glyph: BadgeCentIcon, tint: "green" },
+    Bank: { glyph: BankIcon, tint: "teal" },
+    Banknote: { glyph: BanknoteIcon, tint: "green" },
+    Bell: { glyph: BellIcon, tint: "red" },
+    BubbleChat: { glyph: BubbleChatIcon, tint: "purple" },
+    Bug01: { glyph: Bug01Icon, tint: "orange" },
+    Calculator01: { glyph: Calculator01Icon, tint: "purple" },
+    Calendar01: { glyph: Calendar01Icon, tint: "red" },
+    Calendar03: { glyph: Calendar03Icon, tint: "teal" },
+    CalendarCheckOut01: { glyph: CalendarCheckOut01Icon, tint: "red" },
+    CalendarClock: { glyph: CalendarClockIcon, tint: "orange" },
+    Camera01: { glyph: Camera01Icon, tint: "purple" },
+    ChartBarIncreasing: { glyph: ChartBarIncreasingIcon, tint: "blue" },
+    ChartLine: { glyph: ChartLineIcon, tint: "green" },
+    ChartLineData01: { glyph: ChartLineData01Icon, tint: "blue" },
+    Clock01: { glyph: Clock01Icon, tint: "blue" },
+    Cloud: { glyph: CloudIcon, tint: "teal" },
+    Coins01: { glyph: Coins01Icon, tint: "green" },
+    ComputerPhoneSync: { glyph: ComputerPhoneSyncIcon, tint: "blue" },
+    CreditCard: { glyph: CreditCardIcon, tint: "blue" },
+    Crown: { glyph: CrownIcon, tint: "orange" },
+    Currency: { glyph: CurrencyIcon, tint: "green" },
+    DashboardSquare01: { glyph: DashboardSquare01Icon, tint: "orange" },
+    Delete02: { glyph: Delete02Icon, tint: "red" },
+    DollarCircle: { glyph: DollarCircleIcon, tint: "green" },
+    Favourite: { glyph: FavouriteIcon, tint: "pink" },
+    FileExport: { glyph: FileExportIcon, tint: "blue" },
+    FileImport: { glyph: FileImportIcon, tint: "green" },
+    FileInput: { glyph: FileInputIcon, tint: "green" },
+    FingerprintPattern: { glyph: FingerprintPatternIcon, tint: "green" },
+    FlaskConical: { glyph: FlaskConicalIcon, tint: "purple" },
+    Gift: { glyph: GiftIcon, tint: "pink" },
+    Globe: { glyph: GlobeIcon, tint: "blue" },
+    Hand: { glyph: HandIcon, tint: "pink" },
+    HelpCircle: { glyph: HelpCircleIcon, tint: "blue" },
+    History: { glyph: HistoryIcon, tint: "teal" },
+    InformationCircle: { glyph: InformationCircleIcon, tint: "stone" },
+    Key01: { glyph: Key01Icon, tint: "graphite" },
+    Landmark: { glyph: LandmarkIcon, tint: "teal" },
+    Languages: { glyph: LanguagesIcon, tint: "blue" },
+    LayoutTable01: { glyph: LayoutTable01Icon, tint: "green" },
+    LegalDocument01: { glyph: LegalDocument01Icon, tint: "stone" },
+    License: { glyph: LicenseIcon, tint: "stone" },
+    Lifebuoy: { glyph: LifebuoyIcon, tint: "blue" },
+    Lightbulb: { glyph: LightbulbIcon, tint: "orange" },
+    Link01: { glyph: Link01Icon, tint: "blue" },
+    Logout01: { glyph: Logout01Icon, tint: "red" },
+    Mail01: { glyph: Mail01Icon, tint: "red" },
+    Mic01: { glyph: Mic01Icon, tint: "red" },
+    Moon02: { glyph: Moon02Icon, tint: "purple" },
+    NewTwitter: { glyph: NewTwitterIcon, tint: "graphite" },
+    Notification03: { glyph: Notification03Icon, tint: "red" },
+    PaintBoard: { glyph: PaintBoardIcon, tint: "pink" },
+    Percent: { glyph: PercentIcon, tint: "green" },
+    Plug: { glyph: PlugIcon, tint: "purple" },
+    Repeat: { glyph: RepeatIcon, tint: "teal" },
+    SaleTag01: { glyph: SaleTag01Icon, tint: "orange" },
+    ScanFace: { glyph: ScanFaceIcon, tint: "green" },
+    Share08: { glyph: Share08Icon, tint: "blue" },
+    Shield01: { glyph: Shield01Icon, tint: "graphite" },
+    Smartphone: { glyph: SmartphoneIcon, tint: "pink" },
+    SourceCode: { glyph: SourceCodeIcon, tint: "graphite" },
+    Sparkles: { glyph: SparklesIcon, tint: "purple" },
+    Star: { glyph: StarIcon, tint: "red" },
+    Sun01: { glyph: Sun01Icon, tint: "orange" },
+    Sunrise: { glyph: SunriseIcon, tint: "orange" },
+    SwatchBook: { glyph: SwatchBookIcon, tint: "pink" },
+    Tap01: { glyph: Tap01Icon, tint: "purple" },
+    Target02: { glyph: Target02Icon, tint: "red" },
+    TextFont: { glyph: TextFontIcon, tint: "blue" },
+    Trash: { glyph: TrashIcon, tint: "red" },
+    UserCircle: { glyph: UserCircleIcon, tint: "graphite" },
+    UserRemove01: { glyph: UserRemove01Icon, tint: "red" },
+    Vibrate: { glyph: VibrateIcon, tint: "pink" },
+    Wallet01: { glyph: Wallet01Icon, tint: "blue" },
+    WandSparkles: { glyph: WandSparklesIcon, tint: "purple" },
+} as const satisfies Record<SettingsIconName, { glyph: IconSvgElement; tint: IconTint }>;
+
+export function solidIcon(name: SettingsIconName): { glyph: IconSvgElement; tint: IconTint } {
+    return SOLID[name];
+}

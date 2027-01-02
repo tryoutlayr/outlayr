@@ -9,6 +9,8 @@ import { useBarInset } from "@/navigation/tab-bar";
 interface SettingsScreenProps {
     children: ReactNode;
     footer?: string;
+    /** 16 for a page of cards. */
+    gutter?: number;
     keyboardShouldPersistTaps?: "always" | "handled" | "never";
     onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
     scrollRef?: Ref<ScrollViewInstance>;
@@ -17,11 +19,12 @@ interface SettingsScreenProps {
 export function SettingsScreen({
     children,
     footer,
+    gutter = 20,
     keyboardShouldPersistTaps,
     onScroll,
     scrollRef,
 }: SettingsScreenProps) {
-    const paddingHorizontal = useReadableGutter(20);
+    const paddingHorizontal = useReadableGutter(gutter);
     const barInset = useBarInset();
     return (
         <ScrollView
@@ -34,6 +37,8 @@ export function SettingsScreen({
             onScroll={onScroll}
             ref={scrollRef}
             scrollEventThrottle={16}
+            // Without it `scrollTo` stops at 0, which is under the header.
+            scrollToOverflowEnabled
         >
             {children}
             {footer ? <Text className="text-muted text-subtitle pt-8 text-center">{footer}</Text> : null}

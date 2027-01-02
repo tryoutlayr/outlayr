@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 
+import { useInCard } from "@/components/list/card-rows";
 import { RowShell } from "@/components/list/row-shell";
 import { SegmentedControl } from "@/components/settings/segmented-control";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
@@ -20,10 +21,17 @@ export function SegmentedRow({ icon, onChange, options, title, value }: Segmente
     // Sticky: once the pill moves below, the title gets the full width and fits, so re-measuring would flip it back.
     const [titleWraps, setTitleWraps] = useState(false);
     const note = options.find((option) => option.value === value)?.note;
-    const stacked = largeText || titleWraps;
+    const inCard = useInCard();
+    const stacked = inCard || largeText || titleWraps;
     const picker = <SegmentedControl inline={!stacked} onChange={onChange} options={options} value={value} />;
     return stacked ? (
-        <RowShell below={<View className="w-full pt-3">{picker}</View>} detail={note} flush icon={icon} title={title} />
+        <RowShell
+            below={<View className={inCard ? "w-full" : "w-full pt-3"}>{picker}</View>}
+            detail={note}
+            flush
+            icon={icon}
+            title={title}
+        />
     ) : (
         <RowShell
             detail={note}

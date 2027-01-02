@@ -273,6 +273,7 @@ export function materialVariables(scheme: MaterialRoleColors, theme: MaterialThe
         "pro-wash": toward("pro-wash"),
         "pro-wash-foreground": brand["pro-wash-foreground"],
         separator: m3.outlineVariant,
+        "settings-card": m3.surfaceContainer,
         subtle: m3.onSurfaceVariant,
         surface: m3.surfaceContainerLow,
         "surface-foreground": m3.onSurface,
