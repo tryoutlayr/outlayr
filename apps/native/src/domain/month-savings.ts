@@ -45,6 +45,8 @@ export interface MonthSavings {
     drop: CategoryDrop | null;
     hasBudgets: boolean;
     kept: number;
+    /** What the overall budget had left when the calendar month closed, below 0 when over. Null when unknown. */
+    overallLeft: number | null;
     overNames: string[];
     underBudgets: number;
 }
@@ -55,6 +57,7 @@ const NOTHING: MonthSavings = {
     drop: null,
     hasBudgets: false,
     kept: 0,
+    overallLeft: null,
     overNames: [],
     underBudgets: 0,
 };
@@ -188,12 +191,19 @@ export function monthSavings(input: MonthSavingsInput): MonthSavings {
     );
     const drop = biggestDrop(input, monthStart, skipped, decimals);
 
+    const overall = counted.find(({ budget }) => budget.overall)?.figures;
+
     return {
         budgetsKept: kept.length,
         budgetsTotal: counted.length,
         drop,
         hasBudgets: input.budgets.some((budget) => budget.type === BUDGET_TYPE.month),
         kept: roundMoney(underBudgets + (drop?.amount ?? 0), decimals),
+        // A budget that starts mid-month closes on another day, so no month "ended" with what it had left.
+        overallLeft:
+            overall?.exact && overall.window.start.getTime() === monthStart.getTime()
+                ? roundMoney(overall.leftover, decimals)
+                : null,
         overNames: counted.filter(({ figures }) => figures.overBudget).map(({ budget }) => budget.name),
         underBudgets,
     };
@@ -203,9 +213,21 @@ export function proRowCost(kept: number, cost: ProCost | null, displayCurrency: 
     return cost !== null && cost.currency === displayCurrency && kept > cost.monthly ? cost.monthly : null;
 }
 
-export function savingsReadStart(firstMonth: Date, zone = DEVICE_ZONE): Date {
+/** A budget that carries over owes its limit to every month since it was created, and to the one it was created in. */
+export function savingsReadStart(
+    firstMonth: Date,
+    budgets: readonly Pick<StoredBudget, "dateCreated" | "rollover" | "type">[],
+    zone = DEVICE_ZONE
+): Date {
     const { firstOfMonth, shiftMonthStart } = zonedCalendar(zone);
-    return shiftMonthStart(firstOfMonth(firstMonth), -PRIOR_MONTHS);
+    let from = shiftMonthStart(firstOfMonth(firstMonth), -PRIOR_MONTHS);
+    for (const { dateCreated, rollover, type } of budgets) {
+        if (rollover && type === BUDGET_TYPE.month && dateCreated !== null) {
+            const carriedFrom = shiftMonthStart(firstOfMonth(dateCreated), -1);
+            from = carriedFrom < from ? carriedFrom : from;
+        }
+    }
+    return from;
 }
 
 export interface YearSavings {
