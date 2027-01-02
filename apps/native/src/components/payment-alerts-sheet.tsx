@@ -14,6 +14,7 @@ import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { DueTile } from "@/components/due-payment-row";
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { Text } from "@/components/text";
 import { TILE_RADIUS, TILE_SIZE } from "@/components/transfer-tile";
 import { cn } from "@/components/tw";
@@ -237,7 +238,7 @@ function PaymentAlertsView({
         >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
                 <AmountsHiddenContext value={hideAmounts}>
-                    <BottomSheet.Content size="auto">
+                    <NativeSheetContent>
                         <BottomSheet.Body style={{ maxHeight: screenHeight * LIST_MAX_SCREEN_SHARE }}>
                             <View className="pb-4">
                                 <Text
@@ -289,7 +290,7 @@ function PaymentAlertsView({
                         >
                             {t("settings.notifications.notNow")}
                         </Button>
-                    </BottomSheet.Content>
+                    </NativeSheetContent>
                 </AmountsHiddenContext>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>

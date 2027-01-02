@@ -10,6 +10,7 @@ import { RowAmount } from "@/components/amount-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { FirstRun } from "@/components/first-run";
 import { MonoLabel } from "@/components/mono-label";
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { ROW_TYPE } from "@/components/row-type";
 import { Text } from "@/components/text";
 import { TILE_RADIUS, TILE_SIZE } from "@/components/transfer-tile";
@@ -285,7 +286,7 @@ function BankSignInSheet({
     return (
         <BottomSheet native nativeBackground={colors.background} onOpenChange={onOpenChange} open={open}>
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
+                <NativeSheetContent>
                     <View className="gap-1">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
                             {t("onboarding.bank.signInTitle")}
@@ -309,7 +310,7 @@ function BankSignInSheet({
                             </Text>
                         </Pressable>
                     </View>
-                </BottomSheet.Content>
+                </NativeSheetContent>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );

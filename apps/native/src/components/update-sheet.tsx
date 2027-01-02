@@ -14,6 +14,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { MonoLabel } from "@/components/mono-label";
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { describeUpdate } from "@/domain/app-update";
@@ -162,7 +163,7 @@ export function UpdateSheetView({
             open={open}
         >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
+                <NativeSheetContent>
                     <View className="gap-1 pb-4">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
                             {t("update.title")}
@@ -200,7 +201,7 @@ export function UpdateSheetView({
                             {t("update.later")}
                         </Button>
                     )}
-                </BottomSheet.Content>
+                </NativeSheetContent>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );

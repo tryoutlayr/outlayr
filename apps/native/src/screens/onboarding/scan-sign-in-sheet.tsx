@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useTranslation } from "@/i18n/context";
@@ -38,7 +39,7 @@ export function EntrySignInSheet({
             open={open && !leave.leaving}
         >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
+                <NativeSheetContent>
                     <View className="gap-1">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
                             {t(door === "voice" ? "onboarding.voice.signInTitle" : "onboarding.scan.signInTitle")}
@@ -55,7 +56,7 @@ export function EntrySignInSheet({
                             </Text>
                         </Pressable>
                     </View>
-                </BottomSheet.Content>
+                </NativeSheetContent>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );

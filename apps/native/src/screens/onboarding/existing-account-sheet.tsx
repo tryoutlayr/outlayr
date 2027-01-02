@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { Text } from "@/components/text";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useAiGate } from "@/hooks/use-ai-gate";
@@ -43,7 +44,7 @@ export function ExistingAccountSheet({
             open={open && !leave.leaving}
         >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
+                <NativeSheetContent>
                     <Presented present={leave.present} />
                     <View className="gap-1">
                         <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
@@ -72,7 +73,7 @@ export function ExistingAccountSheet({
                             </Text>
                         )}
                     </View>
-                </BottomSheet.Content>
+                </NativeSheetContent>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );

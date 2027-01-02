@@ -2,6 +2,7 @@ import { BottomSheet } from "panelui-native/components/bottom-sheet";
 import type { ReactNode } from "react";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useColors } from "@/theme/use-colors";
 
@@ -32,9 +33,7 @@ export function PromptSheet({
             open={open}
         >
             <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content className={className} size="auto">
-                    {children}
-                </BottomSheet.Content>
+                <NativeSheetContent className={className}>{children}</NativeSheetContent>
             </SafeAreaInsetsContext.Provider>
         </BottomSheet>
     );

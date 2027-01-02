@@ -13,6 +13,7 @@ import { useDeferredValue, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
+import { NativeSheetContent } from "@/components/native-sheet-content";
 import { formatChargeDate } from "@/domain/dates";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -198,7 +199,7 @@ export function CustomScheduleSheet({
 
     return (
         <BottomSheet native onOpenChange={onOpenChange} open={open}>
-            <BottomSheet.Content className="pt-0" size="auto">
+            <NativeSheetContent className="pt-0">
                 <View className="flex-row items-center justify-between py-1">
                     <Button
                         accessibilityLabel={t("common.cancel")}
@@ -299,7 +300,7 @@ export function CustomScheduleSheet({
                         </Text>
                     ) : null}
                 </View>
-            </BottomSheet.Content>
+            </NativeSheetContent>
         </BottomSheet>
     );
 }
