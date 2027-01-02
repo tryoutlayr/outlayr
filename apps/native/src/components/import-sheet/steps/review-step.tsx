@@ -5,7 +5,7 @@ import { SectionList } from "@legendapp/list/section-list";
 import { currencyTotals } from "@outlayr/money/currency-totals";
 import type { CurrencyBucket, CurrencyEntry } from "@outlayr/money/currency-totals";
 import { useRef, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DayTotal, RowAmount } from "@/components/amount-text";
@@ -24,6 +24,7 @@ import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useReviewEnrichment } from "@/hooks/use-review-enrichment";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { useImportDraft } from "@/lib/import-draft-store";
 import { LARGE_SHEET_TOP_INSET } from "@/lib/sheet-detents";
 import { ChoiceSheet } from "@/screens/import/components/choice-sheet";
 import type { ChoiceSheetHandle } from "@/screens/import/components/choice-sheet";
@@ -47,8 +48,10 @@ const SKIP_REASON_KEY = {
 const TILE_SIZE = 36;
 const TILE_RADIUS = 9;
 const ESTIMATED_ROW_HEIGHT = 56;
-/** Chrome around the list, erring high so the capped step never outgrows a fitted sheet. */
-const LIST_CHROME_HEIGHT = 224;
+/** Chrome around the list, erring high so the capped step never outgrows a fitted sheet. Android's handle adds 48. */
+const LIST_CHROME_HEIGHT = Platform.OS === "android" ? 272 : 224;
+/** ResumeNotice, which the sheet puts above this step, and the gap under it. */
+const RESUME_NOTICE_HEIGHT = 88;
 const COMMIT_FAILED_NOTICE_HEIGHT = 96;
 
 interface ReviewEntryListRow {
@@ -347,6 +350,7 @@ interface ReviewListProps extends ReviewStepProps {
 
 function ReviewList({ entryRows, review, sections, skippedRows }: ReviewListProps) {
     const t = useTranslation();
+    const { ui } = useImportDraft();
     const { height: windowHeight } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const { showCents } = useDisplaySettings().state;
@@ -440,15 +444,19 @@ function ReviewList({ entryRows, review, sections, skippedRows }: ReviewListProp
     const failed = review.commit.phase === "failed";
 
     // The sheet sizes to content, so flex heights are inert; cap the list so it scrolls instead of clipping.
-    const listMaxHeight =
+    // Never under two rows: in a split window the chrome alone can use up the height.
+    const listMaxHeight = Math.max(
+        2 * ESTIMATED_ROW_HEIGHT,
         windowHeight -
-        LARGE_SHEET_TOP_INSET -
-        insets.bottom -
-        LIST_CHROME_HEIGHT -
-        (failed ? COMMIT_FAILED_NOTICE_HEIGHT : 0);
+            LARGE_SHEET_TOP_INSET -
+            insets.bottom -
+            LIST_CHROME_HEIGHT -
+            (ui.resumed ? RESUME_NOTICE_HEIGHT : 0) -
+            (failed ? COMMIT_FAILED_NOTICE_HEIGHT : 0)
+    );
 
     return (
-        <View className="flex-1 gap-3">
+        <View className="gap-3">
             {failed ? (
                 <View className="border-border mx-5 gap-1 border-y py-3" testID="review-commit-failed">
                     <Text className="font-sans-medium text-body text-danger">

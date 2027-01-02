@@ -93,7 +93,7 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
 
     if (error == null && state.parsed != null && state.mappingGaps.length > 0) {
         return (
-            <View className="flex-1 gap-4 px-5 pt-4">
+            <View className="gap-4 px-5 pt-4">
                 <View className="border-border gap-2 border-y py-3">
                     <Text className="font-sans-medium text-body text-danger">{t("import.mappingGapTitle")}</Text>
                     {state.mappingGaps.map((gap) => (
@@ -110,7 +110,7 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
 
     if (error != null) {
         return (
-            <View className="flex-1 gap-4 px-5 pt-4">
+            <View className="gap-4 px-5 pt-4">
                 <View className="border-border gap-2 border-y py-3">
                     <Text className="font-sans-medium text-body text-danger">{t(ERROR_TITLE[error.cause])}</Text>
                     <Text className="text-footnote text-muted">
@@ -134,7 +134,7 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
 
     if (state.parsed != null && state.resolved != null) {
         return (
-            <View className="flex-1 gap-4 px-5">
+            <View className="gap-4 px-5">
                 <View className="flex-row items-center gap-3 py-3">
                     <View className="size-7.5 items-center justify-center">
                         <HugeiconsIcon color={colors.foreground} icon={File02Icon} size={20} strokeWidth={1.9} />
@@ -202,7 +202,7 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
     }
 
     return (
-        <View className="flex-1 gap-4 px-5" testID="import-file-empty">
+        <View className="gap-4 px-5" testID="import-file-empty">
             <View className="flex-row items-center gap-3 py-3">
                 <View className="items-center justify-center" style={{ height: DOC_TILE_SIZE, width: DOC_TILE_SIZE }}>
                     <HugeiconsIcon color={colors.subtle} icon={File02Icon} size={20} strokeWidth={1.9} />
