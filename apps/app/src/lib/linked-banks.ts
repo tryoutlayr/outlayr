@@ -1,4 +1,4 @@
-import type { BankAccountView, InstitutionView } from "@outlayr/backend/confect/banking.spec";
+import type { BankAccountView, InstitutionView, LapsedBankAccountView } from "@outlayr/backend/confect/banking.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { InstitutionGroup as SharedInstitutionGroup } from "@outlayr/shared/linked-banks";
 
@@ -8,6 +8,7 @@ import { openPlaidLink } from "./plaid-link";
 import { collectBankAccounts } from "./stripe-link";
 
 export type LinkedBankAccount = typeof BankAccountView.Type;
+export type LapsedBankAccount = typeof LapsedBankAccountView.Type;
 export type BankInstitution = typeof InstitutionView.Type;
 export type InstitutionGroup = SharedInstitutionGroup<LinkedBankAccount>;
 
