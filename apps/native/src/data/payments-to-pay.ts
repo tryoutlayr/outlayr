@@ -4,7 +4,7 @@ import { goesWithPendingDelete } from "./card-fees-core";
 import { useLedgerZone } from "./ledger-zone";
 import { useUpcomingTransactions } from "./log-filtered";
 import { usePaymentDues } from "./payment-dues";
-import { upcomingMonth, valueEntries } from "./upcoming-month";
+import { isToPay, upcomingMonth, valueEntries } from "./upcoming-month";
 import { useDeferredDelete } from "./use-deferred-delete";
 import { useValuation } from "./use-valuation";
 
@@ -26,7 +26,5 @@ export function usePaymentsToPay(db: Database, nowMs: number): number {
         transactions,
         zone,
     });
-    return valueEntries(entries, currency, rates, zone).filter(
-        (entry) => entry.kind === "due" || (!entry.transaction.income && entry.transaction.transferId === null)
-    ).length;
+    return valueEntries(entries, currency, rates, zone).filter(isToPay).length;
 }

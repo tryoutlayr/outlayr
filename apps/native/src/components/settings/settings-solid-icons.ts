@@ -78,6 +78,7 @@ import TrashIcon from "@hugeicons-pro/core-solid-rounded/TrashIcon";
 import UserCircleIcon from "@hugeicons-pro/core-solid-rounded/UserCircleIcon";
 import UserGroupIcon from "@hugeicons-pro/core-solid-rounded/UserGroupIcon";
 import VibrateIcon from "@hugeicons-pro/core-solid-rounded/VibrateIcon";
+import ViewIcon from "@hugeicons-pro/core-solid-rounded/ViewIcon";
 import Wallet01Icon from "@hugeicons-pro/core-solid-rounded/Wallet01Icon";
 import WandSparklesIcon from "@hugeicons-pro/core-solid-rounded/WandSparklesIcon";
 import type { IconSvgElement } from "@hugeicons/react-native";
@@ -181,6 +182,7 @@ const SOLID = {
     UserCircle: { glyph: UserCircleIcon, tint: "graphite" },
     UserGroup: { glyph: UserGroupIcon, tint: "purple" },
     Vibrate: { glyph: VibrateIcon, tint: "pink" },
+    View: { glyph: ViewIcon, tint: "blue" },
     Wallet01: { glyph: Wallet01Icon, tint: "blue" },
     WandSparkles: { glyph: WandSparklesIcon, tint: "purple" },
 } as const satisfies Record<SettingsIconName, { glyph: IconSvgElement; tint: IconTint }>;

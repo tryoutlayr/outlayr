@@ -395,14 +395,6 @@ const common = {
             fr: "Périodes",
             pt: "Períodos",
         }),
-        "nav.settings.upcoming": t({
-            en: "Upcoming entries",
-            de: "Anstehende Einträge",
-            es: "Próximos registros",
-            fr: "Opérations à venir",
-            pt: "Próximos lançamentos",
-            "pt-PT": "Próximos registos",
-        }),
         "nav.settings.usage": t({
             en: "Plan and limits",
             de: "Plan und Limits",

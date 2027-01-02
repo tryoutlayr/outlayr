@@ -28,7 +28,7 @@ interface DuePaymentRowProps {
     onPress: (due: DuePayment) => void;
 }
 
-function labelOf(due: DuePayment, t: ReturnType<typeof useTranslation>): string {
+export function dueLabel(due: DuePayment, t: ReturnType<typeof useTranslation>): string {
     if (due.kind === "card") {
         return t("installments.due.statement");
     }
@@ -87,7 +87,7 @@ export function DuePaymentRow({ account, due, identity, nowMs, onPress, zone }: 
     const { showCents } = useDisplaySettings().state;
     const now = new Date(nowMs);
     const stacked = useAccessibilityTextSize();
-    const subtitle = `${formatDueDay(due.dueOn, now, language, zone)} · ${labelOf(due, t)}`;
+    const subtitle = `${formatDueDay(due.dueOn, now, language, zone)} · ${dueLabel(due, t)}`;
     const amount = <RowAmount amount={due.amount} code={due.currency} income={false} isFuture showCents={showCents} />;
 
     return (

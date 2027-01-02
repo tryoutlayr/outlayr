@@ -56,10 +56,10 @@ function inListCurrency(
     figure: { amount: number; currency: string | null; valued?: number | null },
     currency: string
 ): Figure {
-    const kept = figure.currency ?? currency;
-    return kept !== currency && figure.valued != null
+    // An old row with no currency of its own reads as its day's total counts it.
+    return figure.currency !== currency && figure.valued != null
         ? { amount: figure.valued, currency }
-        : { amount: figure.amount, currency: kept };
+        : { amount: figure.amount, currency: figure.currency ?? currency };
 }
 
 const REGULAR_TILE = { radius: TILE_RADIUS, size: TILE_SIZE } as const;

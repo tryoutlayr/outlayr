@@ -31,6 +31,7 @@ import { mergeUpcoming, transactionsWithoutDues } from "@/data/upcoming-merge";
 import { formatSignedAmount } from "@/domain/account-display";
 import { formatDueDay } from "@/domain/dates";
 import { foldFees } from "@/domain/day-sections";
+import { entryTitle } from "@/domain/entry-title";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { resolveTransactionIdentity } from "@/domain/transaction-identity";
 import { chargesInWeekAhead, upcomingBoundary, WEEK_AHEAD_DAYS } from "@/domain/upcoming";
@@ -239,7 +240,7 @@ function UpcomingCard({
     const spoken = next.map((entry) =>
         entry.kind === "due"
             ? `${entry.due.name}, ${formatDueDay(entry.due.dueOn, now, language, zone)}`
-            : `${entry.transaction.note || entry.transaction.categoryName}, ${formatDueDay(entry.date, now, language, zone)}`
+            : `${entryTitle(entry.transaction, t)}, ${formatDueDay(entry.date, now, language, zone)}`
     );
 
     return (
