@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { NO_PLANS } from "@/domain/pro-plans";
 import type { Plan, Plans } from "@/domain/pro-plans";
 
-import { defaultSelection, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
+import { defaultSelection, entryModeOf, leadsWithBanking, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
 
 // SAFETY: these tests only count plans per tier.
 const PLAN = {} as Plan;
@@ -73,6 +73,14 @@ describe("saleStateOf", () => {
 
         expect(saleStateOf({ failed: false, mode: "upgrade", noCloud: false, plans })).toBe("no_plans");
         expect(saleStateOf({ failed: false, mode: "buy", noCloud: false, plans })).toBe("ready");
+    });
+});
+
+describe("leadsWithBanking", () => {
+    it("never starts someone at an accounts limit on the plan that costs twice as much", () => {
+        expect(leadsWithBanking("accounts", true)).toBe(false);
+        expect(leadsWithBanking("settings", true)).toBe(true);
+        expect(leadsWithBanking("banks", false)).toBe(true);
     });
 });
 

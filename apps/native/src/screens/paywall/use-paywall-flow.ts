@@ -38,6 +38,7 @@ import {
     buyableTiers,
     defaultSelection,
     entryModeOf,
+    leadsWithBanking,
     paywallModeOf,
     pickPeriod,
     pickTier,
@@ -156,7 +157,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const region = useRegionCode();
     const eligibleForBanking = bankLinkRegion(region);
     const bankRegion = eligibleForBanking && trigger !== "onboarding";
-    const leadsBanking = trigger === "banks" || bankRegion;
+    const leadsBanking = leadsWithBanking(trigger, bankRegion);
     const tier = pickTier(tierPick, buyable, leadsBanking);
     const choices = (tier === null || plans === null ? [] : plans[tier]).map((choice) =>
         mode === "buy" ? choice : { ...choice, trial: null }
