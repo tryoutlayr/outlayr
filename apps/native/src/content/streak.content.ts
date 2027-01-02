@@ -97,7 +97,6 @@ const streak = {
             es: "Cuenta este día en tu racha",
             fr: "Compte ce jour dans votre série",
             pt: "Conta este dia na sua sequência",
-            "pt-PT": "Conta este dia na tua sequência",
         }),
         "streak.nothing.undo": t({
             en: "Tap again to undo",
@@ -105,7 +104,7 @@ const streak = {
             es: "Toca de nuevo para deshacer",
             fr: "Touchez à nouveau pour annuler",
             pt: "Toque de novo para desfazer",
-            "pt-PT": "Toca de novo para anular",
+            "pt-PT": "Toque de novo para anular",
         }),
         "streak.open": t({
             en: "Opens your streak",
@@ -113,7 +112,6 @@ const streak = {
             es: "Abre tu racha",
             fr: "Ouvre votre série",
             pt: "Abre a sua sequência",
-            "pt-PT": "Abre a tua sequência",
         }),
         "streak.rule": t({
             en: "One missed day in any 7 is covered. Tap a date to see what counted.",
@@ -121,7 +119,7 @@ const streak = {
             es: "Se cubre un día sin registrar en cualquier período de 7 días. Toca una fecha para ver qué contó.",
             fr: "Un jour manqué sur 7 jours de suite est couvert. Touchez une date pour voir ce qui a compté.",
             pt: "Um dia sem registro a cada 7 dias seguidos é coberto. Toque em uma data para ver o que contou.",
-            "pt-PT": "Um dia sem registo em cada 7 dias seguidos fica coberto. Toca numa data para ver o que contou.",
+            "pt-PT": "Um dia sem registo em cada 7 dias seguidos fica coberto. Toque numa data para ver o que contou.",
         }),
         "streak.showEntries": t({
             en: "Shows this day in the Log",
@@ -145,7 +143,6 @@ const streak = {
             es: "Empieza hoy",
             fr: "Commencez aujourd'hui",
             pt: "Comece hoje",
-            "pt-PT": "Começa hoje",
         }),
         "streak.title": t({
             en: "Streak",
