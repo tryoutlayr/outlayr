@@ -1,7 +1,7 @@
 import { TimePickerDialog } from "@expo/ui/jetpack-compose";
 import { useState } from "react";
 
-import { MaterialListItem } from "@/components/list/material-list-item";
+import { LinkRow } from "@/components/list/list-row";
 import { MaterialHost } from "@/components/material-host";
 import type { ReminderTimeRowProps } from "@/components/settings/reminder-time-row";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -25,11 +25,10 @@ export function ReminderTimeRow({ onChange, value }: ReminderTimeRowProps) {
 
     return (
         <>
-            <MaterialListItem
-                accessibilityRole="button"
+            <LinkRow
                 onPress={() => setOpen(true)}
-                supporting={[formatTimeOfDay(value, use24Hour, language)]}
                 title={t("settings.notifications.time")}
+                value={formatTimeOfDay(value, use24Hour, language)}
             />
             {open ? (
                 <MaterialHost>

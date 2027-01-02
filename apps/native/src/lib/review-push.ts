@@ -11,6 +11,7 @@ export const {
     removalCount: reviewRemovals,
     setAlerts: setReviewAlerts,
     sync: syncReviewPush,
+    useAlertsOn: useReviewAlertsOn,
 } = createPushRegistration({
     addressKey: "reviewPush",
     claimDevice: (deviceId) => cloudMutation(api.reviewPush.claimDevice, { deviceId }),

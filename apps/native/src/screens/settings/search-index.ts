@@ -16,6 +16,7 @@ type RowPage =
     | "/settings/integrations"
     | "/settings/log"
     | "/settings/money"
+    | "/settings/notifications"
     | "/settings/privacy";
 
 interface SettingsSearchEntryFields {
@@ -294,28 +295,28 @@ export const SETTINGS_SEARCH_INDEX = [
         title: "settings.notifications.toggle",
         icon: "Notification03",
         section: "settings.row.notifications",
-        target: { page: "/settings/notifications" },
+        target: { page: "/settings/notifications", row: true },
     },
     {
         id: "notificationsWeekly",
         title: "settings.notifications.weeklyToggle",
         icon: "Calendar03",
         section: "settings.row.notifications",
-        target: { page: "/settings/notifications" },
+        target: { page: "/settings/notifications", row: true },
     },
     {
         id: "notificationsSubscription",
         title: "settings.notifications.subscriptionToggle",
-        icon: "CalendarClock",
+        icon: "Repeat",
         section: "settings.row.notifications",
-        target: { page: "/settings/notifications" },
+        target: { page: "/settings/notifications", row: true },
     },
     {
         id: "notificationsInstallment",
         title: "settings.notifications.installmentToggle",
         icon: "CreditCard",
         section: "settings.row.notifications",
-        target: { page: "/settings/notifications" },
+        target: { page: "/settings/notifications", row: true },
     },
     {
         id: "notificationsProductNews",
@@ -323,7 +324,7 @@ export const SETTINGS_SEARCH_INDEX = [
         icon: "Mail01",
         section: "settings.row.notifications",
         keywords: "productNews.settings.keywords",
-        target: { page: "/settings/notifications" },
+        target: { page: "/settings/notifications", row: true },
     },
     {
         id: "privacyArea",

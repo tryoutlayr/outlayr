@@ -15,6 +15,7 @@ export const {
     removalCount: budgetRemovals,
     setAlerts: setBudgetAlerts,
     sync: syncBudgetPush,
+    useAlertsOn: useBudgetAlertsOn,
 } = createPushRegistration({
     addressKey: "budgetPush",
     claimDevice: (deviceId) => cloudMutation(api.budgetAlerts.claimDevice, { deviceId }),
