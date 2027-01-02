@@ -64,6 +64,12 @@ function stackChrome(m3: MaterialRoleColors): StackChrome {
             sheetAllowedDetents: pinned ? [detent] : [detent, 1],
             title,
         }),
+        // Transparent so the tiles stay drawn under the page while it grows, shrinks or follows the back drag.
+        tilePage: {
+            animation: "none",
+            contentStyle: { backgroundColor: m3.surface },
+            presentation: "transparentModal",
+        },
         titled: (title) => ({ ...appBar, title }),
     };
 }

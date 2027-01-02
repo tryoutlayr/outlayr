@@ -11,3 +11,28 @@ index 93581e6..0e57e07 100644
              return {
                  type: 'xcasset',
                  name: iconComponentProps.xcasset
+diff --git a/build/useScreens.js b/build/useScreens.js
+index e85973c..30937fc 100644
+--- a/build/useScreens.js
++++ b/build/useScreens.js
+@@ -352,9 +352,6 @@ function getQualifiedRouteComponent(value) {
+                     /*#__PURE__*/ (0, _jsxruntime().jsxs)(_zoomtransitioncontextproviders.ZoomTransitionTargetContextProvider, {
+                         route: route,
+                         children: [
+-                            /*#__PURE__*/ (0, _jsxruntime().jsx)(_ZoomTransitionEnabler.ZoomTransitionEnabler, {
+-                                route: route
+-                            }),
+                             /*#__PURE__*/ (0, _jsxruntime().jsx)(_react().default.Suspense, {
+                                 name: route ? `Route(${route.name})` : undefined,
+                                 fallback: // `ResolvedSuspenseFallback` only selects between statically defined
+@@ -368,6 +365,10 @@ function getQualifiedRouteComponent(value) {
+                                     type: value.type,
+                                     children: screenContent
+                                 })
++                            }),
++                            // After the page: react-native-screens looks for the page's scroll view down the first child only.
++                            /*#__PURE__*/ (0, _jsxruntime().jsx)(_ZoomTransitionEnabler.ZoomTransitionEnabler, {
++                                route: route
+                             })
+                         ]
+                     })

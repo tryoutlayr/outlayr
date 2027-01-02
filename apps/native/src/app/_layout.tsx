@@ -70,8 +70,10 @@ import { useAccountOffer } from "@/lib/use-account-offer";
 import { useColdReminderDeadline, useSubscriptionReminderTaps } from "@/lib/use-subscription-reminder-taps";
 import { useWalletPushTaps } from "@/lib/use-wallet-push-taps";
 import { useScreenTracking } from "@/navigation/analytics";
+import { openedFromTile } from "@/navigation/opened-from-tile";
 import { screenFrameLayout } from "@/navigation/screen-frame";
 import { useStackChrome } from "@/navigation/stack-chrome";
+import type { TileParams } from "@/navigation/tile-page";
 import { ProTutorialOpener } from "@/screens/pro-tutorial/pro-tutorial-opener";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { onboardingReopeningAtom } from "@/state/onboarding-reopen";
@@ -409,7 +411,15 @@ function RootStack() {
                 {ROOT_STACK.map(({ group: name, screens }) => (
                     <Stack.Protected guard={group === name} key={name} redirectTo={GROUP_ENTRY[group]}>
                         {screens.map((screen) => (
-                            <Stack.Screen key={screen.name} name={screen.name} options={screenOptions(screen)} />
+                            <Stack.Screen
+                                key={screen.name}
+                                name={screen.name}
+                                options={({ route }: { route: { name: string; params?: TileParams } }) =>
+                                    openedFromTile(route) === undefined
+                                        ? screenOptions(screen)
+                                        : { ...chrome.tilePage, ...screenOptions(screen) }
+                                }
+                            />
                         ))}
                     </Stack.Protected>
                 ))}
