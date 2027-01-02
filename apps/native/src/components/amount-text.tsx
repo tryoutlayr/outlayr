@@ -258,12 +258,15 @@ const rowAmount = tv({
         compact: { true: COMPACT_ROW_TYPE.amount },
         income: { true: "text-income" },
         isFuture: { true: "text-future" },
+        quiet: { true: "font-sans-medium text-caption text-muted" },
         struck: { true: "line-through" },
     },
 });
 
 interface RowAmountProps extends RowAmountLabelInput {
     isFuture: boolean;
+    /** The grey value at the end of a settings row, for money in or out alike. */
+    quiet?: boolean;
     struck?: boolean;
     transfer?: boolean;
 }
@@ -277,6 +280,7 @@ export function RowAmount({
     income,
     isFuture,
     code,
+    quiet = false,
     showCents = true,
     struck = false,
     transfer = false,
@@ -298,7 +302,7 @@ export function RowAmount({
             }
             adjustsFontSizeToFit={largeText}
             className={cn(
-                rowAmount({ compact, income: !transfer && income === true, isFuture, struck }),
+                rowAmount({ compact, income: !transfer && income === true, isFuture, quiet, struck }),
                 "tabular-nums"
             )}
             numberOfLines={1}
