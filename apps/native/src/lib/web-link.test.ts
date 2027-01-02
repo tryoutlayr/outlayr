@@ -2,7 +2,7 @@ import { openBrowserAsync } from "expo-web-browser";
 import { Alert, Linking } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { takeHandoff } from "./app-handoff";
+import { privacyCover } from "./privacy-cover";
 import { openWebLink } from "./web-link";
 
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: vi.fn(async () => ({ type: "opened" })) }));
@@ -31,6 +31,6 @@ describe("openWebLink", () => {
 
         openWebLink(URL);
 
-        expect(takeHandoff()).toBe(true);
+        expect(privacyCover.announceTrip).toHaveBeenCalledWith();
     });
 });

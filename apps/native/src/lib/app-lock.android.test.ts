@@ -60,7 +60,7 @@ describe("requestUnlock on Android", () => {
         await vi.advanceTimersByTimeAsync(0);
         answer({ success: true });
 
-        await expect(unlock).resolves.toStrictEqual({ success: true });
+        await expect(unlock).resolves.toMatchObject({ success: true });
     });
 
     it("frees a request still unanswered after Outlayr comes back", async () => {
@@ -74,7 +74,7 @@ describe("requestUnlock on Android", () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(mockCancel).toHaveBeenCalledOnce();
-        await expect(unlock).resolves.toStrictEqual({ error: "user_cancel", success: false });
+        await expect(unlock).resolves.toMatchObject({ error: "user_cancel", success: false });
     });
 
     it("keeps an answer that lands just after the return", async () => {
@@ -89,6 +89,6 @@ describe("requestUnlock on Android", () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(mockCancel).not.toHaveBeenCalled();
-        await expect(unlock).resolves.toStrictEqual({ success: true });
+        await expect(unlock).resolves.toMatchObject({ success: true });
     });
 });

@@ -23,6 +23,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [App icon bundles pinned to the Xcode 26 schema](./internals/app-icon.md)
 - [Identity fly-up and Apple Zoom](./internals/identity-fly-up.md)
 - [The iPhone tab bar](./internals/glass-tab-bar.md)
+- [The app lock's privacy cover](./internals/privacy-cover.md)
 - [Referrals](./internals/referrals.md)
 - [Guest purchases](./internals/guest-purchases.md)
 - [Pro entitlement](./internals/entitlements.md)

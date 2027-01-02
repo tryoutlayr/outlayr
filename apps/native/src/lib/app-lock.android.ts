@@ -3,12 +3,22 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { authenticateAsync, cancelAuthenticate, getEnrolledLevelAsync, SecurityLevel } from "expo-local-authentication";
 import type { LocalAuthenticationResult } from "expo-local-authentication";
+import { Platform } from "react-native";
 
 import { appStates, WatchAppState } from "@/lib/app-events";
-import type { lockIsEnforceable as iosLockIsEnforceable, requestUnlock as iosRequestUnlock } from "@/lib/app-lock";
+import { duringHandoff } from "@/lib/app-handoff";
+import type {
+    lockIsEnforceable as iosLockIsEnforceable,
+    requestUnlock as iosRequestUnlock,
+    Unlock,
+} from "@/lib/app-lock";
+import { currentLeave } from "@/lib/privacy-cover";
 import { untilActive } from "@/lib/until-active";
 
 const UNANSWERED_AFTER_RETURN = Duration.seconds(1);
+
+// Before Android 11 the PIN is typed in another activity, so asking for it leaves Outlayr like Home does.
+const PIN_LEAVES_APP = Platform.OS === "android" && Platform.Version < 30;
 
 export const lockIsEnforceable: typeof iosLockIsEnforceable = Effect.fn("AppLock.lockIsEnforceable")(
     function* lockIsEnforceable() {
@@ -23,6 +33,7 @@ export const requestUnlock: typeof iosRequestUnlock = Effect.fn("AppLock.request
     promptMessage: string
 ) {
     yield* untilActive();
+    const leave = currentLeave();
     const watchAppState = yield* WatchAppState;
     const cancelWhenUnanswered = appStates(watchAppState, "active").pipe(
         Stream.mapEffect(
@@ -35,7 +46,7 @@ export const requestUnlock: typeof iosRequestUnlock = Effect.fn("AppLock.request
         ),
         Stream.runDrain
     );
-    return yield* Effect.scoped(
+    const answer = Effect.scoped(
         Effect.gen(function* authenticate() {
             yield* Effect.forkScoped(cancelWhenUnanswered);
             return yield* Effect.tryPromise(() =>
@@ -47,4 +58,6 @@ export const requestUnlock: typeof iosRequestUnlock = Effect.fn("AppLock.request
             );
         })
     );
+    const result = yield* PIN_LEAVES_APP ? duringHandoff(answer) : answer;
+    return { ...result, leave } satisfies Unlock;
 });
