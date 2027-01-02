@@ -1,3 +1,4 @@
+import { recapOfferMark } from "@outlayr/money/monthly-recap-offer";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { useRouter } from "expo-router";
@@ -6,9 +7,10 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
 import { accountsRepo } from "@/data/accounts-core";
 import { Meta } from "@/data/app-meta-core";
-import { transactionsRepo } from "@/data/transactions-core";
+import { regularEntriesQuery, TransactionsError, transactionsRepo } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { categories } from "@/db/schema";
+import { transaction } from "@/db/transaction";
 import { addLocalDays } from "@/domain/local-day";
 import { FREE_ACCOUNTS, freeLimitUsage } from "@/domain/pro-limits";
 import { REGULAR_ENTRIES } from "@/domain/regulars-offer";
@@ -32,20 +34,24 @@ const regularEntries = (now: number, categoryIds: readonly string[]) =>
 const seedRegular = Effect.fn("RegularsOfferFixture.seed")(function* seedRegular(
     db: Database,
     used: number,
-    now: number
+    now: number,
+    recapSeen: number
 ) {
     const picks = db.select({ id: categories.id }).from(categories).where(eq(categories.income, false)).all();
     for (const name of ACCOUNTS.slice(0, Math.max(0, FREE_ACCOUNTS - used))) {
         yield* accountsRepo.create(db, { currency: "USD", name });
     }
-    for (const entry of regularEntries(
+    const have = regularEntriesQuery(db, null, now, REGULAR_ENTRIES).all().length;
+    const entries = regularEntries(
         now,
         picks.map(({ id }) => id)
-    )) {
-        yield* transactionsRepo.create(db, entry, { writtenAt: entry.date });
+    );
+    for (const entry of entries.slice(have)) {
+        yield* transactionsRepo.createInTransaction(db, entry, { logoCandidate: false, writtenAt: entry.date });
     }
     yield* Meta.remove(db, ["autologNudge", "autologUsage", "regularsOfferDismissed"]);
     yield* Meta.set(db, "newYearBannerClosedAt", now);
+    yield* Meta.set(db, "recapOfferSeen", recapSeen);
 });
 
 /** A free regular at the accounts cap. The Log settles the offer as it opens, so it shows after a relaunch. */
@@ -54,8 +60,12 @@ export function RegularsOfferFixture() {
     const router = useRouter();
     const used = freeLimitUsage(useAccounts(db)).accounts;
     useOnMount(() => {
+        const now = Date.now();
+        const seed = seedRegular(db, used, now, recapOfferMark(new Date(now)));
         void Effect.runPromise(
-            seedRegular(db, used, Date.now()).pipe(Effect.andThen(Effect.sync(() => router.replace("/"))))
+            transaction(db, seed, (cause) => new TransactionsError({ cause, operation: "create" })).pipe(
+                Effect.andThen(Effect.sync(() => router.replace("/")))
+            )
         );
     });
     return null;

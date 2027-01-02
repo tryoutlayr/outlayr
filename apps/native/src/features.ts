@@ -645,9 +645,10 @@ export const features = {
         proves: "A free regular using every free account gets one offer between two day groups; it opens the accounts paywall.",
         says: ["the accounts offer on the Log", "4 of 4 free accounts", "the regulars offer"],
         steps: [
+            { see: "Today" },
             { relaunch: "You use 4 of 4 free accounts" },
             { press: 'id="regulars-offer-open"' },
-            { see: "Restore" },
+            { see: "Add your fifth account" },
         ],
     },
     "log-regulars-offer-closed": {
@@ -655,6 +656,7 @@ export const features = {
         proves: "No thanks closes the accounts offer, and it stays closed after a relaunch.",
         says: ["close the accounts offer", "no thanks on the Log offer"],
         steps: [
+            { see: "Today" },
             { relaunch: "You use 4 of 4 free accounts" },
             { press: 'id="regulars-offer-close"' },
             { relaunch: "Yesterday" },
