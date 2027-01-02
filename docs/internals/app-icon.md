@@ -1,6 +1,18 @@
+# The app icon
+
+## The default icon comes from two files
+
+`apps/native/assets/app-icon/foreground.png` is the art on a transparent 2048 or 1024 square, and `monochrome.svg` is its one-color version. `vp run gen:app-icon` in `apps/native` draws every other file from them and from the background colors at the top of the script: the iOS bundle, Android's layers, the watch launchers, the settings preview, the web app's home screen icons, Play's listing icon and the site's press kit. Then run `sh scripts/brand-kit.sh` in `apps/site` for the press kit's zip. Edit the sources, never the results.
+
+- The primary is `OutlayrPrimary.icon` in production and `OutlayrTesting.icon` everywhere else. It can't be called `OutlayrOri`: that is an alternate people already picked, and iOS keeps them on it by name, so its picture stays in the binary.
+- `OutlayrPrimary.icon` is a raster layer over a fill, with glass, specular and translucency off. Measured with `ictool`, the art keeps its colors within 1% in design generations 26 and 27, and iOS derives dark, tinted and clear from the same layer. A full-bleed picture in a bundle does wash out, so the background must stay a fill.
+- `Outlayr`, the mark that used to be the primary, is an alternate everyone can use. The registry's `plan` field says which ones are Pro's.
+- An update can't reach a binary with other icons: the runtime version is a fingerprint, and it hashes the icon files. `extra.primaryAppIcon` would not help there, because it comes from the update, not the binary.
+- The logo, favicons, splash, notification icon, emails, and the site's `apple-touch-icon.png`, which search engines read as the company's logo, keep the plain mark.
+
 # The `.icon` bundles are pinned to the Xcode 26 schema
 
-Every `apps/native/assets/*.icon` bundle was authored in Icon Composer 2.0, which ships with
+Every `apps/native/assets/*.icon` bundle but `OutlayrPrimary` was authored in Icon Composer 2.0, which ships with
 Xcode 27. EAS Build had no Xcode 27 image then, so three Icon Composer 2.0 constructs were removed
 to let the cloud archive succeed. This file records exactly what came out and how to put it back.
 
@@ -53,7 +65,7 @@ was rendered at 512×512, Default and Dark, before and after the edit, and compa
 | 27 | All six change, RMSE 0.010 to 0.019. |
 
 So nothing visible is lost on the OS this ships to. What is deferred is the generation 27 look:
-refractivity depth on the production mark, and specular highlight placement on all six.
+refractivity depth on the classic mark, and specular highlight placement on all six.
 
 The flat Xcode 26 spellings `refractivity-strength` and `refractivity-depth` were tried as a way to
 keep the effect. Icon Composer 2.0 ignores them on input: a probe bundle carrying them rendered
@@ -70,7 +82,7 @@ Store builds now run on GitHub's `xcode-27` runner, whose default is Xcode 27.0.
 done; check the `runs-on` label in `.github/workflows/eas-build.yml` against
 [GitHub's runner images](https://github.com/actions/runner-images) first, in case it moved back.
 
-Add to the top level of all six `icon.json` files:
+Add to the top level of those six `icon.json` files (`OutlayrPrimary` uses none of this):
 
 ```json
 "features": ["refractivity", "specular-location"],

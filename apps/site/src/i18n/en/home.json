@@ -38,7 +38,7 @@
     },
     {
       "label": "Appearance",
-      "text": "Light and dark, five accent colors, five app icons."
+      "text": "Light and dark, five accent colors, 21 app icons."
     }
   ],
   "faq": [
@@ -112,9 +112,9 @@
       "pro": "unlimited"
     },
     {
-      "free": "1",
+      "free": "2",
       "label": "App icons",
-      "pro": "5"
+      "pro": "21"
     }
   ],
   "meta": {

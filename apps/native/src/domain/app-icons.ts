@@ -7,6 +7,7 @@ export interface AppIconChoice {
     label: TranslationKey;
     /** `null` for the primary: iOS reports it as null, and Debug and Release ship different primaries. */
     name: string | null;
+    plan: "free" | "pro";
     section: AppIconSection;
     slug: string;
 }
@@ -16,13 +17,23 @@ export const APP_ICONS = [
         detail: "appIcon.default.detail",
         label: "appIcon.default.label",
         name: null,
-        section: "mark",
+        plan: "free",
+        section: "ori",
         slug: "default",
+    },
+    {
+        detail: "appIcon.classic.detail",
+        label: "appIcon.classic.label",
+        name: "Outlayr",
+        plan: "free",
+        section: "mark",
+        slug: "classic",
     },
     {
         detail: "appIcon.ink.detail",
         label: "appIcon.ink.label",
         name: "OutlayrInk",
+        plan: "pro",
         section: "mark",
         slug: "ink",
     },
@@ -30,6 +41,7 @@ export const APP_ICONS = [
         detail: "appIcon.hairline.detail",
         label: "appIcon.hairline.label",
         name: "OutlayrHairline",
+        plan: "pro",
         section: "mark",
         slug: "hairline",
     },
@@ -37,6 +49,7 @@ export const APP_ICONS = [
         detail: "appIcon.mono.detail",
         label: "appIcon.mono.label",
         name: "OutlayrMono",
+        plan: "pro",
         section: "mark",
         slug: "mono",
     },
@@ -44,6 +57,7 @@ export const APP_ICONS = [
         detail: "appIcon.emboss.detail",
         label: "appIcon.emboss.label",
         name: "OutlayrEmboss",
+        plan: "pro",
         section: "mark",
         slug: "emboss",
     },
@@ -51,6 +65,7 @@ export const APP_ICONS = [
         detail: "appIcon.ori.detail",
         label: "appIcon.ori.label",
         name: "OutlayrOri",
+        plan: "pro",
         section: "ori",
         slug: "ori",
     },
@@ -58,6 +73,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriPeek.detail",
         label: "appIcon.oriPeek.label",
         name: "OutlayrOriPeek",
+        plan: "pro",
         section: "ori",
         slug: "ori-peek",
     },
@@ -65,6 +81,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriShades.detail",
         label: "appIcon.oriShades.label",
         name: "OutlayrOriShades",
+        plan: "pro",
         section: "ori",
         slug: "ori-shades",
     },
@@ -72,6 +89,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriAstronaut.detail",
         label: "appIcon.oriAstronaut.label",
         name: "OutlayrOriAstronaut",
+        plan: "pro",
         section: "ori",
         slug: "ori-astronaut",
     },
@@ -79,6 +97,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriCoin.detail",
         label: "appIcon.oriCoin.label",
         name: "OutlayrOriCoin",
+        plan: "pro",
         section: "ori",
         slug: "ori-coin",
     },
@@ -86,6 +105,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriMacaw.detail",
         label: "appIcon.oriMacaw.label",
         name: "OutlayrOriMacaw",
+        plan: "pro",
         section: "ori",
         slug: "ori-macaw",
     },
@@ -93,6 +113,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriNap.detail",
         label: "appIcon.oriNap.label",
         name: "OutlayrOriNap",
+        plan: "pro",
         section: "ori",
         slug: "ori-nap",
     },
@@ -100,6 +121,7 @@ export const APP_ICONS = [
         detail: "appIcon.oriHoliday.detail",
         label: "appIcon.oriHoliday.label",
         name: "OutlayrOriHoliday",
+        plan: "pro",
         section: "ori",
         slug: "ori-holiday",
     },
@@ -107,6 +129,7 @@ export const APP_ICONS = [
         detail: "appIcon.arepa.detail",
         label: "appIcon.arepa.label",
         name: "OutlayrArepa",
+        plan: "pro",
         section: "objects",
         slug: "arepa",
     },
@@ -114,6 +137,7 @@ export const APP_ICONS = [
         detail: "appIcon.coffee.detail",
         label: "appIcon.coffee.label",
         name: "OutlayrCoffee",
+        plan: "pro",
         section: "objects",
         slug: "coffee",
     },
@@ -121,6 +145,7 @@ export const APP_ICONS = [
         detail: "appIcon.piggy.detail",
         label: "appIcon.piggy.label",
         name: "OutlayrPiggy",
+        plan: "pro",
         section: "objects",
         slug: "piggy",
     },
@@ -128,6 +153,7 @@ export const APP_ICONS = [
         detail: "appIcon.sushi.detail",
         label: "appIcon.sushi.label",
         name: "OutlayrSushi",
+        plan: "pro",
         section: "objects",
         slug: "sushi",
     },
@@ -135,6 +161,7 @@ export const APP_ICONS = [
         detail: "appIcon.planet.detail",
         label: "appIcon.planet.label",
         name: "OutlayrPlanet",
+        plan: "pro",
         section: "objects",
         slug: "planet",
     },
@@ -142,6 +169,7 @@ export const APP_ICONS = [
         detail: "appIcon.receipt.detail",
         label: "appIcon.receipt.label",
         name: "OutlayrReceipt",
+        plan: "pro",
         section: "objects",
         slug: "receipt",
     },
@@ -149,6 +177,7 @@ export const APP_ICONS = [
         detail: "appIcon.balloon.detail",
         label: "appIcon.balloon.label",
         name: "OutlayrBalloon",
+        plan: "pro",
         section: "objects",
         slug: "balloon",
     },
@@ -167,7 +196,11 @@ export function appIconLabel(active: string | null): TranslationKey {
     return appIconChoice(active).label;
 }
 
-export const RELEASE_PRIMARY_ICON = "Outlayr";
+export function isProIcon(name: string | null): boolean {
+    return APP_ICONS.some((icon) => icon.name === name && icon.plan === "pro");
+}
+
+export const RELEASE_PRIMARY_ICON = "OutlayrPrimary";
 
 /**
  * A Debug build's primary is the blueprint icon and iOS reports `null` for either, so the Default row reads

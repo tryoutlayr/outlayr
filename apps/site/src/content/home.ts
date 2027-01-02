@@ -108,9 +108,9 @@ export default {
             pro: "unlimited",
         },
         {
-            free: "1",
+            free: "2",
             label: "App icons",
-            pro: "5",
+            pro: "21",
         },
     ],
     meta: {

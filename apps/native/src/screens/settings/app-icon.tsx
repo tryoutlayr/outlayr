@@ -11,7 +11,7 @@ import { alternateIconsSupported } from "@/lib/app-icon";
 
 import { useAppIconChoice } from "./use-app-icon-choice";
 
-const SECTIONS: readonly AppIconSection[] = ["mark", "ori", "objects"];
+const SECTIONS: readonly AppIconSection[] = ["ori", "mark", "objects"];
 
 const SECTION_TITLES = {
     mark: "settings.appIcon.sectionMark",

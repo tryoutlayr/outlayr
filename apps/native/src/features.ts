@@ -1383,6 +1383,12 @@ export const features = {
         says: ["change the theme", "make the app dark", "appearance settings"],
         steps: [{ see: "Animated charts" }],
     },
+    "settings-app-icon": {
+        link: "/settings/app-icon",
+        proves: "On iPhone, Ori is the default icon and the old mark is on offer as Classic.",
+        says: ["change the app icon", "the old icon", "app icon settings"],
+        steps: [{ see: "Default" }, { see: "Classic" }],
+    },
     "settings-privacy": {
         link: "/settings/privacy",
         proves: "Security and privacy shows whether the app lock is on, what is shared and the privacy policy.",

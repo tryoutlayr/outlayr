@@ -38,7 +38,7 @@
     },
     {
       "label": "Darstellung",
-      "text": "Hell und dunkel, fünf Akzentfarben, fünf App-Symbole."
+      "text": "Hell und dunkel, fünf Akzentfarben, 21 App-Symbole."
     }
   ],
   "faq": [
@@ -112,9 +112,9 @@
       "pro": "unbegrenzt"
     },
     {
-      "free": "1",
+      "free": "2",
       "label": "App-Symbole",
-      "pro": "5"
+      "pro": "21"
     }
   ],
   "meta": {

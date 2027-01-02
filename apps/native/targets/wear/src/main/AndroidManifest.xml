@@ -2,7 +2,7 @@
   <uses-feature android:name="android.hardware.type.watch" />
   <application
     android:allowBackup="false"
-    android:icon="@drawable/outlayr"
+    android:icon="@drawable/launcher"
     android:label="Outlayr"
     android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
     <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />

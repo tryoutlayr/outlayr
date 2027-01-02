@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { APP_ICONS, appIconTransition } from "./app-icons";
+import { APP_ICONS, appIconChoice, appIconTransition, isProIcon } from "./app-icons";
 import type { AppIconState } from "./app-icons";
 
 const nativeRoot = join(import.meta.dirname, "../..");
@@ -59,6 +59,17 @@ describe("app icon catalogue", () => {
 });
 
 describe("choosing an icon", () => {
+    it("lets anyone go back to the old icon without Pro", () => {
+        expect(["Outlayr", null, "OutlayrInk", "OutlayrOri"].filter(isProIcon)).toStrictEqual([
+            "OutlayrInk",
+            "OutlayrOri",
+        ]);
+    });
+
+    it("keeps someone who picked Ori before it was the default on that icon", () => {
+        expect(appIconChoice("OutlayrOri").slug).toBe("ori");
+    });
+
     const ON_MONO: AppIconState = { active: "OutlayrMono", pending: null };
 
     function tap(state: AppIconState, name: string | null): AppIconState {

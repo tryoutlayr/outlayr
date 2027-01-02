@@ -10,7 +10,7 @@ module.exports = function watchTarget(config) {
         frameworks: ["SwiftUI", "WatchConnectivity"],
         icon:
             process.env.EAS_BUILD_PROFILE === "production"
-                ? "../../assets/images/icon.png"
+                ? "../../assets/images/app-icon/tile.png"
                 : "../../assets/images/icon-testing.png",
         name: "OutlayrWatch",
         type: "watch",

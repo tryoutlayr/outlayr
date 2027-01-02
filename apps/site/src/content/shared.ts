@@ -8,7 +8,7 @@ export const OPEN_SOURCE_QUESTION = "Is Outlayr open source?";
 
 export const APPEARANCE_EXTRA = {
     label: "Appearance",
-    text: "Light and dark, five accent colors, five app icons.",
+    text: "Light and dark, five accent colors, 21 app icons.",
 };
 
 export const EXPORT_EXTRA = {

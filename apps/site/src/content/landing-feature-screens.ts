@@ -205,7 +205,7 @@ export default {
         transactions: "transactions",
     },
     appearance: {
-        description: "Home screen with the five Outlayr app icons",
+        description: "Home screen with five of the Outlayr app icons",
         emboss: "Emboss",
         eyebrow: "App icon",
         foot: "How it looks on your home screen",

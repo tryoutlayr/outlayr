@@ -4,7 +4,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { AppScreen } from "@/components/app-ui/canvas";
 import { useCopy } from "@/lib/copy";
 
-import defaultPreview from "../../../../../native/assets/app-icon-previews/default.svg?url";
 import embossPreview from "../../../../../native/assets/app-icon-previews/emboss.svg?url";
 import hairlinePreview from "../../../../../native/assets/app-icon-previews/hairline.svg?url";
 import inkPreview from "../../../../../native/assets/app-icon-previews/ink.svg?url";
@@ -15,7 +14,7 @@ import type { ScreenProps } from "./kit";
 export function AppearanceScreen({ locale, theme }: ScreenProps) {
     const copy = useCopy("landing-feature-screens");
     const icons = [
-        { label: copy.appearance.default, src: defaultPreview },
+        { label: copy.appearance.default, src: "/previews/app-icon-224.webp" },
         { label: copy.appearance.ink, src: inkPreview },
         { label: copy.appearance.outline, src: hairlinePreview },
         { label: copy.appearance.mono, src: monoPreview },

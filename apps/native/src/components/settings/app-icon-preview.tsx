@@ -3,6 +3,7 @@ import { Platform, View } from "react-native";
 
 import arepaPreview from "@/assets/images/app-icon-previews/arepa.png";
 import balloonPreview from "@/assets/images/app-icon-previews/balloon.png";
+import classicPreview from "@/assets/images/app-icon-previews/classic.png";
 import coffeePreview from "@/assets/images/app-icon-previews/coffee.png";
 import defaultPreview from "@/assets/images/app-icon-previews/default.png";
 import embossPreview from "@/assets/images/app-icon-previews/emboss.png";
@@ -29,6 +30,7 @@ import type { AppIconSlug } from "@/domain/app-icons";
 const PREVIEW = {
     arepa: arepaPreview,
     balloon: balloonPreview,
+    classic: classicPreview,
     coffee: coffeePreview,
     default: defaultPreview,
     emboss: embossPreview,

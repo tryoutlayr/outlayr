@@ -1,9 +1,10 @@
 // A `.icon` bundle has no runtime form JS can draw, so the App Icon picker shows these committed PNGs instead.
+// `generate-app-icon.ts` draws the default icon's.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { rasterize, requireRsvgConvert, resetDirectory } from "./hugeicon-raster";
+import { rasterize, requireRsvgConvert } from "./hugeicon-raster";
 
 /** The largest the app draws one: the top of the App icon page. */
 const TILE_SIZE = 56;
@@ -16,7 +17,6 @@ const illustrationDir = resolve(scriptDir, "../assets/app-icons");
 const outputDir = resolve(scriptDir, "../assets/images/app-icon-previews");
 
 requireRsvgConvert();
-resetDirectory(outputDir);
 
 const slugOf = (name: string) =>
     name

@@ -718,6 +718,9 @@ importers:
       react-native-nano-icons:
         specifier: 1.1.0
         version: 1.1.0(patch_hash=50eb1e4f25bee551e6e7c3199a79d3b00665453577a6889fbd656a55e3d687ab)(@expo/config@58.0.14(supports-color@10.2.2)(typescript@7.1.2))(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@7.1.2)
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       tsx:
         specifier: ^4.23.16
         version: 4.23.16

@@ -38,7 +38,7 @@
     },
     {
       "label": "Apparence",
-      "text": "Clair et sombre, cinq couleurs d'accent et cinq icônes d'app."
+      "text": "Clair et sombre, cinq couleurs d'accent et 21 icônes d'app."
     }
   ],
   "faq": [
@@ -112,9 +112,9 @@
       "pro": "illimité"
     },
     {
-      "free": "1",
+      "free": "2",
       "label": "Icônes de l'app",
-      "pro": "5"
+      "pro": "21"
     }
   ],
   "meta": {

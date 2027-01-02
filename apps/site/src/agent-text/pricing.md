@@ -41,7 +41,7 @@ Logging by sentence, voice, or receipt, budgets, savings goals, insights, subscr
 - Bank statement PDF import
 - Notion connection (the Notion export zip imports on any plan)
 - Web merchant lookup
-- 5 app icons on iPhone
+- All 21 app icons on iPhone (the default and the classic mark are free)
 - Adding, changing, or deleting entries, categories, budgets, goals, and accounts from an AI assistant
 
 ## Pro + Banking

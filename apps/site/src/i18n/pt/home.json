@@ -38,7 +38,7 @@
     },
     {
       "label": "Aparência",
-      "text": "Claro e escuro, cinco cores de destaque e cinco ícones do app."
+      "text": "Claro e escuro, cinco cores de destaque e 21 ícones do app."
     }
   ],
   "faq": [
@@ -112,9 +112,9 @@
       "pro": "sem limite"
     },
     {
-      "free": "1",
+      "free": "2",
       "label": "Ícones do app",
-      "pro": "5"
+      "pro": "21"
     }
   ],
   "meta": {

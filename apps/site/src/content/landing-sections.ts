@@ -193,7 +193,7 @@ export default {
             },
             appearance: {
                 name: "Appearance",
-                desc: "Light and dark, five accent colors, five app icons.",
+                desc: "Light and dark, five accent colors, 21 app icons.",
             },
             privacy: {
                 name: "Private & open source",

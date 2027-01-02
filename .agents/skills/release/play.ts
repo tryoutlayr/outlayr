@@ -37,9 +37,11 @@ function usage(): never {
        play.ts upload <aab> wear <notes dir>
        play.ts notes <notes dir>
        play.ts listing [<images dir>]
+       play.ts icon
        play.ts status
 
 <notes dir> holds one <language>.txt per app language: ${Object.keys(NOTE_LANGUAGES).join(", ")}.
+`icon` uploads apps/native/store/play/icon.png to every listing language.
 <images dir> holds <Play language>/01.png... and feature.png; a language without a folder keeps its images.`);
     process.exit(2);
 }
@@ -73,7 +75,7 @@ async function accessToken(): Promise<string> {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command !== "upload" && command !== "notes" && command !== "listing" && command !== "status") {
+if (command !== "upload" && command !== "notes" && command !== "listing" && command !== "icon" && command !== "status") {
     usage();
 }
 const token = await accessToken();
@@ -171,9 +173,23 @@ if (command === "notes") {
     });
 }
 
+const listingLanguages = async () =>
+    (await readdir(LISTINGS)).filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -5));
+
+if (command === "icon") {
+    const icon = await readFile(join(LISTINGS, "icon.png"));
+    await inEdit(async (edit) => {
+        for (const language of await listingLanguages()) {
+            await call("DELETE", `${API}/edits/${edit}/listings/${language}/icon`);
+            await call("POST", `${UPLOAD_API}/edits/${edit}/listings/${language}/icon?uploadType=media`, icon, "image/png");
+            console.log(`${language}: icon`);
+        }
+    });
+}
+
 if (command === "listing") {
     const [images] = args;
-    const languages = (await readdir(LISTINGS)).filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -5));
+    const languages = await listingLanguages();
     await inEdit(async (edit) => {
         for (const language of languages) {
             const listing: { fullDescription: string; shortDescription: string; title: string } = JSON.parse(

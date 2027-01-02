@@ -51,7 +51,7 @@ const APP_GROUP = "group.com.tryoutlayr.app";
 
 const IOS_DEPLOYMENT_TARGET = "18.0";
 
-const ALTERNATE_ICONS = ["OutlayrInk", "OutlayrHairline", "OutlayrMono", "OutlayrEmboss"];
+const ALTERNATE_ICONS = ["Outlayr", "OutlayrInk", "OutlayrHairline", "OutlayrMono", "OutlayrEmboss"];
 
 const ALTERNATE_IMAGE_ICONS = [
     "OutlayrOri",
@@ -369,9 +369,9 @@ const getConfig = ({ config }: ConfigContext): ExpoConfig => ({
     ...config,
     android: {
         adaptiveIcon: {
-            backgroundColor: "#f2f0ea",
-            foregroundImage: "./assets/images/adaptive-icon.png",
-            monochromeImage: "./assets/images/adaptive-icon-monochrome.png",
+            backgroundImage: "./assets/images/app-icon/android-background.png",
+            foregroundImage: "./assets/images/app-icon/android-foreground.png",
+            monochromeImage: "./assets/images/app-icon/android-monochrome.png",
         },
         // WRITE_EXTERNAL_STORAGE is not blocked: the camera needs it below Android 10,
         // so `with-android-capture` caps it instead.
@@ -382,6 +382,8 @@ const getConfig = ({ config }: ConfigContext): ExpoConfig => ({
             "android.permission.READ_MEDIA_VIDEO",
             "com.google.android.c2dm.permission.RECEIVE",
         ],
+        // Android 7 draws this one whole. Without it Expo shrinks the adaptive layers, margins and all.
+        icon: "./assets/images/app-icon/tile.png",
         // "Open with Outlayr" for a `.mmbackup` from a file manager. Matched on the extension, not the generic MIME
         // type, so Outlayr does not offer itself for every binary file.
         intentFilters: [
@@ -408,7 +410,7 @@ const getConfig = ({ config }: ConfigContext): ExpoConfig => ({
         eas: {
             projectId: PROJECT_ID,
         },
-        primaryAppIcon: isProduction ? "Outlayr" : "OutlayrTesting",
+        primaryAppIcon: isProduction ? "OutlayrPrimary" : "OutlayrTesting",
         whatsNew: updateNotes?.en ?? null,
         whatsNewByLanguage: updateNotes,
     },
@@ -422,7 +424,7 @@ const getConfig = ({ config }: ConfigContext): ExpoConfig => ({
         entitlements: {
             "com.apple.security.application-groups": [APP_GROUP],
         },
-        icon: isProduction ? "./assets/Outlayr.icon" : "./assets/OutlayrTesting.icon",
+        icon: isProduction ? "./assets/OutlayrPrimary.icon" : "./assets/OutlayrTesting.icon",
         infoPlist: {
             // Puts Outlayr in the share sheet for a Money Manager backup; the import reads and vets the file itself.
             CFBundleDocumentTypes: [

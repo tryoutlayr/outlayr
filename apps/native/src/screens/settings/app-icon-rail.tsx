@@ -20,6 +20,7 @@ const RING_INSET = 4.5;
 /** Shown before the rest, which follow in the page's order. */
 const FIRST: readonly AppIconSlug[] = [
     "default",
+    "classic",
     "ink",
     "ori",
     "ori-macaw",
