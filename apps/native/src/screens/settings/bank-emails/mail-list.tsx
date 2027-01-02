@@ -1,4 +1,5 @@
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
+import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
@@ -6,28 +7,33 @@ import { Pressable, View } from "react-native";
 
 import { RowAmount } from "@/components/amount-text";
 import { CompactRowsContext } from "@/components/compact-rows";
+import { useInCard } from "@/components/list/card-rows";
+import { RowShell } from "@/components/list/row-shell";
+import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
+import { LogoTile } from "@/components/settings/logo-tile";
 import { Text } from "@/components/text";
-import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
+import { useSetting } from "@/contexts/display-settings-context";
 import { useAccounts } from "@/data/accounts";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useEmailTransfers, useEntriesById } from "@/data/email-entries";
 import type { EmailTransfer } from "@/data/email-entries";
 import type { ReviewRow } from "@/data/review-queue";
-import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { isQuiet, senderName } from "@/domain/bank-email";
 import type { QuietMessage } from "@/domain/bank-email";
 import { sidesOf } from "@/domain/bank-email-questions";
 import type { BankEmailQuestion } from "@/domain/bank-email-questions";
 import { isUnnamed } from "@/domain/bank-email-review";
-import type { BankEmailSource } from "@/domain/bank-email-review";
-import { syncedWhen } from "@/domain/review-queue";
-import { useBankEmailQuestions, useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
-import { useLanguage, useTranslation } from "@/i18n/context";
+import type { BankEmailReviewItem, BankEmailSource } from "@/domain/bank-email-review";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
+import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-import { BankNameMark, EnvelopeMark } from "./parts";
+import { useMailWhen } from "./mail-when";
+import { BankNameMark, BankTile } from "./parts";
+import { useOpenQuestions } from "./use-review-items";
 
 const SHOWN = 8;
 
@@ -46,13 +52,30 @@ export function reviewStart(item: MailItem): string | null {
     return item.kind === "entry" && item.row.unreviewed ? item.row.id : null;
 }
 
+export const toMailItem = (item: BankEmailReviewItem<ReviewRow>): MailItem =>
+    item.kind === "question"
+        ? { at: item.question.date, key: item.key, kind: "question", question: item.question, row: item.row }
+        : { at: item.row.date.getTime(), key: item.key, kind: "entry", row: item.row, source: item.source };
+
+/** Each bank once, in the order of the list. */
+export const banksOf = (items: readonly MailItem[]): string[] => [
+    ...new Set(
+        items.flatMap((item) => {
+            if (item.kind === "message") {
+                return [];
+            }
+            return [item.kind === "question" ? item.question.bank : item.source.bank];
+        })
+    ),
+];
+
 const ids = (values: readonly (string | null)[]) => [...new Set(values.filter((value) => value !== null))];
 
 /** What each email became, newest first. An email whose entry has not synced here yet is left out until it does. */
 export function useMailItems(db: Database): readonly MailItem[] {
     const { recent } = useBankMail();
     const sources = useBankEmailSources();
-    const questions = useBankEmailQuestions();
+    const { questions } = useOpenQuestions(db);
     const rows = useEntriesById(db, ids(sources.map((source) => source.entryId)));
     const transfers = useEmailTransfers(db, ids(sources.map((source) => source.transferId)));
 
@@ -83,30 +106,59 @@ export function useMailItems(db: Database): readonly MailItem[] {
     return items.sort((left, right) => right.at - left.at);
 }
 
-/** What a purchase or a payment is called when its email named nobody. */
-export function entryTitle(t: TranslateFn, row: ReviewRow, card: boolean): string {
-    if (!isUnnamed(row)) {
-        return row.note;
-    }
+/** What kind of movement an email told of. */
+export function kindTitle(t: TranslateFn, row: ReviewRow, card: boolean): string {
     if (card) {
         return t("settings.bankEmails.cardPurchase");
     }
     return t(row.income ? "settings.bankEmails.moneyReceived" : "settings.bankEmails.bankTransfer");
 }
 
-function MailRow({
-    amount,
-    detail,
-    leading,
-    onPress,
-    title,
-}: {
+/** The shop or the person, else the kind, when the email named nobody. */
+export const entryTitle = (t: TranslateFn, row: ReviewRow, card: boolean): string =>
+    isUnnamed(row) ? kindTitle(t, row, card) : row.note;
+
+interface MailRowProps {
     amount?: ReactNode;
     detail: string;
-    leading: ReactNode;
+    leading?: ReactNode;
     onPress?: () => void;
+    /** At the end of the row, on a card. */
+    status?: string;
     title: string;
-}) {
+}
+
+function MailRow(props: MailRowProps) {
+    return useInCard() ? <CardMailRow {...props} /> : <LogMailRow {...props} />;
+}
+
+/** On the pages of this feature. */
+function CardMailRow({ amount, detail, leading, onPress, status, title }: MailRowProps) {
+    const colors = useColors();
+    const largeText = useAccessibilityTextSize();
+    const value =
+        status === undefined ? amount : <Text className="text-muted text-caption shrink text-right">{status}</Text>;
+    return (
+        <Pressable
+            accessibilityRole={onPress === undefined ? undefined : "button"}
+            className="active:opacity-60"
+            disabled={onPress === undefined}
+            onPress={onPress}
+        >
+            <RowShell below={largeText ? value : undefined} detail={detail} leading={leading} title={title}>
+                <View className="shrink flex-row items-center gap-1.5">
+                    {largeText ? null : value}
+                    {onPress === undefined ? null : (
+                        <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
+                    )}
+                </View>
+            </RowShell>
+        </Pressable>
+    );
+}
+
+/** Among the Log's own rows. */
+function LogMailRow({ amount, detail, leading, onPress, title }: MailRowProps) {
     return (
         <Pressable
             accessibilityRole={onPress === undefined ? undefined : "button"}
@@ -128,14 +180,17 @@ function MailRow({
     );
 }
 
-function TransferGlyph() {
+function RowBank({ name }: { name: string }) {
+    return useInCard() ? <BankTile name={name} /> : <BankNameMark name={name} />;
+}
+
+/** Two banks made this one, so neither logo says it. */
+function TransferTile() {
+    const colors = useColors();
     return (
-        <HugeiconsIcon
-            color={useColors().transfer}
-            icon={ArrowDataTransferHorizontalIcon}
-            size={20}
-            strokeWidth={1.9}
-        />
+        <LogoTile background={colors.border} size={CONNECTION_ROW_LOGO}>
+            <HugeiconsIcon color={colors.transfer} icon={ArrowDataTransferHorizontalIcon} size={18} strokeWidth={2} />
+        </LogoTile>
     );
 }
 
@@ -182,12 +237,10 @@ export function MailItemRow({
     review?: (start: string) => void;
 }) {
     const t = useTranslation();
-    const { language } = useLanguage();
-    const { use24Hour } = useDisplaySettings().state;
     const showCents = useSetting("showCents");
     const currency = useGlobalCurrency(db);
     const accounts = useAccounts(db);
-    const when = syncedWhen(item.at, useNow(), use24Hour, language);
+    const when = useMailWhen()(item.at);
 
     if (item.kind === "entry") {
         const { row, source } = item;
@@ -204,7 +257,7 @@ export function MailItemRow({
                     />
                 }
                 detail={`${account} · ${when}`}
-                leading={<BankNameMark name={source.bank} />}
+                leading={<RowBank name={source.bank} />}
                 onPress={() => (row.unreviewed ? review(row.id) : router.push(`/transactions/${row.id}`))}
                 title={entryTitle(t, row, source.card)}
             />
@@ -225,7 +278,7 @@ export function MailItemRow({
                     />
                 }
                 detail={`${when} · ${t(emails === 1 ? "settings.bankEmails.oneEmail" : "settings.bankEmails.twoEmails")}`}
-                leading={emails === 1 ? <BankNameMark name={source.bank} /> : <TransferGlyph />}
+                leading={emails === 1 ? <RowBank name={source.bank} /> : <TransferTile />}
                 onPress={() => router.push(`/transactions/transfers/${transfer.id}`)}
                 title={t("settings.bankEmails.fromTo", { from: transfer.fromName ?? "", to: transfer.toName ?? "" })}
             />
@@ -254,7 +307,7 @@ export function MailItemRow({
                     )
                 }
                 detail={`${when} · ${t("settings.bankEmails.needsDetails")}`}
-                leading={<BankNameMark name={question.bank} />}
+                leading={<RowBank name={question.bank} />}
                 onPress={() => review(question.id)}
                 title={row === null ? unfiled : entryTitle(t, row, false)}
             />
@@ -268,22 +321,23 @@ export function MailItemRow({
         waiting: "/settings/integrations/emails/sender",
     } as const;
     const pathname = status === "waiting" || status === "blocked" || status === "unverified" ? opens[status] : null;
+    const said = t(`settings.bankEmails.status.${status}`);
     return (
         <MailRow
-            detail={`${when} · ${t(`settings.bankEmails.status.${status}`)}`}
-            leading={<EnvelopeMark />}
+            detail={pathname === null ? `${when} · ${said}` : when}
             onPress={pathname === null ? undefined : () => router.push({ params: { id: message.id }, pathname })}
+            status={pathname === null ? undefined : said}
             title={message.sender === null ? t("settings.bankEmails.unknownSender") : senderName(message.sender)}
         />
     );
 }
 
-export function MailList({ db, items }: { db: Database; items: readonly MailItem[] }) {
+export function MailList({ all = false, db, items }: { all?: boolean; db: Database; items: readonly MailItem[] }) {
     return (
-        <>
-            {items.slice(0, SHOWN).map((item) => (
+        <CompactRowsContext value>
+            {(all ? items : items.slice(0, SHOWN)).map((item) => (
                 <MailItemRow db={db} item={item} key={item.key} />
             ))}
-        </>
+        </CompactRowsContext>
     );
 }

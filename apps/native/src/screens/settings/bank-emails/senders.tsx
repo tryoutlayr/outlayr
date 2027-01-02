@@ -1,14 +1,16 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 
-import { SettingsSection, ToggleRow } from "@/components/list/list-row";
+import { ToggleRow } from "@/components/list/list-row";
+import { AreaPicture } from "@/components/settings/area-header";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { MailService, RecognizedBank } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
 
 import { withAddress } from "./gate";
 import { useBankChoices, useGuide } from "./guide-place";
-import { BankNameMark, MAIL_NAMES, Note, StepHeading, StepScreen } from "./parts";
+import { BankTile, MAIL_NAMES, MailLogo, StepScreen } from "./parts";
 
 export function serviceOf(param: string | undefined): MailService {
     return param === "outlook" ? "outlook" : "gmail";
@@ -47,6 +49,13 @@ export const BankEmailSenders = withAddress(() => {
                     router.push({ params: { service, step: "1" }, pathname: "/settings/integrations/emails/guide" });
                 },
             }}
+            header={
+                <AreaPicture
+                    art={<MailLogo service={service} />}
+                    caption={t("settings.bankEmails.senders.body", { service: name })}
+                    title={t("settings.bankEmails.senders.title")}
+                />
+            }
             link={{
                 label: t("settings.bankEmails.onComputer"),
                 onPress: () => {
@@ -54,24 +63,23 @@ export const BankEmailSenders = withAddress(() => {
                     router.push("/settings/integrations/emails/computer");
                 },
             }}
+            title={t("settings.bankEmails.nav.senders")}
         >
-            <StepHeading
-                body={t("settings.bankEmails.senders.body", { service: name })}
-                title={t("settings.bankEmails.senders.title")}
-            />
-            <SettingsSection title={t("settings.bankEmails.senders.section")}>
+            <SettingsCard
+                footer={t("settings.bankEmails.senders.missing")}
+                title={t("settings.bankEmails.senders.section")}
+            >
                 {banks.map((bank) => (
                     <ToggleRow
                         detail={bank.domains.join(", ")}
                         key={bank.name}
-                        leading={<BankNameMark name={bank.name} />}
+                        leading={<BankTile name={bank.name} />}
                         onValueChange={(on) => toggle(bank, on)}
                         title={bank.name}
                         value={bank.domains.some((domain) => picked.has(domain))}
                     />
                 ))}
-            </SettingsSection>
-            <Note className="pt-4">{t("settings.bankEmails.senders.missing")}</Note>
+            </SettingsCard>
         </StepScreen>
     );
 });

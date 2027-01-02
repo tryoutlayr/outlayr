@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { View } from "react-native";
 
-import { SettingsSection } from "@/components/list/list-row";
+import { AreaPicture } from "@/components/settings/area-header";
+import { SettingsCard } from "@/components/settings/settings-card";
+import { StepList } from "@/components/settings/step-list";
 import { useTranslation } from "@/i18n/context";
 
 import { withAddress } from "./gate";
-import { CopyField, Note, NumberedRow, StepHeading, StepScreen, useGetHelp } from "./parts";
+import { CopyCard, MailLogo, StepScreen, useGetHelp } from "./parts";
 
 export const BankEmailTrouble = withAddress(({ setup }) => {
     const t = useTranslation();
@@ -14,23 +15,31 @@ export const BankEmailTrouble = withAddress(({ setup }) => {
     return (
         <StepScreen
             action={{ label: t("settings.bankEmails.trouble.back"), onPress: () => router.back() }}
+            header={
+                <AreaPicture
+                    art={topic === "google" ? <MailLogo service="gmail" /> : undefined}
+                    caption={t(`settings.bankEmails.trouble.${topic}.body`)}
+                    title={t(`settings.bankEmails.trouble.${topic}.title`)}
+                />
+            }
             link={useGetHelp()}
+            title={t("settings.bankEmails.nav.trouble")}
         >
-            <StepHeading
-                body={t(`settings.bankEmails.trouble.${topic}.body`)}
-                title={t(`settings.bankEmails.trouble.${topic}.title`)}
-            />
-            <View className="pt-4">
-                <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-            </View>
-            <SettingsSection title={t(`settings.bankEmails.trouble.${topic}.section`)}>
-                <NumberedRow index={1}>{t(`settings.bankEmails.trouble.${topic}.one`)}</NumberedRow>
-                <NumberedRow index={2}>{t(`settings.bankEmails.trouble.${topic}.two`)}</NumberedRow>
-                <NumberedRow index={3}>{t(`settings.bankEmails.trouble.${topic}.three`)}</NumberedRow>
-            </SettingsSection>
-            <Note className="pt-5">
-                {t(topic === "google" ? "settings.bankEmails.gmail.keepOff" : "settings.bankEmails.trouble.duplicates")}
-            </Note>
+            <CopyCard label={t("settings.bankEmails.address")} value={setup.address} />
+            <SettingsCard
+                footer={t(
+                    topic === "google" ? "settings.bankEmails.gmail.keepOff" : "settings.bankEmails.trouble.duplicates"
+                )}
+                title={t(`settings.bankEmails.trouble.${topic}.section`)}
+            >
+                <StepList
+                    steps={[
+                        t(`settings.bankEmails.trouble.${topic}.one`),
+                        t(`settings.bankEmails.trouble.${topic}.two`),
+                        t(`settings.bankEmails.trouble.${topic}.three`),
+                    ]}
+                />
+            </SettingsCard>
         </StepScreen>
     );
 });

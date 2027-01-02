@@ -190,7 +190,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 titleKey: "settings.bankEmails.nav.forwarding",
             },
             { chrome: "titled", name: "settings/integrations/emails/index", titleKey: "nav.settings.bankEmails" },
-            { chrome: "titled", name: "settings/integrations/emails/review", titleKey: "settings.bankEmails.toReview" },
+            { chrome: "titled", name: "settings/integrations/emails/review", titleKey: "nav.settings.bankEmails" },
             {
                 chrome: "titled",
                 name: "settings/integrations/emails/sender",

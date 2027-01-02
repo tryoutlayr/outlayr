@@ -1585,9 +1585,16 @@ export const features = {
     },
     "bank-emails": {
         link: "/settings/integrations/emails",
-        proves: "A signed-in Pro account sees its private address, what each forwarded email became, and the review of the ones that need details.",
+        proves: "A signed-in Pro account sees its private address, what each forwarded email became, and the ones that wait for a review.",
         says: ["bank emails", "forward bank alerts", "gmail forwarding", "outlook rule", "private address"],
-        steps: [{ see: "Recent emails" }, { press: 'label="To review"' }, { see: "Review & next" }],
+        steps: [
+            { see: "Recent emails" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { press: 'label="To review"' },
+            { scroll: "down" },
+            { see: "Nothing arrived?" },
+        ],
     },
     "wallet-guide": {
         link: "/settings/integrations/wallet",

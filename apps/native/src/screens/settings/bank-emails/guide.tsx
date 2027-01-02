@@ -1,24 +1,31 @@
-import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { SettingsSection } from "@/components/list/list-row";
+import { useArea } from "@/components/settings/area-context";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
 import type { BankEmailOn } from "@/domain/bank-email";
 import { GMAIL_ADD_ADDRESS, gmailSenders, GUIDE_STEPS } from "@/domain/bank-email-guide";
 import type { MailService } from "@/domain/bank-email-guide";
+import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useWhen } from "@/lib/lifecycle";
+import { withAlpha } from "@/theme/shade";
 
 import { DrawnAddAddress, DrawnForwardTo, DrawnQuickSettings, DrawnSearchOptions, DrawnVerify } from "./drawn-gmail";
 import { DrawnRedirect, DrawnRulesPage, DrawnSenderCondition } from "./drawn-outlook";
 import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
-import { Body, CopyField, MAIL_NAMES, MailMark, Note, SectionLink, StepHeading, StepScreen } from "./parts";
+import { CardText, CenteredLink, CopyCard, CopyRow, MAIL_NAMES, MailLogo, Note, StepScreen } from "./parts";
 import type { StepAction } from "./parts";
 import { serviceOf } from "./senders";
+
+/** The steps still ahead, on the progress line. */
+const AHEAD_ALPHA = 0.24;
+/** The cap `AreaPicture` has on its own caption, so a line never outgrows the title beside it. */
+const LARGEST_LINE_FONT_SCALE = 2;
 
 const GMAIL_URL = "https://mail.google.com/mail/u/0/#settings/fwdandpop";
 
@@ -26,34 +33,59 @@ export const BankEmailGuideStep = withAddress(({ setup }) => {
     const params = useLocalSearchParams<{ service?: string; step?: string }>();
     const service = serviceOf(params.service);
     const step = Math.min(Math.max(Math.trunc(Number(params.step)) || 1, 1), GUIDE_STEPS[service]);
-    const t = useTranslation();
-    return (
-        <>
-            <Stack.Screen options={{ title: t("settings.bankEmails.guide.title", { service: MAIL_NAMES[service] }) }} />
-            {service === "gmail" ? <GmailStep setup={setup} step={step} /> : <OutlookStep setup={setup} step={step} />}
-        </>
-    );
+    return service === "gmail" ? <GmailStep setup={setup} step={step} /> : <OutlookStep setup={setup} step={step} />;
 });
 
-function StepProgress({ service, step }: { service: MailService; step: number }) {
+/** What to do now, over how far along the guide is. */
+function StepTop({ body, service, step, title }: Pick<GuidePageProps, "body" | "service" | "step" | "title">) {
     const t = useTranslation();
+    const { ink } = useArea();
+    const largeText = useAccessibilityTextSize();
     const total = GUIDE_STEPS[service];
     return (
-        <View className="gap-3 pt-4">
-            <View className="flex-row items-center gap-3">
-                <MailMark service={service} />
-                <Text className="text-foreground text-body font-sans-semibold flex-1">{MAIL_NAMES[service]}</Text>
-                <Text className="text-foreground text-caption font-mono">
-                    {t("settings.bankEmails.stepOf", { step, total })}
-                </Text>
+        <View>
+            <View className="flex-row items-start gap-3">
+                <View className="flex-1 gap-0.5">
+                    <Text
+                        className="text-footnote font-sans-bold"
+                        maxFontSizeMultiplier={LARGEST_LINE_FONT_SCALE}
+                        style={{ color: ink }}
+                    >
+                        {t("settings.bankEmails.stepOf", { step, total })}
+                    </Text>
+                    <Text
+                        accessibilityRole="header"
+                        className="font-sans-bold text-title"
+                        maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                        style={{ color: ink }}
+                    >
+                        {title}
+                    </Text>
+                </View>
+                {largeText ? null : (
+                    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <MailLogo service={service} />
+                    </View>
+                )}
             </View>
+            <Text
+                className="text-caption font-sans-semibold pt-1"
+                maxFontSizeMultiplier={LARGEST_LINE_FONT_SCALE}
+                style={{ color: ink }}
+            >
+                {body}
+            </Text>
             <View
                 accessibilityElementsHidden
-                className="flex-row gap-1"
+                className="flex-row gap-1.5 pt-3"
                 importantForAccessibility="no-hide-descendants"
             >
                 {Array.from({ length: total }, (_, index) => (
-                    <View className={cn("h-[3px] flex-1", index < step ? "bg-tint" : "bg-border")} key={index} />
+                    <View
+                        className="h-1 flex-1 rounded-full"
+                        key={index}
+                        style={{ backgroundColor: index < step ? ink : withAlpha(ink, AHEAD_ALPHA) }}
+                    />
                 ))}
             </View>
         </View>
@@ -75,13 +107,13 @@ function GuidePage({ action, body, children, service, step, title }: GuidePagePr
     return (
         <StepScreen
             action={action}
+            header={<StepTop body={body} service={service} step={step} title={title} />}
             link={{
                 label: t("settings.bankEmails.onComputer"),
                 onPress: () => router.push("/settings/integrations/emails/computer"),
             }}
+            title={t("settings.bankEmails.guide.title", { service: MAIL_NAMES[service] })}
         >
-            <StepProgress service={service} step={step} />
-            <StepHeading body={body} title={title} />
             {children}
         </StepScreen>
     );
@@ -89,7 +121,7 @@ function GuidePage({ action, body, children, service, step, title }: GuidePagePr
 
 function Picture({ children }: { children: ReactNode }) {
     const t = useTranslation();
-    return <SettingsSection title={t("settings.bankEmails.lookFor")}>{children}</SettingsSection>;
+    return <SettingsCard title={t("settings.bankEmails.lookFor")}>{children}</SettingsCard>;
 }
 
 function useStepper(service: MailService, step: number) {
@@ -142,11 +174,11 @@ function GmailStep({ setup, step }: StepProps) {
                 body={t("settings.bankEmails.gmail.find.body")}
                 title={t("settings.bankEmails.gmail.find.title")}
             >
-                <Body className="pt-4">{t("settings.bankEmails.gmail.find.tab")}</Body>
                 <Picture>
                     <DrawnQuickSettings />
                 </Picture>
-                <Note className="pt-5">{t("settings.bankEmails.website")}</Note>
+                <Note strong>{t("settings.bankEmails.gmail.find.tab")}</Note>
+                <Note>{t("settings.bankEmails.website")}</Note>
             </GuidePage>
         );
     }
@@ -161,41 +193,31 @@ function GmailStep({ setup, step }: StepProps) {
                         : {
                               label: t("settings.bankEmails.gmail.open"),
                               onPress: () => openInAppBrowser(GMAIL_URL),
-                              secondary: true,
                           }
                 }
                 body={t("settings.bankEmails.gmail.add.body")}
                 title={t("settings.bankEmails.gmail.add.title")}
             >
-                <View className="pt-5">
-                    <CopyField label={t("settings.bankEmails.address")} value={address} />
-                </View>
                 <Picture>
                     <DrawnAddAddress />
                 </Picture>
-                <View className="gap-1.5 pt-6">
-                    <View className="flex-row items-baseline justify-between gap-3">
-                        <Text className="text-foreground text-body font-sans-semibold shrink">
-                            {t("settings.bankEmails.gmail.add.waiting")}
-                        </Text>
-                        <SectionLink
-                            label={t("settings.bankEmails.gmail.add.nothing")}
-                            onPress={() =>
-                                router.push({
-                                    params: { topic: "google" },
-                                    pathname: "/settings/integrations/emails/trouble",
-                                })
-                            }
-                        />
-                    </View>
-                    <Note>
-                        {t(
+                <CopyCard label={t("settings.bankEmails.address")} value={address} />
+                <SettingsCard>
+                    <CardText
+                        detail={t(
                             forwardingAt === null
                                 ? "settings.bankEmails.gmail.add.willShow"
                                 : "settings.bankEmails.gmail.add.answered"
                         )}
-                    </Note>
-                </View>
+                        title={t("settings.bankEmails.gmail.add.waiting")}
+                    />
+                </SettingsCard>
+                <CenteredLink
+                    label={t("settings.bankEmails.gmail.add.nothing")}
+                    onPress={() =>
+                        router.push({ params: { topic: "google" }, pathname: "/settings/integrations/emails/trouble" })
+                    }
+                />
             </GuidePage>
         );
     }
@@ -213,13 +235,11 @@ function GmailStep({ setup, step }: StepProps) {
                 body={t("settings.bankEmails.gmail.filter.body")}
                 title={t("settings.bankEmails.gmail.filter.title")}
             >
-                <View className="pt-5">
-                    <CopyField label={t("settings.bankEmails.gmail.filter.field")} value={filter} />
-                </View>
                 <Picture>
                     <DrawnSearchOptions senders={filter} />
                 </Picture>
-                <Body className="pt-5">{t("settings.bankEmails.gmail.filter.then")}</Body>
+                <CopyCard label={t("settings.bankEmails.gmail.filter.field")} value={filter} />
+                <Note strong>{t("settings.bankEmails.gmail.filter.then")}</Note>
             </GuidePage>
         );
     }
@@ -230,11 +250,11 @@ function GmailStep({ setup, step }: StepProps) {
             body={t("settings.bankEmails.gmail.forward.body")}
             title={t("settings.bankEmails.gmail.forward.title")}
         >
-            <Note className="pt-4">{t("settings.bankEmails.gmail.keepOff")}</Note>
             <Picture>
                 <DrawnForwardTo address={address} senders={filter} />
             </Picture>
-            <Note className="pt-5">{t("settings.bankEmails.onlyNew")}</Note>
+            <Note strong>{t("settings.bankEmails.gmail.keepOff")}</Note>
+            <Note>{t("settings.bankEmails.onlyNew")}</Note>
         </GuidePage>
     );
 }
@@ -250,6 +270,9 @@ function GmailConfirm({
 }) {
     const t = useTranslation();
     const { address, forwarding } = setup;
+    // Anyone who learns the address could ask Gmail to forward to it, so the asking account is named.
+    const account = forwarding?.requestedBy ?? null;
+    const requestedBy = account === null ? undefined : t("settings.bankEmails.gmail.requestedBy", { account });
     const code = forwarding?.code ?? null;
     const link = forwarding?.link ?? null;
     const onward = { label: t("settings.bankEmails.gmail.code.next"), onPress: next };
@@ -262,14 +285,11 @@ function GmailConfirm({
                 body={t("settings.bankEmails.gmail.code.body")}
                 title={t("settings.bankEmails.gmail.code.title")}
             >
-                <View className="gap-2 pt-5">
-                    <CopyField label={t("settings.bankEmails.gmail.code.field")} value={code} />
-                    <RequestedBy setup={setup} />
-                </View>
                 <Picture>
                     <DrawnVerify address={address} code={code} />
                 </Picture>
-                <Body className="pt-5">{t("settings.bankEmails.gmail.keepOff")}</Body>
+                <CopyCard footer={requestedBy} label={t("settings.bankEmails.gmail.code.field")} value={code} />
+                <Note strong>{t("settings.bankEmails.gmail.keepOff")}</Note>
             </GuidePage>
         );
     }
@@ -281,18 +301,12 @@ function GmailConfirm({
                 body={t("settings.bankEmails.gmail.link.body")}
                 title={t("settings.bankEmails.gmail.link.title")}
             >
-                <SettingsSection title={t("settings.bankEmails.gmail.link.section")}>
-                    <View className="gap-2 pt-3">
-                        <CopyField label={t("settings.bankEmails.address")} value={address} />
-                        <RequestedBy setup={setup} />
-                        <SectionLink
-                            label={t("settings.bankEmails.gmail.link.open")}
-                            onPress={() => openInAppBrowser(link)}
-                        />
-                    </View>
-                </SettingsSection>
-                <Body className="pt-5">{t("settings.bankEmails.gmail.link.then")}</Body>
-                <Note className="pt-3">{t("settings.bankEmails.gmail.keepOff")}</Note>
+                <SettingsCard footer={requestedBy} title={t("settings.bankEmails.gmail.link.section")}>
+                    <CopyRow label={t("settings.bankEmails.address")} value={address} />
+                </SettingsCard>
+                <CenteredLink label={t("settings.bankEmails.gmail.link.open")} onPress={() => openInAppBrowser(link)} />
+                <Note strong>{t("settings.bankEmails.gmail.link.then")}</Note>
+                <Note>{t("settings.bankEmails.gmail.keepOff")}</Note>
             </GuidePage>
         );
     }
@@ -304,26 +318,16 @@ function GmailConfirm({
             body={t("settings.bankEmails.gmail.gone.body")}
             title={t("settings.bankEmails.gmail.gone.title")}
         >
-            <View className="pt-5">
-                <CopyField label={t("settings.bankEmails.address")} value={address} />
-            </View>
-            <Note className="pt-4">{t("settings.bankEmails.gmail.keepOff")}</Note>
+            <CopyCard label={t("settings.bankEmails.address")} value={address} />
+            <Note>{t("settings.bankEmails.gmail.keepOff")}</Note>
         </GuidePage>
     );
-}
-
-/** Anyone who learns the address could ask Gmail to forward to it, so the asking account is named. */
-function RequestedBy({ setup }: { setup: BankEmailOn }) {
-    const t = useTranslation();
-    const account = setup.forwarding?.requestedBy ?? null;
-    return account === null ? null : <Note>{t("settings.bankEmails.gmail.requestedBy", { account })}</Note>;
 }
 
 function OutlookStep({ setup, step }: StepProps) {
     const t = useTranslation();
     const { next, senders } = useStepper("outlook", step);
     const page = { service: "outlook", step } as const;
-    const ruleName = t("settings.bankEmails.outlook.name.value");
     const sender = senders[0] ?? "";
 
     if (step === 1) {
@@ -334,17 +338,15 @@ function OutlookStep({ setup, step }: StepProps) {
                 body={t("settings.bankEmails.outlook.name.body")}
                 title={t("settings.bankEmails.outlook.name.title")}
             >
-                <View className="gap-2 pt-5">
-                    <Text className="text-foreground text-subtitle font-sans-semibold">
-                        {t("settings.bankEmails.outlook.name.field")}
-                    </Text>
-                    <CopyField label={t("settings.bankEmails.outlook.name.field")} value={ruleName} />
-                </View>
                 <Picture>
                     <DrawnRulesPage />
                 </Picture>
-                <Note className="pt-5">{t("settings.bankEmails.outlook.name.verify")}</Note>
-                <Note className="pt-3">{t("settings.bankEmails.website")}</Note>
+                <CopyCard
+                    label={t("settings.bankEmails.outlook.name.field")}
+                    value={t("settings.bankEmails.outlook.name.value")}
+                />
+                <Note>{t("settings.bankEmails.outlook.name.verify")}</Note>
+                <Note>{t("settings.bankEmails.website")}</Note>
             </GuidePage>
         );
     }
@@ -359,15 +361,17 @@ function OutlookStep({ setup, step }: StepProps) {
                 body={t("settings.bankEmails.outlook.senders.body")}
                 title={t("settings.bankEmails.outlook.senders.title")}
             >
-                <View className="gap-2 pt-5">
-                    {senders.map((domain) => (
-                        <CopyField key={domain} label={t("settings.bankEmails.gmail.filter.field")} value={domain} />
-                    ))}
-                </View>
                 <Picture>
-                    <DrawnSenderCondition ruleName={ruleName} sender={sender} />
+                    <DrawnSenderCondition sender={sender} />
                 </Picture>
-                <Note className="pt-5">{t("settings.bankEmails.outlook.senders.match")}</Note>
+                <SettingsCard
+                    footer={t("settings.bankEmails.outlook.senders.match")}
+                    title={t("settings.bankEmails.gmail.filter.field")}
+                >
+                    {senders.map((domain) => (
+                        <CopyRow key={domain} label={t("settings.bankEmails.gmail.filter.field")} value={domain} />
+                    ))}
+                </SettingsCard>
             </GuidePage>
         );
     }
@@ -378,13 +382,11 @@ function OutlookStep({ setup, step }: StepProps) {
             body={t("settings.bankEmails.outlook.redirect.body")}
             title={t("settings.bankEmails.outlook.redirect.title")}
         >
-            <View className="pt-5">
-                <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-            </View>
             <Picture>
-                <DrawnRedirect sender={sender} />
+                <DrawnRedirect />
             </Picture>
-            <Body className="pt-5">{t("settings.bankEmails.outlook.redirect.why")}</Body>
+            <CopyCard label={t("settings.bankEmails.address")} value={setup.address} />
+            <Note strong>{t("settings.bankEmails.outlook.redirect.why")}</Note>
         </GuidePage>
     );
 }

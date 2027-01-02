@@ -1,54 +1,72 @@
+import Settings01Icon from "@hugeicons-pro/core-stroke-rounded/Settings01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
-import { useTheme } from "panelui-native/theme";
 import type { ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
 import type { ViewStyle } from "react-native";
 
-import { withAlpha } from "@/theme/shade";
-import { useColors } from "@/theme/use-colors";
+import { MAIL_NAMES, MailLogo } from "./parts";
 
 const FACE = Platform.select({ default: "sans-serif", ios: "Arial" });
 
-// The mail sites' own look, not ours: their pages stay blue and square whatever accent the app wears.
-const PAGE = {
-    dark: { bar: "#1e2a33", blue: "#7cbdec", fill: "#0b6aa8", picked: "#22323e", side: "#26241f", surface: "#1c1b18" },
-    light: { bar: "#eaf2f8", blue: "#006cac", fill: "#006cac", picked: "#eaf2f8", side: "#f2f0ea", surface: "#ffffff" },
-} as const;
+// The mail sites' own look, not ours: white pages and their own blue, in the dark theme and under any accent too.
+const PAGE = { ink: "#1f1f1f", line: "#dcdfe3", muted: "#5b5f64", surface: "#ffffff" } as const;
 
-export function usePage() {
-    const colors = useColors();
-    const { theme } = useTheme();
-    return {
-        ...PAGE[theme === "dark" ? "dark" : "light"],
-        ink: colors.foreground,
-        line: withAlpha(colors.foreground, 0.17),
-        muted: withAlpha(colors.foreground, 0.69),
-        ring: colors.tint,
-        track: withAlpha(colors.foreground, 0.2),
-    };
-}
+export const GMAIL = {
+    ...PAGE,
+    bar: "#eff3fb",
+    barInk: "#444746",
+    blue: "#0b57d0",
+    tint: "#e8f0fe",
+    tintInk: "#0842a0",
+};
+export const OUTLOOK = {
+    ...PAGE,
+    bar: "#0f6cbd",
+    barInk: "#ffffff",
+    blue: "#0f6cbd",
+    tint: "#ebf3fc",
+    tintInk: "#0f548c",
+};
 
-export type Page = ReturnType<typeof usePage>;
+const SITES = { gmail: GMAIL, outlook: OUTLOOK } as const;
 
-/** One picture to a screen reader: the step above it already says what to press. */
-export function DrawnPage({ children, label }: { children: ReactNode; label: string }) {
-    const page = usePage();
+/** A piece of the mail site. One picture to a screen reader: the step above it already says what to press. */
+export function DrawnPage({
+    children,
+    label,
+    service,
+}: {
+    children: ReactNode;
+    label: string;
+    service: keyof typeof SITES;
+}) {
+    const site = SITES[service];
     return (
         <View
             accessibilityLabel={label}
             accessibilityRole="image"
             accessible
-            style={{
-                backgroundColor: page.surface,
-                borderColor: page.line,
-                borderRadius: 8,
-                borderWidth: 1,
-                marginTop: 12,
-                overflow: "hidden",
-            }}
+            className="-mx-3 mt-px"
+            style={{ backgroundColor: site.surface }}
         >
-            {children}
+            <View
+                style={{
+                    alignItems: "center",
+                    backgroundColor: site.bar,
+                    flexDirection: "row",
+                    gap: 8,
+                    height: 38,
+                    paddingHorizontal: 13,
+                }}
+            >
+                <MailLogo service={service} size={24} />
+                <Ink bold={service === "outlook"} color={site.barInk} size={15} style={{ flex: 1 }}>
+                    {MAIL_NAMES[service]}
+                </Ink>
+                <Glyph color={site.barInk} icon={Settings01Icon} size={17} />
+            </View>
+            <View style={{ gap: 10, padding: 14, paddingBottom: 18 }}>{children}</View>
         </View>
     );
 }
@@ -59,18 +77,17 @@ interface InkProps {
     color?: string;
     lines?: number;
     size?: number;
-    style?: { flex?: number; flexShrink?: number; minWidth?: number; width?: number };
+    style?: { flex?: number; flexShrink?: number; width?: number };
 }
 
-export function Ink({ bold = false, children, color, lines = 1, size = 13, style }: InkProps) {
-    const page = usePage();
+export function Ink({ bold = false, children, color = PAGE.ink, lines = 1, size = 13, style }: InkProps) {
     return (
         <Text
             maxFontSizeMultiplier={1}
             numberOfLines={lines}
             style={[
                 {
-                    color: color ?? page.ink,
+                    color,
                     flexShrink: 1,
                     fontFamily: FACE,
                     fontSize: size,
@@ -85,73 +102,61 @@ export function Ink({ bold = false, children, color, lines = 1, size = 13, style
     );
 }
 
-/** The accent outline around the one thing to press. */
-export function Ring({ children, radius = 6, style }: { children: ReactNode; radius?: number; style?: ViewStyle }) {
-    const page = usePage();
-    return (
-        <View style={[{ borderColor: page.ring, borderRadius: radius, borderWidth: 2, padding: 2 }, style]}>
-            {children}
-        </View>
-    );
+export function Glyph({
+    color = PAGE.muted,
+    icon,
+    size = 18,
+}: {
+    color?: string;
+    icon: IconSvgElement;
+    size?: number;
+}) {
+    return <HugeiconsIcon color={color} icon={icon} size={size} strokeWidth={1.8} />;
 }
 
-export function Glyph({ color, icon, size = 18 }: { color?: string; icon: IconSvgElement; size?: number }) {
-    const page = usePage();
-    return <HugeiconsIcon color={color ?? page.muted} icon={icon} size={size} strokeWidth={1.8} />;
-}
-
-export function Radio({ on, size = 13 }: { on: boolean; size?: number }) {
-    const page = usePage();
+/** The site's own button, filled in its blue. */
+export function Filled({ children, color, radius }: { children: ReactNode; color: string; radius: number }) {
     return (
         <View
             style={{
                 alignItems: "center",
-                borderColor: on ? page.blue : page.muted,
-                borderRadius: size / 2,
-                borderWidth: 1,
-                height: size,
-                justifyContent: "center",
-                width: size,
+                backgroundColor: color,
+                borderRadius: radius,
+                flexDirection: "row",
+                gap: 6,
+                paddingHorizontal: 14,
+                paddingVertical: 8,
             }}
-        >
-            {on ? (
-                <View
-                    style={{ backgroundColor: page.blue, borderRadius: size / 4, height: size / 2, width: size / 2 }}
-                />
-            ) : null}
-        </View>
-    );
-}
-
-export function Box({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-    const page = usePage();
-    return (
-        <View
-            style={[
-                {
-                    alignItems: "center",
-                    borderColor: page.muted,
-                    borderRadius: 2,
-                    borderWidth: 1,
-                    flexDirection: "row",
-                    height: 30,
-                    paddingHorizontal: 8,
-                },
-                style,
-            ]}
         >
             {children}
         </View>
     );
 }
 
-export function Filled({ children, radius = 3 }: { children: string; radius?: number }) {
-    const page = usePage();
+/** The one thing to press or fill in, on the site's light blue. */
+export function Marked({ children, color, style }: { children: ReactNode; color: string; style?: ViewStyle }) {
     return (
-        <View style={{ backgroundColor: page.fill, borderRadius: radius, paddingHorizontal: 12, paddingVertical: 7 }}>
-            <Ink bold color="#ffffff">
-                {children}
-            </Ink>
+        <View style={[{ backgroundColor: color, borderRadius: 4, marginHorizontal: -6, paddingHorizontal: 6 }, style]}>
+            {children}
+        </View>
+    );
+}
+
+export function Box({ children }: { children: ReactNode }) {
+    return (
+        <View
+            style={{
+                alignItems: "center",
+                borderColor: PAGE.muted,
+                borderRadius: 4,
+                borderWidth: 1,
+                flexDirection: "row",
+                flexShrink: 1,
+                minHeight: 32,
+                paddingHorizontal: 9,
+            }}
+        >
+            {children}
         </View>
     );
 }

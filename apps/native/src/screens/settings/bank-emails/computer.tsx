@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import { View } from "react-native";
 
-import { SettingsSection } from "@/components/list/list-row";
+import { AreaPicture } from "@/components/settings/area-header";
+import { SettingsCard } from "@/components/settings/settings-card";
+import { StepList } from "@/components/settings/step-list";
 import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
@@ -9,7 +10,7 @@ import type { TranslateFn } from "@/i18n/context";
 
 import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
-import { CopyField, MAIL_NAMES, NumberedRow, StepHeading, StepScreen, useGetHelp } from "./parts";
+import { CopyCard, MAIL_NAMES, MailLogo, StepScreen, useGetHelp } from "./parts";
 
 function savedPlace(t: TranslateFn, guide: BankEmailGuide | null): string {
     if (guide === null) {
@@ -28,25 +29,30 @@ export const BankEmailComputer = withAddress(({ setup }) => {
     return (
         <StepScreen
             action={{ label: t("settings.bankEmails.computer.stay"), onPress: () => router.back() }}
+            header={
+                <AreaPicture
+                    art={guide === null ? undefined : <MailLogo service={guide.service} />}
+                    caption={savedPlace(t, guide)}
+                    title={t("settings.bankEmails.computer.title")}
+                />
+            }
             link={useGetHelp()}
+            title={t("settings.bankEmails.nav.computer")}
         >
-            <StepHeading body={savedPlace(t, guide)} title={t("settings.bankEmails.computer.title")} />
-            <SettingsSection title={t("settings.bankEmails.computer.section")}>
-                <NumberedRow index={1}>{t("settings.bankEmails.computer.one")}</NumberedRow>
-                <NumberedRow index={2}>{t("settings.bankEmails.computer.two")}</NumberedRow>
-                <NumberedRow index={3}>
-                    {t(
-                        guide === null
-                            ? "settings.bankEmails.computer.threeFresh"
-                            : "settings.bankEmails.computer.three"
-                    )}
-                </NumberedRow>
-            </SettingsSection>
-            <SettingsSection title={t("settings.bankEmails.address")}>
-                <View className="pt-3">
-                    <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-                </View>
-            </SettingsSection>
+            <SettingsCard title={t("settings.bankEmails.computer.section")}>
+                <StepList
+                    steps={[
+                        t("settings.bankEmails.computer.one"),
+                        t("settings.bankEmails.computer.two"),
+                        t(
+                            guide === null
+                                ? "settings.bankEmails.computer.threeFresh"
+                                : "settings.bankEmails.computer.three"
+                        ),
+                    ]}
+                />
+            </SettingsCard>
+            <CopyCard label={t("settings.bankEmails.address")} value={setup.address} />
         </StepScreen>
     );
 });

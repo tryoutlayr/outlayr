@@ -1,13 +1,14 @@
 import { Redirect } from "expo-router";
 import type { ComponentType } from "react";
 
+import { AreaPicture } from "@/components/settings/area-header";
 import type { BankEmailOn, BankEmailState } from "@/domain/bank-email";
 import { useBankEmailSetup } from "@/hooks/use-bank-emails";
 import { useOpenPersonal } from "@/hooks/use-open-personal";
 import { useTranslation } from "@/i18n/context";
 import { activeProfileId } from "@/lib/active-profile";
 
-import { LoadingStep, StepHeading, StepScreen, useGetHelp } from "./parts";
+import { LoadingStep, StepScreen, useGetHelp } from "./parts";
 
 function InPersonal() {
     const t = useTranslation();
@@ -15,13 +16,14 @@ function InPersonal() {
     return (
         <StepScreen
             action={{ disabled: switching, label: t("settings.bankEmails.personal.open"), onPress: openPersonal }}
+            header={
+                <AreaPicture
+                    caption={t("settings.bankEmails.personal.body")}
+                    title={t("settings.bankEmails.personal.title")}
+                />
+            }
             link={useGetHelp()}
-        >
-            <StepHeading
-                body={t("settings.bankEmails.personal.body")}
-                title={t("settings.bankEmails.personal.title")}
-            />
-        </StepScreen>
+        />
     );
 }
 
