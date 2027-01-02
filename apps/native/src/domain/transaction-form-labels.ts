@@ -4,6 +4,7 @@ import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import { formatSentenceDate } from "@/domain/dates";
+import { sameTimeOnDay } from "@/domain/local-day";
 import { formatAmount, formatFixed, minorUnitsFor } from "@/domain/money";
 import { leadLabelKey } from "@/domain/subscription-reminder";
 import type { LeadLabelKey } from "@/domain/subscription-reminder";
@@ -131,6 +132,12 @@ export function whenDay(now: Date, back: number, zone: LedgerZone): Date {
     return zone.timeZone === null
         ? calendar.addDays(calendar.startOfDay(now), -back)
         : new Date(calendar.addLocalDays(now.getTime(), -back));
+}
+
+/** The ledger's yesterday, at the time it is there now, or its last moment if the clock skipped that time. */
+export function sameTimeYesterday(now: Date, zone: LedgerZone): Date {
+    const today = zonedCalendar(zone).startOfDay(now).getTime();
+    return new Date(Math.min(sameTimeOnDay(whenDay(now, 1, zone), now, zone).getTime(), today - 1));
 }
 
 interface WhenOptions {

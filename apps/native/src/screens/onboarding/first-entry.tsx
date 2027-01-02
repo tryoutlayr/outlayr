@@ -1,5 +1,7 @@
 import Camera01Icon from "@hugeicons-pro/core-stroke-rounded/Camera01Icon";
+import CreditCardIcon from "@hugeicons-pro/core-stroke-rounded/CreditCardIcon";
 import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
+import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
 import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
@@ -22,24 +24,38 @@ import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency, useMeta } from "@/data/app-meta";
 import { useCategoriesByNamespace } from "@/data/categories";
+import type { Category } from "@/data/categories-core";
+import { useLedgerZone } from "@/data/ledger-zone";
+import { useNow } from "@/data/use-now";
+import { formatRelativeDay } from "@/domain/dates";
+import { firstEntryShortcuts } from "@/domain/first-entry-category";
 import { currencySymbol, formatAmount, minorUnitsFor } from "@/domain/money";
+import { sameTimeYesterday } from "@/domain/transaction-form-labels";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useFirstEntryDraft } from "@/hooks/use-first-entry-draft";
 import { useFirstLineDoors } from "@/hooks/use-first-line-doors";
 import { useOriOnboarding, useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import type { TranslateFn } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
 import { useOnChange, useWhen } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
 import { rememberAttempt } from "@/lib/research";
 import { useColors } from "@/theme/use-colors";
 
+import { seededDay } from "./first-entry-seed";
 import type { FirstEntrySeed } from "./first-entry-seed";
 import { LiveReceipt } from "./live-receipt";
+import { OriEntryHead, ROOMY_WIDTH } from "./ori/entry-head";
+import type { EntryStep } from "./ori/entry-head";
 import { SHORT_STEP_PROGRESS, STEP_PROGRESS } from "./progress";
 import type { EntryDoor } from "./scan-sign-in";
 import { entryHeldForSignIn, holdEntryForSignIn } from "./scan-sign-in";
 import { EntrySignInSheet } from "./scan-sign-in-sheet";
+
+const SPACING = { body: "gap-5", head: "gap-7", keypad: FIRST_RUN_KEYPAD };
+// Android's keys start from zero height, so without the minimum the rows above take room the keys then overflow.
+const TIGHT_SPACING = { body: "gap-1", head: "ios:gap-3", keypad: `${FIRST_RUN_KEYPAD} android:min-h-46` };
 
 type Door = "auto" | EntryDoor | "type";
 
@@ -50,12 +66,8 @@ function captureDoor(door: Door) {
     posthog?.capture("onboarding_first_line", { door });
 }
 
-type EntryStep = "amount" | "category";
-
 export function OnboardingFirstEntry() {
     const seed = useLocalSearchParams<FirstEntrySeed & { scanned?: string }>();
-    const ori = useOriOnboarding();
-    const [watched] = useMeta(useDatabase(), "onboardingPicks").priorities;
     // A scan that saved the expense returns here only to move on, so Back from Spend skips this form.
     if (seed.scanned === "1") {
         return <Redirect href="/onboarding/spend" />;
@@ -63,14 +75,16 @@ export function OnboardingFirstEntry() {
     // Remount the form when scan or voice returns a new draft.
     return (
         <FirstEntryStep
-            key={`${seed.source}|${seed.amount}|${seed.categoryId}|${seed.merchant}`}
+            key={`${seed.source}|${seed.amount}|${seed.categoryId}|${seed.date}|${seed.merchant}`}
             seed={seed}
-            watched={ori ? watched : undefined}
         />
     );
 }
 
-function FirstEntryStep({ seed, watched }: { seed: FirstEntrySeed; watched: string | undefined }) {
+const hasDraft = ({ amount, categoryId, merchant, source }: FirstEntrySeed) =>
+    source === "voice" || amount !== undefined || categoryId !== undefined || merchant !== undefined;
+
+function FirstEntryStep({ seed }: { seed: FirstEntrySeed }) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -81,34 +95,35 @@ function FirstEntryStep({ seed, watched }: { seed: FirstEntrySeed; watched: stri
     const gate = useAiGate();
     const [step, setStep] = useState<EntryStep>("amount");
     const short = useShortOnboarding();
-    const [typing, setTyping] = useState(
-        !short ||
-            seed.source === "voice" ||
-            seed.amount !== undefined ||
-            seed.categoryId !== undefined ||
-            seed.merchant !== undefined
-    );
+    const ori = useOriOnboarding();
+    const zone = useLedgerZone(db);
+    const now = new Date(useNow());
+    // Null follows the clock. The other arms never show a day, so they always save today.
+    const [pickedDate, setPickedDate] = useState(() => (ori ? seededDay(seed, now, zone) : null));
+    const { priorities } = useMeta(db, "onboardingPicks");
+    const shortcuts = ori ? firstEntryShortcuts(categories, now.getHours(), priorities) : [];
+    const [typing, setTyping] = useState(!short || hasDraft(seed));
     const [signInDoor, setSignInDoor] = useState<EntryDoor | null>(null);
     const { height } = useWindowDimensions();
-    // The two-line ori title leaves a short screen room for the keypad or for her, not both.
-    const tight = useOriOnboarding() && height < SHORT_SCREEN_HEIGHT;
+    const tight = height < SHORT_SCREEN_HEIGHT;
+    const spacing = ori && tight ? TIGHT_SPACING : SPACING;
     const [hop, setHop] = useState(0);
-    // SAFETY: declared in global.css for both schemes, so it always resolves.
-    const [ink] = useCSSVariable(["--color-fr-ink"]) as [string];
     const { amount, category, clearFailure, failed, figure, ready, save, saving, setAmount, setPickedId } =
         useFirstEntryDraft({
             categories,
             currency,
+            date: pickedDate ?? undefined,
             db,
             onSaved: () => router.replace("/onboarding/spend"),
             // The first category they chose to watch is the likeliest one, and one tap changes it.
-            seed: { ...seed, categoryId: seed.categoryId ?? watched },
+            seed: { ...seed, categoryId: seed.categoryId ?? shortcuts[0]?.id },
             source: short && seed.source === "voice" ? "voice" : "onboarding",
         });
 
     const hasAmount = figure > 0;
-    useOnChange([hasAmount], ([now], [before]) => {
-        if (now && !before) {
+    const pose = hasAmount ? "idea" : "thinking";
+    useOnChange([hasAmount], ([typed], [before]) => {
+        if (typed && !before) {
             if (hop === 0) {
                 captureDoor("type");
             }
@@ -155,28 +170,23 @@ function FirstEntryStep({ seed, watched }: { seed: FirstEntrySeed; watched: stri
 
     const otherDoors =
         doors.auto || doors.scan ? (
-            <View className="flex-row flex-wrap justify-center gap-x-5 gap-y-2">
-                {doors.scan ? (
-                    <DoorButton
-                        color={ink}
-                        icon={Camera01Icon}
-                        label={t(typing ? "onboarding.firstEntry.scan" : "onboarding.firstEntry.shortScan")}
-                        onPress={() => capture("scan")}
-                    />
-                ) : null}
-                {doors.auto ? (
-                    <DoorButton
-                        color={ink}
-                        icon={Wallet01Icon}
-                        label={t(typing ? "onboarding.firstEntry.auto" : "onboarding.firstEntry.shortAuto")}
-                        onPress={() => {
-                            captureDoor("auto");
-                            router.push("/onboarding/auto-log");
-                        }}
-                    />
-                ) : null}
-            </View>
+            <OtherDoors
+                long={typing}
+                onAuto={
+                    doors.auto
+                        ? () => {
+                              captureDoor("auto");
+                              router.push("/onboarding/auto-log");
+                          }
+                        : undefined
+                }
+                onScan={doors.scan ? () => capture("scan") : undefined}
+            />
         ) : null;
+    const pickCategory = (id: string) => {
+        setPickedId(id);
+        setStep("amount");
+    };
     const skip = { label: t("onboarding.firstEntry.later"), onPress: later };
     const title = t("onboarding.firstEntry.title");
     const signIn = (
@@ -220,13 +230,13 @@ function FirstEntryStep({ seed, watched }: { seed: FirstEntrySeed; watched: stri
             <StepFrame
                 action={{
                     disabled: !ready || saving,
-                    label: t("common.save"),
+                    ...saveLabel({ category: hasAmount ? category : null, ori, t }),
                     onPress: save,
                 }}
                 aside={
                     <LiveReceipt
                         live={{ label: category?.name ?? undefined, value: liveEntry }}
-                        ori={{ hop, pose: hasAmount ? "idea" : "thinking" }}
+                        ori={{ hop, pose }}
                         through="entry"
                     />
                 }
@@ -241,38 +251,54 @@ function FirstEntryStep({ seed, watched }: { seed: FirstEntrySeed; watched: stri
                 <ScrollView
                     alwaysBounceVertical={false}
                     className="flex-1"
-                    contentContainerClassName={cn("grow", tight ? "gap-1" : "gap-5")}
+                    contentContainerClassName={cn("grow", spacing.body)}
                 >
-                    <View className={cn("grow", tight ? "gap-1" : "gap-5", height >= SHORT_SCREEN_HEIGHT && "pt-8")}>
-                        <View className="flex-row items-end gap-3">
-                            {tight ? null : (
-                                <UnlessAside>
-                                    <Ori hop={hop} pose={hasAmount ? "idea" : "thinking"} size={84} />
-                                </UnlessAside>
-                            )}
-                            <View className="flex-1">
-                                <EntrySentence
-                                    category={category}
-                                    currency={currency}
-                                    figure={figure}
-                                    onStep={setStep}
-                                    step={step}
-                                />
-                            </View>
+                    {ori ? (
+                        <View className={cn("grow", spacing.head)}>
+                            <OriEntryHead
+                                categories={categories}
+                                category={category}
+                                currency={currency}
+                                dayLabel={formatRelativeDay(pickedDate ?? now, now, language, zone)}
+                                figure={figure}
+                                hop={hop}
+                                onCategory={pickCategory}
+                                onDay={() => setPickedDate(pickedDate === null ? sameTimeYesterday(now, zone) : null)}
+                                onStep={setStep}
+                                pose={pose}
+                                returnedId={seed.categoryId ?? null}
+                                shortcuts={shortcuts}
+                                step={step}
+                            />
+                            {otherDoors}
                         </View>
-                        {otherDoors}
-                    </View>
+                    ) : (
+                        <View className={cn("grow gap-5", !tight && "pt-8")}>
+                            <View className="flex-row items-end gap-3">
+                                <UnlessAside>
+                                    <Ori hop={hop} pose={pose} size={84} />
+                                </UnlessAside>
+                                <View className="flex-1">
+                                    <EntrySentence
+                                        category={category}
+                                        currency={currency}
+                                        figure={figure}
+                                        onStep={setStep}
+                                        step={step}
+                                    />
+                                </View>
+                            </View>
+                            {otherDoors}
+                        </View>
+                    )}
                     {step === "category" ? (
                         <StepCategory
                             categories={categories}
-                            onSelect={(next) => {
-                                setPickedId(next.id);
-                                setStep("amount");
-                            }}
+                            onSelect={(next) => pickCategory(next.id)}
                             selectedId={category?.id ?? null}
                         />
                     ) : (
-                        <View className={FIRST_RUN_KEYPAD}>
+                        <View className={spacing.keypad}>
                             <AmountNumpad
                                 code={currency}
                                 fill
@@ -288,6 +314,15 @@ function FirstEntryStep({ seed, watched }: { seed: FirstEntrySeed; watched: stri
             {signIn}
         </>
     );
+}
+
+function saveLabel({ category, ori, t }: { category: Category | null; ori: boolean; t: TranslateFn }) {
+    if (!ori) {
+        return { label: t("common.save") };
+    }
+    return category === null
+        ? { label: t("onboarding.firstEntry.save") }
+        : { label: t("onboarding.firstEntry.saveIn", { category: category.name ?? "" }), oneLine: true };
 }
 
 function EntrySentence({
@@ -373,12 +408,46 @@ function VoicePrompt({ currency, onDictate, onType }: { currency: string; onDict
     );
 }
 
+function OtherDoors({ long, onAuto, onScan }: { long: boolean; onAuto?: () => void; onScan?: () => void }) {
+    const t = useTranslation();
+    const ori = useOriOnboarding();
+    const { width } = useWindowDimensions();
+    // SAFETY: declared in global.css for both schemes, so it always resolves.
+    const [ink] = useCSSVariable(["--color-fr-ink"]) as [string];
+    // Two lines of doors would take the Ori step's keypad room on a narrow phone.
+    const longAuto = ori ? width >= ROOMY_WIDTH : long;
+    return (
+        <View className={cn("flex-row flex-wrap justify-center gap-y-2", ori ? "gap-x-2" : "gap-x-5")}>
+            {onScan ? (
+                <DoorButton
+                    className={ori ? "px-1.5 py-1" : undefined}
+                    color={ink}
+                    icon={ori ? ScanIcon : Camera01Icon}
+                    label={t(long && !ori ? "onboarding.firstEntry.scan" : "onboarding.firstEntry.shortScan")}
+                    onPress={onScan}
+                />
+            ) : null}
+            {onAuto ? (
+                <DoorButton
+                    className={ori ? "px-1.5 py-1" : undefined}
+                    color={ink}
+                    icon={ori ? CreditCardIcon : Wallet01Icon}
+                    label={t(longAuto ? "onboarding.firstEntry.auto" : "onboarding.firstEntry.shortAuto")}
+                    onPress={onAuto}
+                />
+            ) : null}
+        </View>
+    );
+}
+
 function DoorButton({
+    className,
     color,
     icon,
     label,
     onPress,
 }: {
+    className?: string;
     color: string;
     icon: IconSvgElement;
     label: string;
@@ -386,7 +455,7 @@ function DoorButton({
 }) {
     return (
         <Button
-            className="rounded-full"
+            className={cn("rounded-full", className)}
             onPress={onPress}
             size="sm"
             startContent={<HugeiconsIcon color={color} icon={icon} size={18} strokeWidth={1.9} />}

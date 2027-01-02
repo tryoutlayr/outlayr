@@ -143,6 +143,8 @@ export function FirstRunGlow() {
 export interface FirstRunAction {
     disabled?: boolean;
     label: string;
+    /** For a label that carries a name people can write themselves: it is cut in the middle, never wrapped. */
+    oneLine?: boolean;
     onPress: () => void;
 }
 
@@ -232,7 +234,9 @@ export function InkButton({ action, tone = "ground" }: { action: FirstRunAction;
                         "font-sans-semibold text-body text-center",
                         tone === "brand" ? "text-fr-brand-ink" : "text-fr-ground"
                     )}
+                    ellipsizeMode="middle"
                     maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
+                    numberOfLines={action.oneLine ? 1 : undefined}
                 >
                     {action.label}
                 </Text>
