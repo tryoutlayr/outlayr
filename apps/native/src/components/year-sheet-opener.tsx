@@ -14,6 +14,7 @@ import { useMirror } from "@/lib/lifecycle";
 import { policyNoticesAtom } from "@/lib/policy-notices";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
+import { useScreenTaken } from "@/state/screen-turn";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { fireAtomCommand } from "@/state/use-atom-action";
 
@@ -29,8 +30,9 @@ export function YearSheetOpener({ db, ready }: { db: Database; ready: boolean })
     const privacySeen = useMeta(db, "privacyNoticeSeen");
     const termsSeen = useMeta(db, "termsNoticeSeen");
     const noticeDue = pendingNotices(notices, { privacy: privacySeen, terms: termsSeen }).length > 0;
+    const taken = useScreenTaken();
     const renewal = yearSheetRenewal({ held, now: new Date(nowMs), seenMs });
-    const due = ready && segments[0] === "(tabs)" && !updateDue && !noticeDue;
+    const due = ready && segments[0] === "(tabs)" && !updateDue && !noticeDue && !taken;
 
     return due && renewal !== null ? <YearSheetProbe db={db} renewal={renewal} /> : null;
 }

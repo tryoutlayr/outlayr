@@ -17,7 +17,7 @@ const READY: PaymentAlertAsk = {
     reminderPending: false,
     requested: false,
     reviewPending: false,
-    tourRunning: false,
+    screenTaken: false,
     updateDue: false,
 };
 
@@ -41,7 +41,7 @@ describe("mayAskPaymentAlerts", () => {
             { updateDue: true },
             { productNewsDue: true },
             { noticeDue: true },
-            { tourRunning: true },
+            { screenTaken: true },
             { onboardingPending: true },
             { reviewPending: true },
             { reminderPending: true },

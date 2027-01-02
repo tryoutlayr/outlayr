@@ -26,6 +26,7 @@ import { openInAppBrowser } from "@/lib/app-handoff";
 import { legalUrl } from "@/lib/legal-url";
 import { policyNoticesAtom } from "@/lib/policy-notices";
 import { SILENT } from "@/state/atom-command";
+import { useScreenTurn } from "@/state/screen-turn";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
@@ -59,6 +60,16 @@ export function PolicyNoticeSheet() {
         SILENT
     );
 
+    // UIKit drops a sheet asked for over another, and that close would count as Got it for a notice nobody saw.
+    const due = policyNoticeDue({
+        covered,
+        hasPending: pending.length > 0,
+        lockOpen,
+        onTabs,
+        updateDue,
+    });
+    const open = useScreenTurn("notice", due);
+
     const [only] = shown;
     if (!only) {
         return null;
@@ -69,15 +80,6 @@ export function PolicyNoticeSheet() {
             setSeen({ db, key: `${document}NoticeSeen`, value: effectiveAtMs });
         }
     };
-    // UIKit drops a sheet asked for over another, and that close would count as Got it for a notice nobody saw.
-    const open = policyNoticeDue({
-        covered,
-        hasPending: pending.length > 0,
-        lockOpen,
-        onTabs,
-        updateDue,
-    });
-
     return <PolicyNoticeSheetView notices={shown} onAcknowledge={acknowledge} open={open} />;
 }
 
