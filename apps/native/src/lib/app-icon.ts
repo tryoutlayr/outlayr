@@ -2,7 +2,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { getAppIconName, setAlternateAppIcon, supportsAlternateIcons } from "expo-alternate-app-icons";
 import { useFocusEffect } from "expo-router";
-import { useRef, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { appIconTransition } from "@/domain/app-icons";
 import type { AppIconEvent, AppIconState } from "@/domain/app-icons";
@@ -33,41 +33,67 @@ export interface AppIconControl {
     choose: (name: string | null) => void;
 }
 
+/** One for the app: Appearance and the App icon page can both be open, and iOS takes one request at a time. */
+let state: AppIconState | null = null;
+const listeners = new Set<() => void>();
+
+function currentState(): AppIconState {
+    state ??= { active: readAppIconName(), pending: null };
+    return state;
+}
+
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
+
+function commit(next: AppIconState): void {
+    state = next;
+    for (const listener of listeners) {
+        listener();
+    }
+}
+
+function apply(event: AppIconEvent): boolean {
+    const before = currentState();
+    const next = appIconTransition(before, event);
+    if (next === before) {
+        return false;
+    }
+    commit(next);
+    return true;
+}
+
+/** Re-reads the icon, which can change outside this app's own requests. */
+function refresh(): void {
+    // Mid-flight it would undo the optimistic tap for a frame.
+    if (currentState().pending === null) {
+        const active = readAppIconName();
+        if (active !== currentState().active) {
+            commit({ active, pending: null });
+        }
+    }
+}
+
 export function useAppIcon(): AppIconControl {
-    const [state, setState] = useState<AppIconState>(() => ({
-        active: readAppIconName(),
-        pending: null,
-    }));
-    /** A ref because `choose` must read the in-flight request synchronously, which a queued updater cannot report. */
-    const latest = useRef(state);
+    const { active } = useSyncExternalStore(subscribe, currentState);
 
-    const commit = (next: AppIconState) => {
-        latest.current = next;
-        setState(next);
-    };
-
-    const apply = (event: AppIconEvent): boolean => {
-        const next = appIconTransition(latest.current, event);
-        if (next === latest.current) {
-            return false;
-        }
-        commit(next);
-        return true;
-    };
-
-    useFocusEffect(() => {
-        // Re-reading mid-flight would undo the optimistic tap for a frame.
-        if (latest.current.pending === null) {
-            commit({ active: readAppIconName(), pending: null });
-        }
-    });
+    useFocusEffect(refresh);
 
     const setIcon = useAtomAction(
         setAppIconCommand,
         {
             onFailure: (cause) => {
+                const asked = currentState().pending;
+                const reported = readAppIconName();
+                apply({ kind: "rejected", reported });
+                // iOS can report a failure after the change, as when a link opens over its own alert.
+                if (asked?.name === reported) {
+                    return;
+                }
                 console.error("App icon change failed", Cause.squash(cause));
-                apply({ kind: "rejected", reported: readAppIconName() });
                 notifyFailure({
                     body: translateNow("settings.appIcon.failedBody"),
                     title: translateNow("settings.appIcon.failedTitle"),
@@ -86,5 +112,5 @@ export function useAppIcon(): AppIconControl {
         }
     };
 
-    return { active: state.active, choose };
+    return { active, choose };
 }

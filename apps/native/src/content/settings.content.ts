@@ -154,6 +154,13 @@ const settings = {
             pt: "Este dispositivo não permite mudar o ícone do app.",
             "pt-PT": "Este dispositivo não permite alterar o ícone da app.",
         }),
+        "settings.appearance.sampleShop": t({
+            en: "Patio Café",
+            de: "Café am Hof",
+            es: "Café El Patio",
+            fr: "Café du Patio",
+            pt: "Café do Pátio",
+        }),
         "settings.colorScheme.dark": t({
             en: "Dark",
             de: "Dunkel",

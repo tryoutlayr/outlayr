@@ -1,63 +1,55 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
-import { useMaterialColors } from "@/theme/use-material-colors";
+import { wallpaperColors } from "@/lib/wallpaper-colors";
+import { useIsDark } from "@/theme/use-is-dark";
 
 export interface SwatchOption {
     label: string;
+    /** The wallpaper's option has none: it shows the four colours the phone took from it. */
     swatch?: string;
     value: number;
 }
 
-function Frame({ children, ringColor, selected }: { children: ReactNode; ringColor: string; selected: boolean }) {
+function Ring({ children, color, selected }: { children: ReactNode; color: string; selected: boolean }) {
     return (
         <View
-            className="size-8 items-center justify-center rounded-full border-2"
-            style={{ borderColor: selected ? ringColor : "transparent" }}
+            className="size-[37px] items-center justify-center rounded-full border-2"
+            style={{ borderColor: selected ? color : "transparent" }}
         >
             {children}
         </View>
     );
 }
 
-function FlatSwatch({ color, selected }: { color: string; selected: boolean }) {
+function WallpaperSwatch({ selected }: { selected: boolean }) {
+    const colors = wallpaperColors(useIsDark() ? "dark" : "light");
     return (
-        <Frame ringColor={color} selected={selected}>
-            <View className="size-6 rounded-full" style={{ backgroundColor: color }} />
-        </Frame>
-    );
-}
-
-function DynamicSwatch({ selected }: { selected: boolean }) {
-    const m3 = useMaterialColors();
-    return (
-        <Frame ringColor={m3.primary} selected={selected}>
-            <View className="size-6 flex-row flex-wrap overflow-hidden rounded-full">
-                {[m3.primary, m3.secondary, m3.tertiary, m3.primaryContainer].map((color) => (
-                    <View className="size-3" key={color} style={{ backgroundColor: color }} />
+        <Ring color={colors[0] ?? "transparent"} selected={selected}>
+            <View className="size-7 flex-row flex-wrap overflow-hidden rounded-full">
+                {colors.map((color, index) => (
+                    <View className="size-3.5" key={index} style={{ backgroundColor: color }} />
                 ))}
             </View>
-        </Frame>
+        </Ring>
     );
 }
 
+/** One row of colours, for a `SettingsCard`. */
 export function SwatchStrip({
+    label,
     onChange,
     options,
     value,
 }: {
+    /** Read aloud only. */
+    label: string;
     onChange: (value: number) => void;
     options: readonly SwatchOption[];
     value: number;
 }) {
     return (
-        <ScrollView
-            accessibilityRole="radiogroup"
-            className="max-w-[65%] grow-0"
-            contentContainerClassName="items-center"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-        >
+        <View accessibilityLabel={label} accessibilityRole="radiogroup" className="-mx-2 flex-row">
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
@@ -65,19 +57,21 @@ export function SwatchStrip({
                         accessibilityLabel={option.label}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: selected }}
-                        className="size-9 items-center justify-center active:opacity-60"
-                        hitSlop={4}
+                        // Equal shares: a full touch target on a phone, and room for all six in a narrow pane.
+                        className="h-[51px] flex-1 items-center justify-center active:opacity-60"
                         key={option.value}
                         onPress={() => onChange(option.value)}
                     >
                         {option.swatch ? (
-                            <FlatSwatch color={option.swatch} selected={selected} />
+                            <Ring color={option.swatch} selected={selected}>
+                                <View className="size-7 rounded-full" style={{ backgroundColor: option.swatch }} />
+                            </Ring>
                         ) : (
-                            <DynamicSwatch selected={selected} />
+                            <WallpaperSwatch selected={selected} />
                         )}
                     </Pressable>
                 );
             })}
-        </ScrollView>
+        </View>
     );
 }

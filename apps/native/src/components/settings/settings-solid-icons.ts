@@ -37,7 +37,6 @@ import FingerprintPatternIcon from "@hugeicons-pro/core-solid-rounded/Fingerprin
 import FlaskConicalIcon from "@hugeicons-pro/core-solid-rounded/FlaskConicalIcon";
 import GiftIcon from "@hugeicons-pro/core-solid-rounded/GiftIcon";
 import GlobeIcon from "@hugeicons-pro/core-solid-rounded/GlobeIcon";
-import HandIcon from "@hugeicons-pro/core-solid-rounded/HandIcon";
 import HelpCircleIcon from "@hugeicons-pro/core-solid-rounded/HelpCircleIcon";
 import HistoryIcon from "@hugeicons-pro/core-solid-rounded/HistoryIcon";
 import InformationCircleIcon from "@hugeicons-pro/core-solid-rounded/InformationCircleIcon";
@@ -68,7 +67,6 @@ import SmartphoneIcon from "@hugeicons-pro/core-solid-rounded/SmartphoneIcon";
 import SourceCodeIcon from "@hugeicons-pro/core-solid-rounded/SourceCodeIcon";
 import SparklesIcon from "@hugeicons-pro/core-solid-rounded/SparklesIcon";
 import StarIcon from "@hugeicons-pro/core-solid-rounded/StarIcon";
-import Sun01Icon from "@hugeicons-pro/core-solid-rounded/Sun01Icon";
 import SunriseIcon from "@hugeicons-pro/core-solid-rounded/SunriseIcon";
 import SwatchBookIcon from "@hugeicons-pro/core-solid-rounded/SwatchBookIcon";
 import Tap01Icon from "@hugeicons-pro/core-solid-rounded/Tap01Icon";
@@ -141,7 +139,6 @@ const SOLID = {
     FlaskConical: { glyph: FlaskConicalIcon, tint: "purple" },
     Gift: { glyph: GiftIcon, tint: "pink" },
     Globe: { glyph: GlobeIcon, tint: "blue" },
-    Hand: { glyph: HandIcon, tint: "pink" },
     HelpCircle: { glyph: HelpCircleIcon, tint: "blue" },
     History: { glyph: HistoryIcon, tint: "teal" },
     InformationCircle: { glyph: InformationCircleIcon, tint: "stone" },
@@ -172,7 +169,6 @@ const SOLID = {
     SourceCode: { glyph: SourceCodeIcon, tint: "graphite" },
     Sparkles: { glyph: SparklesIcon, tint: "purple" },
     Star: { glyph: StarIcon, tint: "red" },
-    Sun01: { glyph: Sun01Icon, tint: "orange" },
     Sunrise: { glyph: SunriseIcon, tint: "orange" },
     SwatchBook: { glyph: SwatchBookIcon, tint: "pink" },
     Tap01: { glyph: Tap01Icon, tint: "purple" },

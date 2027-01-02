@@ -276,7 +276,7 @@ export const SETTINGS_SEARCH_INDEX = [
     {
         id: "haptics",
         title: "settings.row.haptics",
-        icon: "Hand",
+        icon: "Vibrate",
         section: "settings.section.appearance",
         keywords: "settings.search.keywords.haptics",
         target: { page: "/settings/appearance", row: true },

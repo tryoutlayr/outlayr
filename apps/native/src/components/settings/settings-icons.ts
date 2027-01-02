@@ -37,7 +37,6 @@ import FingerprintPatternIcon from "@hugeicons-pro/core-stroke-rounded/Fingerpri
 import FlaskConicalIcon from "@hugeicons-pro/core-stroke-rounded/FlaskConicalIcon";
 import GiftIcon from "@hugeicons-pro/core-stroke-rounded/GiftIcon";
 import GlobeIcon from "@hugeicons-pro/core-stroke-rounded/GlobeIcon";
-import HandIcon from "@hugeicons-pro/core-stroke-rounded/HandIcon";
 import HelpCircleIcon from "@hugeicons-pro/core-stroke-rounded/HelpCircleIcon";
 import HistoryIcon from "@hugeicons-pro/core-stroke-rounded/HistoryIcon";
 import InformationCircleIcon from "@hugeicons-pro/core-stroke-rounded/InformationCircleIcon";
@@ -68,7 +67,6 @@ import SmartphoneIcon from "@hugeicons-pro/core-stroke-rounded/SmartphoneIcon";
 import SourceCodeIcon from "@hugeicons-pro/core-stroke-rounded/SourceCodeIcon";
 import SparklesIcon from "@hugeicons-pro/core-stroke-rounded/SparklesIcon";
 import StarIcon from "@hugeicons-pro/core-stroke-rounded/StarIcon";
-import Sun01Icon from "@hugeicons-pro/core-stroke-rounded/Sun01Icon";
 import SunriseIcon from "@hugeicons-pro/core-stroke-rounded/SunriseIcon";
 import SwatchBookIcon from "@hugeicons-pro/core-stroke-rounded/SwatchBookIcon";
 import Tap01Icon from "@hugeicons-pro/core-stroke-rounded/Tap01Icon";
@@ -130,7 +128,6 @@ const REGISTRY = {
     Wallet01: Wallet01Icon,
     ComputerPhoneSync: ComputerPhoneSyncIcon,
     Moon02: Moon02Icon,
-    Sun01: Sun01Icon,
     Banknote: BanknoteIcon,
     Bell: BellIcon,
     BubbleChat: BubbleChatIcon,
@@ -144,7 +141,6 @@ const REGISTRY = {
     FlaskConical: FlaskConicalIcon,
     Gift: GiftIcon,
     Globe: GlobeIcon,
-    Hand: HandIcon,
     History: HistoryIcon,
     Key01: Key01Icon,
     Landmark: LandmarkIcon,
