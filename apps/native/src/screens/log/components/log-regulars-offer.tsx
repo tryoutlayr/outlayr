@@ -2,7 +2,10 @@ import ArrowRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowRight01Ico
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import { useRouter, useSegments } from "expo-router";
-import { Pressable, View } from "react-native";
+import { useRef } from "react";
+import type { RefObject } from "react";
+import { Pressable, useWindowDimensions, View } from "react-native";
+import type { ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
@@ -10,18 +13,38 @@ import type { Database } from "@/db/client";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_ACCOUNTS } from "@/domain/pro-limits";
 import { useTranslation } from "@/i18n/context";
-import { useWhen } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
 import { SILENT } from "@/state/atom-command";
 import { dismissRegularsOfferCommand } from "@/state/regulars-offer-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
-import { HEADER_HEIGHT, LOG_TAB } from "../log-scroll";
+import { HEADER_HEIGHT, LOG_TAB, useLogScrollSettled } from "../log-scroll";
 import { LogUnfold } from "./log-unfold";
+
+const HEADING_HEIGHT = 48;
+const TAB_BAR_HEIGHT = 84;
 
 // The list unmounts the row as it scrolls away, and each return would count another view.
 let reported = false;
+
+/** The list mounts the row before it is on screen, so a view counts only once its heading can be read. */
+function useViewed(row: RefObject<ViewInstance | null>, due: boolean, top: number) {
+    const { height } = useWindowDimensions();
+    const check = () => {
+        if (!due || reported) {
+            return;
+        }
+        row.current?.measureInWindow((_x, y, _width, tall) => {
+            if (!reported && tall > 0 && y >= top && y + HEADING_HEIGHT < height - TAB_BAR_HEIGHT) {
+                reported = true;
+                posthog?.capture("regulars_offer_viewed");
+            }
+        });
+    };
+    useLogScrollSettled(check);
+    return check;
+}
 
 /** One quiet Pro offer between two day groups, closed for good by either answer. */
 export function LogRegularsOffer({ db, due }: { db: Database; due: boolean }) {
@@ -33,29 +56,26 @@ export function LogRegularsOffer({ db, due }: { db: Database; due: boolean }) {
         { onFailure: (cause) => console.warn("[outlayr] closing the regulars offer failed", Cause.squash(cause)) },
         SILENT
     );
-    useWhen(due, () => {
-        if (!reported) {
-            reported = true;
-            posthog?.capture("regulars_offer_viewed");
-        }
-        return undefined;
-    });
+    const row = useRef<ViewInstance>(null);
+    const checkViewed = useViewed(row, due, top);
     return (
-        <LogUnfold away={segments[1] !== LOG_TAB} stage={due ? "offer" : null} top={top}>
-            {() => (
-                <RegularsOfferView
-                    onClose={() => {
-                        posthog?.capture("regulars_offer_dismissed");
-                        dismiss(db);
-                    }}
-                    onOpen={() => {
-                        posthog?.capture("regulars_offer_tapped");
-                        dismiss(db);
-                        router.push(paywallHref("regular_accounts"));
-                    }}
-                />
-            )}
-        </LogUnfold>
+        <View collapsable={false} onLayout={checkViewed} ref={row}>
+            <LogUnfold away={segments[1] !== LOG_TAB} stage={due ? "offer" : null} top={top}>
+                {() => (
+                    <RegularsOfferView
+                        onClose={() => {
+                            posthog?.capture("regulars_offer_dismissed");
+                            dismiss(db);
+                        }}
+                        onOpen={() => {
+                            posthog?.capture("regulars_offer_tapped");
+                            dismiss(db);
+                            router.push(paywallHref("regular_accounts"));
+                        }}
+                    />
+                )}
+            </LogUnfold>
+        </View>
     );
 }
 

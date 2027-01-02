@@ -171,12 +171,23 @@ export function entryDatesQuery(db: SpendDb, me: string | null, fromMs: number, 
         .where(and(ownEntry(me), gte(transactions.date, new Date(fromMs)), lt(transactions.date, new Date(toMs))));
 }
 
-/** Stops at `enough` rows, so a long ledger costs no more than a short one. */
-export function ownEntriesUpToQuery(db: SpendDb, me: string | null, fromMs: number, nowMs: number, enough: number) {
+const DAY_MS = 86_400_000;
+
+/**
+ * Entries the owner logged themselves, up to `enough`. No row says it was imported, and an import's record stays on
+ * its phone, but a file's rows are written long after their dates and a person's close to them.
+ */
+export function regularEntriesQuery(db: SpendDb, me: string | null, nowMs: number, enough: number) {
     return db
         .select({ id: transactions.id })
         .from(transactions)
-        .where(and(ownEntry(me), gte(transactions.date, new Date(fromMs)), lte(transactions.date, new Date(nowMs))))
+        .where(
+            and(
+                ownEntry(me),
+                lte(transactions.date, new Date(nowMs)),
+                sql`abs(${transactions.updatedAt} - ${transactions.date}) < ${DAY_MS}`
+            )
+        )
         .limit(enough);
 }
 

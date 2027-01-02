@@ -42,7 +42,7 @@ const seedRegular = Effect.fn("RegularsOfferFixture.seed")(function* seedRegular
         now,
         picks.map(({ id }) => id)
     )) {
-        yield* transactionsRepo.create(db, entry);
+        yield* transactionsRepo.create(db, entry, { writtenAt: entry.date });
     }
     yield* Meta.remove(db, ["autologNudge", "autologUsage", "regularsOfferDismissed"]);
     yield* Meta.set(db, "newYearBannerClosedAt", now);

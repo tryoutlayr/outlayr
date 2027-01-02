@@ -730,12 +730,16 @@ export function Log() {
     );
 
     function listFooter() {
-        if (listFilter !== "all" || waiting > 0) {
+        if (listFilter !== "all") {
             return null;
+        }
+        const offer = sections.length === 1 ? <LogRegularsOffer db={db} due={offerDue} /> : null;
+        if (waiting > 0) {
+            return offer;
         }
         return (
             <>
-                {sections.length === 1 ? <LogRegularsOffer db={db} due={offerDue} /> : null}
+                {offer}
                 {expenses > 0 && expenses < 3 ? <LogEntryActions first={false} /> : null}
                 {visibleRows.length === 1 && visibleTail.length === 0 && !suggestId ? <LogShortcut db={db} /> : null}
             </>

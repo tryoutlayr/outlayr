@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { transactions } from "@/db/schema";
 import { migratedSqlite, testSpendDb } from "@/db/test-database";
 
-import { entryDatesQuery, firstEntryQuery, initialExpensesQuery, ownEntriesUpToQuery } from "./transactions-core";
+import { entryDatesQuery, firstEntryQuery, initialExpensesQuery, regularEntriesQuery } from "./transactions-core";
 
 const DAY = 86_400_000;
 const START = new Date(2026, 11, 1, 12).getTime();
@@ -63,17 +63,20 @@ describe("first-week reads", () => {
         expect(ids.toSorted()).toStrictEqual(["mine", "unsent"]);
     });
 
-    it("leave an import, a scheduled entry and anything not logged by the viewer out of a regular's entries", () => {
+    it("leave imported, scheduled and other people's entries out of a regular's count", () => {
         const db = ledger();
         db.insert(transactions)
-            .values([entryRow("imported", START - DAY), entryRow("scheduled", START + 9 * DAY)])
+            .values([
+                // Written three weeks after its date, like a row of a bank file, on this phone or synced from another.
+                entryRow("imported", START - 21 * DAY, { createdBy: "me", updatedAt: new Date(START) }),
+                entryRow("imported-ahead", START + DAY, { updatedAt: new Date(START - 21 * DAY) }),
+                entryRow("scheduled", START + 9 * DAY),
+                entryRow("logged-the-day-after", START, { updatedAt: new Date(START + DAY / 2) }),
+            ])
             .run();
-        const count = (enough: number) =>
-            ownEntriesUpToQuery(db, "me", START, START + 3 * DAY, enough)
-                .all()
-                .map((row) => row.id)
-                .toSorted();
-        expect(count(15)).toStrictEqual(["mine", "unsent"]);
-        expect(count(1)).toHaveLength(1);
+        const ids = regularEntriesQuery(db, "me", START + 3 * DAY, 15)
+            .all()
+            .map((row) => row.id);
+        expect(ids.toSorted()).toStrictEqual(["logged-the-day-after", "mine", "unsent"]);
     });
 });
