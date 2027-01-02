@@ -24,8 +24,13 @@ export default Table.make(() =>
         historyComplete: Schema.optional(Schema.Boolean),
         institution: Schema.String,
         kind: BankAccountKind,
+        // Set once the plan with bank sync ended: the records go 12 months later. Null stops that clock while the plan
+        // is back but the bank is not linked again.
+        lapsedAt: Schema.optional(Schema.NullOr(Schema.Number)),
         last4: Schema.NullOr(Schema.String),
         linkedAt: Schema.Number,
+        // Counts the new links this row took, so a late answer about an earlier one can be told apart.
+        linkSeq: Schema.optional(Schema.Number),
         name: Schema.String,
         // The account id the row was first linked under, once a new link replaced it: the ledger account's id
         // derives from it.
@@ -38,6 +43,8 @@ export default Table.make(() =>
         pulledAt: Schema.optional(Schema.Number),
         // Set while a new link replays the history an ended one already filed; cleared once that history is whole.
         relinkedAt: Schema.optional(Schema.Number),
+        // On a lapsed account: the provider has yet to confirm the end of its connection, so the key stays.
+        releasing: Schema.optional(Schema.Boolean),
         status: BankAccountStatus,
         // When the provider last refreshed the history a pull listed, which may trail the balance snapshot.
         transactionsAsOf: Schema.optional(Schema.Number),

@@ -3,7 +3,9 @@ import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
 import type { Entitlement } from "@outlayr/money/pro-catalog";
 import { productGrantsBanking } from "@outlayr/money/pro-catalog";
 import { RevenueCat } from "convex-revenuecat";
+import type { FunctionReturnType } from "convex/server";
 import type * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -92,7 +94,15 @@ export const isPro = Effect.fn("RevenueCat.isPro")(function* isPro(
     return entitled || (yield* grantedPro(ctx, userId));
 });
 
+type Entitled = Pick<
+    FunctionReturnType<typeof components.revenuecat.entitlements.list>[number],
+    "entitlementId" | "productId"
+>;
+
 // Store and Play products sold before the split still grant bank sync when RevenueCat's mirror predates `banking`.
+const includesBanking = ({ entitlementId, productId }: Entitled) =>
+    entitlementId === "banking" || (entitlementId === PRO_ENTITLEMENT_ID && productGrantsBanking(productId ?? null));
+
 export const hasBanking = Effect.fn("RevenueCat.hasBanking")(function* hasBanking(
     ctx: Parameters<typeof isPro>[0],
     userId: string
@@ -101,12 +111,48 @@ export const hasBanking = Effect.fn("RevenueCat.hasBanking")(function* hasBankin
         return yield* isPro(ctx, userId);
     }
     const active = yield* Effect.promise(() => revenuecat.getActiveEntitlements(ctx, { appUserId: userId }));
-    return active.some(
-        ({ entitlementId, productId }) =>
-            entitlementId === "banking" ||
-            (entitlementId === PRO_ENTITLEMENT_ID && productGrantsBanking(productId ?? null))
-    );
+    return active.some(includesBanking);
 });
+
+// When the last plan with bank sync ended, or null when the mirror holds no date. A plan revoked outright has none.
+export const bankingEndedAt = Effect.fn("RevenueCat.bankingEndedAt")(function* bankingEndedAt(
+    ctx: Parameters<typeof isPro>[0],
+    userId: string
+) {
+    const isSplit = yield* Effect.orDie(bankingEntitlement);
+    const now = yield* Clock.currentTimeMillis;
+    const appUserId = userId;
+    const [entitlements, subscriptions] = yield* Effect.promise(() =>
+        Promise.all([
+            ctx.runQuery(components.revenuecat.entitlements.list, { appUserId }),
+            ctx.runQuery(components.revenuecat.subscriptions.getByUser, { appUserId }),
+        ])
+    );
+    const ends = [
+        ...entitlements
+            .filter((row) => (isSplit ? includesBanking(row) : row.entitlementId === PRO_ENTITLEMENT_ID))
+            // A plan lost early, to a refund or a transfer, keeps the expiry it was sold with.
+            .map(({ expiresAtMs = Number.POSITIVE_INFINITY, isActive, updatedAt }) =>
+                isActive && expiresAtMs <= now ? expiresAtMs : Math.min(expiresAtMs, updatedAt)
+            ),
+        // A lower plan takes over the `pro` entitlement, and only the old product still says when it ended.
+        ...subscriptions
+            .filter(({ kind, productId }) => kind !== "consumable" && (!isSplit || productGrantsBanking(productId)))
+            .flatMap(
+                ({ expirationAtMs, gracePeriodExpirationAtMs, refundedAtMs }) =>
+                    refundedAtMs ??
+                    (expirationAtMs === undefined ? [] : Math.max(expirationAtMs, gracePeriodExpirationAtMs ?? 0))
+            )
+            .filter((endedAt) => endedAt <= now),
+    ];
+    return ends.length === 0 ? null : Math.max(...ends);
+});
+
+// Changes with every write to the person's mirrored plan, so an answer RevenueCat gave before one can be refused.
+export const planMark = (ctx: Parameters<typeof isPro>[0], userId: string) =>
+    Effect.promise(() => ctx.runQuery(components.revenuecat.entitlements.list, { appUserId: userId })).pipe(
+        Effect.map((rows) => JSON.stringify(rows))
+    );
 
 export const requirePro = Effect.fn("RevenueCat.requirePro")(function* requirePro(
     ctx: Parameters<typeof isPro>[0],
