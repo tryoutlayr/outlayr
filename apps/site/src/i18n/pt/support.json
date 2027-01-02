@@ -5,7 +5,7 @@
       "question": "Preciso de uma conta?"
     },
     {
-      "answer": "Abra Ajustes, toque em Outlayr Pro e depois em Restaurar. O Pro fica vinculado à conta da loja de apps que fez a compra. Se você comprou na web, basta iniciar sessão.",
+      "answer": "Abra Ajustes, busque Seu plano, toque nele e depois em Restaurar. O Pro fica vinculado à conta da loja de apps que fez a compra. Se você comprou na web, basta iniciar sessão.",
       "question": "Como recupero o Pro em um celular novo?"
     },
     {
@@ -45,15 +45,15 @@
       "question": "Os meses por convites são renovados?"
     },
     {
-      "answer": "Abra Ajustes e depois Exportar dados. Escolha Exportar CSV para ter uma planilha, ou Exportar um arquivo completo para ter um arquivo com cada lançamento, categoria e orçamento.",
+      "answer": "Abra Ajustes, busque Exportar e toque no resultado. Escolha Exportar CSV para ter uma planilha, ou Exportar um arquivo completo para ter um arquivo com cada lançamento, categoria e orçamento.",
       "question": "Como exporto meus dados?"
     },
     {
-      "answer": "Abra Ajustes, depois Conta e depois Apagar conta. Isso remove sua conta e tudo o que foi sincronizado nela. Os lançamentos no celular continuam lá, a menos que você também escolha apagar este dispositivo.",
+      "answer": "Abra Ajustes, toque na sua conta no topo e depois em Apagar conta. Isso remove sua conta e tudo o que foi sincronizado nela. Os lançamentos no celular continuam lá, a menos que você também escolha apagar este dispositivo.",
       "question": "Como apago minha conta?"
     },
     {
-      "answer": "Inglês, espanhol, português, francês e alemão. Troque entre eles em Ajustes, em Idioma.",
+      "answer": "Inglês, espanhol, português, francês e alemão. Troque entre eles em Ajustes › Aparência › Idioma. No Android, é preciso ter o Android 13 ou posterior.",
       "question": "Em quais idiomas o Outlayr está?"
     }
   ],

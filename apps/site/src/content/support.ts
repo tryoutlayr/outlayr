@@ -5,7 +5,7 @@ export default {
             question: "Do I need an account?",
         },
         {
-            answer: "Open Settings, tap Outlayr Pro, then Restore. Pro follows the app store account that bought it. If you bought it on the web, signing in is enough.",
+            answer: "Open Settings, search for Your plan and tap it, then tap Restore. Pro follows the app store account that bought it. If you bought it on the web, signing in is enough.",
             question: "How do I get Pro back on a new phone?",
         },
         {
@@ -45,15 +45,15 @@ export default {
             question: "Do invite months renew?",
         },
         {
-            answer: "Open Settings, then Export data. Choose Export CSV for a spreadsheet, or Export a full archive for a file that carries every entry, category, and budget.",
+            answer: "Open Settings, search for Export and open it. Choose Export CSV for a spreadsheet, or Export a full archive for a file that carries every entry, category, and budget.",
             question: "How do I export my data?",
         },
         {
-            answer: "Open Settings, then Account, then Delete account. That removes your account and everything synced to it. The ledger on the phone stays unless you choose to erase this device as well.",
+            answer: "Open Settings, tap your account at the top, then Delete account. That removes your account and everything synced to it. The ledger on the phone stays unless you choose to erase this device as well.",
             question: "How do I delete my account?",
         },
         {
-            answer: "English, Spanish, Portuguese, French, and German. Switch between them in Settings, under Language.",
+            answer: "English, Spanish, Portuguese, French, and German. Switch between them in Settings › Appearance › Language. On Android, that needs Android 13 or later.",
             question: "Which languages does Outlayr speak?",
         },
     ],
