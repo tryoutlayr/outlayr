@@ -17,3 +17,10 @@ JavaScript comes late when JavaScript is late or frozen, and sheets and alerts h
   window is secure: a secure app window would also block a person's screenshots of their own ledger.
 - **iOS draws the keyboard above every window**, whatever its level, but only for the key window. So the cover becomes
   the key window.
+- **The page shows through as a few soft colors**, never as the system's own blur: behind that, the length of an amount
+  and the height of a bar still show. `PageBlur` draws the page at 8 points per pixel and blurs it so far that a full
+  bar chart and an empty one look alike. Before making it weaker, compare two pages with very different amounts.
+- **The cover never waits for a picture.** Android needs some frames to copy the page, so there the cover starts solid.
+  It stays solid when it cannot copy everything on screen: before Android 10, and with a sheet open before Android 14.
+  A cold start and Reduce Transparency are solid too.
+- **Ori's files are shared.** Android reads them from `ios/Ori`. Her moves start and end on the still, or she would jump.

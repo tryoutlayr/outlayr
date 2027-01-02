@@ -18,6 +18,8 @@ android {
     versionCode 1
     versionName "1.0.0"
   }
+  // One copy of Ori for both platforms.
+  sourceSets.main.assets.srcDirs += '../ios/Ori'
   lintOptions {
     abortOnError false
   }

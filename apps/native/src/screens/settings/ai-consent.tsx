@@ -105,8 +105,8 @@ function QuestionSheet({ id }: { id: string }) {
 
     // However the sheet closes, the question goes with it, unless the lock is what closed it.
     useOnUnmount(() => setQuestion((question) => (question?.id === id && !question.suspended ? null : question)));
-    // A native sheet draws above the app lock, so it would stay answerable while locked. Popped by key: a link may
-    // have opened another screen over it.
+    // Closed while the app is locked, and asked again after it. Popped by key: a link may have opened another screen
+    // over it.
     useWhen(covered, () => {
         setQuestion((question) => (question?.id === id ? { ...question, suspended: true } : question));
         navigation.dispatch({ ...StackActions.pop(), source: key, target: navigation.getState()?.key });

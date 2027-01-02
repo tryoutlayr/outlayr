@@ -12,10 +12,16 @@ import type {
     requestUnlock as iosRequestUnlock,
     Unlock,
 } from "@/lib/app-lock";
-import { currentLeave } from "@/lib/privacy-cover";
+import { currentLeave, privacyCover } from "@/lib/privacy-cover";
 import { untilActive } from "@/lib/until-active";
 
 const UNANSWERED_AFTER_RETURN = Duration.seconds(1);
+
+// A prompt that is still up can be answered. One that is gone without an answer never will be.
+const promptGone = Effect.promise(async () => (await privacyCover.hasFocus?.()) ?? true).pipe(
+    Effect.delay(UNANSWERED_AFTER_RETURN),
+    Effect.repeat({ until: (gone) => gone })
+);
 
 // Before Android 11 the PIN is typed in another activity, so asking for it leaves Outlayr like Home does.
 const PIN_LEAVES_APP = Platform.OS === "android" && Platform.Version < 30;
@@ -38,7 +44,7 @@ export const requestUnlock: typeof iosRequestUnlock = Effect.fn("AppLock.request
     const cancelWhenUnanswered = appStates(watchAppState, "active").pipe(
         Stream.mapEffect(
             () =>
-                Effect.sleep(UNANSWERED_AFTER_RETURN).pipe(
+                promptGone.pipe(
                     Effect.andThen(Effect.tryPromise(() => cancelAuthenticate())),
                     Effect.catchTags({ UnknownError: () => Effect.void })
                 ),

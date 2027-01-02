@@ -21,7 +21,7 @@ vi.mock("@/i18n/context", () => ({ useTranslation: () => (key: string) => key })
 vi.mock("@/theme/use-colors", () => ({ useColors: () => ({}) }));
 vi.mock("@/theme/use-is-dark", () => ({ useIsDark: () => false }));
 vi.mock("@/components/text", () => ({ Text: () => null }));
-vi.mock("@hugeicons/react-native", () => ({ HugeiconsIcon: () => null }));
+vi.mock("@/components/press-scale", () => ({ PressScale: () => null }));
 vi.mock("@/lib/app-lock-enforceable", () => ({ lockEnforceableAtom: () => Atom.make(Effect.succeed(true)) }));
 vi.mock("@/state/cloud-commands", () => ({
     requestUnlockCommand: createCommand({

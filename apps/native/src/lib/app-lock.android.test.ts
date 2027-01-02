@@ -21,6 +21,12 @@ vi.mock("expo-local-authentication", () => ({
     cancelAuthenticate: () => mockCancel(),
 }));
 
+const phone = vi.hoisted(() => ({ promptIsUp: false }));
+vi.mock("./privacy-cover", () => ({
+    currentLeave: () => 1,
+    privacyCover: { hasFocus: async () => !phone.promptIsUp },
+}));
+
 const listeners = new Set<(phase: AppStateStatus) => void>();
 function startIn(phase: AppStateStatus) {
     Object.defineProperty(AppState, "currentState", { configurable: true, value: phase });
@@ -35,6 +41,7 @@ function changeTo(phase: AppStateStatus) {
 beforeEach(() => {
     vi.useFakeTimers();
     listeners.clear();
+    phone.promptIsUp = false;
     mockAuthenticate.mockClear();
     mockCancel.mockClear();
     vi.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
@@ -75,6 +82,23 @@ describe("requestUnlock on Android", () => {
 
         expect(mockCancel).toHaveBeenCalledOnce();
         await expect(unlock).resolves.toMatchObject({ error: "user_cancel", success: false });
+    });
+
+    it("leaves a prompt alone for as long as it is up after the return", async () => {
+        startIn("active");
+        phone.promptIsUp = true;
+
+        const unlock = Effect.runPromise(requestUnlock("Unlock Outlayr"));
+        await vi.advanceTimersByTimeAsync(0);
+        changeTo("background");
+        changeTo("active");
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(mockCancel).not.toHaveBeenCalled();
+
+        phone.promptIsUp = false;
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(mockCancel).toHaveBeenCalledOnce();
+        await expect(unlock).resolves.toMatchObject({ success: false });
     });
 
     it("keeps an answer that lands just after the return", async () => {

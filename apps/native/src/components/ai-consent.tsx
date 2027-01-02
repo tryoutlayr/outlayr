@@ -246,10 +246,10 @@ export function AiConsentPromptSheet({
 }) {
     const { height: screenHeight } = useWindowDimensions();
     const paddingLeft = useSheetShift();
-    // A native sheet draws above the app lock, so it would stay answerable while locked.
+    // Closed while the app is locked: the question comes back with the page.
     const lockOpen = useAppLockOpen();
     const covered = useAuthCovered();
-    // It also draws above a screen a link opens over this one, where an answer would close that screen instead.
+    // A native sheet draws above a screen a link opens over this one, where an answer would close that screen instead.
     const focused = useIsFocused();
     const shown = open && lockOpen && !covered && focused;
     return (

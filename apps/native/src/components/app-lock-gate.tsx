@@ -1,11 +1,10 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
-import SquareLock02Icon from "@hugeicons-pro/core-solid-rounded/SquareLock02Icon";
-import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createContext, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
+import { PressScale } from "@/components/press-scale";
 import { Text } from "@/components/text";
 import { useSetting } from "@/contexts/display-settings-context";
 import { lockFailureMessage, lockGate, lockIsUnenforceable } from "@/domain/app-lock";
@@ -71,7 +70,11 @@ export function AppLockGate({ children }: { children: ReactNode }) {
                     setUnenforceable(true);
                     return;
                 }
-                setFailure(lockFailureMessage(result.error));
+                const message = lockFailureMessage(result.error);
+                setFailure(message);
+                if (message !== null) {
+                    privacyCover.refuse();
+                }
             },
         },
         SILENT
@@ -110,42 +113,38 @@ export function AppLockGate({ children }: { children: ReactNode }) {
 
 /** In the commit that shows or hides the lock: native code hears of it before that commit reaches the screen. */
 function useCover(armed: boolean, openFor: number | null): void {
-    const { background, subtle: icon } = useColors();
+    const { background } = useColors();
     const dark = useIsDark();
 
-    useLayoutMirror([armed, background, dark, icon, openFor], () => {
-        privacyCover.update({ armed, background, dark, icon, openFor });
+    useLayoutMirror([armed, background, dark, openFor], () => {
+        privacyCover.update({ armed, background, dark, openFor });
     });
     // Whatever replaces the gate shows no ledger, and may be an error screen with the only way out.
-    useOnUnmount(() => privacyCover.update({ armed: false, background, dark, icon, openFor: null }));
+    useOnUnmount(() => privacyCover.update({ armed: false, background, dark, openFor: null }));
 }
 
+/** Only the text and the button: native code draws what is behind them, and Ori in the middle of the screen. */
 function AppLockScreen({ busy, message, onUnlock }: { busy: boolean; message: string | null; onUnlock: () => void }) {
-    const colors = useColors();
     const t = useTranslation();
 
     return (
         <PrivacyLock style={StyleSheet.absoluteFill}>
-            <View className="bg-background absolute inset-0">
-                {ScreenFadeLock ? <ScreenFadeLock style={StyleSheet.absoluteFill} /> : null}
-                {/* From the middle up by a fixed amount, where the native cover has the same icon. */}
-                <View className="absolute inset-x-0 top-1/2 -mt-20 items-center gap-4 px-8">
-                    <HugeiconsIcon color={colors.subtle} icon={SquareLock02Icon} size={56} />
-                    <Text className="font-sans-semibold text-foreground text-title">{t("transaction.lock.title")}</Text>
-
-                    <Pressable
-                        accessibilityRole="button"
-                        className="bg-accent rounded-xl px-6 py-3 active:opacity-80 disabled:opacity-50"
-                        disabled={busy}
-                        onPress={onUnlock}
-                    >
-                        <Text className="font-sans-semibold text-accent-foreground text-body">
-                            {t(busy ? "transaction.lock.checking" : "transaction.lock.unlock")}
-                        </Text>
-                    </Pressable>
-
-                    {message ? <Text className="text-label text-muted text-center">{message}</Text> : null}
-                </View>
+            {ScreenFadeLock ? <ScreenFadeLock style={StyleSheet.absoluteFill} /> : null}
+            <View className="absolute inset-x-0 top-1/2 items-center px-8 pt-25">
+                <Text className="font-sans-semibold text-foreground text-title text-center">
+                    {t("transaction.lock.title")}
+                </Text>
+                <PressScale
+                    accessibilityRole="button"
+                    className="bg-foreground android:bg-m3-primary android:min-h-14 android:min-w-50 mt-5 min-h-12.5 min-w-44 items-center justify-center rounded-[28px] px-6 py-3"
+                    disabled={busy}
+                    onPress={onUnlock}
+                >
+                    <Text className="font-sans-semibold text-background android:text-m3-on-primary text-body">
+                        {t(busy ? "transaction.lock.checking" : "transaction.lock.unlock")}
+                    </Text>
+                </PressScale>
+                {message ? <Text className="text-label text-foreground mt-4 text-center">{message}</Text> : null}
             </View>
         </PrivacyLock>
     );
