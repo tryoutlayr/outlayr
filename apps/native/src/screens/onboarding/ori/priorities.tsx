@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { CategoryIcon } from "@/components/category-icon";
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { ChoiceCard } from "@/components/ori-step/choice-card";
 import { OriStep } from "@/components/ori-step/ori-step";
 import { Text } from "@/components/text";
@@ -18,7 +18,6 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
-import { useReopening } from "@/state/onboarding-reopen";
 import { useColors } from "@/theme/use-colors";
 
 import { useSavePicks } from "./use-save-picks";
@@ -29,8 +28,6 @@ export function OriPriorities() {
     const db = useDatabase();
     const t = useTranslation();
     const haptics = useHaptics();
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const largeText = useAccessibilityTextSize();
     const colors = useColors();
     const stored = useMeta(db, "onboardingPicks").priorities;
@@ -66,8 +63,8 @@ export function OriPriorities() {
                 {categories.map((category, index) => {
                     const selected = picked.includes(category.id);
                     return (
-                        <Animated.View
-                            entering={riseEntering(2 + Math.floor(index / 2), reduced, reopening)}
+                        <Entrance
+                            motion={riseMotion(2 + Math.floor(index / 2))}
                             key={category.id}
                             style={{ width: largeText ? "100%" : "48.2%" }}
                         >
@@ -97,7 +94,7 @@ export function OriPriorities() {
                                     {category.name}
                                 </Text>
                             </ChoiceCard>
-                        </Animated.View>
+                        </Entrance>
                     );
                 })}
             </ScrollView>

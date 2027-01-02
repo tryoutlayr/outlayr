@@ -1,9 +1,9 @@
 import { ScrollView, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { AccountPickMark } from "@/components/account-pick-mark";
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { ChoiceCard } from "@/components/ori-step/choice-card";
 import { OriStep } from "@/components/ori-step/ori-step";
 import { Text } from "@/components/text";
@@ -12,7 +12,6 @@ import { oriProgress } from "@/domain/onboarding-steps";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
-import { useReopening } from "@/state/onboarding-reopen";
 
 import { currencyName, useMoneyStep } from "../money";
 
@@ -20,8 +19,6 @@ export function OriMoney() {
     const t = useTranslation();
     const { language } = useLanguage();
     const haptics = useHaptics();
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const largeText = useAccessibilityTextSize();
     const { code, failed, isChecked, isHeld, openCurrencies, overFree, picker, picks, save, saving, slow, toggle } =
         useMoneyStep("ori");
@@ -47,7 +44,7 @@ export function OriMoney() {
                 className="-mx-6 flex-1"
                 contentContainerClassName="flex-row flex-wrap justify-between gap-y-3 px-6 pb-2"
             >
-                <Animated.View className="w-full" entering={riseEntering(2, reduced, reopening)}>
+                <Entrance className="w-full" motion={riseMotion(2)}>
                     <ChoiceCard
                         accessibilityHint={t("onboarding.currency.openHint")}
                         accessibilityRole="button"
@@ -68,12 +65,12 @@ export function OriMoney() {
                             {t("onboarding.currency.change")}
                         </Text>
                     </ChoiceCard>
-                </Animated.View>
+                </Entrance>
                 {picks.map((pick, index) => {
                     const selected = isChecked(pick);
                     return (
-                        <Animated.View
-                            entering={riseEntering(3 + Math.floor(index / 2), reduced, reopening)}
+                        <Entrance
+                            motion={riseMotion(3 + Math.floor(index / 2))}
                             key={pick.id}
                             style={{ width: largeText ? "100%" : "48.2%" }}
                         >
@@ -100,7 +97,7 @@ export function OriMoney() {
                                     </Text>
                                 </View>
                             </ChoiceCard>
-                        </Animated.View>
+                        </Entrance>
                     );
                 })}
             </ScrollView>

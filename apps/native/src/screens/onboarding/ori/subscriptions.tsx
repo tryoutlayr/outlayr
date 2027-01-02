@@ -1,10 +1,10 @@
 import { useRouter } from "expo-router";
 import { ScrollView, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { CategoryIcon } from "@/components/category-icon";
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { OriScene } from "@/components/ori-step/ori-scene";
 import { OriStep } from "@/components/ori-step/ori-step";
 import { Text } from "@/components/text";
@@ -13,7 +13,6 @@ import { oriProgress } from "@/domain/onboarding-steps";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
-import { useReopening } from "@/state/onboarding-reopen";
 
 const CHARGES = [
     { icon: "Tv01", name: "onboarding.ori.subscriptions.streaming" },
@@ -26,8 +25,6 @@ const ORI_WIDTH = 168;
 export function OriSubscriptions() {
     const router = useRouter();
     const t = useTranslation();
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const largeText = useAccessibilityTextSize();
     // SAFETY: declared in global.css for both schemes, so it always resolves.
     const [ink] = useCSSVariable(["--color-fr-brand-ink"]) as [string];
@@ -50,13 +47,13 @@ export function OriSubscriptions() {
                 </View>
                 <View className="bg-fr-on-brand rounded-[24px] px-5 pt-7 pb-2">
                     {CHARGES.map(({ icon, name }, index) => (
-                        <Animated.View
+                        <Entrance
                             className={cn(
                                 "flex-row items-center gap-3 py-3.5",
                                 largeText && "flex-wrap",
                                 index > 0 && "border-t border-black/10"
                             )}
-                            entering={riseEntering(4 + index * 2, reduced, reopening)}
+                            motion={riseMotion(4 + index * 2)}
                             key={name}
                         >
                             <CategoryIcon color={ink} name={icon} size={22} />
@@ -70,7 +67,7 @@ export function OriSubscriptions() {
                                     {t("onboarding.ori.subscriptions.monthly")}
                                 </Text>
                             </View>
-                        </Animated.View>
+                        </Entrance>
                     ))}
                 </View>
             </ScrollView>

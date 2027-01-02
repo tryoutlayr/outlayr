@@ -5,9 +5,11 @@ import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, { Keyframe, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import { useReducedMotion } from "react-native-reanimated";
+import type { CSSAnimationProperties } from "react-native-reanimated";
 
 import { CategoryIcon } from "@/components/category-icon";
+import { Entrance } from "@/components/first-run-entrance";
 import { SHORT_SCREEN_HEIGHT } from "@/components/first-run-parts";
 import { Ori } from "@/components/ori";
 import { OriScene, SCENE_ASPECT } from "@/components/ori-step/ori-scene";
@@ -28,9 +30,9 @@ import { useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import { saveOnboardingPlanCommand } from "@/state/onboarding-commands";
-import { useReopened, useReopening } from "@/state/onboarding-reopen";
+import { useReopened } from "@/state/onboarding-reopen";
 import { useAtomAction } from "@/state/use-atom-action";
-import { EASE_OUT } from "@/theme/motion";
+import { EASE_OUT_CSS } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
 import { useFinishOnboarding } from "../finish";
@@ -45,13 +47,16 @@ const ORI_HEIGHT_SHORT = 96;
 const ORI_STANDS = 10;
 const EVENING = reminderTime(REMINDER_EVENING, { hour: 20, minute: 0 });
 
-const CARD_IN = new Keyframe({
-    0: { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.86 }] },
-    65: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: -3 }, { scale: 1.03 }] },
-    100: { easing: EASE_OUT, opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
-})
-    .duration(420)
-    .reduceMotion(ReduceMotion.System);
+const CARD_IN = {
+    animationDuration: 420,
+    animationFillMode: "backwards",
+    animationName: {
+        "0%": { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.86 }] },
+        "65%": { opacity: 1, transform: [{ translateY: -3 }, { scale: 1.03 }] },
+        "100%": { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
+    },
+    animationTimingFunction: EASE_OUT_CSS,
+} satisfies CSSAnimationProperties;
 
 interface PlanCard {
     /** Null when there is nothing to go back and change. */
@@ -71,13 +76,11 @@ interface PlanSlotProps {
 
 function PlanSlot({ card, onPress, shown, wide }: PlanSlotProps) {
     const t = useTranslation();
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     return (
         <View className="min-h-23" style={{ width: wide ? "100%" : "48.4%" }}>
             <View className="border-fr-on-brand absolute inset-0 rounded-[18px] border-2 border-dashed opacity-45" />
             {shown ? (
-                <Animated.View className="grow" entering={reduced || reopening ? undefined : CARD_IN}>
+                <Entrance className="grow" motion={CARD_IN}>
                     <Pressable
                         accessibilityLabel={
                             card.href === null
@@ -105,7 +108,7 @@ function PlanSlot({ card, onPress, shown, wide }: PlanSlotProps) {
                             {card.value}
                         </Text>
                     </Pressable>
-                </Animated.View>
+                </Entrance>
             ) : null}
         </View>
     );

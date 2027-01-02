@@ -2,10 +2,11 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import Animated, { LinearTransition, useReducedMotion } from "react-native-reanimated";
+import { LinearTransition, useReducedMotion } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
-import { riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { riseMotion } from "@/components/first-run-motion";
 import { ChoiceCard } from "@/components/ori-step/choice-card";
 import { OriHold } from "@/components/ori-step/ori-scene";
 import { OriStep } from "@/components/ori-step/ori-step";
@@ -19,7 +20,6 @@ import { oriProgress } from "@/domain/onboarding-steps";
 import { useTranslation } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
-import { useReopening } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 
 import { GOALS, useChooseGoal } from "../goal";
@@ -31,7 +31,6 @@ export function OriGoal() {
     const t = useTranslation();
     const haptics = useHaptics();
     const reduced = useReducedMotion();
-    const reopening = useReopening();
     const { edit } = useLocalSearchParams<{ edit?: string }>();
     const stored = useMeta(db, "moneyGoal");
     const [picked, setPicked] = useState<MoneyGoal | null>(stored);
@@ -67,8 +66,8 @@ export function OriGoal() {
                 {GOALS.map((goal, index) => {
                     const selected = picked === goal.value;
                     return (
-                        <Animated.View
-                            entering={riseEntering(2 + index, reduced, reopening)}
+                        <Entrance
+                            motion={riseMotion(2 + index)}
                             key={goal.value}
                             layout={reduced ? undefined : CARD_MOVE}
                             // Android draws siblings in order, so without this the next card covers her paw.
@@ -106,7 +105,7 @@ export function OriGoal() {
                                 </View>
                             </ChoiceCard>
                             {selected ? <OriHold /> : null}
-                        </Animated.View>
+                        </Entrance>
                     );
                 })}
             </ScrollView>

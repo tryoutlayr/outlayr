@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useWideScreen } from "@/navigation/screen-frame";
-import { useReopening } from "@/state/onboarding-reopen";
 
-import { dockEntering, riseEntering } from "./first-run-motion";
+import { Entrance } from "./first-run-entrance";
+import { DOCK_MOTION, riseMotion } from "./first-run-motion";
 import type { FirstRunOri, FirstRunProps } from "./first-run-parts";
 import {
     COVER_TITLE_CLASS,
@@ -62,7 +61,6 @@ function Head({
     layout,
     ori,
     oriSize,
-    reduced,
     title,
 }: {
     body?: string;
@@ -70,10 +68,8 @@ function Head({
     layout: FirstRunProps["layout"];
     ori?: FirstRunOri;
     oriSize: number;
-    reduced: boolean;
     title: string;
 }) {
-    const reopening = useReopening();
     const titleOrder = ori === undefined ? 0 : 1;
 
     if (layout === "cover") {
@@ -81,20 +77,20 @@ function Head({
             <>
                 {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
                 {coverLine === undefined ? null : (
-                    <Animated.View entering={riseEntering(titleOrder, reduced, reopening)} className="pt-1">
+                    <Entrance motion={riseMotion(titleOrder)} className="pt-1">
                         {coverLine}
-                    </Animated.View>
+                    </Entrance>
                 )}
-                <Animated.View className="items-center gap-2" entering={riseEntering(titleOrder, reduced, reopening)}>
+                <Entrance className="items-center gap-2" motion={riseMotion(titleOrder)}>
                     <Title className={COVER_TITLE_CLASS} leading={COVER_TITLE_LEADING} title={title} />
                     {body === undefined ? null : (
-                        <Animated.View entering={riseEntering(titleOrder + 1, reduced, reopening)}>
+                        <Entrance motion={riseMotion(titleOrder + 1)}>
                             <View className="max-w-72">
                                 <Body body={body} />
                             </View>
-                        </Animated.View>
+                        </Entrance>
                     )}
-                </Animated.View>
+                </Entrance>
             </>
         );
     }
@@ -104,14 +100,14 @@ function Head({
             <View className="gap-2">
                 <View className="flex-row items-center gap-4">
                     {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
-                    <Animated.View className="flex-1" entering={riseEntering(titleOrder, reduced, reopening)}>
+                    <Entrance className="flex-1" motion={riseMotion(titleOrder)}>
                         <Title className={STEP_TITLE_LEFT_CLASS} leading={STEP_TITLE_LEADING} title={title} />
-                    </Animated.View>
+                    </Entrance>
                 </View>
                 {body === undefined ? null : (
-                    <Animated.View entering={riseEntering(titleOrder + 1, reduced, reopening)}>
+                    <Entrance motion={riseMotion(titleOrder + 1)}>
                         <Body body={body} centered={false} />
-                    </Animated.View>
+                    </Entrance>
                 )}
             </View>
         );
@@ -121,30 +117,27 @@ function Head({
         return (
             <View className="items-center gap-3">
                 {ori === undefined ? null : <Ori {...ori} size={oriSize} />}
-                <Animated.View
-                    className="w-full items-center gap-2"
-                    entering={riseEntering(titleOrder, reduced, reopening)}
-                >
+                <Entrance className="w-full items-center gap-2" motion={riseMotion(titleOrder)}>
                     <Title className={STEP_TITLE_CLASS} leading={STEP_TITLE_LEADING} title={title} />
                     {body === undefined ? null : (
                         <View className="max-w-80">
                             <Body body={body} />
                         </View>
                     )}
-                </Animated.View>
+                </Entrance>
             </View>
         );
     }
 
     return (
-        <Animated.View className="items-center gap-2" entering={riseEntering(0, reduced, reopening)}>
+        <Entrance className="items-center gap-2" motion={riseMotion(0)}>
             <Title className={STEP_TITLE_CLASS} leading={STEP_TITLE_LEADING} title={title} />
             {body === undefined ? null : (
                 <View className="max-w-80">
                     <Body body={body} />
                 </View>
             )}
-        </Animated.View>
+        </Entrance>
     );
 }
 
@@ -176,8 +169,6 @@ function FirstRunPhone({
     title,
     largeText,
 }: FirstRunProps & { largeText: boolean }) {
-    const reduced = useReducedMotion();
-    const reopening = useReopening();
     const { height } = useWindowDimensions();
     const short = height < SHORT_SCREEN_HEIGHT;
     const compact = Platform.OS === "android" && short;
@@ -187,23 +178,15 @@ function FirstRunPhone({
 
     const head =
         title === undefined ? null : (
-            <Head
-                body={body}
-                coverLine={coverLine}
-                layout={headLayout}
-                ori={ori}
-                oriSize={oriSize}
-                reduced={reduced}
-                title={title}
-            />
+            <Head body={body} coverLine={coverLine} layout={headLayout} ori={ori} oriSize={oriSize} title={title} />
         );
-    const enter = staggered ? undefined : riseEntering(2, reduced, reopening);
+    const enter = staggered ? undefined : riseMotion(2);
 
     const dock = (
-        <Animated.View entering={dockEntering(reduced, layout === "cover", reopening)}>
+        <Entrance motion={layout === "cover" ? DOCK_MOTION : undefined}>
             {action ? <InkButton action={action} /> : null}
             <Footer footerHidden={footerHidden} footnote={footnote} links={links} skip={skip} />
-        </Animated.View>
+        </Entrance>
     );
 
     const content: ReactNode =
@@ -211,9 +194,9 @@ function FirstRunPhone({
             <View className="flex-1 items-center justify-center">
                 {head}
                 {children ? (
-                    <Animated.View className="pt-4" entering={riseEntering(3, reduced, reopening)}>
+                    <Entrance className="pt-4" motion={riseMotion(3)}>
                         {children}
-                    </Animated.View>
+                    </Entrance>
                 ) : null}
             </View>
         ) : (
@@ -221,9 +204,9 @@ function FirstRunPhone({
                 {head}
                 {layout === "stage" ? <View className="h-5" /> : null}
                 {children ? (
-                    <Animated.View className="flex-1" entering={enter}>
+                    <Entrance className="flex-1" motion={enter}>
                         {children}
-                    </Animated.View>
+                    </Entrance>
                 ) : (
                     <View className="flex-1" />
                 )}

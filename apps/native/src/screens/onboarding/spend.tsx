@@ -12,7 +12,8 @@ import Animated, {
 import { AmountNumpad } from "@/components/amount-numpad";
 import { FlowAmount } from "@/components/amount-text";
 import { FIRST_RUN_KEYPAD, FirstRun, SHORT_SCREEN_HEIGHT, UnlessAside } from "@/components/first-run";
-import { FADE_MS, riseEntering } from "@/components/first-run-motion";
+import { Entrance } from "@/components/first-run-entrance";
+import { FADE_MS, riseMotion } from "@/components/first-run-motion";
 import { Ori } from "@/components/ori";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -25,7 +26,7 @@ import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useOnChange, useOnMount } from "@/lib/lifecycle";
 import { trackOnboarding } from "@/lib/onboarding-events";
-import { useReopened, useReopening } from "@/state/onboarding-reopen";
+import { useReopened } from "@/state/onboarding-reopen";
 import { EASE_OUT } from "@/theme/motion";
 
 import { LiveReceipt } from "./live-receipt";
@@ -41,7 +42,6 @@ export function OnboardingSpend() {
     const t = useTranslation();
     const { language } = useLanguage();
     const reduced = useReducedMotion();
-    const reopening = useReopening();
     const currency = useGlobalCurrency(db);
     const { height } = useWindowDimensions();
     const {
@@ -129,9 +129,9 @@ export function OnboardingSpend() {
                     {roomForPerDay ? (
                         <View className="justify-center" style={{ height: PER_DAY_HEIGHT }}>
                             {amount > 0 ? (
-                                <Animated.View
+                                <Entrance
                                     className="flex-row items-center justify-center gap-2"
-                                    entering={riseEntering(0, reduced, reopening)}
+                                    motion={riseMotion(0)}
                                     exiting={FadeOut.duration(FADE_MS)}
                                 >
                                     <UnlessAside>
@@ -150,7 +150,7 @@ export function OnboardingSpend() {
                                             {t("onboarding.reveal.perDay")}
                                         </Text>
                                     </View>
-                                </Animated.View>
+                                </Entrance>
                             ) : null}
                         </View>
                     ) : null}
