@@ -10,6 +10,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 
 import { ActionMenu } from "@/components/action-menu";
+import { ROW_LEAVES, rowsClose } from "@/components/list/card-motion";
 import { useInCard } from "@/components/list/card-rows";
 import { RowShell } from "@/components/list/row-shell";
 import { ROW_TYPE } from "@/components/row-type";
@@ -26,8 +27,6 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useColors } from "@/theme/use-colors";
-
-import { ROW_LEAVES, ROWS_CLOSE } from "./rows-motion";
 
 export type ChatDeletion = "deleting" | "refused";
 
@@ -88,7 +87,7 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
         <Animated.View
             className={inCard ? "-mx-3" : undefined}
             exiting={ROW_LEAVES}
-            layout={inCard ? ROWS_CLOSE : undefined}
+            layout={inCard ? rowsClose : undefined}
         >
             <ReanimatedSwipeable
                 {...swipeActivation}

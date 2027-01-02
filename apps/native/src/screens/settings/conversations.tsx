@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
 
 import { Ori } from "@/components/ori";
 import { AreaPicture } from "@/components/settings/area-header";
@@ -23,7 +22,6 @@ import { chatDays } from "@/screens/ori-chats/day-rows";
 import { isChatsFixture, useFixtureChats } from "@/screens/ori-chats/fixture";
 import type { ChatsFixture } from "@/screens/ori-chats/fixture";
 import { openOriChat, useOpenOriChat } from "@/screens/ori-chats/open-chat";
-import { ROW_LEAVES, ROWS_CLOSE } from "@/screens/ori-chats/rows-motion";
 import { useChatDeletion } from "@/screens/ori-chats/use-chat-deletion";
 
 const ORI_SIZE = 78;
@@ -114,24 +112,26 @@ function Days({ chats, offline, remove }: OriChats & { chats: readonly OriChat[]
     const { confirmDelete, deletions } = useChatDeletion({ offline, remove });
 
     return chatDays(chats, zone).map((day) => (
-        <Animated.View exiting={ROW_LEAVES} key={day.dayMs} layout={ROWS_CLOSE}>
-            <SettingsCard title={formatDayTitle(new Date(day.dayMs), new Date(nowMs), language, zone)}>
-                {day.chats.map((chat) => (
-                    <ChatRow
-                        chat={chat}
-                        deletion={deletions.get(chat.threadId)}
-                        key={chat.threadId}
-                        offline={offline}
-                        onDelete={() => confirmDelete(chat)}
-                        onOpen={() => {
-                            openOriChat.show(chat.threadId);
-                            router.push(ORI_FROM_CHATS);
-                        }}
-                        open={open.kind === "chat" && open.threadId === chat.threadId}
-                        zone={zone}
-                    />
-                ))}
-            </SettingsCard>
-        </Animated.View>
+        <SettingsCard
+            key={day.dayMs}
+            leaves
+            title={formatDayTitle(new Date(day.dayMs), new Date(nowMs), language, zone)}
+        >
+            {day.chats.map((chat) => (
+                <ChatRow
+                    chat={chat}
+                    deletion={deletions.get(chat.threadId)}
+                    key={chat.threadId}
+                    offline={offline}
+                    onDelete={() => confirmDelete(chat)}
+                    onOpen={() => {
+                        openOriChat.show(chat.threadId);
+                        router.push(ORI_FROM_CHATS);
+                    }}
+                    open={open.kind === "chat" && open.threadId === chat.threadId}
+                    zone={zone}
+                />
+            ))}
+        </SettingsCard>
     ));
 }

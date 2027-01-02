@@ -1,11 +1,15 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
+import { cardLeaves, createCardWatch, rowsClose } from "@/components/list/card-motion";
 import { CardRowText } from "@/components/list/card-row-text";
-import { CardRowsContext } from "@/components/list/card-rows";
+import { CardRowMountContext, CardRowsContext } from "@/components/list/card-rows";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useLayoutMirror } from "@/lib/lifecycle";
 
 const TITLE_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-muted";
 const LINK_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-tint";
@@ -16,26 +20,47 @@ export interface SettingsCardProps {
     children: ReactNode;
     footer?: string;
     footerLink?: { label: string; onPress: () => void };
+    /** The card fades and closes when it unmounts, as it does with its last row. Not for one that another replaces. */
+    leaves?: boolean;
     title?: string;
 }
 
-/** A group of rows on a rounded card. The rows are the ones in `components/list/list-row`. */
-export function SettingsCard({ accessory, children, footer, footerLink, title }: SettingsCardProps) {
+/**
+ * A group of rows on a rounded card. The rows are the ones in `components/list/list-row`. Its edge, and the cards
+ * below it, slide when a row comes or goes; `CardRow` around that row fades it.
+ */
+export function SettingsCard({ accessory, children, footer, footerLink, leaves = false, title }: SettingsCardProps) {
+    const [watch] = useState(createCardWatch);
+    useLayoutMirror([watch, useWindowDimensions()], () => {
+        watch.show();
+        return undefined;
+    });
+    useLayoutMirror([watch, leaves], () => () => watch.hide(leaves));
     return (
-        <View className="pb-2.5">
+        <Animated.View
+            className={cn("pb-2.5", leaves && "overflow-hidden")}
+            exiting={leaves ? cardLeaves : undefined}
+            layout={rowsClose}
+        >
             {title ? <CardTitle accessory={accessory} title={title} /> : null}
-            <View
+            <Animated.View
                 className="bg-settings-card overflow-hidden rounded-[20px] px-3"
+                layout={rowsClose}
                 style={{ borderCurve: "continuous" }}
             >
                 {/* Every row draws the line above itself, and the card's edge cuts off the first one. Rows can then
                     come and go, or sit inside a wrapper, without knowing their place. */}
-                <View className="-mt-px">
-                    <CardRowsContext value>{children}</CardRowsContext>
-                </View>
-            </View>
+                <LayoutAnimationConfig skipEntering skipExiting>
+                    {/* A flattened view has no tag for the config to find. */}
+                    <View className="-mt-px" collapsable={false}>
+                        <CardRowMountContext value={watch.rowMounted}>
+                            <CardRowsContext value>{children}</CardRowsContext>
+                        </CardRowMountContext>
+                    </View>
+                </LayoutAnimationConfig>
+            </Animated.View>
             {footer || footerLink ? (
-                <View className="px-1 pt-2">
+                <Animated.View className="px-1 pt-2" layout={rowsClose}>
                     {footer ? <Text className="text-footnote text-muted">{footer}</Text> : null}
                     {footerLink ? (
                         <Pressable
@@ -48,9 +73,9 @@ export function SettingsCard({ accessory, children, footer, footerLink, title }:
                             </Text>
                         </Pressable>
                     ) : null}
-                </View>
+                </Animated.View>
             ) : null}
-        </View>
+        </Animated.View>
     );
 }
 

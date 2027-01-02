@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { Alert, Clipboard, Pressable, View } from "react-native";
 
 import { InlineFailure } from "@/components/form/inline-failure";
+import { CardRow } from "@/components/list/card-row";
 import { LinkRow } from "@/components/list/list-row";
 import { AreaCentered } from "@/components/settings/area-header";
 import { AreaPage } from "@/components/settings/area-page";
@@ -302,15 +303,14 @@ function Send({
             title={t("settings.webhooks.send")}
         >
             {endpoints.length === 0 ? (
-                <LinkRow icon="Plus" onPress={onAdd} title={t("settings.webhooks.addAddress")} />
+                <CardRow key="add">
+                    <LinkRow icon="Plus" onPress={onAdd} title={t("settings.webhooks.addAddress")} />
+                </CardRow>
             ) : (
                 endpoints.map((endpoint) => (
-                    <EndpointRow
-                        endpoint={endpoint}
-                        key={endpoint._id}
-                        now={now}
-                        onPress={() => onOpen(endpoint._id)}
-                    />
+                    <CardRow key={endpoint._id}>
+                        <EndpointRow endpoint={endpoint} now={now} onPress={() => onOpen(endpoint._id)} />
+                    </CardRow>
                 ))
             )}
         </SettingsCard>
