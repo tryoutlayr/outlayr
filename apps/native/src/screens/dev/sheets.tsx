@@ -20,6 +20,7 @@ import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
 import { LedgerQuestion } from "@/screens/auth/adopt";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
+import { PurchasesFixture } from "@/screens/dev/purchases-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
 import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/screens/dev/sheets-fixtures";
@@ -46,6 +47,7 @@ const SHEETS = [
     "held-autolog",
     "autolog-nudge",
     "autolog-paused",
+    "purchases",
     "free-sync",
     "product-news",
     "product-news-signup",
@@ -110,6 +112,7 @@ export function DevSheets() {
             {sheet === "held-autolog" ? <HeldAutologFixture /> : null}
             {sheet === "autolog-nudge" ? <FreeAutologFixture state="nudge" /> : null}
             {sheet === "autolog-paused" ? <FreeAutologFixture state="paused" /> : null}
+            <PurchasesFixture open={sheet === "purchases"} state={state} />
             {sheet === "free-sync" ? <FreeSyncSheetView onSeen={close} onTurnOn={close} open /> : null}
             {sheet === "product-news" ? <ProductNewsSheetView onAnswer={close} open /> : null}
             {sheet === "product-news-signup" ? (

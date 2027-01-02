@@ -2,6 +2,7 @@ import AlertCircleIcon from "@hugeicons-pro/core-solid-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-solid-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowDataTransferHorizontalIcon";
 import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-solid-rounded/ArrowReloadHorizontalIcon";
+import ArrowUpRight01Icon from "@hugeicons-pro/core-solid-rounded/ArrowUpRight01Icon";
 import BadgeCentIcon from "@hugeicons-pro/core-solid-rounded/BadgeCentIcon";
 import BankIcon from "@hugeicons-pro/core-solid-rounded/BankIcon";
 import BanknoteIcon from "@hugeicons-pro/core-solid-rounded/BanknoteIcon";
@@ -30,6 +31,7 @@ import DashboardSquare01Icon from "@hugeicons-pro/core-solid-rounded/DashboardSq
 import Delete02Icon from "@hugeicons-pro/core-solid-rounded/Delete02Icon";
 import DollarCircleIcon from "@hugeicons-pro/core-solid-rounded/DollarCircleIcon";
 import Download01Icon from "@hugeicons-pro/core-solid-rounded/Download01Icon";
+import Download04Icon from "@hugeicons-pro/core-solid-rounded/Download04Icon";
 import FaceIdIcon from "@hugeicons-pro/core-solid-rounded/FaceIdIcon";
 import FavouriteIcon from "@hugeicons-pro/core-solid-rounded/FavouriteIcon";
 import File01Icon from "@hugeicons-pro/core-solid-rounded/File01Icon";
@@ -109,6 +111,7 @@ const SOLID = {
     ArchiveRestore: { glyph: ArchiveRestoreIcon, tint: "teal" },
     ArrowDataTransferHorizontal: { glyph: ArrowDataTransferHorizontalIcon, tint: "teal" },
     ArrowReloadHorizontal: { glyph: ArrowReloadHorizontalIcon, tint: "teal" },
+    ArrowUpRight01: { glyph: ArrowUpRight01Icon, tint: "blue" },
     BadgeCent: { glyph: BadgeCentIcon, tint: "green" },
     Bank: { glyph: BankIcon, tint: "teal" },
     Banknote: { glyph: BanknoteIcon, tint: "green" },
@@ -137,6 +140,7 @@ const SOLID = {
     Delete02: { glyph: Delete02Icon, tint: "red" },
     DollarCircle: { glyph: DollarCircleIcon, tint: "green" },
     Download01: { glyph: Download01Icon, tint: "blue" },
+    Download04: { glyph: Download04Icon, tint: "purple" },
     Favourite: { glyph: FavouriteIcon, tint: "pink" },
     File01: { glyph: File01Icon, tint: "stone" },
     FileImport: { glyph: FileImportIcon, tint: "green" },

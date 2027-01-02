@@ -1,16 +1,16 @@
-import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
-import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { RowAmount } from "@/components/amount-text";
-import { OutlayrMark } from "@/components/outlayr-mark";
+import { OutlayrLogo } from "@/components/settings/connection-logo";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { bankTextSample } from "@/domain/bank-text-sample";
 import { useTranslation } from "@/i18n/context";
+import { useAreaColors } from "@/theme/use-area-colors";
 import { useColors } from "@/theme/use-colors";
 
 function EnabledSwitch() {
@@ -24,44 +24,64 @@ function EnabledSwitch() {
     );
 }
 
+/** Words on the coloured stage, over the card. */
+function StageTitle({ children }: { children: string }) {
+    const { ink } = useAreaColors("automation");
+    return (
+        <Text className="text-body font-sans-bold px-1" style={{ color: ink }}>
+            {children}
+        </Text>
+    );
+}
+
+function StageRow({ children, title }: { children: ReactNode; title: string }) {
+    return (
+        <View className="border-separator min-h-13 flex-row items-center gap-2 border-t py-2">
+            <Text className="text-foreground text-body font-sans-medium flex-1">{title}</Text>
+            {children}
+        </View>
+    );
+}
+
+function StageCard({ children }: { children: ReactNode }) {
+    return (
+        <View className="bg-settings-card overflow-hidden rounded-[20px] px-4">
+            {/* The card's edge cuts off the first row's line. */}
+            <View className="-mt-px">{children}</View>
+        </View>
+    );
+}
+
 function AccessVisual() {
     const t = useTranslation();
     return (
         <View className="flex-1 justify-center gap-3 px-4">
-            <View className="flex-row items-center gap-3 px-2">
-                <OutlayrMark size={32} />
-                <Text className="text-foreground text-title font-sans-semibold">Outlayr</Text>
+            <View className="flex-row items-center gap-2">
+                <OutlayrLogo size={32} />
+                <StageTitle>Outlayr</StageTitle>
             </View>
-            <View className="bg-surface flex-row items-center gap-2 rounded-2xl px-4 py-3">
-                <Text className="text-foreground text-body font-sans-medium flex-1">
-                    {t("settings.wallet.allowAccess")}
-                </Text>
-                <EnabledSwitch />
-            </View>
+            <StageCard>
+                <StageRow title={t("settings.wallet.allowAccess")}>
+                    <EnabledSwitch />
+                </StageRow>
+            </StageCard>
         </View>
     );
 }
 
 function AppsVisual() {
     const t = useTranslation();
-    const colors = useColors();
     return (
         <View className="flex-1 justify-center gap-2 px-4">
-            <Text className="text-muted text-subtitle font-sans-medium px-2">
-                {t("settings.wallet.sourcesSection")}
-            </Text>
-            <View className="bg-surface rounded-2xl px-3">
-                <View className="border-border flex-row items-center gap-2 border-b py-2">
-                    <HugeiconsIcon color={colors.foreground} icon={Wallet01Icon} size={19} />
-                    <Text className="text-foreground text-body flex-1">Google Wallet</Text>
+            <StageTitle>{t("settings.wallet.sourcesSection")}</StageTitle>
+            <StageCard>
+                <StageRow title="Google Wallet">
                     <EnabledSwitch />
-                </View>
-                <View className="flex-row items-center gap-2 py-2">
-                    <HugeiconsIcon color={colors.foreground} icon={BankIcon} size={19} />
-                    <Text className="text-foreground text-body flex-1">{t("settings.wallet.guide.bankApp")}</Text>
+                </StageRow>
+                <StageRow title={t("settings.wallet.guide.bankApp")}>
                     <EnabledSwitch />
-                </View>
-            </View>
+                </StageRow>
+            </StageCard>
         </View>
     );
 }
@@ -70,11 +90,12 @@ function SendersVisual() {
     const t = useTranslation();
     return (
         <View className="flex-1 justify-center gap-2 px-4">
-            <Text className="text-muted text-subtitle font-sans-medium px-2">{t("settings.wallet.messages")}</Text>
-            <View className="bg-surface flex-row items-center gap-2 rounded-2xl px-4 py-3">
-                <Text className="text-foreground text-body font-sans-semibold flex-1">1234</Text>
-                <EnabledSwitch />
-            </View>
+            <StageTitle>{t("settings.wallet.messages")}</StageTitle>
+            <StageCard>
+                <StageRow title="1234">
+                    <EnabledSwitch />
+                </StageRow>
+            </StageCard>
         </View>
     );
 }
@@ -88,12 +109,10 @@ function LogVisual({ texts = false }: { texts?: boolean }) {
     const colors = useColors();
     return (
         <View className="flex-1 justify-center gap-2 px-4">
-            <Text className="text-foreground text-title font-sans-semibold px-2">{t("nav.tab.log")}</Text>
-            <View className="bg-surface flex-row items-center gap-2 rounded-2xl px-3 py-4">
-                <View className="bg-income size-7 items-center justify-center rounded-full">
-                    <HugeiconsIcon color={colors.background} icon={Tick02Icon} size={17} strokeWidth={2.5} />
-                </View>
-                <Text className="text-foreground text-body flex-1" numberOfLines={1}>
+            <StageTitle>{t("nav.tab.log")}</StageTitle>
+            <View className="bg-settings-card min-h-14 flex-row items-center gap-2 rounded-[20px] px-4 py-2">
+                <HugeiconsIcon color={colors.income} icon={Tick02Icon} size={20} strokeWidth={2.4} />
+                <Text className="text-foreground text-body font-sans-medium flex-1" numberOfLines={1}>
                     {texts ? sample.name : t("settings.wallet.guide.purchase")}
                 </Text>
                 <RowAmount

@@ -154,6 +154,11 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 titleKey: "settings.banks.linkTitle",
             },
             {
+                chrome: "contentSheet",
+                name: "settings/integrations/card",
+                titleKey: "settings.wallet.logInto",
+            },
+            {
                 chrome: "titled",
                 name: "settings/integrations/emails/computer",
                 titleKey: "settings.bankEmails.nav.computer",

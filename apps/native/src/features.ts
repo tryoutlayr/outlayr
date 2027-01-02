@@ -1578,7 +1578,7 @@ export const features = {
     },
     "bank-guide": {
         link: "/settings/integrations/bank",
-        proves: "The bank notification guide opens from Get the bank shortcut and walks its three visuals: add the shortcut, pick the bank apps, then turn it on and check the next notification.",
+        proves: "The bank notification guide opens from Get the bank shortcut and walks its three steps: add the shortcut, pick the bank apps, then turn it on and check the next notification.",
         says: ["bank notification setup", "set up bank notifications", "the bank shortcut guide"],
         steps: [
             { see: "Get the bank shortcut" },
@@ -1590,6 +1590,18 @@ export const features = {
             { press: 'label="Enable"' },
             { see: "Turn it on and check" },
             { press: 'label="Done"' },
+        ],
+    },
+    "card-account": {
+        link: "/dev/sheets?sheet=purchases&state=working",
+        proves: "A card on the Apple Pay page opens Log to, and the account picked there shows on its row.",
+        says: ["which account a card logs to", "choose the account for my apple pay card", "log my card to an account"],
+        steps: [
+            { see: "Cards and apps" },
+            { press: 'label="Sapphire, Last used today, Choose an account"' },
+            { see: "Log to" },
+            { press: 'label="No account"' },
+            { see: "Sapphire, Last used today, No account" },
         ],
     },
     "subscription-detection": {

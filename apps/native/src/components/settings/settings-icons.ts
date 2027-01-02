@@ -2,6 +2,7 @@ import AlertCircleIcon from "@hugeicons-pro/core-stroke-rounded/AlertCircleIcon"
 import ArchiveRestoreIcon from "@hugeicons-pro/core-stroke-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
 import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowReloadHorizontalIcon";
+import ArrowUpRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon";
 import BadgeCentIcon from "@hugeicons-pro/core-stroke-rounded/BadgeCentIcon";
 import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
 import BanknoteIcon from "@hugeicons-pro/core-stroke-rounded/BanknoteIcon";
@@ -30,6 +31,7 @@ import DashboardSquare01Icon from "@hugeicons-pro/core-stroke-rounded/DashboardS
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import DollarCircleIcon from "@hugeicons-pro/core-stroke-rounded/DollarCircleIcon";
 import Download01Icon from "@hugeicons-pro/core-stroke-rounded/Download01Icon";
+import Download04Icon from "@hugeicons-pro/core-stroke-rounded/Download04Icon";
 import FavouriteIcon from "@hugeicons-pro/core-stroke-rounded/FavouriteIcon";
 import File01Icon from "@hugeicons-pro/core-stroke-rounded/File01Icon";
 import FileImportIcon from "@hugeicons-pro/core-stroke-rounded/FileImportIcon";
@@ -94,6 +96,7 @@ const REGISTRY = {
     ArchiveRestore: ArchiveRestoreIcon,
     ArrowDataTransferHorizontal: ArrowDataTransferHorizontalIcon,
     ArrowReloadHorizontal: ArrowReloadHorizontalIcon,
+    ArrowUpRight01: ArrowUpRight01Icon,
     BadgeCent: BadgeCentIcon,
     Bank: BankIcon,
     Calculator01: Calculator01Icon,
@@ -109,6 +112,7 @@ const REGISTRY = {
     CreditCard: CreditCardIcon,
     Currency: CurrencyIcon,
     Delete02: Delete02Icon,
+    Download04: Download04Icon,
     Favourite: FavouriteIcon,
     FileImport: FileImportIcon,
     InformationCircle: InformationCircleIcon,
