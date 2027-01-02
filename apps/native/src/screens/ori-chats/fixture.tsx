@@ -1,13 +1,13 @@
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 
-import type { OriChat } from "@/hooks/use-ori-chats";
+import type { OriChat, OriChats } from "@/hooks/use-ori-chats";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 
-import { ChatsSheet } from "./chats-sheet";
 import { openOriChat } from "./open-chat";
 
 const FIXTURES = ["empty", "failed", "loading", "many", "offline", "offline-list"] as const;
+export type ChatsFixture = (typeof FIXTURES)[number];
 export const isChatsFixture = Schema.is(Schema.Literals(FIXTURES));
 
 const HOUR_MS = 3_600_000;
@@ -51,7 +51,7 @@ function fixtureChats(nowMs: number): OriChat[] {
     });
 }
 
-export function FixtureChats({ state }: { state: (typeof FIXTURES)[number] }) {
+export function useFixtureChats(state: ChatsFixture): OriChats {
     const timers = useTimers();
     const [chats, setChats] = useState(() => (state === "empty" ? [] : fixtureChats(Date.now())));
     const [shown, setShown] = useState(PAGE_SIZE);
@@ -60,26 +60,23 @@ export function FixtureChats({ state }: { state: (typeof FIXTURES)[number] }) {
         return openOriChat.reset;
     });
     const waiting = state === "loading" || state === "offline" || state === "failed";
-    return (
-        <ChatsSheet
-            chats={waiting ? undefined : chats.slice(0, shown)}
-            failed={state === "failed"}
-            loadMore={() => setShown((count) => count + PAGE_SIZE)}
-            more={shown < chats.length}
-            offline={state === "offline" || state === "offline-list"}
-            overChat
-            remove={(threadId) =>
-                new Promise<void>((resolve, reject) => {
-                    timers.after(DELETE_MS, () => {
-                        if (threadId === REFUSED) {
-                            reject(new Error("Refused by the fixture"));
-                            return;
-                        }
-                        setChats((held) => held.filter((chat) => chat.threadId !== threadId));
-                        resolve();
-                    });
-                })
-            }
-        />
-    );
+    return {
+        chats: waiting ? undefined : chats.slice(0, shown),
+        failed: state === "failed",
+        loadMore: () => setShown((count) => count + PAGE_SIZE),
+        loadingMore: false,
+        more: shown < chats.length,
+        offline: state === "offline" || state === "offline-list",
+        remove: (threadId) =>
+            new Promise<void>((resolve, reject) => {
+                timers.after(DELETE_MS, () => {
+                    if (threadId === REFUSED) {
+                        reject(new Error("Refused by the fixture"));
+                        return;
+                    }
+                    setChats((held) => held.filter((chat) => chat.threadId !== threadId));
+                    resolve();
+                });
+            }),
+    };
 }

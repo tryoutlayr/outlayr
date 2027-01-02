@@ -130,6 +130,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "titled", name: "settings/app-icon", titleKey: "nav.settings.appIcon" },
             { chrome: "titled", name: "settings/appearance", titleKey: "settings.section.appearance" },
             { chrome: "titled", name: "settings/categories/index", titleKey: "nav.categories" },
+            { chrome: "titled", name: "settings/conversations", titleKey: "oriChats.title" },
             { chrome: "titled", name: "settings/currency", titleKey: "nav.settings.currency" },
             { chrome: "titled", name: "settings/data", titleKey: "settings.section.data" },
             { chrome: "titled", name: "settings/deleted", titleKey: "settings.deleted.navTitle" },

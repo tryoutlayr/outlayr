@@ -499,6 +499,12 @@ export const features = {
         says: ["my earlier chats with Ori", "the chat history", "delete a chat with Ori"],
         steps: [{ see: "2 changes not saved" }, { see: "1 change saved" }],
     },
+    "settings-conversations": {
+        link: "/settings/conversations?fixture=many",
+        proves: "The chats kept in Settings are counted, grouped by day, and say what each one left behind.",
+        says: ["my chats with Ori in Settings", "Conversations in Settings", "delete a chat from Settings"],
+        steps: [{ see: "30+ chats with Ori" }, { see: "2 changes not saved" }],
+    },
     "ori-from-add": {
         link: "/",
         proves: "Ask Ori in the + menu opens Ori without listening and still offers to log it by hand.",

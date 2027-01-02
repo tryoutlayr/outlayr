@@ -39,8 +39,8 @@ const HREF = {
     upcoming: "/settings/upcoming",
 } as const satisfies Record<OpenScreen["screen"], Href>;
 
-/** From Settings no chat screen waits behind the list, so the chat picked there has to open one. */
-export const ORI_CHATS_FROM_SETTINGS = "/transactions/ori-chats?from=settings" satisfies Href;
+/** The chats of every profile. `/transactions/ori-chats` lists the open profile's, over the chat screen. */
+export const ORI_CHATS_FROM_SETTINGS = "/settings/conversations" satisfies Href;
 
 /** Ask Ori starts quietly. Only Dictate opens the microphone. */
 export const DICTATE = "/transactions/dictate";
