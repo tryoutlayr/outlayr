@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { balanceSignInFor, banksScreen, repairFailure, repairTarget } from "./linked-banks";
+import { balanceSignInFor, banksScreen, bankTotal, repairFailure, repairTarget } from "./linked-banks";
 import type { BankOverviewView, BanksScreenInput, LinkedBankAccount } from "./linked-banks";
 
 function account(overrides: Partial<LinkedBankAccount> = {}): LinkedBankAccount {
@@ -102,5 +102,29 @@ describe("repairFailure", () => {
         expect(repairFailure({ added, kind: "linked", repaired: true }, repair)).toBeNull();
         expect(repairFailure({ added, kind: "linked", repaired: false }, null)).toBeNull();
         expect(repairFailure({ kind: "failed" }, repair)).toBeNull();
+    });
+});
+
+describe("bankTotal", () => {
+    const holding = (currentMinor: number, asOf = 10, currency = "USD") =>
+        account({ balance: { asOf, currency, currentMinor } });
+
+    it("takes what a card owes off the total and dates it by its oldest figure", () => {
+        expect(bankTotal([holding(120_480, 20), holding(-31_022, 10)])).toStrictEqual({
+            amount: 894.58,
+            asOf: 10,
+            currency: "USD",
+        });
+    });
+
+    it("shows no total that would leave an account out or add up two currencies", () => {
+        expect(bankTotal([holding(100), account()])).toBeNull();
+        expect(bankTotal([holding(100), holding(100, 10, "CAD")])).toBeNull();
+        expect(bankTotal([holding(100), { ...holding(100), status: "relink" }])).toBeNull();
+        expect(bankTotal([])).toBeNull();
+    });
+
+    it("shows no total across figures days apart, where a move between accounts would count twice", () => {
+        expect(bankTotal([holding(100, 0), holding(100, 2 * 86_400_000)])).toBeNull();
     });
 });

@@ -48,6 +48,7 @@ const ONBOARDING_STEPS = {
     "auto-log": "auto_log",
     bank: "bank",
     "bank-link": "bank_link",
+    "bank-link-failed": "bank_link",
     "bank-linked": "bank_linked",
     email: "email",
     "first-entry": "first_entry",

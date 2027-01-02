@@ -80,8 +80,16 @@ export function OnboardingBankLinked() {
 
 function LinkedAccountRow({ account }: { account: LinkedBankAccount }) {
     const db = useDatabase();
-    const { detail } = useBankRowDetail(account);
-    return <BankFilesIntoRow account={account} db={db} detail={detail} title={accountTitle(account)} />;
+    const detail = useBankRowDetail(account);
+    return (
+        <BankFilesIntoRow
+            account={account}
+            db={db}
+            detail={detail}
+            icon={account.kind === "credit" ? "CreditCard" : "Bank"}
+            title={accountTitle(account)}
+        />
+    );
 }
 
 function ArrivedRow({ currency, row }: { currency: string; row: TransactionWithCategory }) {

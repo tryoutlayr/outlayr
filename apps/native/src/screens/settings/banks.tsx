@@ -1,39 +1,52 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
-import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
-import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
+import MoreHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/MoreHorizontalIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { resolveInstitutionDomain } from "@outlayr/money/institution-map";
+import { merchantKey } from "@outlayr/money/merchant-key";
+import type { InstitutionGroup } from "@outlayr/shared/linked-banks";
 import { useQueries } from "convex/react";
-import * as Cause from "effect/Cause";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { Button } from "panelui-native/components/button";
-import { useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { Alert, Keyboard, Platform, Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Fragment, useContext, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Keyboard, Platform, View } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 
-import { BusyText } from "@/components/busy-text";
-import { CategoryIconTile } from "@/components/category-icon-tile";
+import { AmountsHiddenContext } from "@/components/amount-text";
+import { CloseToolbar } from "@/components/close-toolbar";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { SettingsSection } from "@/components/list/list-row";
-import { MaterialListItem } from "@/components/list/material-list-item";
-import { RowShell } from "@/components/list/row-shell";
-import { MaterialFab } from "@/components/material-fab";
-import { MonoLabel } from "@/components/mono-label";
+import { LinkRow } from "@/components/list/list-row";
+import { useArea } from "@/components/settings/area-context";
+import { AreaAmount, AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { BankLogo, ConnectionLogo } from "@/components/settings/connection-logo";
+import { CONNECTION_ROW_LOGO } from "@/components/settings/connection-row";
 import { KeyboardRoom } from "@/components/settings/keyboard-room";
+import { LogoGrid } from "@/components/settings/logo-grid";
+import { LogoStack, LogoTile } from "@/components/settings/logo-tile";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { SettingsSearchBar } from "@/components/settings/settings-search-bar";
 import { SheetSearchBar } from "@/components/settings/sheet-search-bar";
-import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { SheetHeader } from "@/components/sheet-header";
 import { Text } from "@/components/text";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
-import { useDisplaySettings } from "@/contexts/display-settings-context";
+import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useNow } from "@/data/use-now";
 import { useSyncStatus } from "@/data/use-sync-status";
-import { formatSentenceDate, formatTime } from "@/domain/dates";
-import { accountTitle, BANK_LINK_ROUTE, banksScreen, byInstitution, repairTarget } from "@/domain/linked-banks";
+import { formatSignedAmount } from "@/domain/account-display";
+import { formatSentenceDate } from "@/domain/dates";
+import {
+    accountTitle,
+    bankAmount,
+    BANK_LINK_ROUTE,
+    banksScreen,
+    bankTotal,
+    byInstitution,
+    repairTarget,
+} from "@/domain/linked-banks";
 import type { BankGate, BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
+import { maskedAmount } from "@/domain/money";
 import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankOverview } from "@/hooks/use-bank-overview";
 import { useLongWait } from "@/hooks/use-long-wait";
@@ -50,21 +63,23 @@ import { openInAppBrowser } from "@/lib/app-handoff";
 import { useAuthSession } from "@/lib/auth-session";
 import { BANKING_READY, institutionSearchArgs, repairProviders } from "@/lib/banking-providers";
 import { legalUrl } from "@/lib/legal-url";
-import { notifyFailure } from "@/lib/notify";
-import { useHaptics } from "@/lib/use-haptics";
-import { SILENT } from "@/state/atom-command";
-import { unlinkBankCommand } from "@/state/banking-commands";
-import { useAtomAction } from "@/state/use-atom-action";
+import { ScreenChrome } from "@/navigation/list-detail";
+import { useWaitedOffline } from "@/screens/transaction/use-ori-thread";
 import { useColors } from "@/theme/use-colors";
 
-import { BankFilesIntoRow, BankGlyph, BankMark, kindLabel, useBankLink } from "./bank-parts";
+import { BankButton, BankGlyph, bankStatusLine, CardAction, kindLabel, useBankLink } from "./bank-parts";
+import { dayInWords } from "./connections";
 
 const NO_ACCOUNTS: readonly LinkedBankAccount[] = [];
 const NO_REQUEST = {};
-const ROW_MARK = 20;
-const ENTRY_MARK = 32;
+const ENTRY_LOGO = 36;
+const PICTURE = 40;
+const BESIDE_AMOUNT = 56;
 
 type BankLink = ReturnType<typeof useBankLink>;
+
+/** Where a bank screen sits: its own page, the link sheet, or a step of onboarding. */
+type BankPlace = "onboarding" | "page" | "sheet";
 
 const GATE_COPY: Record<
     BankGate,
@@ -99,6 +114,46 @@ export function LinkBank() {
     return <BanksRoute mode="link" query={query} repair={repair} />;
 }
 
+function BankFrame({
+    children,
+    header,
+    place = "page",
+    title,
+}: {
+    children: ReactNode;
+    header?: ReactNode;
+    place?: BankPlace;
+    title: string;
+}) {
+    if (place === "page") {
+        return (
+            <>
+                <ScreenChrome>
+                    <Stack.Screen options={{ title }} />
+                </ScreenChrome>
+                <AreaPage area="automation" header={header} keyboardShouldPersistTaps="handled" title={title}>
+                    {children}
+                </AreaPage>
+            </>
+        );
+    }
+    const content = (
+        <SettingsScreen gutter={16} keyboardShouldPersistTaps="handled">
+            <View className="pt-3">{children}</View>
+        </SettingsScreen>
+    );
+    if (place === "onboarding") {
+        return content;
+    }
+    return (
+        <View className="flex-1">
+            <SheetHeader title={title} />
+            <CloseToolbar placement="right" />
+            {content}
+        </View>
+    );
+}
+
 function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: string; repair?: string }) {
     const db = useDatabase();
     const router = useRouter();
@@ -107,7 +162,16 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
     const syncOn = useSyncStatus(db).enabled;
     const overview = useBankOverview();
     const ready = overview.kind === "ready" ? overview.overview : null;
-    const bankLink = useBankLink(ready?.accounts ?? NO_ACCOUNTS, mode === "link" ? () => router.back() : undefined);
+    // Offline, Convex keeps a query waiting with no error.
+    const offline = useWaitedOffline(overview.kind === "loading");
+    const linking = mode === "link";
+    const place = linking ? "sheet" : "page";
+    const bankLink = useBankLink({
+        accounts: ready?.accounts ?? NO_ACCOUNTS,
+        failedRoute: "/settings/integrations/banks/failed",
+        onFinished: linking ? () => router.back() : undefined,
+        replaces: linking,
+    });
     const repairing = repairTarget(ready?.accounts ?? NO_ACCOUNTS, repair);
     const screen = banksScreen({
         mode,
@@ -121,63 +185,49 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
     if (screen.kind === "hidden") {
         return <Redirect href="/settings/integrations" />;
     }
-    if (mode === "link" && ready !== null && repairing.kind === "missing") {
+    if (linking && ready !== null && repairing.kind === "missing") {
         return (
-            <SettingsScreen>
-                <View className="pt-4">
-                    <InlineFailure message={t("settings.banks.repairMissing")} />
-                </View>
-            </SettingsScreen>
+            <BankFrame place={place} title={t("settings.banks.linkTitle")}>
+                <InlineFailure message={t("settings.banks.repairMissing")} />
+            </BankFrame>
         );
     }
 
-    const body = (() => {
-        switch (screen.kind) {
-            case "loading": {
-                return <SettingsScreen>{null}</SettingsScreen>;
-            }
-            case "failed": {
-                return (
-                    <SettingsScreen>
-                        <View className="pt-4">
-                            <InlineFailure message={t("settings.banks.failed")} />
-                        </View>
-                    </SettingsScreen>
-                );
-            }
-            case "gate": {
-                return <BankGateView gate={screen.gate} />;
-            }
-            case "entry": {
-                return (
-                    <BankEntry
-                        bankLink={bankLink}
-                        initialQuery={query}
-                        inSheet={mode === "link"}
-                        repair={repairing.kind === "found" ? repairing.account.id : null}
-                        repairProvider={repairing.kind === "found" ? repairing.account.provider : null}
-                        onLeave={
-                            mode === "link"
-                                ? () => {
-                                      router.back();
-                                  }
-                                : undefined
-                        }
-                    />
-                );
-            }
-            default: {
-                return <BanksList accounts={screen.accounts} />;
-            }
+    switch (screen.kind) {
+        case "failed":
+        case "loading": {
+            const failed = offline || screen.kind === "failed";
+            return (
+                <BankFrame place={place} title={t(linking ? "settings.banks.linkTitle" : "settings.banks.title")}>
+                    <InlineFailure message={failed ? t("settings.banks.failed") : null} />
+                </BankFrame>
+            );
         }
-    })();
-
-    return (
-        <>
-            {body}
-            {bankLink.sheets}
-        </>
-    );
+        case "gate": {
+            return <BankGateView gate={screen.gate} place={place} />;
+        }
+        case "entry": {
+            return (
+                <BankEntry
+                    bankLink={bankLink}
+                    initialQuery={query}
+                    onLeave={
+                        linking
+                            ? () => {
+                                  router.back();
+                              }
+                            : undefined
+                    }
+                    place={place}
+                    repair={repairing.kind === "found" ? repairing.account.id : null}
+                    repairProvider={repairing.kind === "found" ? repairing.account.provider : null}
+                />
+            );
+        }
+        default: {
+            return <BanksList accounts={screen.accounts} />;
+        }
+    }
 }
 
 /** The link step a new Pro reaches from onboarding; a finished link moves on to watch the first charges land. */
@@ -185,38 +235,37 @@ export function OnboardingLinkBank() {
     const router = useRouter();
     const overview = useBankOverview();
     const ready = overview.kind === "ready" ? overview.overview : null;
-    const bankLink = useBankLink(
-        ready?.accounts ?? NO_ACCOUNTS,
-        () => router.back(),
-        (added, institution) => {
+    const bankLink = useBankLink({
+        accounts: ready?.accounts ?? NO_ACCOUNTS,
+        failedRoute: "/onboarding/bank-link-failed",
+        onAdded: (added, institution) => {
             router.replace({
                 params: { bank: institution.name, ids: added.join(",") },
                 pathname: "/onboarding/bank-linked",
             });
-        }
-    );
+        },
+        onFinished: () => router.back(),
+    });
 
+    return <BankEntry bankLink={bankLink} manual={false} place="onboarding" repair={null} repairProvider={null} />;
+}
+
+const SHOWN_BANKS = (["Chase", "bofa", "wells"] as const).map((id) => ({
+    id,
+    logo: id === "Chase" ? <BankLogo institution={id} size={PICTURE} /> : <ConnectionLogo id={id} size={PICTURE} />,
+}));
+
+/** The area's words over a statement, for a gate that needs a plan. */
+function Eyebrow({ children }: { children: string }) {
+    const { ink } = useArea();
     return (
-        <>
-            <BankEntry bankLink={bankLink} manual={false} repair={null} repairProvider={null} />
-            {bankLink.sheets}
-        </>
+        <Text className="text-caption font-sans-semibold pb-0.5" maxFontSizeMultiplier={2} style={{ color: ink }}>
+            {children}
+        </Text>
     );
 }
 
-function Intro({ body, eyebrow, title }: { body: string; eyebrow?: string; title: string }) {
-    return (
-        <View className="gap-2 pt-6">
-            {eyebrow ? <MonoLabel>{eyebrow}</MonoLabel> : null}
-            <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                {title}
-            </Text>
-            <Text className="text-muted text-subtitle leading-snug">{body}</Text>
-        </View>
-    );
-}
-
-function BankGateView({ gate }: { gate: BankGate }) {
+export function BankGateView({ gate, place = "page" }: { gate: BankGate; place?: BankPlace }) {
     const t = useTranslation();
     const router = useRouter();
     const openPaywall = useOpenPaywall();
@@ -247,22 +296,38 @@ function BankGateView({ gate }: { gate: BankGate }) {
         }
     };
 
+    const eyebrow = copy.eyebrow && t(copy.eyebrow);
+    const button = <BankButton disabled={switching} label={t(copy.action)} onPress={act} />;
+    if (place === "page") {
+        return (
+            <BankFrame
+                header={
+                    <>
+                        {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
+                        <AreaPicture
+                            art={<LogoStack logos={SHOWN_BANKS} size={PICTURE} />}
+                            caption={t(copy.body)}
+                            title={t(copy.title)}
+                        />
+                    </>
+                }
+                title={t("settings.banks.title")}
+            >
+                {button}
+            </BankFrame>
+        );
+    }
     return (
-        <SettingsScreen>
-            <Intro body={t(copy.body)} eyebrow={copy.eyebrow && t(copy.eyebrow)} title={t(copy.title)} />
-            <View className="pt-6">
-                <Button
-                    className="rounded-full"
-                    disabled={switching}
-                    fullWidth
-                    onPress={act}
-                    size="lg"
-                    variant="primary"
-                >
-                    {t(copy.action)}
-                </Button>
+        <BankFrame place={place} title={t("settings.banks.linkTitle")}>
+            <View className="gap-1 px-1 pb-5">
+                {eyebrow ? <Text className="text-muted text-caption font-sans-semibold">{eyebrow}</Text> : null}
+                <Text accessibilityRole="header" className="text-foreground font-sans-bold text-title">
+                    {t(copy.title)}
+                </Text>
+                <Text className="text-muted text-subtitle">{t(copy.body)}</Text>
             </View>
-        </SettingsScreen>
+            {button}
+        </BankFrame>
     );
 }
 
@@ -295,84 +360,53 @@ function institutionCopy(t: TranslateFn, language: Language, institution: BankIn
     return { detail: regionName(language, institution.country), title: institution.name };
 }
 
-function InstitutionMark({ logo }: { logo: string | null }) {
+function InstitutionLogo({ logo }: { logo: string | null }) {
     const colors = useColors();
-    if (logo === null) {
-        return <BankGlyph size={ENTRY_MARK} />;
-    }
-    return (
-        <CategoryIconTile
-            color={colors.muted}
-            icon={null}
-            imageUri={logo}
-            radius={Math.round(ENTRY_MARK / 4)}
-            size={ENTRY_MARK}
-            type="solid"
-        />
+    return logo === null ? (
+        <LogoTile background={colors.border} size={ENTRY_LOGO}>
+            <BankGlyph size={ENTRY_LOGO} />
+        </LogoTile>
+    ) : (
+        <LogoTile size={ENTRY_LOGO}>
+            <Image
+                accessible={false}
+                contentFit="cover"
+                source={logo}
+                style={{ height: ENTRY_LOGO, width: ENTRY_LOGO }}
+            />
+        </LogoTile>
     );
 }
 
-function InstitutionRow({
-    busy,
-    detail,
-    disabled,
-    leading,
-    onPress,
-    title,
-}: {
-    busy: boolean;
-    detail?: string;
-    disabled: boolean;
-    leading: ReactNode;
-    onPress: () => void;
-    title: string;
-}) {
+function useBankConsent() {
     const t = useTranslation();
-    const colors = useColors();
-    return (
-        <Pressable
-            accessibilityRole="button"
-            className="border-border flex-row items-center gap-3 border-b py-3.5 active:opacity-60"
-            disabled={disabled}
-            onPress={onPress}
-        >
-            <View className="items-center justify-center" style={{ height: ENTRY_MARK, width: ENTRY_MARK }}>
-                {leading}
-            </View>
-            <View className="flex-1 gap-0.5">
-                {busy ? (
-                    <BusyText className="text-body font-sans-semibold" color={colors.foreground}>
-                        {t("settings.banks.entry.busy")}
-                    </BusyText>
-                ) : (
-                    <Text className="text-foreground text-body" numberOfLines={1}>
-                        {title}
-                    </Text>
-                )}
-                {detail ? (
-                    <Text className="text-muted text-subtitle" numberOfLines={1}>
-                        {detail}
-                    </Text>
-                ) : null}
-            </View>
-        </Pressable>
-    );
+    const { language } = useLanguage();
+    return {
+        footer: t("settings.banks.consent"),
+        footerLink: {
+            label: t("settings.banks.consent.privacy"),
+            onPress: () => {
+                openInAppBrowser(legalUrl("privacy", language)).catch(() => undefined);
+            },
+        },
+    };
 }
 
 function BankSearch({
-    inSheet,
     onChangeText,
+    place,
     value,
 }: {
-    inSheet: boolean;
     onChangeText: (text: string) => void;
+    place: BankPlace;
     value: string;
 }) {
     const t = useTranslation();
     const surface = useSheetSurface();
     const ref = useRef<SearchBarCommands>(null);
     const placeholder = t("settings.banks.search.placeholder");
-    if (inSheet) {
+    // A sheet has no app bar on Android, so its search sits in the content there.
+    if (place === "sheet") {
         return (
             <View className={Platform.OS === "android" ? "pt-4" : undefined}>
                 <KeyboardRoom surface={surface} />
@@ -396,27 +430,25 @@ function BankSearch({
     );
 }
 
-function BankEntry({
+export function BankEntry({
     bankLink,
     initialQuery,
-    inSheet = false,
     manual = true,
     onLeave,
+    place = "page",
     repair,
     repairProvider,
 }: {
     bankLink: BankLink;
     initialQuery?: string;
-    /** The sheet has no app bar on Android, so its search sits in the content there. */
-    inSheet?: boolean;
     /** Onboarding has no account form to fall back to: its stack ends before the ledger's. */
     manual?: boolean;
     onLeave?: () => void;
+    place?: BankPlace;
     repair: LinkedBankAccount["id"] | null;
     repairProvider: BankInstitution["provider"] | null;
 }) {
     const t = useTranslation();
-    const colors = useColors();
     const { language } = useLanguage();
     const createAccount = useCreateAccount();
     const region = useRegionCode();
@@ -440,18 +472,13 @@ function BankEntry({
     const rows = loaded ?? previous;
     const settled = loaded !== undefined && loaded !== null;
     const noMatch = settled && query.trim() !== "" && !rows.some((row) => !row.catchAll);
-    const offerManual = manual && (noMatch || (failed && rows.length === 0));
+    const offline = useWaitedOffline(loaded === undefined && !unavailable);
+    const stuck = (failed || offline) && rows.length === 0 && !unavailable;
+    const offerManual = manual && (noMatch || stuck);
     const slow = useLongWait(bankLink.busy);
     const busyId = slow ? tapped : null;
-    const consent = {
-        footer: t("settings.banks.consent"),
-        footerLink: {
-            label: t("settings.banks.consent.privacy"),
-            onPress: () => {
-                openInAppBrowser(legalUrl("privacy", language)).catch(() => undefined);
-            },
-        },
-    };
+    const consent = useBankConsent();
+    const linking = rows.find((row) => row.id === busyId);
 
     const changeQuery = (next: string) => {
         setPrevious(rows);
@@ -459,429 +486,300 @@ function BankEntry({
     };
 
     return (
-        <SettingsScreen keyboardShouldPersistTaps="handled">
-            {unavailable ? null : <BankSearch inSheet={inSheet} onChangeText={changeQuery} value={query} />}
-            <SettingsSection {...consent}>
-                {unavailable ? (
-                    <View className="border-border border-b py-3.5">
-                        <Text className="text-foreground text-body font-sans-semibold">
-                            {t("settings.banks.repair.unavailable")}
-                        </Text>
+        <BankFrame
+            header={
+                <AreaPicture
+                    art={
+                        linking ? (
+                            <InstitutionLogo logo={linking.logo} />
+                        ) : (
+                            <LogoStack logos={SHOWN_BANKS} size={PICTURE} />
+                        )
+                    }
+                    title={t(linking ? "settings.banks.entry.busy" : "settings.banks.region")}
+                />
+            }
+            place={place}
+            title={t("settings.banks.linkTitle")}
+        >
+            {unavailable ? null : <BankSearch onChangeText={changeQuery} place={place} value={query} />}
+            <InlineFailure message={bankLink.failed ? t("settings.banks.linkFailed") : null} />
+            <SettingsCard {...consent}>
+                {unavailable ? <CardNote>{t("settings.banks.repair.unavailable")}</CardNote> : null}
+                {stuck ? (
+                    <View className="py-3">
+                        <InlineFailure message={t("settings.banks.search.failed")} />
                     </View>
-                ) : (
-                    <>
-                        {failed && rows.length === 0 ? (
-                            <View className="border-border border-b py-3.5">
-                                <InlineFailure message={t("settings.banks.search.failed")} />
-                            </View>
-                        ) : null}
-                        {noMatch ? (
-                            <View className="border-border border-b py-3.5">
-                                <Text className="text-foreground text-body font-sans-semibold">
-                                    {t("settings.banks.search.noMatch", { query })}
-                                </Text>
-                            </View>
-                        ) : null}
-                        {rows.map((row) => {
-                            const copy = institutionCopy(t, language, row);
-                            return (
-                                <InstitutionRow
-                                    busy={busyId === row.id}
-                                    detail={copy.detail}
-                                    disabled={bankLink.busy}
-                                    key={row.id}
-                                    leading={
-                                        row.catchAll ? (
-                                            <BankGlyph size={ENTRY_MARK} />
-                                        ) : (
-                                            <InstitutionMark logo={row.logo} />
-                                        )
-                                    }
-                                    onPress={() => {
-                                        // Otherwise iOS hands focus back to the field when the result sheet closes.
-                                        Keyboard.dismiss();
-                                        setTapped(row.id);
-                                        bankLink.link(row, repair);
-                                    }}
-                                    title={copy.title}
-                                />
-                            );
-                        })}
-                        {offerManual ? (
-                            <InstitutionRow
-                                busy={false}
-                                disabled={bankLink.busy}
-                                leading={
-                                    <HugeiconsIcon
-                                        color={colors.tint}
-                                        icon={PlusSignIcon}
-                                        size={20}
-                                        strokeWidth={1.9}
-                                    />
-                                }
-                                onPress={() => {
-                                    onLeave?.();
-                                    createAccount();
-                                }}
-                                title={t("settings.banks.search.manual")}
-                            />
-                        ) : null}
-                    </>
-                )}
-            </SettingsSection>
-        </SettingsScreen>
+                ) : null}
+                {noMatch ? <CardNote>{t("settings.banks.search.noMatch", { query })}</CardNote> : null}
+                {unavailable
+                    ? null
+                    : rows.map((row) => {
+                          const copy = institutionCopy(t, language, row);
+                          const busy = busyId === row.id;
+                          return (
+                              <LinkRow
+                                  detail={copy.detail}
+                                  key={row.id}
+                                  leading={row.catchAll ? undefined : <InstitutionLogo logo={row.logo} />}
+                                  noChevron={busy}
+                                  onPress={() => {
+                                      if (bankLink.busy) {
+                                          return;
+                                      }
+                                      // Otherwise iOS hands focus back to the field when the result sheet closes.
+                                      Keyboard.dismiss();
+                                      setTapped(row.id);
+                                      bankLink.link(row, repair);
+                                  }}
+                                  title={copy.title}
+                                  value={busy && place !== "page" ? t("settings.banks.entry.busy") : undefined}
+                              />
+                          );
+                      })}
+                {offerManual ? (
+                    <CardAction
+                        label={t("settings.banks.search.manual")}
+                        onPress={() => {
+                            if (bankLink.busy) {
+                                return;
+                            }
+                            onLeave?.();
+                            createAccount();
+                        }}
+                    />
+                ) : null}
+            </SettingsCard>
+        </BankFrame>
     );
 }
 
-function pulledWhen(at: number, nowMs: number, use24Hour: boolean, language: Language): string {
-    const date = new Date(at);
-    return date.toDateString() === new Date(nowMs).toDateString()
-        ? formatTime(date, use24Hour, language)
-        : formatSentenceDate(date, language);
+function CardNote({ children }: { children: string }) {
+    return <Text className="text-foreground text-subtitle font-sans-semibold py-3">{children}</Text>;
 }
 
-function statusLine(t: TranslateFn, account: LinkedBankAccount, language: Language): string | null {
-    if (account.status === "disconnected") {
-        return t("settings.banks.ended");
-    }
-    if (account.status !== "relink") {
-        return null;
-    }
-    return account.pulledAt === null
-        ? t("settings.banks.expired")
-        : `${t("settings.banks.expired")} · ${t("settings.banks.pausedSince", {
-              date: formatSentenceDate(new Date(account.pulledAt), language),
-          })}`;
-}
+const GRID_BANKS = {
+    CA: ["RBC", "Scotiabank", "TD Bank"],
+    US: ["Bank of America", "Wells Fargo", "Capital One", "Citi", "American Express", "U.S. Bank", "SoFi"],
+} as const;
 
-function BanksList({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
+/** The link sheet, by a bank's name or empty. Each tile only types the name into its search. */
+function LinkAnother({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
     const t = useTranslation();
     const router = useRouter();
     const colors = useColors();
-    const { language } = useLanguage();
-    const sheetRef = useRef<BottomSheetModal>(null);
-    const [openId, setOpenId] = useState<LinkedBankAccount["id"] | null>(null);
-    const groups = byInstitution(accounts);
-    const open = accounts.find((account) => account.id === openId) ?? null;
-    const android = Platform.OS === "android";
-
-    const signIn = (account: LinkedBankAccount) => {
-        router.push({ pathname: BANK_LINK_ROUTE, params: { q: account.institution, repair: account.id } });
-    };
-
+    const region = useRegionCode();
+    const consent = useBankConsent();
+    const linked = new Set(accounts.map((account) => resolveInstitutionDomain(merchantKey(account.institution))));
+    const banks: readonly string[] = region?.toUpperCase() === "CA" ? GRID_BANKS.CA : GRID_BANKS.US;
+    const items = banks
+        .filter((bank) => !linked.has(resolveInstitutionDomain(merchantKey(bank))))
+        .map((bank) => ({
+            id: bank,
+            label: bank,
+            logo: <BankLogo institution={bank} />,
+            onPress: () => router.push({ params: { q: bank }, pathname: BANK_LINK_ROUTE }),
+        }));
     return (
-        <>
-            <SettingsScreen>
-                {groups.map((group, index) => (
-                    <SettingsSection
-                        accessory={
-                            <Text className="text-muted text-subtitle">
-                                {t("settings.banks.linkedOn", {
-                                    date: formatSentenceDate(new Date(group.linkedAt), language),
-                                })}
-                            </Text>
-                        }
-                        footer={index === groups.length - 1 ? t("settings.banks.footer") : undefined}
-                        key={group.institution}
-                        title={group.institution}
-                    >
-                        {group.accounts.map((account) => (
-                            <BankAccountRow
-                                account={account}
-                                key={account.id}
-                                onOpen={() => {
-                                    setOpenId(account.id);
-                                    sheetRef.current?.present();
-                                }}
-                                onSignIn={() => signIn(account)}
-                            />
-                        ))}
-                    </SettingsSection>
-                ))}
-                {android ? null : (
-                    <SettingsSection>
-                        <Pressable
-                            accessibilityRole="button"
-                            className="active:opacity-60"
-                            onPress={() => router.push(BANK_LINK_ROUTE)}
-                        >
-                            <RowShell
-                                leading={
-                                    <HugeiconsIcon
-                                        color={colors.tint}
-                                        icon={PlusSignIcon}
-                                        size={20}
-                                        strokeWidth={1.9}
-                                    />
-                                }
-                                title={t("settings.banks.linkAnother")}
-                            />
-                        </Pressable>
-                    </SettingsSection>
-                )}
-            </SettingsScreen>
-            {android ? (
-                <MaterialFab label={t("settings.banks.linkTitle")} onPress={() => router.push(BANK_LINK_ROUTE)} />
-            ) : null}
-            <BankAccountSheet
-                account={open}
-                onDismiss={() => setOpenId(null)}
-                onSignIn={(account) => {
-                    sheetRef.current?.dismiss();
-                    signIn(account);
-                }}
-                ref={sheetRef}
+        <SettingsCard {...consent} title={t("settings.banks.linkAnother")}>
+            <LogoGrid
+                items={[
+                    ...items,
+                    {
+                        id: "more",
+                        label: t("settings.banks.seeMore"),
+                        logo: (
+                            <LogoTile background={colors.border}>
+                                <HugeiconsIcon
+                                    color={colors.foreground}
+                                    icon={MoreHorizontalIcon}
+                                    size={20}
+                                    strokeWidth={2.4}
+                                />
+                            </LogoTile>
+                        ),
+                        onPress: () => router.push(BANK_LINK_ROUTE),
+                    },
+                ]}
             />
-        </>
+        </SettingsCard>
     );
 }
 
-export function useBankRowDetail(account: LinkedBankAccount) {
+function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankAccount>[] }) {
     const t = useTranslation();
-    const nowMs = useNow();
     const { language } = useLanguage();
-    const { use24Hour } = useDisplaySettings().state;
-    const status = statusLine(t, account, language);
+    const now = useNow();
+    const [first, ...others] = groups;
+    if (first === undefined) {
+        return null;
+    }
+    if (others.length > 0) {
+        return (
+            <AreaPicture
+                art={
+                    <LogoStack
+                        logos={groups.slice(0, 3).map(({ institution }) => ({
+                            id: institution,
+                            logo: <BankLogo institution={institution} size={PICTURE} />,
+                        }))}
+                        size={PICTURE}
+                    />
+                }
+                caption={groups.map(({ institution }) => institution).join(", ")}
+                title={t("accounts.census", {
+                    count: groups.reduce((count, group) => count + group.accounts.length, 0),
+                })}
+            />
+        );
+    }
+    const { accounts, institution, linkedAt } = first;
+    const total = bankTotal(accounts);
+    if (total !== null) {
+        return (
+            <AreaAmount
+                amount={total.amount}
+                art={<BankLogo institution={institution} size={BESIDE_AMOUNT} />}
+                caption={t("settings.banks.balanceIn", {
+                    bank: institution,
+                    when: dayInWords(total.asOf, now, t, language),
+                })}
+                code={total.currency}
+            />
+        );
+    }
+    return (
+        <AreaPicture
+            art={<BankLogo institution={institution} />}
+            caption={
+                accounts.every(({ status }) => status === "disconnected")
+                    ? t("settings.banks.ended")
+                    : t("settings.banks.linkedOn", { date: formatSentenceDate(new Date(linkedAt), language) })
+            }
+            title={institution}
+        />
+    );
+}
+
+export function BanksList({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
+    const t = useTranslation();
+    const router = useRouter();
+    const groups = byInstitution(accounts);
+    const working = accounts.every((account) => account.status === "active");
+    const hidden = useSetting("hideAmounts");
+
+    return (
+        <AmountsHiddenContext value={hidden}>
+            <BankFrame header={<BanksHeader groups={groups} />} title={t("settings.banks.title")}>
+                {groups.map((group) => (
+                    <BankCard group={group} key={group.institution} only={groups.length === 1} />
+                ))}
+                {working ? (
+                    <LinkAnother accounts={accounts} />
+                ) : (
+                    <SettingsCard>
+                        <CardAction
+                            label={t("settings.banks.linkAnother")}
+                            onPress={() => router.push(BANK_LINK_ROUTE)}
+                        />
+                    </SettingsCard>
+                )}
+            </BankFrame>
+        </AmountsHiddenContext>
+    );
+}
+
+/** One bank's accounts, and what each one that stopped needs. `only` when the page's header is about this bank. */
+function BankCard({ group, only }: { group: InstitutionGroup<LinkedBankAccount>; only: boolean }) {
+    const t = useTranslation();
+    const router = useRouter();
+    const { language } = useLanguage();
+    const { accounts, institution, linkedAt } = group;
+    const total = only && bankTotal(accounts) !== null;
+    const ended = accounts.some(({ status }) => status === "disconnected");
+    const feeding = accounts.some(({ status }) => status !== "disconnected");
+    const linkedOn = t("settings.banks.linkedOn", { date: formatSentenceDate(new Date(linkedAt), language) });
+    let title = only ? undefined : institution;
+    if (total) {
+        title = t("settings.banks.detail.linked");
+    }
+    const footer = [ended ? t("settings.banks.endedHelp") : null, feeding ? t("settings.banks.footer") : null].filter(
+        (line) => line !== null
+    );
+
+    return (
+        <SettingsCard
+            accessory={only ? undefined : <Text className="text-muted text-caption">{linkedOn}</Text>}
+            footer={footer.join("\n\n")}
+            title={title}
+        >
+            {accounts.map((account) => (
+                <Fragment key={account.id}>
+                    <BankAccountRow account={account} total={total} />
+                    {account.status === "relink" ? (
+                        <CardAction
+                            label={t("settings.banks.signInAgain")}
+                            onPress={() =>
+                                router.push({
+                                    params: { q: institution, repair: account.id },
+                                    pathname: BANK_LINK_ROUTE,
+                                })
+                            }
+                        />
+                    ) : null}
+                </Fragment>
+            ))}
+        </SettingsCard>
+    );
+}
+
+/** `figureAt` dates the balance beside it, which can be older than the last pull. */
+export function useBankRowDetail(account: LinkedBankAccount, figureAt?: number): string {
+    const at = figureAt ?? account.pulledAt;
+    const t = useTranslation();
+    const now = useNow();
+    const { language } = useLanguage();
+    const status = bankStatusLine(t, account, language);
     if (status !== null) {
-        return { attention: account.status === "relink", detail: status };
+        return status;
     }
     const pulled =
-        account.pulledAt === null
+        at === null
             ? t("settings.banks.notPulled")
-            : t("settings.banks.pulledAt", { when: pulledWhen(account.pulledAt, nowMs, use24Hour, language) });
-    return { attention: false, detail: `${kindLabel(t, account.kind)} · ${pulled}` };
+            : t("settings.banks.pulledAt", { when: dayInWords(at, now, t, language) });
+    return `${kindLabel(t, account.kind)} · ${pulled}`;
 }
 
-function BankAccountRow({
-    account,
-    onOpen,
-    onSignIn,
-}: {
-    account: LinkedBankAccount;
-    onOpen: () => void;
-    onSignIn: () => void;
-}) {
+/** `total` when the header already says how fresh every figure is. */
+function BankAccountRow({ account, total }: { account: LinkedBankAccount; total: boolean }) {
     const t = useTranslation();
-    const { attention, detail } = useBankRowDetail(account);
-    const relink = account.status === "relink";
-    const signIn = relink ? (
-        <Pressable
-            accessibilityRole="button"
-            className={
-                Platform.OS === "android"
-                    ? "bg-m3-secondary-container rounded-full px-4 py-2 active:opacity-60"
-                    : "active:opacity-60"
-            }
-            hitSlop={8}
-            onPress={onSignIn}
-        >
-            <Text
-                className={
-                    Platform.OS === "android"
-                        ? "text-m3-on-secondary-container text-caption font-sans-semibold"
-                        : "text-danger text-body"
-                }
-            >
-                {Platform.OS === "android" ? t("settings.banks.signIn") : t("settings.banks.signInAgain")}
-            </Text>
-        </Pressable>
-    ) : null;
-    const off =
-        account.status === "disconnected" ? <Text className="text-muted text-body">{t("common.off")}</Text> : null;
-
-    if (Platform.OS === "android") {
-        return (
-            <MaterialListItem
-                accessibilityRole="button"
-                leading={<BankMark institution={account.institution} size={24} />}
-                onPress={onOpen}
-                supporting={[detail]}
-                title={accountTitle(account)}
-                trailing={signIn ?? off}
-            />
-        );
-    }
-
-    return (
-        <Pressable accessibilityRole="button" className="active:opacity-60" onPress={onOpen}>
-            <RowShell
-                attention={attention}
-                detail={detail}
-                leading={<BankMark institution={account.institution} size={ROW_MARK} />}
-                title={accountTitle(account)}
-            >
-                {signIn ?? off}
-            </RowShell>
-        </Pressable>
-    );
-}
-
-function FactRow({ label, value }: { label: string; value: string }) {
-    return (
-        <RowShell title={label}>
-            <Text className="text-muted text-body">{value}</Text>
-        </RowShell>
-    );
-}
-
-function BankAccountSheet({
-    ref,
-    account,
-    onDismiss,
-    onSignIn,
-}: {
-    ref: RefObject<BottomSheetModal | null>;
-    account: LinkedBankAccount | null;
-    onDismiss: () => void;
-    onSignIn: (account: LinkedBankAccount) => void;
-}) {
-    const t = useTranslation();
-    const colors = useColors();
-    const db = useDatabase();
-    const haptics = useHaptics();
-    const sheetSurface = useSheetSurface();
+    const router = useRouter();
     const { language } = useLanguage();
-    const { use24Hour } = useDisplaySettings().state;
-    const nowMs = useNow();
-    const [unlinking, setUnlinking] = useState(false);
-    const slow = useLongWait(unlinking);
-    const sheetBottom = useSheetBottomPadding(24);
-    const unlink = useAtomAction(
-        unlinkBankCommand,
-        {
-            onFailure: (cause) => {
-                console.warn("[outlayr] bank unlink failed", Cause.pretty(cause));
-                haptics("error");
-                notifyFailure({
-                    title: t("settings.banks.unlink.failed", { account: account ? accountTitle(account) : "" }),
-                });
-            },
-            onSettled: () => setUnlinking(false),
-            onSuccess: (unlinked) => {
-                if (!unlinked) {
-                    haptics("error");
-                    notifyFailure({
-                        title: t("settings.banks.unlink.failed", { account: account ? accountTitle(account) : "" }),
-                    });
-                    return;
-                }
-                haptics("success");
-                ref.current?.dismiss();
-            },
-        },
-        SILENT
-    );
-
-    const confirmUnlink = (target: LinkedBankAccount) => {
-        const title = accountTitle(target);
-        Alert.alert(
-            t("settings.banks.unlink.confirmTitle", { account: title }),
-            t("settings.banks.unlink.confirmBody"),
-            [
-                { style: "cancel", text: t("common.cancel") },
-                {
-                    onPress: () => {
-                        setUnlinking(true);
-                        unlink({ id: target.id });
-                    },
-                    style: "destructive",
-                    text: t("settings.banks.unlink.action"),
-                },
-            ]
-        );
-    };
-
-    const status = account === null ? null : statusLine(t, account, language);
-
+    const { showCents } = useDisplaySettings().state;
+    const hidden = useContext(AmountsHiddenContext);
+    const { balance, id, institution, kind } = account;
+    // A figure from before the bank stopped answering would read as today's.
+    const shown = account.status === "active" ? balance : null;
+    const status = useBankRowDetail(account, shown?.asOf);
+    const title = accountTitle(account);
+    const detail = total ? kindLabel(t, kind) : status;
+    let value: string | undefined;
+    if (shown !== null) {
+        value = hidden
+            ? maskedAmount(shown.currency)
+            : formatSignedAmount(bankAmount(shown), shown.currency, showCents, language);
+    }
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose={!unlinking}
-            onDismiss={onDismiss}
-            ref={ref}
-        >
-            <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                <SheetGestureRoot style={FIT_CONTENT}>
-                    {account === null ? null : (
-                        <View className="gap-3 px-5 pt-2">
-                            <View className="flex-row justify-end">
-                                <Pressable
-                                    accessibilityLabel={t("common.close")}
-                                    accessibilityRole="button"
-                                    className="active:opacity-60"
-                                    hitSlop={12}
-                                    onPress={() => ref.current?.dismiss()}
-                                >
-                                    <HugeiconsIcon color={colors.muted} icon={Cancel01Icon} size={22} />
-                                </Pressable>
-                            </View>
-                            <View className="items-center gap-2">
-                                <BankMark institution={account.institution} size={40} />
-                                <Text
-                                    accessibilityRole="header"
-                                    className="text-foreground font-sans-semibold text-title text-center"
-                                >
-                                    {accountTitle(account)}
-                                </Text>
-                                {status === null ? null : (
-                                    <Text
-                                        className={`text-subtitle text-center ${account.status === "relink" ? "text-danger" : "text-muted"}`}
-                                    >
-                                        {status}
-                                    </Text>
-                                )}
-                            </View>
-                            {account.status === "relink" ? (
-                                <Button
-                                    className="rounded-full"
-                                    fullWidth
-                                    onPress={() => onSignIn(account)}
-                                    size="lg"
-                                    variant="primary"
-                                >
-                                    {t("settings.banks.signInAgain")}
-                                </Button>
-                            ) : null}
-                            <View className="border-border border-t">
-                                <FactRow label={t("settings.banks.detail.bank")} value={account.institution} />
-                                <FactRow label={t("settings.banks.detail.kind")} value={kindLabel(t, account.kind)} />
-                                <BankFilesIntoRow account={account} db={db} />
-                                <FactRow
-                                    label={t("settings.banks.detail.linked")}
-                                    value={formatSentenceDate(new Date(account.linkedAt), language)}
-                                />
-                                <FactRow
-                                    label={t("settings.banks.detail.lastPulled")}
-                                    value={
-                                        account.pulledAt === null
-                                            ? t("common.never")
-                                            : pulledWhen(account.pulledAt, nowMs, use24Hour, language)
-                                    }
-                                />
-                            </View>
-                            <Button
-                                className="rounded-full"
-                                disabled={unlinking}
-                                fullWidth
-                                onPress={() => confirmUnlink(account)}
-                                size="lg"
-                                variant="ghost"
-                            >
-                                {slow ? (
-                                    <BusyText className="text-body font-sans-semibold" color={colors.danger}>
-                                        {t("settings.banks.unlink.busy")}
-                                    </BusyText>
-                                ) : (
-                                    <Text className="text-danger text-body font-sans-semibold">
-                                        {t("settings.banks.unlink")}
-                                    </Text>
-                                )}
-                            </Button>
-                        </View>
-                    )}
-                </SheetGestureRoot>
-            </BottomSheetView>
-        </BottomSheetModal>
+        <LinkRow
+            accessibilityLabel={
+                value !== undefined && hidden ? `${title}, ${detail}, ${t("log.amounts.hidden")}` : undefined
+            }
+            detail={detail}
+            leading={<BankLogo institution={institution} size={CONNECTION_ROW_LOGO} />}
+            onPress={() => router.push({ params: { id }, pathname: "/settings/integrations/banks/account" })}
+            title={title}
+            value={value}
+            valueTone="strong"
+        />
     );
 }
