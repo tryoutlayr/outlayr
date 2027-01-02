@@ -1,6 +1,6 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { isPerson } from "@outlayr/money/account-kind";
-import { currencyDisplayFor, isPickableCurrency } from "@outlayr/money/currency";
+import { isPickableCurrency } from "@outlayr/money/currency";
 import * as Cause from "effect/Cause";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
@@ -277,7 +277,7 @@ export function OnboardingMoney() {
                         onPress={openCurrencies}
                     >
                         <Text className="text-body text-fr-ink">
-                            {t("onboarding.money.totals", { currency: currencyDisplayFor(code).name })}
+                            {t("onboarding.money.totals", { currency: currencyName(code, language) })}
                         </Text>
                         <MonoLabel className="text-fr-muted">{t("onboarding.currency.change")}</MonoLabel>
                     </Pressable>

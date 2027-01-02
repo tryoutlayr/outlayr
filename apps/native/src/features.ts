@@ -1305,6 +1305,17 @@ export const features = {
         says: ["change my currency", "pick a different currency", "currency settings"],
         steps: [{ see: "All currencies" }],
     },
+    "find-a-currency": {
+        link: "/payday",
+        proves: "The currency sheet's search finds the peso by its symbol, and picking it changes the payday's currency.",
+        says: ["search for a currency", "find my currency", "currency picker search"],
+        steps: [
+            { press: 'label="Currency" || label="Currency, USD"' },
+            { fill: ['label="Search currencies" || text="Search currencies"', "mx$"] },
+            { press: 'label="Mexican Peso, MXN, MX$"' },
+            { see: "MXN" },
+        ],
+    },
     "home-time-zone": {
         link: "/settings/time",
         proves: "The Time frames screen opens the home time zone picker and saves Tokyo as the home zone.",

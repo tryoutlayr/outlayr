@@ -9,16 +9,17 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { currencyPickerRows } from "@/domain/currency-picker-rows";
 import type { CurrencyCode, CurrencyPickerRow } from "@/domain/currency-picker-rows";
+import { useLanguage } from "@/i18n/context";
 import { useLatest, useMirror, useOnChange, useTimers } from "@/lib/lifecycle";
 import { EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 
-import { CurrencyHint, CurrencyRow, CurrencyRowCopy, CurrencySectionHeader } from "./currency-picker-row";
+import { CurrencyHint, CurrencyRow, CurrencyRowCopy, CurrencySectionHeader, onSurface } from "./currency-picker-row";
 
 // One fade keyed on the query, not one per row: a per-row fade also fires on every row scrolling into view.
 const RESULTS_SETTLE = FadeIn.duration(180).easing(EASE_DISSOLVE.factory()).reduceMotion(ReduceMotion.System);
 
-// Android keeps one list for every query, without the fade: in a Compose sheet, a list removed on each quick keystroke
-// crashes the draw.
+// Android keeps one list for every query, without the fade. In a Compose sheet, a list removed on each quick keystroke
+// crashes the draw, and after a slow cold start the first fade can stay stuck at invisible.
 const KEEPS_LIST = Platform.OS === "android";
 
 const TRAVEL = {
@@ -51,6 +52,8 @@ interface CurrencyPickerListProps {
     query: string;
     selected: string;
     style?: StyleProp<ViewStyle>;
+    /** What the list and its rows are painted on, where that is not the screen's background. */
+    surface?: string;
 }
 
 // Virtualised, not `@expo/ui`'s SwiftUI `List`, which mounts every child: one ~550ms commit for 165 currencies.
@@ -63,14 +66,16 @@ export function CurrencyPickerList({
     onSelect,
     onToggleFavourite,
     style,
+    surface,
     contentContainerStyle,
 }: CurrencyPickerListProps) {
+    const { language } = useLanguage();
     // Drawing a search takes longer than the gap between two quick letters. Deferred, the letters in between are
     // dropped, not drawn one after the other behind the typing.
     const query = useDeferredValue(typed);
-    const rows: readonly CurrencyPickerRow[] = currencyPickerRows(favourites, query);
-    // The list is rebuilt for these two inputs; a primitive key keeps the landing watcher off the array's identity.
-    const rowsKey = JSON.stringify([favourites, query]);
+    const rows: readonly CurrencyPickerRow[] = currencyPickerRows(favourites, query, language);
+    // The list is rebuilt for these inputs; a primitive key keeps the landing watcher off the array's identity.
+    const rowsKey = JSON.stringify([favourites, query, language]);
 
     // A row keeps the handlers it was drawn with, and a form's change with what is typed in it.
     const select = useLatest(onSelect);
@@ -165,7 +170,7 @@ export function CurrencyPickerList({
               };
 
     return (
-        <View className="bg-background flex-1" ref={wrapperRef} style={style}>
+        <View className="bg-background flex-1" ref={wrapperRef} style={[onSurface(surface), style]}>
             <Animated.View
                 className="flex-1"
                 entering={KEEPS_LIST ? undefined : RESULTS_SETTLE}
@@ -178,7 +183,7 @@ export function CurrencyPickerList({
                     data={rows as CurrencyPickerRow[]}
                     // A container re-renders only on its own item or `extraData`, so without this the departed row is
                     // never told the copy has landed and stays held back, and the tick stays where it was.
-                    extraData={`${travel?.code} ${selected}`}
+                    extraData={`${surface} ${travel?.code} ${selected}`}
                     // Separate pools: recycling across header, hint and row layouts is what makes a mixed list stutter.
                     getItemType={(row: CurrencyPickerRow) => row.kind}
                     keyboardDismissMode="on-drag"
@@ -210,6 +215,7 @@ export function CurrencyPickerList({
                                 }
                                 query={query}
                                 selected={row.code === selected}
+                                surface={surface}
                                 travelling={row.code === travel?.code}
                             />
                         );
@@ -230,7 +236,7 @@ export function CurrencyPickerList({
                         travelStyle,
                     ]}
                 >
-                    <CurrencyRowCopy code={travel.code} selected={travel.selected} />
+                    <CurrencyRowCopy code={travel.code} selected={travel.selected} surface={surface} />
                 </Animated.View>
             )}
         </View>

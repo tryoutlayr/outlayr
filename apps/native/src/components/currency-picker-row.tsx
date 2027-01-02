@@ -21,7 +21,8 @@ import type { SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import type { CurrencyCode } from "@/domain/currency-picker-rows";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
+import { currencyName } from "@/i18n/currency-name";
 import { useOnChange } from "@/lib/lifecycle";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useHaptics } from "@/lib/use-haptics";
@@ -55,9 +56,15 @@ const TICK_ARRIVES = ZoomIn.duration(240).easing(EASE_OUT.factory()).reduceMotio
 // composites the preview over the row beneath.
 const ROW_SURFACE = "flex-row items-center gap-3 bg-background py-3";
 
+export const onSurface = (surface: string | undefined) =>
+    surface === undefined ? undefined : { backgroundColor: surface };
+
 const ROW_RULE = "border-border border-b";
 
 const HELD_BACK = { opacity: 0 } as const;
+
+/** How far Gesture Handler lets a finger drift sideways before it is a swipe. */
+const SWIPE_START = 10;
 
 // An SVG's first draw in an Android sheet can close the app if React is also updating the screen: the sheet is its own
 // window, and Reanimated's check for that (#11151, fixed in 4.8.1) sees only the activity's. So a search draws no icon.
@@ -168,7 +175,7 @@ function CurrencyRowFace({
     selected: boolean;
     tickEnters: boolean;
 }) {
-    const meta = CURRENCY_META[code];
+    const { language } = useLanguage();
 
     return (
         <>
@@ -179,14 +186,12 @@ function CurrencyRowFace({
                     minimumFontScale={0.7}
                     numberOfLines={1}
                 >
-                    {meta.symbol}
+                    {CURRENCY_META[code].symbol}
                 </Text>
             </View>
             <View className="flex-1">
-                <Text className="text-body text-foreground">{code}</Text>
-                <Text className="text-footnote text-muted" numberOfLines={1}>
-                    {meta.name}
-                </Text>
+                <Text className="text-body text-foreground">{currencyName(code, language)}</Text>
+                <Text className="text-footnote text-muted">{code}</Text>
             </View>
             <View className="w-5 items-center">
                 {selected ? (
@@ -199,9 +204,9 @@ function CurrencyRowFace({
     );
 }
 
-export function CurrencyRowCopy({ code, selected }: { code: CurrencyCode; selected: boolean }) {
+export function CurrencyRowCopy({ code, selected, surface }: Pick<CurrencyRowProps, "code" | "selected" | "surface">) {
     return (
-        <View className={ROW_SURFACE}>
+        <View className={ROW_SURFACE} style={onSurface(surface)}>
             <CurrencyRowFace code={code} selected={selected} tickEnters={false} />
         </View>
     );
@@ -226,6 +231,8 @@ interface CurrencyRowProps {
     /** On Android a row outlives its search and its currency, and a touch on it must not pass to the next one. */
     query: string;
     selected: boolean;
+    /** Replaces the screen's background, and stays opaque. */
+    surface?: string;
     /** Held back while the list flies a copy of this row to its new section. */
     travelling: boolean;
 }
@@ -236,6 +243,7 @@ export function CurrencyRow({
     last,
     selected,
     full,
+    surface,
     travelling,
     onPress,
     onToggleFavourite,
@@ -250,7 +258,8 @@ export function CurrencyRow({
     const [renewed, setRenewed] = useState(0);
     const shows = `${code} ${query}`;
     const [shown, setShown] = useState(shows);
-    const { name, symbol } = CURRENCY_META[code];
+    const pressedAt = useRef<number | null>(null);
+    const { language } = useLanguage();
 
     // Drawn anew, a row drops the press, swipe or menu it was in the middle of. Here and not in an effect, so none of
     // them ever sees the next currency.
@@ -367,12 +376,27 @@ export function CurrencyRow({
                 title={refuses ? t("settings.currency.favouritesFullBody") : undefined}
             >
                 <Pressable
-                    accessibilityLabel={[...new Set([symbol, code, name])].join(", ")}
+                    accessibilityLabel={[
+                        ...new Set([currencyName(code, language), code, CURRENCY_META[code].symbol]),
+                    ].join(", ")}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     className={cn(ROW_SURFACE, last ? undefined : ROW_RULE, "active:opacity-60")}
-                    onPress={onPress}
-                    onPressIn={() => setTouched(true)}
+                    onPress={({ nativeEvent }) => {
+                        // `@expo/ui`'s iOS sheet has no React root for Gesture Handler to cancel the press in, so a
+                        // swipe for the star would also pick the currency.
+                        const travelled = nativeEvent.pageX - (pressedAt.current ?? nativeEvent.pageX);
+                        pressedAt.current = null;
+                        if (Math.abs(travelled) > SWIPE_START) {
+                            return;
+                        }
+                        onPress();
+                    }}
+                    onPressIn={({ nativeEvent }) => {
+                        setTouched(true);
+                        pressedAt.current = nativeEvent.pageX;
+                    }}
+                    style={onSurface(surface)}
                 >
                     <CurrencyRowFace code={code} selected={selected} tickEnters />
                 </Pressable>
