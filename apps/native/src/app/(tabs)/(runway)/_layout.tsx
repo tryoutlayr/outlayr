@@ -38,7 +38,7 @@ export default function RunwayTabLayout() {
                 <Stack.Screen name="installments" options={{ title: t("accounts.installments.title") }} />
                 <Stack.Screen name="settings">
                     <Stack.Header transparent />
-                    <Stack.Screen.Title large={!split}>{t("settings.screenTitle")}</Stack.Screen.Title>
+                    <Stack.Screen.Title>{t("settings.screenTitle")}</Stack.Screen.Title>
                 </Stack.Screen>
             </Stack>
         </TabPauseProvider>

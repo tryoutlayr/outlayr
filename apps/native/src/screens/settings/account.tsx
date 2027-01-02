@@ -10,11 +10,17 @@ import { Alert, View } from "react-native";
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
 import { LinkRow, SettingsSection } from "@/components/list/list-row";
 import { MonoLabel } from "@/components/mono-label";
+import { FreePlanSection } from "@/components/settings/free-plan-section";
+import { ProPlanSection } from "@/components/settings/pro-plan-section";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase, useLocalData } from "@/contexts/local-data-context";
+import { useRevenueCat } from "@/contexts/revenuecat-context";
+import { useSyncStatus } from "@/data/use-sync-status";
 import type { Database } from "@/db/client";
 import { accountLabel, signInFailureMessage } from "@/domain/account";
+import { paywallHref } from "@/domain/paywall-trigger";
+import { syncStatusLabel } from "@/domain/sync-status";
 import { useTranslation } from "@/i18n/context";
 import { authClient, useAuthClientSession } from "@/lib/auth-client";
 import { useAuthSession } from "@/lib/auth-session";
@@ -45,6 +51,7 @@ function AccountUnavailable() {
                 eyebrow={t("settings.account.eyebrow")}
                 title={t("settings.account.unavailable")}
             />
+            <PlanAndSync />
         </SettingsScreen>
     );
 }
@@ -169,6 +176,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 </SettingsSection>
 
                 {signInError ? <Failure message={signInError} /> : null}
+                <PlanAndSync />
             </SettingsScreen>
         );
     }
@@ -183,6 +191,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 eyebrow={t("settings.account.signedInAs")}
                 title={label}
             />
+            <PlanAndSync />
 
             <SettingsSection footer={t("settings.account.signOutFooter")} title={t("settings.account.sectionTitle")}>
                 <LinkRow
@@ -219,6 +228,33 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
 
             {shownError ? <Failure message={shownError} /> : null}
         </SettingsScreen>
+    );
+}
+
+function PlanAndSync() {
+    const t = useTranslation();
+    const isPro = useRevenueCat().kind === "pro";
+    const sync = useSyncStatus(useDatabase());
+    const { count, key } = syncStatusLabel({ ...sync, heldByLimit: sync.heldByLimit !== null });
+    return (
+        <>
+            <SettingsSection>
+                <LinkRow
+                    icon="CreditCard"
+                    onPress={() => router.push(paywallHref("settings"))}
+                    title={t("settings.panel.plan")}
+                    value={isPro ? t("pro.col.pro") : t("pro.col.free")}
+                />
+                <LinkRow
+                    icon="ComputerPhoneSync"
+                    onPress={() => router.push("/settings/sync")}
+                    title={t("settings.row.sync")}
+                    value={count === undefined ? t(key) : t(key, { count })}
+                />
+            </SettingsSection>
+            <FreePlanSection />
+            <ProPlanSection />
+        </>
     );
 }
 

@@ -27,7 +27,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { trackExploreItem } from "@/navigation/analytics";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { useBarInset } from "@/navigation/tab-bar";
-import { matchingSettings } from "@/screens/settings/search-index";
+import { matchingSettings, settingsSearchHref } from "@/screens/settings/search-index";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -283,18 +283,16 @@ export function Tools() {
             ))}
             {results.length > 0 ? (
                 <SettingsSection title={settings}>
-                    {results.map(({ id, icon, title, target, trail }) => (
+                    {results.map((entry) => (
                         <LinkRow
-                            detail={trail?.map((key) => t(key)).join(" › ")}
-                            icon={icon}
-                            key={id}
+                            detail={entry.trail?.map((key) => t(key)).join(" › ")}
+                            icon={entry.icon}
+                            key={entry.id}
                             onPress={() => {
                                 trackExploreItem("settings", "search");
-                                router.push(
-                                    target === "row" ? { pathname: "/settings", params: { focus: id } } : target.page
-                                );
+                                router.push(settingsSearchHref(entry));
                             }}
-                            title={t(title)}
+                            title={t(entry.title)}
                         />
                     ))}
                 </SettingsSection>

@@ -9,9 +9,19 @@ import type { SettingsSearchBar as SettingsSearchBarBase } from "./settings-sear
 export type { SettingsSearchBarProps } from "./settings-search-bar";
 
 /** On Android `barTintColor` paints the plate and drops the underline; `tintColor` does nothing. */
-export const SettingsSearchBar: typeof SettingsSearchBarBase = ({ onChangeText, onClear, placeholder, ref }) => {
+export const SettingsSearchBar: typeof SettingsSearchBarBase = ({
+    onChangeText,
+    onClear,
+    onOpenChange,
+    placeholder,
+    ref,
+}) => {
     const m3 = useMaterialColors();
-    const [open, setOpen] = useState(false);
+    const [open, setOpenState] = useState(false);
+    const setOpen = (next: boolean) => {
+        setOpenState(next);
+        onOpenChange?.(next);
+    };
     // A tab root has no back button for the search view to take over, so Back would leave the tab instead.
     useFocusEffect(() => {
         if (!open) {

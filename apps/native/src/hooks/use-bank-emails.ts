@@ -77,10 +77,6 @@ function useConvexSources(): readonly BankEmailSource[] {
 
 // Builds without a cloud runtime mount no Convex provider, and useQueries throws without one even when empty.
 export const useBankEmailSetup = cloudRuntime === null ? () => SIGNED_OUT : useConvexSetup;
-export function useBankEmailsOn() {
-    const setup = useBankEmailSetup();
-    return setup.kind === "on" && setup.paused === null;
-}
 export const useBankMail = cloudRuntime === null ? () => NO_MAIL : useConvexMail;
 export const useBankEmailQuestions = cloudRuntime === null ? () => NO_QUESTIONS : useConvexQuestions;
 export const useBankEmailSources = cloudRuntime === null ? () => NO_SOURCES : useConvexSources;

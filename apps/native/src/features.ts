@@ -338,8 +338,8 @@ export const features = {
         ],
     },
     "installments-by-month": {
-        link: "/settings",
-        proves: "Settings offers the switch to count installments by month, with its due-date description.",
+        link: "/settings/log",
+        proves: "Accounts and log offers the switch to count installments by month, with its due-date description.",
         says: ["count installments by month", "installments by due date", "use due dates in budgets and insights"],
         steps: [
             { see: "Count installments by month" },
@@ -1186,14 +1186,31 @@ export const features = {
             { press: 'label="Clear search"' },
             { fill: ['id="explore-search"', "Settings"] },
             { press: 'id="tool-settings"' },
-            { see: "Currency" },
+            { see: "Security and privacy" },
         ],
     },
-    "settings-appearance": {
+    "settings-home": {
         link: "/settings",
-        proves: "Settings opens and shows the appearance controls.",
+        proves: "Settings opens on the profile, the quick switches and the tiles, and a tile opens its page.",
+        says: ["open settings", "the settings screen", "hide the cents quickly", "quick switches in settings"],
+        steps: [
+            { see: "You're not signed in" },
+            { press: 'id="quick-cents"' },
+            { press: 'id="tile-money"' },
+            { see: "Show cents" },
+        ],
+    },
+    "settings-profile-states": {
+        link: "/dev/settings-home",
+        proves: "The profile row of Settings, in every state of the account and its plan.",
+        says: ["my plan in settings", "my trial ends", "my payment failed", "pro without an account"],
+        steps: [{ see: "Your payment failed" }, { see: "Not on an account" }],
+    },
+    "settings-appearance": {
+        link: "/settings/appearance",
+        proves: "Appearance opens on the theme, the accent and the chart switch.",
         says: ["change the theme", "make the app dark", "appearance settings"],
-        steps: [{ see: "Appearance" }],
+        steps: [{ see: "Animated charts" }],
     },
     "erase-everything": {
         link: "/settings/erase",
@@ -1202,15 +1219,10 @@ export const features = {
         steps: [{ press: 'label="Everything"' }, { see: "app settings and shared profiles are kept" }],
     },
     "app-tour": {
-        link: "/settings",
+        link: "/settings/help",
         proves: "Take the tour restarts the guided tour on Log, walks its three stops to Done, and Settings then shows its spotlight.",
         says: ["the app tour", "show me around", "replay the tutorial", "where things are"],
         steps: [
-            { scroll: "down" },
-            { scroll: "down" },
-            { scroll: "down" },
-            { scroll: "down" },
-            { scroll: "down" },
             { press: 'label="Take the tour"' },
             { see: "Tap + to add an expense, income or a transfer." },
             { press: 'label="Next"' },
@@ -1220,7 +1232,7 @@ export const features = {
             { press: 'label="Done"' },
             { press: 'label="Runway"' },
             { press: 'label="Open Settings"' },
-            { see: "Set up Integrations and purchases log themselves." },
+            { see: "Set up Automation and AI, and purchases log themselves." },
             { press: 'label="Got it"' },
         ],
     },

@@ -9,20 +9,29 @@ import type { TranslateFn } from "@/i18n/context";
 import { alternateIconsSupported } from "@/lib/app-icon";
 import { hasSystemLanguageSettings } from "@/lib/language-settings";
 
+type RowPage =
+    | "/settings/appearance"
+    | "/settings/data"
+    | "/settings/help"
+    | "/settings/integrations"
+    | "/settings/log"
+    | "/settings/money"
+    | "/settings/privacy";
+
 interface SettingsSearchEntryFields {
-    /** A `"row"` target scrolls to the main-list `RowAnchor` with this id. */
     id: string;
     title: TranslationKey;
     icon: SettingsIconName;
-    /** The main-list section header the result groups under. */
+    /** The area the result groups under. */
     section: TranslationKey;
-    /** Page names between the section and the row, shown as the result's breadcrumb. */
+    /** Page names between the area and the row, shown as the result's breadcrumb. */
     trail?: readonly TranslationKey[];
     keywords?: TranslationKey;
-    target: { page: Href } | "row";
-    /** Rows the main list hides on this device. */
+    /** With `row`, the page scrolls to its `RowAnchor` with this id. */
+    target: { page: Href } | { page: RowPage; row: true };
+    /** Rows this device hides. */
     available?: boolean;
-    /** Rows the main list hides until this phone has a session on the server, a guest's included. */
+    /** Rows hidden until this phone has a session on the server, a guest's included. */
     needsSession?: boolean;
 }
 
@@ -50,97 +59,32 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/sync" },
     },
     {
-        id: "currency",
-        title: "settings.row.currency",
-        icon: "Coins01",
-        section: "settings.section.money",
-        keywords: "settings.search.keywords.currency",
-        target: { page: "/settings/currency" },
-    },
-    {
-        id: "goal",
-        title: "settings.row.goal",
-        icon: "Star",
-        section: "settings.section.money",
-        target: "row",
-    },
-    {
-        id: "numberEntry",
-        title: "settings.row.numberEntry",
-        icon: "Calculator01",
-        section: "settings.section.money",
-        keywords: "settings.search.keywords.numberEntry",
-        target: "row",
+        id: "ledgerArea",
+        title: "settings.section.ledger",
+        icon: "Wallet01",
+        section: "settings.section.ledger",
+        target: { page: "/settings/log" },
     },
     {
         id: "incomeTracking",
         title: "settings.row.incomeTracking",
         icon: "Banknote",
-        section: "settings.section.money",
-        target: "row",
+        section: "settings.section.ledger",
+        target: { page: "/settings/log", row: true },
     },
     {
         id: "installmentsByMonth",
         title: "settings.row.installmentsByMonth",
         icon: "Calendar01",
-        section: "settings.section.money",
-        target: "row",
-    },
-    {
-        id: "displayCents",
-        title: "settings.row.displayCents",
-        icon: "BadgeCent",
-        section: "settings.section.money",
-        keywords: "settings.search.keywords.displayCents",
-        target: "row",
-    },
-    {
-        id: "colorScheme",
-        title: "settings.section.appearance",
-        icon: "Moon02",
-        section: "settings.section.appearance",
-        keywords: "settings.search.keywords.colorScheme",
-        target: "row",
-    },
-    {
-        id: "accent",
-        title: "settings.row.theme",
-        icon: "SwatchBook",
-        section: "settings.section.appearance",
-        keywords: "settings.search.keywords.accent",
-        target: "row",
-    },
-    {
-        id: "appIcon",
-        title: "settings.row.appIcon",
-        icon: "Smartphone",
-        section: "settings.section.appearance",
-        keywords: "settings.search.keywords.appIcon",
-        target: { page: "/settings/app-icon" },
-        available: alternateIconsSupported,
-    },
-    {
-        id: "language",
-        title: "settings.row.language",
-        icon: "Languages",
-        section: "settings.section.appearance",
-        keywords: "settings.search.keywords.language",
-        target: "row",
-        available: hasSystemLanguageSettings(),
-    },
-    {
-        id: "animatedCharts",
-        title: "settings.row.animatedCharts",
-        icon: "ChartLine",
-        section: "settings.section.appearance",
-        target: "row",
+        section: "settings.section.ledger",
+        target: { page: "/settings/log", row: true },
     },
     {
         id: "accounts",
         title: "settings.row.accounts",
         icon: "Landmark",
         section: "settings.section.ledger",
-        target: "row",
+        target: { page: "/settings/log", row: true },
     },
     {
         id: "categories",
@@ -224,10 +168,48 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/upcoming" },
     },
     {
+        id: "moneyArea",
+        title: "settings.section.money",
+        icon: "Coins01",
+        section: "settings.section.money",
+        target: { page: "/settings/money" },
+    },
+    {
+        id: "currency",
+        title: "settings.row.currency",
+        icon: "Coins01",
+        section: "settings.section.money",
+        keywords: "settings.search.keywords.currency",
+        target: { page: "/settings/currency" },
+    },
+    {
+        id: "goal",
+        title: "settings.row.goal",
+        icon: "Star",
+        section: "settings.section.money",
+        target: { page: "/settings/money", row: true },
+    },
+    {
+        id: "numberEntry",
+        title: "settings.row.numberEntry",
+        icon: "Calculator01",
+        section: "settings.section.money",
+        keywords: "settings.search.keywords.numberEntry",
+        target: { page: "/settings/money", row: true },
+    },
+    {
+        id: "displayCents",
+        title: "settings.row.displayCents",
+        icon: "BadgeCent",
+        section: "settings.section.money",
+        keywords: "settings.search.keywords.displayCents",
+        target: { page: "/settings/money", row: true },
+    },
+    {
         id: "integrations",
-        title: "settings.row.integrations",
+        title: "settings.home.automation",
         icon: "Plug",
-        section: "settings.section.ledger",
+        section: "settings.home.automation",
         keywords: "settings.search.keywords.integrations",
         target: { page: "/settings/integrations" },
     },
@@ -235,56 +217,73 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "smartFill",
         title: "settings.smartFill.title",
         icon: "WandSparkles",
-        section: "settings.section.ledger",
+        section: "settings.home.automation",
         keywords: "settings.search.keywords.smartFill",
-        target: "row",
-    },
-    {
-        id: "authentication",
-        title: "settings.row.authentication",
-        icon: "ScanFace",
-        section: "settings.section.privacy",
-        keywords: "settings.search.keywords.authentication",
-        target: "row",
-    },
-    {
-        id: "shareAnalytics",
-        title: "settings.row.shareAnalytics",
-        icon: "ChartBarIncreasing",
-        section: "settings.section.privacy",
-        keywords: "settings.search.keywords.shareAnalytics",
-        target: "row",
-    },
-    {
-        id: "shareCrashReports",
-        title: "settings.row.shareCrashReports",
-        icon: "Bug01",
-        section: "settings.section.privacy",
-        keywords: "settings.search.keywords.shareCrashReports",
-        target: "row",
-    },
-    {
-        id: "sendToAi",
-        title: "settings.row.sendToAi",
-        icon: "Sparkles",
-        section: "settings.section.privacy",
-        keywords: "settings.search.keywords.sendToAi",
-        target: "row",
+        target: { page: "/settings/integrations", row: true },
     },
     {
         id: "oriChats",
         title: "settings.row.oriChats",
         icon: "BubbleChat",
-        section: "settings.section.privacy",
+        section: "settings.home.automation",
         keywords: "settings.search.keywords.sendToAi",
         target: { page: ORI_CHATS_FROM_SETTINGS },
         needsSession: true,
     },
     {
+        id: "colorScheme",
+        title: "settings.section.appearance",
+        icon: "Moon02",
+        section: "settings.section.appearance",
+        keywords: "settings.search.keywords.colorScheme",
+        target: { page: "/settings/appearance", row: true },
+    },
+    {
+        id: "accent",
+        title: "settings.row.theme",
+        icon: "SwatchBook",
+        section: "settings.section.appearance",
+        keywords: "settings.search.keywords.accent",
+        target: { page: "/settings/appearance", row: true },
+    },
+    {
+        id: "appIcon",
+        title: "settings.row.appIcon",
+        icon: "Smartphone",
+        section: "settings.section.appearance",
+        keywords: "settings.search.keywords.appIcon",
+        target: { page: "/settings/app-icon" },
+        available: alternateIconsSupported,
+    },
+    {
+        id: "language",
+        title: "settings.row.language",
+        icon: "Languages",
+        section: "settings.section.appearance",
+        keywords: "settings.search.keywords.language",
+        target: { page: "/settings/appearance", row: true },
+        available: hasSystemLanguageSettings(),
+    },
+    {
+        id: "animatedCharts",
+        title: "settings.row.animatedCharts",
+        icon: "ChartLine",
+        section: "settings.section.appearance",
+        target: { page: "/settings/appearance", row: true },
+    },
+    {
+        id: "haptics",
+        title: "settings.row.haptics",
+        icon: "Hand",
+        section: "settings.section.appearance",
+        keywords: "settings.search.keywords.haptics",
+        target: { page: "/settings/appearance", row: true },
+    },
+    {
         id: "notifications",
         title: "settings.row.notifications",
         icon: "Bell",
-        section: "settings.section.general",
+        section: "settings.row.notifications",
         keywords: "settings.search.keywords.notifications",
         target: { page: "/settings/notifications" },
     },
@@ -292,113 +291,83 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "notificationsToggle",
         title: "settings.notifications.toggle",
         icon: "Notification03",
-        section: "settings.section.general",
-        trail: ["settings.row.notifications"],
+        section: "settings.row.notifications",
         target: { page: "/settings/notifications" },
     },
     {
         id: "notificationsWeekly",
         title: "settings.notifications.weeklyToggle",
         icon: "Calendar03",
-        section: "settings.section.general",
-        trail: ["settings.row.notifications"],
+        section: "settings.row.notifications",
         target: { page: "/settings/notifications" },
     },
     {
         id: "notificationsSubscription",
         title: "settings.notifications.subscriptionToggle",
         icon: "CalendarClock",
-        section: "settings.section.general",
-        trail: ["settings.row.notifications"],
+        section: "settings.row.notifications",
         target: { page: "/settings/notifications" },
     },
     {
         id: "notificationsInstallment",
         title: "settings.notifications.installmentToggle",
         icon: "CreditCard",
-        section: "settings.section.general",
-        trail: ["settings.row.notifications"],
+        section: "settings.row.notifications",
         target: { page: "/settings/notifications" },
     },
     {
         id: "notificationsProductNews",
         title: "productNews.settings.row",
         icon: "Mail01",
-        section: "settings.section.general",
-        trail: ["settings.row.notifications"],
+        section: "settings.row.notifications",
         keywords: "productNews.settings.keywords",
         target: { page: "/settings/notifications" },
     },
     {
-        id: "haptics",
-        title: "settings.row.haptics",
-        icon: "Hand",
-        section: "settings.section.general",
-        keywords: "settings.search.keywords.haptics",
-        target: "row",
+        id: "privacyArea",
+        title: "settings.section.privacy",
+        icon: "Shield01",
+        section: "settings.section.privacy",
+        target: { page: "/settings/privacy" },
     },
     {
-        id: "featureLab",
-        title: "settings.row.featureLab",
-        icon: "FlaskConical",
-        section: "settings.section.general",
-        keywords: "settings.search.keywords.featureLab",
-        target: { page: "/settings/feature-lab" },
+        id: "authentication",
+        title: "settings.row.authentication",
+        icon: "ScanFace",
+        section: "settings.section.privacy",
+        keywords: "settings.search.keywords.authentication",
+        target: { page: "/settings/privacy", row: true },
     },
     {
-        id: "featureLabConfetti",
-        title: "settings.featureLab.confetti",
+        id: "shareAnalytics",
+        title: "settings.row.shareAnalytics",
+        icon: "ChartBarIncreasing",
+        section: "settings.section.privacy",
+        keywords: "settings.search.keywords.shareAnalytics",
+        target: { page: "/settings/privacy", row: true },
+    },
+    {
+        id: "shareCrashReports",
+        title: "settings.row.shareCrashReports",
+        icon: "Bug01",
+        section: "settings.section.privacy",
+        keywords: "settings.search.keywords.shareCrashReports",
+        target: { page: "/settings/privacy", row: true },
+    },
+    {
+        id: "sendToAi",
+        title: "settings.row.sendToAi",
         icon: "Sparkles",
-        section: "settings.section.general",
-        trail: ["settings.row.featureLab"],
-        target: { page: "/settings/feature-lab" },
+        section: "settings.section.privacy",
+        keywords: "settings.search.keywords.sendToAi",
+        target: { page: "/settings/privacy", row: true },
     },
     {
-        id: "featureLabLineGraph",
-        title: "settings.featureLab.lineGraph",
-        icon: "ChartLineData01",
-        section: "settings.section.general",
-        trail: ["settings.row.featureLab"],
-        target: { page: "/settings/feature-lab" },
-    },
-    {
-        id: "featureLabBudgetRows",
-        title: "settings.featureLab.budgetRows",
-        icon: "LayoutTable01",
-        section: "settings.section.general",
-        trail: ["settings.row.featureLab"],
-        target: { page: "/settings/feature-lab" },
-    },
-    {
-        id: "featureLabSwapTime",
-        title: "settings.featureLab.swapTime",
-        icon: "TextFont",
-        section: "settings.section.general",
-        trail: ["settings.row.featureLab"],
-        target: { page: "/settings/feature-lab" },
-    },
-    {
-        id: "suggest",
-        title: "settings.row.suggest",
-        icon: "Lightbulb",
-        section: "settings.section.general",
-        target: { page: "/settings/suggest" },
-    },
-    {
-        id: "contactSupport",
-        title: "settings.row.contactSupport",
-        icon: "Lifebuoy",
-        section: "settings.section.general",
-        keywords: "settings.search.keywords.contactSupport",
-        target: "row",
-    },
-    {
-        id: "tour",
-        title: "settings.row.tour",
-        icon: "Tap01",
-        section: "settings.section.general",
-        keywords: "settings.search.keywords.tour",
-        target: "row",
+        id: "dataArea",
+        title: "settings.section.data",
+        icon: "Cloud",
+        section: "settings.section.data",
+        target: { page: "/settings/data" },
     },
     {
         id: "import",
@@ -406,7 +375,7 @@ export const SETTINGS_SEARCH_INDEX = [
         icon: "FileInput",
         section: "settings.section.data",
         keywords: "settings.search.keywords.import",
-        target: "row",
+        target: { page: "/settings/data", row: true },
     },
     {
         id: "export",
@@ -441,10 +410,80 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/erase" },
     },
     {
+        id: "helpArea",
+        title: "settings.section.help",
+        icon: "HelpCircle",
+        section: "settings.section.help",
+        target: { page: "/settings/help" },
+    },
+    {
+        id: "featureLab",
+        title: "settings.row.featureLab",
+        icon: "FlaskConical",
+        section: "settings.section.help",
+        keywords: "settings.search.keywords.featureLab",
+        target: { page: "/settings/feature-lab" },
+    },
+    {
+        id: "featureLabConfetti",
+        title: "settings.featureLab.confetti",
+        icon: "Sparkles",
+        section: "settings.section.help",
+        trail: ["settings.row.featureLab"],
+        target: { page: "/settings/feature-lab" },
+    },
+    {
+        id: "featureLabLineGraph",
+        title: "settings.featureLab.lineGraph",
+        icon: "ChartLineData01",
+        section: "settings.section.help",
+        trail: ["settings.row.featureLab"],
+        target: { page: "/settings/feature-lab" },
+    },
+    {
+        id: "featureLabBudgetRows",
+        title: "settings.featureLab.budgetRows",
+        icon: "LayoutTable01",
+        section: "settings.section.help",
+        trail: ["settings.row.featureLab"],
+        target: { page: "/settings/feature-lab" },
+    },
+    {
+        id: "featureLabSwapTime",
+        title: "settings.featureLab.swapTime",
+        icon: "TextFont",
+        section: "settings.section.help",
+        trail: ["settings.row.featureLab"],
+        target: { page: "/settings/feature-lab" },
+    },
+    {
+        id: "suggest",
+        title: "settings.row.suggest",
+        icon: "Lightbulb",
+        section: "settings.section.help",
+        target: { page: "/settings/suggest" },
+    },
+    {
+        id: "contactSupport",
+        title: "settings.row.contactSupport",
+        icon: "Lifebuoy",
+        section: "settings.section.help",
+        keywords: "settings.search.keywords.contactSupport",
+        target: { page: "/settings/help", row: true },
+    },
+    {
+        id: "tour",
+        title: "settings.row.tour",
+        icon: "Tap01",
+        section: "settings.section.help",
+        keywords: "settings.search.keywords.tour",
+        target: { page: "/settings/help", row: true },
+    },
+    {
         id: "credits",
         title: "settings.controls.credits",
         icon: "InformationCircle",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         keywords: "settings.search.keywords.about",
         target: { page: "/settings/about" },
     },
@@ -452,21 +491,21 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "privacy",
         title: "settings.row.privacy",
         icon: "LegalDocument01",
-        section: "nav.settings.about",
-        target: "row",
+        section: "settings.section.help",
+        target: { page: "/settings/help", row: true },
     },
     {
         id: "terms",
         title: "settings.row.terms",
         icon: "LegalDocument01",
-        section: "nav.settings.about",
-        target: "row",
+        section: "settings.section.help",
+        target: { page: "/settings/help", row: true },
     },
     {
         id: "aboutRate",
         title: "settings.row.rate",
         icon: "Star",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -474,7 +513,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutShare",
         title: "settings.row.share",
         icon: "Share08",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -482,7 +521,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutWeb",
         title: "settings.row.useWeb",
         icon: "Globe",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -490,7 +529,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutFollow",
         title: "settings.row.followX",
         icon: "NewTwitter",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -498,7 +537,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutOutlayrRepo",
         title: "settings.about.outlayrRepo",
         icon: "SourceCode",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -506,7 +545,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutDimeRepo",
         title: "settings.about.dimeRepo",
         icon: "Favourite",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -514,7 +553,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutGpl",
         title: "settings.about.gplLink",
         icon: "License",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -522,7 +561,7 @@ export const SETTINGS_SEARCH_INDEX = [
         id: "aboutLicenses",
         title: "settings.about.openSourceLicenses",
         icon: "LegalDocument01",
-        section: "nav.settings.about",
+        section: "settings.section.help",
         trail: ["settings.controls.credits"],
         target: { page: "/settings/about" },
     },
@@ -537,13 +576,56 @@ export function settingsSearchEntry(id: string): SettingsSearchEntry | undefined
     return SETTINGS_SEARCH_ENTRIES.find((entry) => entry.id === id);
 }
 
+export function settingsSearchHref({ id, target }: Pick<SettingsSearchEntryFields, "id" | "target">): Href {
+    return "row" in target ? { params: { focus: id }, pathname: target.page } : target.page;
+}
+
+function offeredSettings(hasSession: boolean): SettingsSearchEntry[] {
+    return SETTINGS_SEARCH_ENTRIES.filter(
+        (entry) => entry.available !== false && (hasSession || entry.needsSession !== true)
+    );
+}
+
+type EntryId = SettingsSearchEntry["id"];
+
+const PAGE_GROUPS: readonly { ids: ReadonlySet<EntryId>; title: TranslationKey }[] = [
+    {
+        ids: new Set(["ledgerArea", "categories", "timeFrames", "upcoming", "moneyArea", "integrations"]),
+        title: "settings.home.group.money",
+    },
+    { ids: new Set(["colorScheme", "notifications"]), title: "settings.home.group.yours" },
+    { ids: new Set(["privacyArea", "dataArea", "helpArea"]), title: "settings.home.group.calm" },
+];
+
+const GROUPED: ReadonlySet<EntryId> = new Set(PAGE_GROUPS.flatMap((group) => [...group.ids]));
+
+export interface SettingsGroup {
+    entries: readonly SettingsSearchEntry[];
+    title: TranslationKey;
+}
+
+/** What search offers before anything is typed: the pages as Settings groups them, then every single option. */
+export function settingsToBrowse(hasSession: boolean): readonly SettingsGroup[] {
+    const offered = offeredSettings(hasSession);
+    return [
+        ...PAGE_GROUPS.map(({ ids, title }): SettingsGroup => ({
+            entries: offered.filter((entry) => ids.has(entry.id)),
+            title,
+        })),
+        { entries: offered.filter((entry) => !GROUPED.has(entry.id)), title: "settings.home.group.options" },
+    ];
+}
+
+/** Where a result lives. Empty for a page of its own, which its title already names. */
+export function settingsTrail(t: TranslateFn, { section, title, trail = [] }: SettingsSearchEntry): string {
+    return section === title ? "" : [section, ...trail].map((key) => t(key)).join(" › ");
+}
+
 export function matchingSettings(t: TranslateFn, query: string, hasSession: boolean): SettingsSearchEntry[] {
     if (!query.trim()) {
         return [];
     }
-    const searchable = SETTINGS_SEARCH_ENTRIES.filter(
-        (entry) => entry.available !== false && (hasSession || entry.needsSession !== true)
-    ).map((entry) => ({
+    const searchable = offeredSettings(hasSession).map((entry) => ({
         context: [
             ...(entry.trail ?? []).map((key) => t(key)),
             t(entry.section),

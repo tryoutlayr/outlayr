@@ -10,20 +10,6 @@ const settingsWallet = {
             fr: "Notification bancaire",
             pt: "Notificação do banco",
         }),
-        "settings.integrations.onCount_one": t({
-            en: "{count} on",
-            de: "{count} an",
-            es: "{count} activa",
-            fr: "{count} activée",
-            pt: "{count} ativa",
-        }),
-        "settings.integrations.onCount_other": t({
-            en: "{count} on",
-            de: "{count} an",
-            es: "{count} activas",
-            fr: "{count} activées",
-            pt: "{count} ativas",
-        }),
         "settings.wallet.accessRow": t({
             en: "Notification access",
             de: "Benachrichtigungszugriff",
