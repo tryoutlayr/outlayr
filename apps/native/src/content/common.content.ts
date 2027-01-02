@@ -353,11 +353,11 @@ const common = {
             pt: "Apagar dados",
         }),
         "nav.settings.export": t({
-            en: "Export data",
-            de: "Daten exportieren",
-            es: "Exportar datos",
-            fr: "Exporter les données",
-            pt: "Exportar dados",
+            en: "Export",
+            de: "Exportieren",
+            es: "Exportar",
+            fr: "Exporter",
+            pt: "Exportar",
         }),
         "nav.settings.featureLab": t({
             en: "Feature lab",
@@ -382,11 +382,11 @@ const common = {
             pt: "Notificações",
         }),
         "nav.settings.restore": t({
-            en: "Restore data",
-            de: "Daten wiederherstellen",
-            es: "Restaurar datos",
-            fr: "Restaurer les données",
-            pt: "Restaurar dados",
+            en: "Restore a copy",
+            de: "Kopie wiederherstellen",
+            es: "Restaurar una copia",
+            fr: "Restaurer une copie",
+            pt: "Restaurar uma cópia",
         }),
         "nav.settings.time": t({
             en: "Time frames",

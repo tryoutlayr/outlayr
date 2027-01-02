@@ -24,14 +24,6 @@ const settingsControls = {
             fr: "Importer",
             pt: "Importar",
         }),
-        "settings.controls.restore": t({
-            en: "Restore backup",
-            de: "Sicherung laden",
-            es: "Restaurar copia",
-            fr: "Restaurer une sauvegarde",
-            pt: "Restaurar backup",
-            "pt-PT": "Restaurar cópia de segurança",
-        }),
     },
     key: "settings-controls" as const,
 } satisfies Dictionary;

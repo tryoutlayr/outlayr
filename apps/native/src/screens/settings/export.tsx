@@ -1,27 +1,31 @@
 import { CSV_HEADER } from "@outlayr/money/transaction-csv";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, View } from "react-native";
 
-import { BusyText } from "@/components/busy-text";
-import { SettingsSection } from "@/components/list/list-row";
-import { MonoLabel } from "@/components/mono-label";
+import { LinkRow } from "@/components/list/list-row";
+import { AreaPage } from "@/components/settings/area-page";
+import { FailureCard } from "@/components/settings/failure-card";
+import { LedgerCount } from "@/components/settings/ledger-count";
 import { SettingsAction } from "@/components/settings/settings-action";
-import { SettingsScreen } from "@/components/settings/settings-screen";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useTransactionCount } from "@/data/transactions";
 import { exportFileName } from "@/data/transfer-core";
+import { usePageFailure } from "@/hooks/use-page-failure";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { archiveFileName } from "@/lib/archive";
 import { TransferError } from "@/lib/data-transfer";
-import { notifyFailure } from "@/lib/notify";
 import { photoFiles, storedPhotosBase64 } from "@/lib/photo-storage";
 import { SILENT } from "@/state/atom-command";
 import { exportArchiveFileCommand, exportCsvCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useColors } from "@/theme/use-colors";
+
+/** A `SettingsCard`'s title, over words and a button that no card holds. */
+const TITLE_CLASS = Platform.OS === "android" ? "text-m3-primary" : "text-muted";
 
 /** Named so a CSV is not taken for a backup: a restore from it comes back thinner. */
 const OMITTED = [
@@ -33,15 +37,15 @@ const OMITTED = [
 
 export function ExportData() {
     const db = useDatabase();
-    const colors = useColors();
     const t = useTranslation();
     const count = useTransactionCount(db);
     const [busy, setBusy] = useState<"archive" | "csv" | null>(null);
+    const { clear, fail, failure } = usePageFailure();
     const handlers = {
         onFailure: (cause: Cause.Cause<unknown>) => {
-            const failure = Cause.squash(cause);
-            notifyFailure({
-                body: failure instanceof TransferError ? t(failure.key) : t("settings.export.failedBody"),
+            const error = Cause.squash(cause);
+            fail({
+                body: error instanceof TransferError ? t(error.key) : t("settings.export.failedBody"),
                 title: t("settings.export.failedTitle"),
             });
         },
@@ -58,6 +62,7 @@ export function ExportData() {
     });
 
     const runArchive = () => {
+        clear();
         setBusy("archive");
         exportArchive({
             db,
@@ -68,63 +73,63 @@ export function ExportData() {
     };
 
     const run = () => {
+        clear();
         setBusy("csv");
         exportCsv({ db, ...shareOf(exportFileName(new Date()), "text/csv", "settings.export.shareTitle") });
     };
 
     return (
-        <SettingsScreen footer={t("settings.export.footer")}>
-            <View className="gap-1 pt-6">
-                <MonoLabel>{t("settings.export.ready")}</MonoLabel>
-                <Text className="font-sans-semibold text-foreground text-hero tabular-nums">{count}</Text>
-                <Text className="text-muted text-subtitle">
-                    {count === 1 ? t("settings.export.transaction") : t("settings.export.transactions")}
-                </Text>
-            </View>
-
-            <View className="pt-6">
-                <SettingsAction
-                    busy={busy === "csv"}
-                    busyLabel={t("settings.export.preparing")}
-                    disabled={busy !== null || count === 0}
-                    label={t("settings.export.action")}
-                    onPress={run}
+        <AreaPage
+            area="data"
+            header={
+                <LedgerCount
+                    caption={count === 1 ? t("settings.export.transaction") : t("settings.export.transactions")}
+                    count={count}
                 />
+            }
+            title={t("nav.settings.export")}
+        >
+            <FailureCard failure={failure} />
+            <View className="px-1 pt-1 pb-5">
+                <Text accessibilityRole="header" className={cn("text-caption font-sans-bold", TITLE_CLASS)}>
+                    CSV
+                </Text>
+                <Text className="text-subtitle text-foreground pt-3 pb-4">{t("settings.export.footer")}</Text>
+                <View className="-mx-1">
+                    <SettingsAction
+                        busy={busy === "csv"}
+                        busyLabel={t("settings.export.preparing")}
+                        disabled={busy !== null || count === 0}
+                        label={t("settings.export.action")}
+                        onPress={run}
+                    />
+                </View>
             </View>
 
-            <SettingsSection footer={t("settings.export.archiveNote")} title={t("settings.export.archiveTitle")}>
-                <Pressable
-                    accessibilityRole="button"
-                    className="border-border flex-row items-center border-b py-3 active:opacity-70"
-                    disabled={busy !== null}
-                    onPress={runArchive}
-                    style={busy === "csv" ? { opacity: 0.4 } : undefined}
-                >
-                    {busy === "archive" ? (
-                        <BusyText className="text-body flex-1" color={colors.foreground}>
-                            {t("settings.export.preparingArchive")}
-                        </BusyText>
-                    ) : (
-                        <Text className="text-body text-foreground flex-1">{t("settings.export.archiveAction")}</Text>
-                    )}
-                </Pressable>
-            </SettingsSection>
+            <View style={busy === "csv" ? { opacity: 0.4 } : undefined}>
+                <SettingsCard footer={t("settings.export.archiveNote")} title={t("settings.export.archiveTitle")}>
+                    <LinkRow
+                        icon="Download01"
+                        onPress={busy === null ? runArchive : undefined}
+                        tint="teal"
+                        title={t(
+                            busy === "archive" ? "settings.export.preparingArchive" : "settings.export.archiveAction"
+                        )}
+                    />
+                </SettingsCard>
+            </View>
 
-            <SettingsSection footer={t("settings.export.columnsNote")} title={t("settings.export.columns")}>
+            <SettingsCard footer={t("settings.export.columnsNote")} title={t("settings.export.columns")}>
                 {CSV_HEADER.map((column) => (
-                    <View className="border-border flex-row items-center border-b py-3" key={column}>
-                        <Text className="text-body text-foreground flex-1">{column}</Text>
-                    </View>
+                    <LinkRow key={column} title={column} />
                 ))}
-            </SettingsSection>
+            </SettingsCard>
 
-            <SettingsSection footer={t("settings.export.omittedNote")} title={t("settings.export.omitted")}>
+            <SettingsCard footer={t("settings.export.omittedNote")} title={t("settings.export.omitted")}>
                 {OMITTED.map((key) => (
-                    <View className="border-border flex-row items-center border-b py-3" key={key}>
-                        <Text className="text-body text-muted flex-1">{t(key)}</Text>
-                    </View>
+                    <LinkRow key={key} title={t(key)} />
                 ))}
-            </SettingsSection>
-        </SettingsScreen>
+            </SettingsCard>
+        </AreaPage>
     );
 }

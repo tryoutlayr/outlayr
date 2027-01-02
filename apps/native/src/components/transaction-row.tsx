@@ -41,7 +41,7 @@ import { cn } from "./tw";
 /** Custom, so it surfaces in the rotor's Actions rather than replacing a tap. */
 const DELETE_ACTION = "delete";
 
-function feeGlyph({ color, size }: { color: string; size: number }) {
+export function feeGlyph({ color, size }: { color: string; size: number }) {
     return <HugeiconsIcon color={color} icon={PercentCircleSolidIcon} size={size} />;
 }
 

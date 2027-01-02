@@ -32,13 +32,11 @@ export function UndoImportRow() {
 
     return (
         <LinkRow
-            destructive
             detail={t("appImport.undo.rowDetail", {
                 date: formatTargetDate(new Date(last.importedAt)),
                 entries: tc(t, "appImport.count.entries", last.entries),
             })}
-            icon="ArchiveRestore"
-            noChevron
+            icon="Undo"
             onPress={() =>
                 Alert.alert(t("appImport.undo.title"), t("appImport.undo.body"), [
                     { style: "cancel", text: t("common.cancel") },

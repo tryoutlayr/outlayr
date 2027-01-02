@@ -173,10 +173,17 @@ export function entryDatesQuery(db: SpendDb, me: string | null, fromMs: number, 
 
 const DELETED_COLUMNS = {
     amount: transactions.amount,
+    categoryId: transactions.categoryId,
     currency: transactions.currency,
+    customColor: transactions.customColor,
     date: transactions.date,
     deletedAt: transactions.deletedAt,
+    emoji: transactions.emoji,
+    feeForId: transactions.feeForId,
+    icon: transactions.icon,
     id: transactions.id,
+    imageColor: transactions.imageColor,
+    imageUri: transactions.imageUri,
     income: transactions.income,
     installmentId: transactions.installmentId,
     note: transactions.note,
@@ -184,7 +191,12 @@ const DELETED_COLUMNS = {
 
 export type DeletedTransaction = {
     [K in keyof typeof DELETED_COLUMNS]: Transaction[K];
-} & { categoryName: string | null };
+} & {
+    categoryColor: string | null;
+    categoryEmoji: string | null;
+    categoryIcon: string | null;
+    categoryName: string | null;
+};
 
 /**
  * Unbounded: the only way back for a soft-deleted entry. Excludes erased rows, transfer fees (a lone fee would
@@ -192,7 +204,13 @@ export type DeletedTransaction = {
  */
 export function deletedTransactionsQuery(db: SpendDb) {
     return db
-        .select({ ...DELETED_COLUMNS, categoryName: categories.name })
+        .select({
+            ...DELETED_COLUMNS,
+            categoryColor: categories.color,
+            categoryEmoji: categories.emoji,
+            categoryIcon: categories.icon,
+            categoryName: categories.name,
+        })
         .from(transactions)
         .leftJoin(categories, eq(categories.id, transactions.categoryId))
         .where(

@@ -1,19 +1,22 @@
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { Alert } from "react-native";
 
-import { MonoLabel } from "@/components/mono-label";
+import { AreaPicture } from "@/components/settings/area-header";
+import { AreaPage } from "@/components/settings/area-page";
+import { FailureCard } from "@/components/settings/failure-card";
 import { SettingsAction } from "@/components/settings/settings-action";
-import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
+import { useOpenProfile } from "@/data/open-profile";
 import { ownsActiveLedger } from "@/data/profile-registry";
-import { useTranslation } from "@/i18n/context";
+import { formatFixed } from "@/domain/money";
+import { usePageFailure } from "@/hooks/use-page-failure";
+import { useLanguage, useTranslation } from "@/i18n/context";
 import { archiveRowCount, parseArchive } from "@/lib/archive";
 import type { ArchiveDocument } from "@/lib/archive";
 import { TransferError } from "@/lib/data-transfer";
-import { notifyFailure } from "@/lib/notify";
 import { photoFiles, writePhotosBase64 } from "@/lib/photo-storage";
 import { useInDetailPane } from "@/navigation/list-detail";
 import { SILENT } from "@/state/atom-command";
@@ -27,12 +30,17 @@ export function RestoreData() {
     const t = useTranslation();
     const inDetailPane = useInDetailPane();
     const owned = ownsActiveLedger();
+    const profile = useOpenProfile();
+    const { language } = useLanguage();
+    const { clear, fail, failure } = usePageFailure();
+    const place = profile?.name ?? t("settings.erase.onThisDevice");
+    const caption = owned ? place : `${place} · ${t("transaction.move.shared")}`;
     const [restoring, setRestoring] = useState<number | null>(null);
     const restoreArchive = useAtomAction(
         restoreFromArchiveCommand,
         {
             onFailure: () => {
-                notifyFailure({ body: t("settings.restore.failedBody"), title: t("settings.restore.failedTitle") });
+                fail({ body: t("settings.restore.failedBody"), title: t("settings.restore.failedTitle") });
             },
             onSettled: () => setRestoring(null),
             onSuccess: () => {
@@ -55,9 +63,9 @@ export function RestoreData() {
         pickArchiveFileCommand,
         {
             onFailure: (cause) => {
-                const failure = Cause.squash(cause);
-                notifyFailure({
-                    body: failure instanceof TransferError ? t(failure.key) : t("settings.restore.failedBody"),
+                const error = Cause.squash(cause);
+                fail({
+                    body: error instanceof TransferError ? t(error.key) : t("settings.restore.failedBody"),
                     title: t("settings.restore.failedTitle"),
                 });
             },
@@ -67,7 +75,7 @@ export function RestoreData() {
                 }
                 const document = parseArchive(picked.text);
                 if (document == null) {
-                    notifyFailure({
+                    fail({
                         body: t("settings.restore.badArchiveBody"),
                         title: t("settings.restore.badArchiveTitle"),
                     });
@@ -76,7 +84,7 @@ export function RestoreData() {
                 Alert.alert(
                     t("settings.restore.confirmTitle"),
                     t("settings.restore.confirmBody", {
-                        count: archiveRowCount(document),
+                        shown: formatFixed(archiveRowCount(document), 0, language),
                     }),
                     [
                         { style: "cancel", text: t("common.cancel") },
@@ -93,23 +101,28 @@ export function RestoreData() {
     );
 
     return (
-        <SettingsScreen>
-            <View className="gap-1 pt-6">
-                <MonoLabel>{t("settings.restore.eyebrow")}</MonoLabel>
-                <Text className="text-muted text-subtitle pb-4 leading-snug">
-                    {t(owned ? "settings.restore.intro" : "settings.data.ownerOnly")}
-                </Text>
-            </View>
-
-            <View className="pt-2">
-                <SettingsAction
-                    busy={restoring !== null}
-                    busyLabel={t("settings.restore.restoring", { count: restoring ?? 0 })}
-                    disabled={!owned || restoring !== null}
-                    label={t("settings.restore.action")}
-                    onPress={() => restore(undefined)}
-                />
-            </View>
-        </SettingsScreen>
+        <AreaPage
+            area="data"
+            header={<AreaPicture caption={caption} title={t("settings.restore.eyebrow")} />}
+            title={t("nav.settings.restore")}
+        >
+            <FailureCard failure={failure} />
+            <Text className="text-subtitle text-foreground px-1 pt-1 pb-4">
+                {t(owned ? "settings.restore.intro" : "settings.data.ownerOnly")}
+            </Text>
+            <SettingsAction
+                busy={restoring !== null}
+                busyLabel={t("settings.restore.restoring", {
+                    count: restoring ?? 0,
+                    shown: formatFixed(restoring ?? 0, 0, language),
+                })}
+                disabled={!owned || restoring !== null}
+                label={t("settings.restore.action")}
+                onPress={() => {
+                    clear();
+                    restore(undefined);
+                }}
+            />
+        </AreaPage>
     );
 }
