@@ -22,7 +22,6 @@ function useSavingsInput(
     firstMonth: Date,
     zone: LedgerZone
 ): Omit<MonthSavingsInput, "month"> {
-    const contributions = useExpenseContributions(db, nowMs, savingsReadStart(firstMonth, zone).getTime());
     const categoryMeta = useCategoryMeta(db);
     const categoryRows = useLiveQuery(budgets, () =>
         db.select(getTableColumns(budgets)).from(budgets).where(isNull(budgets.deletedAt))
@@ -30,6 +29,8 @@ function useSavingsInput(
     const [overallRow] = useLiveQuery(mainBudget, () =>
         db.select().from(mainBudget).where(isNull(mainBudget.deletedAt)).limit(1)
     );
+    const stored = overallRow ? [...categoryRows, overallRow] : categoryRows;
+    const contributions = useExpenseContributions(db, nowMs, savingsReadStart(firstMonth, stored, zone).getTime());
 
     const categoryNames = new Map<string, string>();
     for (const [id, meta] of categoryMeta) {

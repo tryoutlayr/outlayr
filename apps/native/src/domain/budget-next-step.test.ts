@@ -55,6 +55,16 @@ describe("the day that took a budget over", () => {
         expect(stepFor(daily(40, 24), 800, 24)).toStrictEqual({ day: at(4, 21), kind: "over" });
     });
 
+    it("is not a day that lands on the limit but sums a hair past it", () => {
+        const rows = [1, 31.01, 1].map((amount, index) => ({
+            amount,
+            categoryId: null,
+            date: at(4, 19 + index, 12),
+            parentId: null,
+        }));
+        expect(stepFor(rows, 32.01, 21)).toStrictEqual({ day: at(4, 21), kind: "over" });
+    });
+
     it("is unknown while an entry has no rate, since the real crossing may be earlier", () => {
         expect(stepFor(daily(40, 24), 800, 24, { exact: false })).toBeNull();
     });

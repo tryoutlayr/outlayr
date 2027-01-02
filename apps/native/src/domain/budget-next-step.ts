@@ -10,17 +10,17 @@ export type BudgetNextStep =
     | { kind: "pace"; left: number }
     | { kind: "tight"; runOut: Date };
 
-/** Keeps a balance that lands on exactly 0 from drifting into the next day through float division. */
-const DAY_EPSILON = 1e-9;
+/** Sums and quotients of cents miss by far less than this, and no currency has a unit this small. */
+const EPSILON = 1e-6;
 
 /** The day the forecast line reaches zero. Only for a forecast that ends below it. */
 function runOutDay({ points, projectedBalance, totalDays }: Burndown): number | null {
     const last = points.at(-1);
-    if (!last || projectedBalance === null || projectedBalance >= 0 || last.balance <= 0) {
+    if (!last || projectedBalance === null || projectedBalance >= 0 || last.balance <= EPSILON) {
         return null;
     }
     const perDay = (last.balance - projectedBalance) / (totalDays - last.day);
-    return last.day + Math.ceil(last.balance / perDay - DAY_EPSILON);
+    return last.day + Math.ceil(last.balance / perDay - EPSILON);
 }
 
 /** Null when there is nothing honest to say: a closed period, a missing rate, too early, or nothing spent yet. */
@@ -33,7 +33,8 @@ export function budgetNextStep(
         return null;
     }
     if (budget.overBudget) {
-        return burndown.runwayDate === null ? null : { day: burndown.runwayDate, kind: "over" };
+        const crossed = burndown.points.find(({ balance }) => balance < -EPSILON);
+        return crossed ? { day: budgetDay(budget.window, crossed.day), kind: "over" } : null;
     }
     const { points, projectedBalance, runwayDay } = burndown;
     if (projectedBalance === null || runwayDay !== null || (points.at(-1)?.spent ?? 0) <= 0) {

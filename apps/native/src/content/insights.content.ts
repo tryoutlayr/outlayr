@@ -845,8 +845,8 @@ const insights = {
             de: "Der {month} endete {amount} über dem Budget.",
             es: "En {month} te pasaste {amount} del presupuesto.",
             fr: "En {month}, vous avez dépassé le budget de {amount}.",
-            pt: "Em {month}, você passou {amount} do orçamento.",
-            "pt-PT": "Em {month}, passou {amount} do orçamento.",
+            pt: "Em {month}, você ultrapassou o orçamento em {amount}.",
+            "pt-PT": "Em {month}, ultrapassou o orçamento em {amount}.",
         }),
         "insights.recap.endedUnder": t({
             en: "{month} ended {amount} under.",

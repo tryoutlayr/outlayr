@@ -3,7 +3,7 @@ import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
-import { monthSavings, proRowCost, yearSavings } from "./month-savings";
+import { monthSavings, proRowCost, savingsReadStart, yearSavings } from "./month-savings";
 import type { MonthSavingsInput, SavingsBudget } from "./month-savings";
 
 const NOW = new Date(2026, 10, 5, 12);
@@ -89,6 +89,16 @@ describe("monthSavings budgets", () => {
 
         expect(savings([overall()], spent).overallLeft).toBe(-100);
         expect(savings([payday], spent).overallLeft).toBeNull();
+    });
+
+    it("reads back to where a carried overspend began, or the month looks kept", () => {
+        const carrying = overall({ amount: 100, dateCreated: new Date(2026, 2, 10), rollover: true });
+        const from = savingsReadStart(OCTOBER, [carrying]);
+        const spent = [2, 3, 4, 5, 6, 7, 8, 9]
+            .map((month) => spend(month === 3 ? 200 : 100, new Date(2026, month, 12), "rent"))
+            .filter(({ date }) => date >= from);
+
+        expect(savings([carrying], spent).overallLeft).toBe(-100);
     });
 
     it("counts the overall budget alone when it is kept, since it already holds every category budget", () => {
