@@ -6,11 +6,11 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useLedgerZone } from "@/data/ledger-zone";
-import { useMonthSavings } from "@/data/use-month-savings";
 import { BALANCES_CATEGORIES } from "@/domain/balances";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
 import { proRowCost } from "@/domain/month-savings";
+import type { MonthSavings } from "@/domain/month-savings";
 import { monthlyCost } from "@/domain/pro-plans";
 import { listNames } from "@/domain/savings-names";
 import { useHeldSubscription } from "@/hooks/use-held-subscription";
@@ -18,7 +18,13 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 
 import { SavingsBar, SavingsRow, SavingsSection } from "./savings-rows";
 
-export function SavingsBlock({ flush = false, month, nowMs }: { flush?: boolean; month: Date; nowMs: number }) {
+interface SavingsBlockProps {
+    flush?: boolean;
+    month: Date;
+    savings: MonthSavings;
+}
+
+export function SavingsBlock({ flush = false, month, savings }: SavingsBlockProps) {
     const db = useDatabase();
     const zone = useLedgerZone(db);
     const t = useTranslation();
@@ -26,7 +32,6 @@ export function SavingsBlock({ flush = false, month, nowMs }: { flush?: boolean;
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const currency = useGlobalCurrency(db);
-    const savings = useMonthSavings(db, nowMs, month);
     const held = useHeldSubscription();
 
     if (!savings.hasBudgets) {

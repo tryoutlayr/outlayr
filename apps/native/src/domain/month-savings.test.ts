@@ -83,6 +83,14 @@ describe("monthSavings budgets", () => {
         });
     });
 
+    it("leaves the month's result out when the overall budget closes on another day", () => {
+        const spent = [inOctober(1100, "rent")];
+        const payday = overall({ startDate: new Date(2026, 9, 3) });
+
+        expect(savings([overall()], spent).overallLeft).toBe(-100);
+        expect(savings([payday], spent).overallLeft).toBeNull();
+    });
+
     it("counts the overall budget alone when it is kept, since it already holds every category budget", () => {
         const result = savings([overall(), budget({})], [inOctober(70, "dining"), inOctober(430, "rent")]);
 

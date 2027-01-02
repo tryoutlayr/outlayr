@@ -45,6 +45,8 @@ export interface MonthSavings {
     drop: CategoryDrop | null;
     hasBudgets: boolean;
     kept: number;
+    /** What the overall budget had left when the calendar month closed, below 0 when over. Null when unknown. */
+    overallLeft: number | null;
     overNames: string[];
     underBudgets: number;
 }
@@ -55,6 +57,7 @@ const NOTHING: MonthSavings = {
     drop: null,
     hasBudgets: false,
     kept: 0,
+    overallLeft: null,
     overNames: [],
     underBudgets: 0,
 };
@@ -188,12 +191,19 @@ export function monthSavings(input: MonthSavingsInput): MonthSavings {
     );
     const drop = biggestDrop(input, monthStart, skipped, decimals);
 
+    const overall = counted.find(({ budget }) => budget.overall)?.figures;
+
     return {
         budgetsKept: kept.length,
         budgetsTotal: counted.length,
         drop,
         hasBudgets: input.budgets.some((budget) => budget.type === BUDGET_TYPE.month),
         kept: roundMoney(underBudgets + (drop?.amount ?? 0), decimals),
+        // A budget that starts mid-month closes on another day, so no month "ended" with what it had left.
+        overallLeft:
+            overall?.exact && overall.window.start.getTime() === monthStart.getTime()
+                ? roundMoney(overall.leftover, decimals)
+                : null,
         overNames: counted.filter(({ figures }) => figures.overBudget).map(({ budget }) => budget.name),
         underBudgets,
     };
