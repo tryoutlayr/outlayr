@@ -16,5 +16,5 @@ Pod::Spec.new do |s|
   }
 
   s.source_files = "**/*.{h,mm,swift}"
-  s.resource_bundles = { 'PrivacyCover' => ['PrivacyCover.xcassets'] }
+  s.resource_bundles = { 'PrivacyCover' => ['Ori/*.webp'] }
 end

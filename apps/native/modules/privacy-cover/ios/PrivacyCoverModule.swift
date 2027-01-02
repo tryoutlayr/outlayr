@@ -6,7 +6,6 @@ struct CoverState: Record {
   /// The leave the page was unlocked for.
   @Field var openFor: Int?
   @Field var background: UIColor = .systemBackground
-  @Field var icon: UIColor = .secondaryLabel
   @Field var dark: Bool = false
 }
 
@@ -29,6 +28,12 @@ public class PrivacyCoverModule: Module {
     Function("update") { (state: CoverState) in
       DispatchQueue.main.async {
         PrivacyCover.shared.update(state)
+      }
+    }
+
+    Function("refuse") {
+      DispatchQueue.main.async {
+        PrivacyCover.shared.refuse()
       }
     }
 

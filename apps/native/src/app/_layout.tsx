@@ -378,8 +378,8 @@ function RootStack() {
         onboarded,
         reconciled: adoption === "settled",
     });
-    // A sheet opened over the lock or restoring cover shows the entry on top of it. The tap stays the last response
-    // until a handler clears it, so holding the hooks back delays it rather than dropping it.
+    // A sheet would show the entry above the restoring cover, and a locked app opens nothing yet. The tap stays the
+    // last response until a handler clears it, so holding the hooks back delays it rather than dropping it.
     const tapsReady = group === "ledger" && lockOpen && !covered;
     useWalletPushTaps(db, tapsReady, group === "ledger");
     const oriAvailable = useOriAvailability();

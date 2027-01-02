@@ -8,7 +8,6 @@ interface CoverState {
     armed: boolean;
     background: string;
     dark: boolean;
-    icon: string;
     /** The leave the page is open for. An older one does not take the cover down. */
     openFor: number | null;
 }
@@ -20,11 +19,15 @@ interface CoverState {
 interface PrivacyCoverModule {
     addListener: (event: "onLeave", listener: () => void) => EventSubscription;
     leave: () => number;
+    /** The phone said no: Ori shakes her head once. */
+    refuse: () => void;
     update: (state: CoverState) => void;
     /** Android only, used by `app-handoff.ts`. */
     announceTrip?: () => void;
     startTrip?: () => void;
     endTrip?: () => void;
+    /** Android only, used by `app-lock.android.ts`: false while the phone's own unlock prompt is up. */
+    hasFocus?: () => Promise<boolean>;
 }
 
 export const privacyCover = requireNativeModule<PrivacyCoverModule>("PrivacyCover");

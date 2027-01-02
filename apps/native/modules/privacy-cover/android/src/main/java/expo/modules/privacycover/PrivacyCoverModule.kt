@@ -2,6 +2,7 @@ package expo.modules.privacycover
 
 import android.os.Handler
 import android.os.Looper
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -14,7 +15,6 @@ class CoverState : Record {
   /** The leave the page was unlocked for. */
   @Field val openFor: Int? = null
   @Field val background: String = "#000000"
-  @Field val icon: String = "#808080"
   @Field val dark: Boolean = true
 }
 
@@ -35,6 +35,7 @@ class PrivacyCoverModule : Module() {
       val onLeave = { sendEvent("onLeave") }
       val activity = { appContext.currentActivity }
       PrivacyCover.leave.incrementAndGet()
+      appContext.reactContext?.let(Ori::preload)
       main.post { PrivacyCover.begin(activity, onLeave) }
     }
 
@@ -44,6 +45,14 @@ class PrivacyCoverModule : Module() {
       main.post { PrivacyCover.update(state) }
       Unit
     }
+
+    Function("refuse") {
+      main.post(PrivacyCover::refuse)
+      Unit
+    }
+
+    // False while the phone's own unlock prompt is up.
+    AsyncFunction("hasFocus") { PrivacyCover.hasFocus() }.runOnQueue(Queues.MAIN)
 
     // Set at once, on JavaScript's thread: the activity that opens next pauses this one.
     Function("announceTrip") { Trips.announce() }
@@ -56,7 +65,7 @@ class PrivacyCoverModule : Module() {
 
     OnActivityEntersBackground { onMain(PrivacyCover::left) }
 
-    OnActivityDestroys { onMain(PrivacyCover::takeDown) }
+    OnActivityDestroys { onMain(PrivacyCover::remove) }
 
     View(PrivacyLockView::class) {
       GroupView<PrivacyLockView> {
