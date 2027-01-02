@@ -28,7 +28,7 @@ export type RootScreen =
     | Row<"sheet", { detent: number | "guide"; pinned?: true; titleKey: TranslationKey }>
     | Row<"editor", { detent: number; titleKey: TranslationKey }>
     /** Sized from the window height when the stack renders. */
-    | Row<"identityPicker" | "pickerSheet">;
+    | Row<"identityPicker" | "pickerSheet", { titleKey: TranslationKey }>;
 
 /**
  * Registered in both the ledger and the onboarding groups (prefixed `onboarding/` there): a guard group can only push
@@ -297,7 +297,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 name: "settings/categories/[categoryId]/subcategories/[subcategoryId]",
                 titleKey: "nav.subcategory",
             },
-            { chrome: "pickerSheet", name: "settings/category-symbol" },
+            { chrome: "pickerSheet", name: "settings/category-symbol", titleKey: "transaction.identity.hero.icon" },
             { chrome: "firstRunStep", name: "settings/email" },
             { chrome: "firstRunStep", name: "product-news" },
             { chrome: "modal", name: "debts/new", titleKey: "debts.new.title" },
@@ -320,7 +320,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "sheet", detent: 0.72, name: "transactions/ori-chats", titleKey: "oriChats.title" },
             { chrome: "bareModal", name: "transactions/dictate" },
             { chrome: "bareModal", name: "transactions/scan" },
-            { chrome: "identityPicker", name: "transactions/identity" },
+            { chrome: "identityPicker", name: "transactions/identity", titleKey: "transaction.identity.hero.logo" },
             { chrome: "pushed", name: "dev/refile-days" },
             { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
             { chrome: "titled", name: "dev/settings-home", titleKey: "settings.screenTitle" },
