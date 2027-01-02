@@ -1560,6 +1560,17 @@ export const features = {
         says: ["the bank ended this link", "my bank says off"],
         steps: [{ see: "The bank ended this link" }, { see: "Entries already filed stay" }],
     },
+    "bank-lapsed": {
+        link: "/dev/banks?show=lapsed",
+        proves: "After the plan with bank sync ends, the page lists the accounts still kept and until when, and asks before deleting one.",
+        says: ["my plan ended and my banks", "what bank data do you keep", "delete my bank data"],
+        steps: [
+            { see: "Your plan with bank sync ended" },
+            { see: "We keep this data until" },
+            { press: 'label="Delete the data of Chase Checking ••4242"' },
+            { see: "its entries stay in Outlayr" },
+        ],
+    },
     "bank-balance": {
         link: "/dev/banks",
         proves: "A bank whose accounts all report a balance opens on their total, with what the card owes taken off.",

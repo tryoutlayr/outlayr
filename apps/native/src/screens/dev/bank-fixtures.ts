@@ -1,7 +1,7 @@
 import type { Id } from "@outlayr/backend/convex/_generated/dataModel";
 import * as Schema from "effect/Schema";
 
-import type { BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
+import type { BankInstitution, KeptBankAccount, LinkedBankAccount } from "@/domain/linked-banks";
 
 const DAY_MS = 86_400_000;
 
@@ -68,6 +68,26 @@ export function bankAccounts(state: BankState, now: number): readonly [LinkedBan
             return [checking, card];
         }
     }
+}
+
+const KEPT_STATES = ["back", "both", "lapsed", "lapsed-dates"] as const;
+export type KeptState = (typeof KEPT_STATES)[number];
+export const isKeptState = Schema.is(Schema.Literals(KEPT_STATES));
+
+/** What stays of two accounts once the plan ended. While it is back, nothing is due to be deleted. */
+export function keptAccounts(state: KeptState): readonly KeptBankAccount[] {
+    const ended = state === "lapsed" || state === "lapsed-dates";
+    const deletesAt = ended ? new Date(2027, 11, 31, 12).getTime() : null;
+    const earlier = state === "lapsed-dates" ? new Date(2027, 9, 4, 12).getTime() : deletesAt;
+    return [
+        { deletesAt, institution: "Chase", last4: "4242", name: "Checking" },
+        { deletesAt: earlier, institution: "RBC", last4: "0917", name: "RBC Chequing" },
+    ].map((kept) => ({
+        ...kept,
+        // SAFETY: fixture rows never reach the server under this id.
+        id: `fixture-kept-${kept.name}` as Id<"bankAccounts">,
+        kind: "cash",
+    }));
 }
 
 export const INSTITUTIONS: readonly BankInstitution[] = [

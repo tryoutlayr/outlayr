@@ -1,10 +1,12 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { ConvexError } from "convex/values";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { Platform } from "react-native";
 
-import type { BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
+import type { BankInstitution, KeptBankAccount, LinkedBankAccount } from "@/domain/linked-banks";
 import { duringHandoff } from "@/lib/app-handoff";
-import { cloudAction, cloudMutation } from "@/lib/convex";
+import { cloudAction, cloudMutation, reachableUserId } from "@/lib/convex";
 import { openPlaidLink } from "@/lib/plaid-link";
 import { posthog } from "@/lib/posthog";
 import { collectBankAccounts } from "@/lib/stripe-link";
@@ -117,6 +119,29 @@ export const linkBankCommand = createCommand({
 export const unlinkBankCommand = createCommand({
     execute: ({ id }: { id: LinkedBankAccount["id"] }) => cloudAction(api.banking.unlink, { id }),
     label: "banking:unlink",
+});
+
+export type KeptBankDelete = "deleted" | "linkedAgain" | "refused";
+
+const isLinkedAgain = Schema.is(Schema.Struct({ code: Schema.Literal("BANK_LINKED_AGAIN") }));
+
+/** Refused offline: a call left waiting would delete whenever the signal came back. */
+export const deleteKeptBankCommand = createCommand({
+    execute: Effect.fn("Banking.deleteKept")(function* deleteKept({ id }: { id: KeptBankAccount["id"] }) {
+        if (reachableUserId() === null) {
+            return "refused" satisfies KeptBankDelete;
+        }
+        return yield* cloudAction(api.banking.unlink, { id, onlyIfLapsed: true }).pipe(
+            Effect.map((deleted): KeptBankDelete => (deleted ? "deleted" : "refused")),
+            Effect.catchTags({
+                CloudError: (error) =>
+                    error.cause instanceof ConvexError && isLinkedAgain(error.cause.data)
+                        ? Effect.succeed<KeptBankDelete>("linkedAgain")
+                        : Effect.fail(error),
+            })
+        );
+    }),
+    label: "banking:deleteKept",
 });
 
 export const setFilesIntoCommand = createCommand({

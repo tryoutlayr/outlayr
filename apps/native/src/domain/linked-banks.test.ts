@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { balanceSignInFor, banksScreen, bankTotal, repairFailure, repairTarget } from "./linked-banks";
-import type { BankOverviewView, BanksScreenInput, LinkedBankAccount } from "./linked-banks";
+import type { BankOverviewView, BanksScreenInput, KeptBankAccount, LinkedBankAccount } from "./linked-banks";
 
 function account(overrides: Partial<LinkedBankAccount> = {}): LinkedBankAccount {
     return {
@@ -53,6 +53,21 @@ describe("banksScreen", () => {
             input({ access: "plan", accounts: [account()] }, { personal: false, syncOn: false })
         );
         expect(screen.kind).toBe("list");
+    });
+
+    it("shows what is kept after the plan ends, which the plan page would hide with its only delete", () => {
+        const kept: KeptBankAccount = {
+            deletesAt: 1,
+            id: "bank-9" as KeptBankAccount["id"],
+            institution: "Chase",
+            kind: "cash",
+            last4: "4417",
+            name: "Checking",
+        };
+        const lapsed = input({ access: "plan", lapsed: [kept] }, { personal: false, syncOn: false });
+        expect(banksScreen(lapsed)).toStrictEqual({ gate: "lapsed", kind: "gate" });
+        expect(banksScreen({ ...lapsed, mode: "link" })).toStrictEqual({ gate: "free", kind: "gate" });
+        expect(banksScreen(input({ lapsed: [kept] })).kind).toBe("entry");
     });
 
     it("asks for the plan before sync, and sync before the Personal profile", () => {

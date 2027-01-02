@@ -45,7 +45,7 @@ import {
     byInstitution,
     repairTarget,
 } from "@/domain/linked-banks";
-import type { BankGate, BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
+import type { BankGate, BankInstitution, KeptBankAccount, LinkedBankAccount } from "@/domain/linked-banks";
 import { maskedAmount } from "@/domain/money";
 import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankOverview } from "@/hooks/use-bank-overview";
@@ -69,8 +69,10 @@ import { useColors } from "@/theme/use-colors";
 
 import { BankButton, BankGlyph, bankStatusLine, CardAction, kindLabel, useBankLink } from "./bank-parts";
 import { dayInWords } from "./connections";
+import { KeptBanks, useKeptDeletion } from "./kept-banks";
 
 const NO_ACCOUNTS: readonly LinkedBankAccount[] = [];
+const NO_KEPT: readonly KeptBankAccount[] = [];
 const NO_REQUEST = {};
 const ENTRY_LOGO = 36;
 const PICTURE = 40;
@@ -90,6 +92,11 @@ const GATE_COPY: Record<
         body: "settings.banks.gate.free.body",
         eyebrow: "settings.banks.gate.free.eyebrow",
         title: "nav.settings.banks",
+    },
+    lapsed: {
+        action: "settings.banks.gate.lapsed.action",
+        body: "settings.banks.gate.lapsed.body",
+        title: "settings.banks.gate.lapsed.title",
     },
     personal: {
         action: "settings.banks.gate.personal.action",
@@ -162,6 +169,8 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
     const syncOn = useSyncStatus(db).enabled;
     const overview = useBankOverview();
     const ready = overview.kind === "ready" ? overview.overview : null;
+    const keptAccounts = ready?.lapsed ?? NO_KEPT;
+    const deletion = useKeptDeletion(keptAccounts);
     // Offline, Convex keeps a query waiting with no error.
     const offline = useWaitedOffline(overview.kind === "loading");
     const linking = mode === "link";
@@ -181,6 +190,16 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
         signedIn: accountId !== null,
         syncOn,
     });
+
+    const lapsed = screen.kind === "gate" && screen.gate === "lapsed";
+    const kept = linking ? null : (
+        <KeptBanks
+            accounts={keptAccounts}
+            deletion={deletion}
+            planBack={ready?.access === "allowed"}
+            title={lapsed ? undefined : t("settings.banks.kept.title")}
+        />
+    );
 
     if (screen.kind === "hidden") {
         return <Redirect href="/settings/integrations" />;
@@ -204,13 +223,14 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
             );
         }
         case "gate": {
-            return <BankGateView gate={screen.gate} place={place} />;
+            return <BankGateView gate={screen.gate} kept={kept} place={place} />;
         }
         case "entry": {
             return (
                 <BankEntry
                     bankLink={bankLink}
                     initialQuery={query}
+                    kept={kept}
                     onLeave={
                         linking
                             ? () => {
@@ -225,7 +245,7 @@ function BanksRoute({ mode, query, repair }: { mode: "link" | "list"; query?: st
             );
         }
         default: {
-            return <BanksList accounts={screen.accounts} />;
+            return <BanksList accounts={screen.accounts} kept={kept} />;
         }
     }
 }
@@ -265,14 +285,15 @@ function Eyebrow({ children }: { children: string }) {
     );
 }
 
-export function BankGateView({ gate, place = "page" }: { gate: BankGate; place?: BankPlace }) {
+export function BankGateView({ gate, kept, place = "page" }: { gate: BankGate; kept?: ReactNode; place?: BankPlace }) {
     const t = useTranslation();
     const router = useRouter();
     const openPaywall = useOpenPaywall();
     const { openPersonal, switching } = useOpenPersonal();
     const copy = GATE_COPY[gate];
+    const lapsed = gate === "lapsed";
     // The other gates ask for sync or the Personal profile, not for a bank.
-    const trackBankClick = useBankConnectEntry("settings_banks", gate === "free");
+    const trackBankClick = useBankConnectEntry("settings_banks", gate === "free" || lapsed);
 
     const act = () => {
         switch (gate) {
@@ -284,7 +305,8 @@ export function BankGateView({ gate, place = "page" }: { gate: BankGate; place?:
                 openPersonal();
                 return;
             }
-            case "free": {
+            case "free":
+            case "lapsed": {
                 trackBankClick(true);
                 openPaywall("banks");
                 return;
@@ -305,7 +327,7 @@ export function BankGateView({ gate, place = "page" }: { gate: BankGate; place?:
                     <>
                         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
                         <AreaPicture
-                            art={<LogoStack logos={SHOWN_BANKS} size={PICTURE} />}
+                            art={lapsed ? undefined : <LogoStack logos={SHOWN_BANKS} size={PICTURE} />}
                             caption={t(copy.body)}
                             title={t(copy.title)}
                         />
@@ -314,6 +336,7 @@ export function BankGateView({ gate, place = "page" }: { gate: BankGate; place?:
                 title={t("settings.banks.title")}
             >
                 {button}
+                {kept}
             </BankFrame>
         );
     }
@@ -433,6 +456,7 @@ function BankSearch({
 export function BankEntry({
     bankLink,
     initialQuery,
+    kept,
     manual = true,
     onLeave,
     place = "page",
@@ -441,6 +465,7 @@ export function BankEntry({
 }: {
     bankLink: BankLink;
     initialQuery?: string;
+    kept?: ReactNode;
     /** Onboarding has no account form to fall back to: its stack ends before the ledger's. */
     manual?: boolean;
     onLeave?: () => void;
@@ -550,6 +575,7 @@ export function BankEntry({
                     />
                 ) : null}
             </SettingsCard>
+            {kept}
         </BankFrame>
     );
 }
@@ -661,7 +687,7 @@ function BanksHeader({ groups }: { groups: readonly InstitutionGroup<LinkedBankA
     );
 }
 
-export function BanksList({ accounts }: { accounts: readonly LinkedBankAccount[] }) {
+export function BanksList({ accounts, kept }: { accounts: readonly LinkedBankAccount[]; kept?: ReactNode }) {
     const t = useTranslation();
     const router = useRouter();
     const groups = byInstitution(accounts);
@@ -684,6 +710,7 @@ export function BanksList({ accounts }: { accounts: readonly LinkedBankAccount[]
                         />
                     </SettingsCard>
                 )}
+                {kept}
             </BankFrame>
         </AmountsHiddenContext>
     );
