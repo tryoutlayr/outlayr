@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
 import { useRef } from "react";
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
@@ -30,10 +31,15 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
 import { LogNewYear } from "./log-new-year";
-import { LogSurvey } from "./log-research";
+
+interface LogFirstWeekProps {
+    db: Database;
+    /** What holds the slot when neither this card nor the New Year one is due. */
+    fallback: ReactNode;
+}
 
 /** A free owner's own first days, from day 7 to 14; it yields to the auto-log nudge and is closed for good. */
-export function LogFirstWeek({ db }: { db: Database }) {
+export function LogFirstWeek({ db, fallback }: LogFirstWeekProps) {
     const router = useRouter();
     const nowMs = useNow();
     const locked = useProLocked();
@@ -57,7 +63,7 @@ export function LogFirstWeek({ db }: { db: Database }) {
     });
 
     if (week === null) {
-        return nudgeDue ? null : <LogNewYear db={db} fallback={<LogSurvey db={db} />} />;
+        return nudgeDue ? null : <LogNewYear db={db} fallback={fallback} />;
     }
     return (
         <FirstWeekCard

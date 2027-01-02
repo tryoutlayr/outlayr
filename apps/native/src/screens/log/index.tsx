@@ -100,7 +100,8 @@ import { LogInsights } from "./components/log-insights";
 import { LogNoResults } from "./components/log-no-results";
 import { FAB_CLEARANCE, LogPanes } from "./components/log-panes";
 import { LogPaymentFailed } from "./components/log-payment-failed";
-import { LogShortcut } from "./components/log-research";
+import { LogRegularsOffer } from "./components/log-regulars-offer";
+import { LogShortcut, LogSurvey } from "./components/log-research";
 import { LogReview } from "./components/log-review";
 import { LogListRow, LogSelectedIdContext } from "./components/log-selection";
 import { LogShelf } from "./components/log-shelf";
@@ -116,6 +117,7 @@ import { logEntriesEqual } from "./entries-equal";
 import { filterScopeLabel } from "./labels";
 import { LOG_SCROLL_PROPS } from "./log-scroll";
 import { useEntryAuthors } from "./use-entry-authors";
+import { useRegularsOffer } from "./use-regulars-offer";
 
 /** An iPad with room for the read-only detail beside the list. */
 const THREE_COLUMN_MIN_WIDTH = 1100;
@@ -154,6 +156,17 @@ function useSparkline(
 /** Starts under the name: the 32 tile plus the 12 gap. */
 function RowHairline() {
     return <View className="bg-border ml-11 h-px" />;
+}
+
+/** What sits over the entries, one at a time. The offer for regulars sits among them, and the survey and tip wait. */
+function LogMessage({ db, offerDue }: { db: Database; offerDue: boolean }) {
+    return (
+        <>
+            <LogAutologNudge db={db} />
+            <LogFirstWeek db={db} fallback={offerDue ? null : <LogSurvey db={db} />} />
+            {offerDue ? null : <LogTip db={db} />}
+        </>
+    );
 }
 
 /** Pro keeps the held captures out of the ledger until the person picks them; Free still offers the upgrade. */
@@ -369,6 +382,7 @@ export function Log() {
     const setNumberSetting = useAtomCommand(setNumberSettingCommand);
     const markReviewed = useAtomCommand(markReviewedCommand);
     const { access, waiting } = useAutologUsage(db);
+    const offerDue = useRegularsOffer(db, waiting);
     const router = useRouter();
     const listRef = useRef<SectionListRef>(null);
     const tabScroll = useTabScroll("(transactions)", (y) =>
@@ -525,6 +539,8 @@ export function Log() {
     const listSections = sections.map((section, index) => ({
         ...section,
         first: index === 0,
+        // Above the second day group, or null where the offer has no place.
+        offerDue: readingHead && index === 1 ? offerDue : null,
         today,
         view,
     }));
@@ -589,11 +605,7 @@ export function Log() {
             waiting > 0 ? (
                 <AutologBanner access={access} waiting={waiting} />
             ) : (
-                <>
-                    <LogAutologNudge db={db} />
-                    <LogFirstWeek db={db} />
-                    <LogTip db={db} />
-                </>
+                <LogMessage db={db} offerDue={offerDue} />
             );
     }
 
@@ -723,6 +735,7 @@ export function Log() {
         }
         return (
             <>
+                {sections.length === 1 ? <LogRegularsOffer db={db} due={offerDue} /> : null}
                 {expenses > 0 && expenses < 3 ? <LogEntryActions first={false} /> : null}
                 {visibleRows.length === 1 && visibleTail.length === 0 && !suggestId ? <LogShortcut db={db} /> : null}
             </>
@@ -753,14 +766,17 @@ export function Log() {
             ListHeaderComponent={listHeader}
             ListFooterComponent={listFooter()}
             renderSectionHeader={({ section }) => (
-                <DaySectionHeader
-                    zone={zone}
-                    section={section}
-                    first={section.first}
-                    plain
-                    label={monthly ? formatMonthTitle(section.day, language, zone) : undefined}
-                    onShare={monthly ? undefined : () => shareDayCard(section, cardOptions)}
-                />
+                <>
+                    {section.offerDue === null ? null : <LogRegularsOffer db={db} due={section.offerDue} />}
+                    <DaySectionHeader
+                        zone={zone}
+                        section={section}
+                        first={section.first}
+                        plain
+                        label={monthly ? formatMonthTitle(section.day, language, zone) : undefined}
+                        onShare={monthly ? undefined : () => shareDayCard(section, cardOptions)}
+                    />
+                </>
             )}
             renderItem={({ item }) => (
                 <>

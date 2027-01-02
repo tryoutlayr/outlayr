@@ -171,6 +171,15 @@ export function entryDatesQuery(db: SpendDb, me: string | null, fromMs: number, 
         .where(and(ownEntry(me), gte(transactions.date, new Date(fromMs)), lt(transactions.date, new Date(toMs))));
 }
 
+/** Stops at `enough` rows, so a long ledger costs no more than a short one. */
+export function ownEntriesUpToQuery(db: SpendDb, me: string | null, fromMs: number, nowMs: number, enough: number) {
+    return db
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(and(ownEntry(me), gte(transactions.date, new Date(fromMs)), lte(transactions.date, new Date(nowMs))))
+        .limit(enough);
+}
+
 const DELETED_COLUMNS = {
     amount: transactions.amount,
     categoryId: transactions.categoryId,

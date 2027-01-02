@@ -34,11 +34,8 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 import { useTour } from "@/tour/tour-context";
 
+import { HEADER_HEIGHT, LOG_TAB } from "../log-scroll";
 import { LogUnfold } from "./log-unfold";
-
-const LOG_TAB = "(transactions)";
-/** iOS draws the header over the list, so a row under it is out of sight too. */
-const HEADER_HEIGHT = 44;
 
 /** Asks once whether sync should stay off in Personal, for a phone where nobody may have chosen that. */
 export function LogSyncOff({ db }: { db: Database }) {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { transactions } from "@/db/schema";
 import { migratedSqlite, testSpendDb } from "@/db/test-database";
 
-import { entryDatesQuery, firstEntryQuery, initialExpensesQuery } from "./transactions-core";
+import { entryDatesQuery, firstEntryQuery, initialExpensesQuery, ownEntriesUpToQuery } from "./transactions-core";
 
 const DAY = 86_400_000;
 const START = new Date(2026, 11, 1, 12).getTime();
@@ -61,5 +61,19 @@ describe("first-week reads", () => {
             .all()
             .map((row) => row.id);
         expect(ids.toSorted()).toStrictEqual(["mine", "unsent"]);
+    });
+
+    it("leave an import, a scheduled entry and anything not logged by the viewer out of a regular's entries", () => {
+        const db = ledger();
+        db.insert(transactions)
+            .values([entryRow("imported", START - DAY), entryRow("scheduled", START + 9 * DAY)])
+            .run();
+        const count = (enough: number) =>
+            ownEntriesUpToQuery(db, "me", START, START + 3 * DAY, enough)
+                .all()
+                .map((row) => row.id)
+                .toSorted();
+        expect(count(15)).toStrictEqual(["mine", "unsent"]);
+        expect(count(1)).toHaveLength(1);
     });
 });

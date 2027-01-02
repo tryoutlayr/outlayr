@@ -1,5 +1,9 @@
 import { useEventListener } from "@/lib/lifecycle";
 
+export const LOG_TAB = "(transactions)";
+/** iOS draws the header over the list, so a row under it is out of sight too. */
+export const HEADER_HEIGHT = 44;
+
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {

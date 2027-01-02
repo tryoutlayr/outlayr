@@ -6,9 +6,11 @@ import { firstWeekEnd, firstWeekOf, SHOWN_THROUGH_DAY } from "@/domain/first-wee
 import type { FirstWeek } from "@/domain/first-week";
 import { growing } from "@/domain/growing";
 import { addLocalDays } from "@/domain/local-day";
+import { ownEntriesSince, REGULAR_ENTRIES } from "@/domain/regulars-offer";
 
 import { useCategoryMeta } from "./categories";
 import type { CategoryMetaRow } from "./categories";
+import { useLastImport } from "./last-import";
 import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, NO_ROWS, useLiveQuery, useLiveRead, useLiveValue } from "./live-query";
 import { sameRows } from "./same-rows";
@@ -22,6 +24,7 @@ import {
     logTailRowsQuery,
     logWindowDaysQuery,
     logWindowRowsQuery,
+    ownEntriesUpToQuery,
 } from "./transactions-core";
 import type { LOG_COLUMNS, Transaction } from "./transactions-core";
 
@@ -197,4 +200,15 @@ export function useFirstWeek(db: Database, me: string | null, nowMs: number, ena
     }
     const entries = rows.map((row) => ({ categoryId: row.categoryId, date: row.date.getTime() }));
     return firstWeekOf(since, entries, nowMs, zone);
+}
+
+/** How many entries the owner logged themselves, up to `REGULAR_ENTRIES`; reads nothing while `enabled` is off. */
+export function useRegularEntries(db: Database, me: string | null, nowMs: number, enabled: boolean): number {
+    const since = ownEntriesSince(useLastImport(db)?.importedAt ?? null, useLedgerZone(db));
+    return useLiveValue(
+        transactions,
+        () => (enabled ? ownEntriesUpToQuery(db, me, since, nowMs, REGULAR_ENTRIES) : NO_READ),
+        (rows) => rows.length,
+        [enabled, me, since, nowMs]
+    );
 }

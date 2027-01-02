@@ -220,6 +220,7 @@ const STORED_TODAY = {
     referralRewardSeen: ["1762650000000"],
     reminderAsked: ["true"],
     reminderChosen: BOOL,
+    regularsOfferDismissed: BOOL,
     repricedSubscriptions: [JSON.stringify([{ currency: "USD", from: 9.99, note: "Spotify", to: 11.99 }]), "[]"],
     reviewPending: BIT,
     runwayAccounts: [JSON.stringify({ "acc-1": true, "acc-2": false }), "{}"],
