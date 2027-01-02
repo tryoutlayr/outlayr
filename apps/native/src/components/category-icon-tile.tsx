@@ -17,6 +17,7 @@ interface CategoryIconTileProps {
     glyph?: (props: { color: string; size: number }) => ReactNode;
     icon: string | null | undefined;
     imageUri?: string | null;
+    light?: boolean;
     radius?: number;
     size?: number;
     type?: CategoryIconType;
@@ -32,9 +33,10 @@ export function CategoryIconTile({
     future = false,
     imageUri = null,
     glyph,
+    light = false,
 }: CategoryIconTileProps) {
     const { theme } = useTheme();
-    const isDark = theme === "dark";
+    const isDark = !light && theme === "dark";
     // Keyed by uri rather than reset in an effect, so a different photo re-arms it on the same render.
     const [unreadable, setUnreadable] = useState<string | null>(null);
     const radius = radiusOverride ?? tileRadius(size);

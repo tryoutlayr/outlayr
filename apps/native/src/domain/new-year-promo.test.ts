@@ -35,6 +35,7 @@ describe("newYearPaywall", () => {
             "free_plan",
             "monthly_recap",
             "new_year_2027",
+            "regular_accounts",
             "settings",
             "usage",
         ]);

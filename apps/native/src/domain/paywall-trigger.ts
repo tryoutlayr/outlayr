@@ -22,6 +22,7 @@ export const PaywallTrigger = Schema.Literals([
     "payoff_plans",
     "people",
     "profiles",
+    "regular_accounts",
     "settings",
     "unknown",
     "usage",

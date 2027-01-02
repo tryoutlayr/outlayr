@@ -30,21 +30,27 @@ function initialsGlyph(name: string) {
 interface AccountTileProps {
     account: Pick<Account, "customColor" | "emoji" | "icon" | "imageColor" | "imageUri" | "kind" | "name">;
     future?: boolean;
+    light?: boolean;
     radius?: number;
     size: number;
     type?: CategoryIconType;
 }
 
-export function AccountTile({ account, future, radius, size, type = "solid" }: AccountTileProps) {
+// The paywall stays light in dark mode, so its tiles use that light ink instead of the theme foreground.
+const LIGHT_INK = "#17150F";
+
+export function AccountTile({ account, future, light = false, radius, size, type = "solid" }: AccountTileProps) {
     const colors = useColors();
-    const color = account.imageColor ?? account.customColor ?? colors.foreground;
+    const fallback = light ? LIGHT_INK : colors.foreground;
+    const color = account.imageColor ?? account.customColor ?? fallback;
     if (isPerson(account)) {
         return (
             <CategoryIconTile
-                color={account.customColor ?? colors.foreground}
+                color={account.customColor ?? fallback}
                 future={future}
                 glyph={initialsGlyph(account.name)}
                 icon={null}
+                light={light}
                 radius={radius}
                 size={size}
                 type={type}
@@ -58,6 +64,7 @@ export function AccountTile({ account, future, radius, size, type = "solid" }: A
             future={future}
             icon={account.icon}
             imageUri={account.imageUri}
+            light={light}
             radius={radius}
             size={size}
             type={type}

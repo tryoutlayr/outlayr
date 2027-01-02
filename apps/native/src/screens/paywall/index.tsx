@@ -9,6 +9,7 @@ import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useNow } from "@/data/use-now";
 import { newYearPaywall } from "@/domain/new-year-promo";
+import type { LimitOffer } from "@/domain/paywall-limit";
 import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLongWait } from "@/hooks/use-long-wait";
@@ -21,6 +22,7 @@ import { BandChrome } from "./band-chrome";
 import { CancelAsk } from "./cancel-ask";
 import { FeatureRow, KeepRow } from "./feature-rows";
 import { LegalRow } from "./legal-row";
+import { LimitBlock, limitHeadingKey, limitLineKey } from "./limit-block";
 import { PaywallCta } from "./paywall-cta";
 import { BoltMark, StickerCard } from "./paywall-icons";
 import { PAYWALL } from "./paywall-palette";
@@ -263,19 +265,21 @@ function Hero({ band, overlap, tiles }: { band: ReactNode; overlap: Overlap; til
 
 export function Paywall({
     band,
+    limit,
     onLeave,
     personal,
     trigger,
     waiting,
 }: {
     band?: ReactNode;
+    limit?: LimitOffer | null;
     onLeave?: (outcome: LeaveOutcome) => void;
     personal?: PaywallPersonal;
     trigger?: typeof PaywallTrigger.Type;
     waiting?: number;
 }) {
     const flow = usePaywallFlow({ onLeave, trigger, waiting });
-    return <PaywallView band={band} flow={flow} personal={personal} />;
+    return <PaywallView band={band} flow={flow} limit={limit} personal={personal} />;
 }
 
 function newYearCopyOf(flow: PaywallFlow, banking: boolean, t: TranslateFn): BandCopy {
@@ -367,13 +371,24 @@ function OfferHeader({ copy, flow }: { copy: BandCopy; flow: PaywallFlow }) {
     );
 }
 
-function OfferBody({ flow, keep, original }: { flow: PaywallFlow; keep: PaywallPersonal["keep"]; original: boolean }) {
+function OfferBody({
+    flow,
+    keep,
+    limitBlock,
+    original,
+}: {
+    flow: PaywallFlow;
+    keep: PaywallPersonal["keep"];
+    limitBlock: ReactNode;
+    original: boolean;
+}) {
     const rows = rowsOf(flow.tier).filter((row) => row.title !== "pro.v2.row.accounts" || keep === undefined);
     const { plan } = flow;
     return flow.mode === "pro" ? (
         <ProStatusBody flow={flow} />
     ) : (
         <View style={{ gap: 14 }}>
+            {limitBlock}
             {keep === undefined ? null : <KeepRow detail={keep.detail} domains={keep.domains} title={keep.title} />}
             {flow.mode === "buy" && plan?.period === "annual" && plan.trial !== null && !original ? (
                 <TrialTimeline days={plan.trial.days} price={plan.priceString} />
@@ -387,13 +402,27 @@ function OfferBody({ flow, keep, original }: { flow: PaywallFlow; keep: PaywallP
     );
 }
 
+function limitOf(flow: PaywallFlow, limit: LimitOffer | null, wide: boolean, t: TranslateFn) {
+    if (limit === null || flow.mode !== "buy") {
+        return { block: null };
+    }
+    const line = t(limitLineKey(limit));
+    return {
+        // The wide band already carries the line about Pro under its heading.
+        block: <LimitBlock lead={wide ? null : line} limit={limit} />,
+        copy: { heading: t(limitHeadingKey(limit)), sub: line },
+    };
+}
+
 export function PaywallView({
     band: bandOverride,
     flow,
+    limit = null,
     personal,
 }: {
     band?: ReactNode;
     flow: PaywallFlow;
+    limit?: LimitOffer | null;
     personal?: PaywallPersonal;
 }) {
     const t = useTranslation();
@@ -404,10 +433,12 @@ export function PaywallView({
     const buys = flow.mode === "buy" || flow.mode === "upgrade";
     // The status page keeps its own copy: a saved purchase is not an offer.
     const offer = flow.mode === "pro" ? undefined : personal;
+    const atLimit = limitOf(flow, limit, wide, t);
+    const pitch = atLimit.copy ?? offer;
 
     // An upgrade switches a paid plan, so only a first purchase gets the seasonal offer.
-    const newYear = newYearPaywall(flow.trigger, useNow()) && flow.mode === "buy" && offer === undefined;
-    const copy = bandCopyOf(flow, offer, newYear, t);
+    const newYear = newYearPaywall(flow.trigger, useNow()) && flow.mode === "buy" && pitch === undefined;
+    const copy = bandCopyOf(flow, pitch, newYear, t);
 
     const sticker = flow.tier === "pro_banking" ? "card" : null;
     const tiers = buys ? flow.tiers : [];
@@ -415,7 +446,7 @@ export function PaywallView({
         buys,
         largeText,
         newYear,
-        personal: offer !== undefined,
+        personal: pitch !== undefined,
         tiled: tiers.length > 0,
     });
     const band = (
@@ -446,14 +477,15 @@ export function PaywallView({
         />
     ));
     const original = flow.trigger === "onboarding" || bandOverride !== undefined;
-    const compact = buys && !original && !wide && !newYear && !offer;
+    // Another pitch, like auto-log's held entries, keeps the tall band.
+    const compact = buys && !original && !wide && !newYear && pitch === atLimit.copy;
     const hero = compact ? (
         <OfferHeader copy={copy} flow={flow} />
     ) : (
         <Hero band={band} overlap={overlap} tiles={tiles} />
     );
 
-    const body = <OfferBody flow={flow} keep={offer?.keep} original={original} />;
+    const body = <OfferBody flow={flow} keep={offer?.keep} limitBlock={atLimit.block} original={original} />;
 
     const dock =
         flow.mode === "pro" ? (
