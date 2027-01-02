@@ -18,6 +18,7 @@ const SEASONAL_TRIGGERS: ReadonlySet<typeof PaywallTrigger.Type> = new Set([
     "free_plan",
     "monthly_recap",
     "new_year_2027",
+    "regular_accounts",
     "settings",
     "usage",
 ]);

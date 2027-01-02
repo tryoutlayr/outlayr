@@ -1,5 +1,7 @@
 import type { PolicyNotice } from "@outlayr/backend/confect/legal";
 
+import type { LimitOffer } from "@/domain/paywall-limit";
+import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import type { PendingWrite } from "@/lib/queue-file";
 
 const termChanges: PolicyNotice["changes"]["en"] = [
@@ -86,3 +88,9 @@ export function heldCapturesFixture(nowMs: number): PendingWrite[] {
         held("4", "Best Buy", 1299.99, 52),
     ];
 }
+
+export const CAPTURE_LIMIT_FIXTURE: LimitOffer = {
+    kind: "captures",
+    limit: FREE_FILLED_PER_MONTH,
+    reset: new Date(2027, 1, 1),
+};

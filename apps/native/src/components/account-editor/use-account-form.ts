@@ -10,7 +10,7 @@ import type { LoanTerms } from "@outlayr/money/loan";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useForm, useSelector } from "@tanstack/react-form";
 import * as Cause from "effect/Cause";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { use, useRef, useState } from "react";
 import { Alert, Keyboard } from "react-native";
 
@@ -419,6 +419,16 @@ export function useAccountForm(props: AccountEditorProps) {
         loanTermText,
     } = useSelector(form.store, (s) => s.values);
     const isSubmitting = useSelector(form.store, (s) => s.isSubmitting);
+
+    // The Pro screen's "Use one of my currencies" comes back with this, to pick another one.
+    const { pickCurrency } = useLocalSearchParams<{ pickCurrency?: string }>();
+    useFocusEffect(() => {
+        if (pickCurrency === undefined) {
+            return;
+        }
+        router.setParams({ pickCurrency: undefined });
+        currencySheetRef.current?.present();
+    });
     const parsedRate = readInterestRate(interestText);
     const loanTerm = readLoanTerm(loanTermText);
     const loanPrincipal = roundToMinorUnits(numpadToNumber(loanPrincipalText), currency);

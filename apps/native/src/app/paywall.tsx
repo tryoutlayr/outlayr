@@ -5,6 +5,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { paywallTriggerOf } from "@/domain/paywall-trigger";
 import { Paywall } from "@/screens/paywall";
 import { useAutologPersonal } from "@/screens/paywall/use-autolog-personal";
+import { useLimitOffer } from "@/screens/paywall/use-limit-offer";
 import { SILENT } from "@/state/atom-command";
 import { markPaywallSeenCommand } from "@/state/settings-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -14,6 +15,7 @@ export default function PaywallScreen() {
     const { trigger: triggerParam } = useLocalSearchParams<{ trigger?: string }>();
     const trigger = paywallTriggerOf(triggerParam);
     const { personal, waiting } = useAutologPersonal(db, trigger);
+    const limit = useLimitOffer(db, trigger);
     const markSeen = useAtomAction(markPaywallSeenCommand, {}, SILENT);
     useFocusEffect(() => {
         markSeen(db);
@@ -21,7 +23,7 @@ export default function PaywallScreen() {
     return (
         <>
             <CloseToolbar placement="right" />
-            <Paywall personal={personal} waiting={waiting} />
+            <Paywall limit={limit} personal={personal} waiting={waiting} />
         </>
     );
 }
