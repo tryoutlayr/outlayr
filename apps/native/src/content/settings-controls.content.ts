@@ -24,14 +24,6 @@ const settingsControls = {
             fr: "Importer",
             pt: "Importar",
         }),
-        "settings.controls.preview": t({
-            en: "Preview",
-            de: "Vorschau",
-            es: "Vista previa",
-            fr: "Aperçu",
-            pt: "Prévia",
-            "pt-PT": "Pré-visualização",
-        }),
         "settings.controls.restore": t({
             en: "Restore backup",
             de: "Sicherung laden",

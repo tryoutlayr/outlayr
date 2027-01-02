@@ -9,8 +9,8 @@ import { AccountTile } from "@/components/account-tile";
 import type { PressScaleProps } from "@/components/press-scale";
 import { AreaTile } from "@/components/settings/area-tile";
 import { useBiometricLock, useBiometricName } from "@/components/settings/biometric-lock";
+import { CurrencyCoins } from "@/components/settings/currency-coin";
 import { LogoStack } from "@/components/settings/logo-tile";
-import { Text } from "@/components/text";
 import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useBankAccounts, useOverviewOf } from "@/data/accounts";
@@ -18,10 +18,10 @@ import { useGlobalCurrency } from "@/data/app-meta";
 import { useTransactionCount } from "@/data/transactions";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
-import { currencySymbol, formatFixed, maskedAmount } from "@/domain/money";
+import { formatFixed, maskedAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { currencyName } from "@/i18n/currency-name";
 import { ACCENT_OPTIONS } from "@/lib/accent-options";
-import { currencyName } from "@/screens/onboarding/money";
 import { themePreferenceForValue } from "@/theme/theme-preference";
 import { useAreaColors } from "@/theme/use-area-colors";
 import { useIsDark } from "@/theme/use-is-dark";
@@ -73,45 +73,6 @@ export function LedgerTile(props: HomeTileProps) {
     );
 }
 
-function Coin({ color, size, symbol }: { color: string; size: number; symbol: string }) {
-    return (
-        <View
-            className="items-center justify-center rounded-full px-1"
-            style={{
-                backgroundColor: color,
-                borderColor: "rgba(255, 255, 255, 0.25)",
-                borderWidth: size / 15,
-                height: size,
-                width: size,
-            }}
-        >
-            <Text
-                adjustsFontSizeToFit
-                allowFontScaling={false}
-                className="font-sans-bold"
-                numberOfLines={1}
-                style={{ color: "#ffffff", fontSize: size / 2, lineHeight: size * 0.62 }}
-            >
-                {symbol}
-            </Text>
-        </View>
-    );
-}
-
-/** The ledger's own currency in front, and a second one behind it. */
-function Coins({ currency }: { currency: string }) {
-    return (
-        <View style={{ height: 40, width: 53 }}>
-            <View style={{ left: 0, position: "absolute", top: 10 }}>
-                <Coin color="#3f7fb5" size={26} symbol={currency === "EUR" ? "$" : "€"} />
-            </View>
-            <View style={{ position: "absolute", right: 0 }}>
-                <Coin color="#0b7a4b" size={38} symbol={currencySymbol(currency)} />
-            </View>
-        </View>
-    );
-}
-
 export function MoneyTile(props: HomeTileProps) {
     const t = useTranslation();
     const { language } = useLanguage();
@@ -120,7 +81,7 @@ export function MoneyTile(props: HomeTileProps) {
         <AreaTile
             {...props}
             area="money"
-            art={<Coins currency={currency} />}
+            art={<CurrencyCoins code={currency} size="small" />}
             detail={currencyName(currency, language)}
             icon="Coins01"
             title={t("settings.section.money")}

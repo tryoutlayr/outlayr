@@ -184,8 +184,8 @@ export const SETTINGS_SEARCH_INDEX = [
     },
     {
         id: "goal",
-        title: "settings.row.goal",
-        icon: "Star",
+        title: "settings.money.goal",
+        icon: "Target02",
         section: "settings.section.money",
         target: { page: "/settings/money", row: true },
     },

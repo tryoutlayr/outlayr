@@ -48,17 +48,9 @@ export function monthDayRows(columns: 4 | 7): number[][] {
     );
 }
 
-export const NUMBER_ENTRY_OPTIONS: readonly NotedChoiceOption[] = [
-    {
-        label: "settings.numberEntry.type1",
-        note: "settings.numberEntry.type1Note",
-        value: 1,
-    },
-    {
-        label: "settings.numberEntry.type2",
-        note: "settings.numberEntry.type2Note",
-        value: 2,
-    },
+export const NUMBER_ENTRY_OPTIONS: readonly ChoiceOption[] = [
+    { label: "settings.numberEntry.type1", value: 1 },
+    { label: "settings.numberEntry.type2", value: 2 },
 ];
 
 /**

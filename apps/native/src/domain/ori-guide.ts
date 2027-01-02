@@ -158,7 +158,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     }),
     currency: () => ({
         open: { href: "/settings/currency", place: "settings.row.currency" },
-        steps: [inSettings("settings.section.money"), tap("settings.row.currency"), step("guide.step.currency")],
+        steps: [inSettings("settings.section.money"), tap("settings.money.more"), step("guide.step.currency")],
         tell: tells("guide.example.currency", "guide.start.currency"),
     }),
     debt: () => ({

@@ -1285,6 +1285,20 @@ export const features = {
             { press: 'label="Got it"' },
         ],
     },
+    "settings-money": {
+        link: "/settings/money",
+        proves: "Money changes the currency and the cents of its example amount in place, and the goal in a sheet.",
+        says: ["money settings", "how my amounts look", "change my money goal", "type cents or decimals"],
+        steps: [
+            { press: 'id="currency-EUR"' },
+            { press: `label="Not set" || label="Save for something, You'll set a goal and watch it fill."` },
+            {
+                press: `label="Save for something, You'll set a goal and watch it fill." role="radiobutton" || label="Save for something, You'll set a goal and watch it fill."`,
+            },
+            { press: 'id="toggle-display-cents"' },
+            { see: "Save for something" },
+        ],
+    },
     "settings-currency": {
         link: "/settings/currency",
         proves: "The currency picker opens with its full list.",

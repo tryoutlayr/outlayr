@@ -1,8 +1,18 @@
 import { writeFileSync } from "node:fs";
 
-import { buildCatalog } from "./lib/build-catalog.mts";
+import { buildCatalog, buildCurrencyNames } from "./lib/build-catalog.mts";
 
 const OUTPUT = new URL("../src/catalog.generated.ts", import.meta.url);
+
+const NAMES_OUTPUT = new URL("../src/currency-names.generated.ts", import.meta.url);
+
+const NAMES_HEADER = `// GENERATED FILE — DO NOT EDIT BY HAND.
+// Run \`vp run --filter @outlayr/money generate:catalog\` to regenerate.
+// CLDR's currency names (cldr-numbers-full) and scripts/overrides.json. Apart from the catalog so that only an app
+// whose engine has no \`Intl.DisplayNames\` carries them.
+
+import type { PickableCode } from "./catalog.generated";
+`;
 
 const HEADER = `// GENERATED FILE — DO NOT EDIT BY HAND.
 // Run \`vp run --filter @outlayr/money generate:catalog\` to regenerate.
@@ -46,3 +56,13 @@ const body = [
 
 writeFileSync(OUTPUT, `${body}\n`);
 process.stdout.write(`Wrote ${codes.length} currencies to src/catalog.generated.ts\n`);
+
+function serializeNames(namesByLanguage) {
+    const languages = Object.entries(namesByLanguage).map(([language, names]) => {
+        const lines = Object.entries(names).map(([code, name]) => `    ${code}: ${JSON.stringify(name)},`);
+        return `  ${JSON.stringify(language)}: {\n${lines.join("\n")}\n  },`;
+    });
+    return `export const CURRENCY_NAMES = {\n${languages.join("\n")}\n} satisfies Record<string, Record<PickableCode, string>>;`;
+}
+
+writeFileSync(NAMES_OUTPUT, `${NAMES_HEADER}\n${serializeNames(buildCurrencyNames())}\n`);

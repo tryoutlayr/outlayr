@@ -29,6 +29,7 @@ import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useProConfirmed } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { currencyName } from "@/i18n/currency-name";
 import { firstLocale } from "@/i18n/device-language";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
@@ -69,18 +70,6 @@ function PickRow({
             <FirstRunCheck checked={checked} variant="checkbox" />
         </Pressable>
     );
-}
-
-export function currencyName(code: string, language: string) {
-    try {
-        const name = new Intl.DisplayNames([language], { type: "currency", fallback: "none" }).of(code);
-        if (name) {
-            return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
-        }
-    } catch {
-        // Some native runtimes lack currency display names.
-    }
-    return currencyDisplayFor(code).name;
 }
 
 /** What the money step reads and saves, whichever flow draws it. */

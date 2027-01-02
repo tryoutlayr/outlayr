@@ -11,9 +11,10 @@ import { cn } from "@/components/tw";
 import { oriProgress } from "@/domain/onboarding-steps";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { currencyName } from "@/i18n/currency-name";
 import { useHaptics } from "@/lib/use-haptics";
 
-import { currencyName, useMoneyStep } from "../money";
+import { useMoneyStep } from "../money";
 
 export function OriMoney() {
     const t = useTranslation();
