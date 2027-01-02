@@ -1,3 +1,4 @@
+import AlertCircleIcon from "@hugeicons-pro/core-stroke-rounded/AlertCircleIcon";
 import ArchiveRestoreIcon from "@hugeicons-pro/core-stroke-rounded/ArchiveRestoreIcon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
 import ArrowReloadHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowReloadHorizontalIcon";
@@ -73,13 +74,13 @@ import Target02Icon from "@hugeicons-pro/core-stroke-rounded/Target02Icon";
 import TextFontIcon from "@hugeicons-pro/core-stroke-rounded/TextFontIcon";
 import TrashIcon from "@hugeicons-pro/core-stroke-rounded/TrashIcon";
 import UserCircleIcon from "@hugeicons-pro/core-stroke-rounded/UserCircleIcon";
-import UserRemove01Icon from "@hugeicons-pro/core-stroke-rounded/UserRemove01Icon";
 import VibrateIcon from "@hugeicons-pro/core-stroke-rounded/VibrateIcon";
 import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import WandSparklesIcon from "@hugeicons-pro/core-stroke-rounded/WandSparklesIcon";
 import type { IconSvgElement } from "@hugeicons/react-native";
 
 const REGISTRY = {
+    AlertCircle: AlertCircleIcon,
     ArchiveRestore: ArchiveRestoreIcon,
     ArrowDataTransferHorizontal: ArrowDataTransferHorizontalIcon,
     ArrowReloadHorizontal: ArrowReloadHorizontalIcon,
@@ -118,7 +119,6 @@ const REGISTRY = {
     Tap01: Tap01Icon,
     TextFont: TextFontIcon,
     UserCircle: UserCircleIcon,
-    UserRemove01: UserRemove01Icon,
     Wallet01: Wallet01Icon,
     ComputerPhoneSync: ComputerPhoneSyncIcon,
     Moon02: Moon02Icon,

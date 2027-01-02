@@ -21,7 +21,19 @@ vi.mock<typeof import("expo-secure-store")>(import("expo-secure-store"), async (
     getItemAsync: vi.fn<typeof import("expo-secure-store").getItemAsync>(),
     setItemAsync: vi.fn<typeof import("expo-secure-store").setItemAsync>(),
 }));
-vi.mock<Partial<typeof import("@/lib/auth-client")>>(import("@/lib/auth-client"), () => ({ authClient: null }));
+const signedIn = vi.hoisted(() => ({ as: null as string | null }));
+vi.mock("@/lib/auth-client", () => ({
+    authClient: {
+        $store: {
+            atoms: { session: { get: () => ({ data: signedIn.as === null ? null : { user: { id: signedIn.as } } }) } },
+            notify: () => undefined,
+        },
+        signOut: () => {
+            signedIn.as = null;
+            return Promise.reject(new Error("offline"));
+        },
+    },
+}));
 vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
     cloudAction: vi.fn<typeof import("@/lib/convex").cloudAction>(),
@@ -163,6 +175,27 @@ describe("resumePersistedCloudDeletion", () => {
         await Effect.runPromise(run().pipe(Effect.exit));
 
         await expect(Effect.runPromise(Meta.get(phone, "deletedAccounts"))).resolves.toStrictEqual(["ana"]);
+    });
+
+    it.each([
+        { leaves: null, who: "ana" },
+        { leaves: "ben", who: "ben" },
+    ])("signs out only the deleted account when its deletion ends: $who", async ({ leaves, who }) => {
+        await Effect.runPromise(openProfileRegistry(migratedDatabase()));
+        vi.mocked(getItemAsync).mockResolvedValue(
+            JSON.stringify({
+                provider: "password",
+                providerSubject: "ana@example.com",
+                receiptChallenge: "challenge",
+                resumeSecret: "secret",
+                userId: "ana",
+            })
+        );
+        signedIn.as = who;
+
+        await Effect.runPromise(run());
+
+        expect(signedIn.as).toBe(leaves);
     });
 
     it("fails closed when a cloud marker has no usable resume secret", async () => {

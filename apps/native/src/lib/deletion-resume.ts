@@ -121,6 +121,20 @@ export const resumeProviderRevocation = Effect.fn("DeletionResume.resumeProvider
     }
 );
 
+/**
+ * The server ended the session, so this drops the phone's copy and, already aborted, sends nothing: a late answer
+ * would clear whoever signs in next. A deletion can also finish after someone else signed in here, and they stay.
+ */
+export const leaveDeletedAccount = (userId: string) =>
+    Effect.sync(() => {
+        if (authClient?.$store.atoms.session?.get().data?.user.id !== userId) {
+            return;
+        }
+        const request = new AbortController();
+        request.abort();
+        authClient.signOut({ fetchOptions: { signal: request.signal } }).catch(() => undefined);
+    });
+
 export const resumePersistedCloudDeletion = Effect.fn("DeletionResume.resumePersisted")(
     function* resumePersistedCloudDeletion({
         clearOnComplete = true,
@@ -170,6 +184,10 @@ export const resumePersistedCloudDeletion = Effect.fn("DeletionResume.resumePers
                 yield* noteDeletedAccount(preparation.userId);
             }
             yield* storage.remove(deletionResumeSecretKey);
+            // Last: it remounts the app, and the account page would resume a deletion still on record.
+            if (preparation.userId !== undefined) {
+                yield* leaveDeletedAccount(preparation.userId);
+            }
         }
         return true;
     }

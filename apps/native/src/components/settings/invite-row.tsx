@@ -3,12 +3,14 @@ import { REFERRAL_DAYS_TO_EARN, REFERRAL_YEARLY_CAP, referralsEarnOnPayment } fr
 import { useIsFocused, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { LinkRow } from "@/components/list/list-row";
 import { PromptSheet } from "@/components/prompt-sheet";
+import { textWidth } from "@/components/settings/fitting-size";
+import { ICON_TILE_SIZE } from "@/components/settings/icon-tile";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
@@ -20,7 +22,25 @@ import { useTickingNow } from "@/hooks/use-usage-limits";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { markRewardsSeenCommand } from "@/lib/referrals";
+import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
+import { useScreenTurn } from "@/state/screen-turn";
 import { useAtomAction } from "@/state/use-atom-action";
+
+const VALUE_SIZE = 14;
+/** The card's padding, and the gap after the icon's tile. */
+const AROUND_ROW = 24 + 10;
+/** The gap before the value, and the arrow after it. */
+const AROUND_VALUE = 10 + 22;
+/** What a row leaves its value, as its title keeps the other 40%. */
+const VALUE_SHARE = 0.6;
+
+/** Whether a line fits at the end of a card's row, which cuts what does not. */
+function useFitsAtEnd(value: string): boolean {
+    const { fontScale } = useWindowDimensions();
+    const { width } = useScreenSize();
+    const row = width - useReadableGutter(16) * 2 - AROUND_ROW - ICON_TILE_SIZE;
+    return textWidth(value) * VALUE_SIZE * fontScale <= row * VALUE_SHARE - AROUND_VALUE;
+}
 
 export function InviteFriendsRow() {
     const { accountId } = useAuthSession();
@@ -31,16 +51,19 @@ function SignedInInvite() {
     const router = useRouter();
     const t = useTranslation();
     const overview = useReferralOverview();
+    const reward = t("referrals.row.value");
+    const atEnd = useFitsAtEnd(reward);
     if (overview?.earns === false) {
         return null;
     }
     return (
         <>
             <LinkRow
+                detail={atEnd ? undefined : reward}
                 icon="Gift"
                 onPress={() => router.push("/settings/invite")}
                 title={t("referrals.title")}
-                value={t("referrals.row.value")}
+                value={atEnd ? reward : undefined}
             />
             {overview ? <RewardLanded overview={overview} /> : null}
         </>
@@ -61,8 +84,15 @@ function RewardLanded({ overview }: { overview: ReferralOverview }) {
     if (latest > shown.at) {
         setShown({ at: latest, friends: fresh });
     }
-    const open = shown.at > seenAt && focused && lockOpen && !covered;
-    const dismiss = () => markSeen({ db, seenAt: shown.at });
+    // Closed here first, so a failed write cannot keep the turn for a sheet that has gone.
+    const [closedAt, setClosedAt] = useState(0);
+    const due = shown.at > Math.max(seenAt, closedAt) && focused && lockOpen && !covered;
+    // Settings is a tab, where the update and policy sheets open too. A sheet iOS drops would count as a reward seen.
+    const open = useScreenTurn("friend-reward", due);
+    const dismiss = () => {
+        setClosedAt(shown.at);
+        markSeen({ db, seenAt: shown.at });
+    };
 
     return <LandedSheet friends={shown.friends} onDismiss={dismiss} open={open} overview={overview} />;
 }

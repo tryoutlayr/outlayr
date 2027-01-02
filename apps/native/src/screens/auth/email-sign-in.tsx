@@ -1,10 +1,6 @@
-import * as Cause from "effect/Cause";
-import * as Schema from "effect/Schema";
-import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import type { InputProps } from "panelui-native/components/input";
 import { OtpInput } from "panelui-native/components/otp-input";
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 
@@ -12,115 +8,48 @@ import type { EmailSignInRoute } from "@/components/account/provider-sign-in-but
 import { PasswordField, TextField } from "@/components/account/sign-in-fields";
 import { BusyText } from "@/components/busy-text";
 import { Text } from "@/components/text";
-import { isCodeFailure, signInFailureDetail, signInFailureMessage } from "@/domain/account";
 import { useLongWait } from "@/hooks/use-long-wait";
 import type { TranslationKey } from "@/i18n/catalog";
-import { useLanguage, useTranslation } from "@/i18n/context";
-import { authClient } from "@/lib/auth-client";
+import { useTranslation } from "@/i18n/context";
 import { useWideScreen } from "@/navigation/screen-frame";
-import { SILENT } from "@/state/atom-command";
-import {
-    checkResetCodeCommand,
-    EmailAuthError,
-    requestPasswordResetCommand,
-    resetPasswordCommand,
-    sendVerificationOtpCommand,
-    signInEmailCommand,
-    signUpEmailCommand,
-    verifyEmailCommand,
-} from "@/state/auth-flow-commands";
-import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
-type AuthClient = NonNullable<typeof authClient>;
+import {
+    CODE_LENGTH,
+    useCreateStep,
+    useEmailFlow,
+    useEmailStep,
+    useNewPasswordStep,
+    useResetCodeStep,
+    useSignInStep,
+    useVerifyStep,
+} from "./email-steps";
+import type { CodeStep, Flow } from "./email-steps";
 
-const STEPS = ["email", "sign-in", "create", "verify", "reset", "new-password"] as const;
-type Step = (typeof STEPS)[number];
-const isStep = Schema.is(Schema.Literals(STEPS));
-
-const CODE_LENGTH = 6;
-const MIN_PASSWORD_LENGTH = 8;
-const PLAUSIBLE_EMAIL = /^\S+@\S+\.\S+$/;
-
-interface Flow {
-    client: AuthClient;
-    email: string;
-    route: EmailSignInRoute;
-}
-
-export function EmailSignIn({ route }: { route: EmailSignInRoute }) {
-    const params = useLocalSearchParams<{ email?: string; otp?: string; step?: string }>();
-    if (authClient === null) {
+export function EmailSignIn({ route }: { route: Exclude<EmailSignInRoute, "/settings/email"> }) {
+    const current = useEmailFlow(route);
+    if (current === null) {
         return null;
     }
-    const flow: Flow = { client: authClient, email: params.email ?? "", route };
-    const steps: Record<Step, ReactNode> = {
+    const { flow, otp, step } = current;
+    const steps: Record<typeof step, ReactNode> = {
         create: <CreateStep {...flow} />,
         email: <EmailStep {...flow} />,
-        "new-password": <NewPasswordStep {...flow} otp={params.otp ?? ""} />,
+        "new-password": <NewPasswordStep flow={flow} otp={otp} />,
         reset: <ResetCodeStep {...flow} />,
         "sign-in": <SignInStep {...flow} />,
         verify: <VerifyStep {...flow} />,
     };
     return (
         <KeyboardAvoidingView behavior="padding" className="bg-fr-ground flex-1">
-            {steps[isStep(params.step) ? params.step : "email"]}
+            {steps[step]}
         </KeyboardAvoidingView>
     );
 }
 
-function goTo(route: EmailSignInRoute, step: Step, email: string, otp?: string) {
-    const params = { email: email.trim(), step };
-    router.push({ params: otp === undefined ? params : { ...params, otp }, pathname: route });
-}
-
-function useFetchOptions() {
-    const { language } = useLanguage();
-    return { headers: { "accept-language": language } };
-}
-
-function failedOnCode(failed: Cause.Cause<unknown>): boolean {
-    const failure = Cause.squash(failed);
-    return isCodeFailure(failure instanceof EmailAuthError ? failure.cause : failure);
-}
-
-function useRequest<Tag extends string>() {
+function EmailStep(flow: Flow) {
     const t = useTranslation();
-    const [busy, setBusy] = useState<Tag | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const run = (tag: Tag, fire: () => void) => {
-        if (busy !== null) {
-            return;
-        }
-        setError(null);
-        setBusy(tag);
-        fire();
-    };
-    const handlers = {
-        onFailure: (failed: Cause.Cause<unknown>) => {
-            const failure = Cause.squash(failed);
-            const cause = failure instanceof EmailAuthError ? failure.cause : failure;
-            console.warn("[outlayr] email sign-in failed", signInFailureDetail(cause));
-            setError(signInFailureMessage(cause, t));
-        },
-        onSettled: () => setBusy(null),
-    };
-    return { busy, error, handlers, run };
-}
-
-function EmailStep({ email: givenEmail, route }: Flow) {
-    const t = useTranslation();
-    const [email, setEmail] = useState(givenEmail);
-    const [error, setError] = useState<string | null>(null);
-
-    const submit = () => {
-        if (!PLAUSIBLE_EMAIL.test(email.trim())) {
-            setError(t("auth.email.error.email"));
-            return;
-        }
-        setError(null);
-        goTo(route, "sign-in", email);
-    };
+    const { email, error, ready, setEmail, submit } = useEmailStep(flow);
 
     return (
         <StepLayout title={t("auth.email.start.title")}>
@@ -136,40 +65,19 @@ function EmailStep({ email: givenEmail, route }: Flow) {
                 textContentType="emailAddress"
                 value={email}
             />
-            <Action disabled={!email.trim()} label={t("common.continue")} onPress={submit} />
+            <Action disabled={!ready} label={t("common.continue")} onPress={submit} />
         </StepLayout>
     );
 }
 
-function SignInStep({ client, email, route }: Flow) {
+function SignInStep(flow: Flow) {
     const t = useTranslation();
-    const fetchOptions = useFetchOptions();
     const colors = useColors();
-    const { busy, error, handlers, run } = useRequest<"sign-in" | "forgot">();
-    const [password, setPassword] = useState("");
+    const { busy, changeEmail, create, error, forgot, password, setPassword, submit } = useSignInStep(flow);
     const sending = useLongWait(busy === "forgot");
-    const signIn = useAtomAction(
-        signInEmailCommand,
-        {
-            ...handlers,
-            onSuccess: (outcome) => {
-                if (outcome === "verify") {
-                    goTo(route, "verify", email);
-                }
-            },
-        },
-        SILENT
-    );
-    const requestReset = useAtomAction(
-        requestPasswordResetCommand,
-        { ...handlers, onSuccess: () => goTo(route, "reset", email) },
-        SILENT
-    );
-
-    const submit = () => run("sign-in", () => signIn({ client, email, fetchOptions, password }));
 
     return (
-        <StepLayout lead={<Who email={email} onChange={() => router.back()} />} title={t("auth.email.password.title")}>
+        <StepLayout lead={<Who email={flow.email} onChange={changeEmail} />} title={t("auth.email.password.title")}>
             <PasswordField
                 autoComplete="current-password"
                 autoFocus
@@ -186,11 +94,7 @@ function SignInStep({ client, email, route }: Flow) {
                     {t("auth.email.sending")}
                 </BusyText>
             ) : (
-                <Link
-                    disabled={busy !== null}
-                    label={t("auth.email.forgot")}
-                    onPress={() => run("forgot", () => requestReset({ client, email, fetchOptions }))}
-                />
+                <Link disabled={busy !== null} label={t("auth.email.forgot")} onPress={forgot} />
             )}
             <Action
                 busy={busy === "sign-in"}
@@ -199,29 +103,19 @@ function SignInStep({ client, email, route }: Flow) {
                 label={t("auth.email.signIn.action")}
                 onPress={submit}
             />
-            <Pressable accessibilityRole="button" className="items-center" onPress={() => goTo(route, "create", email)}>
+            <Pressable accessibilityRole="button" className="items-center" onPress={create}>
                 <Text className="font-sans-medium text-fr-muted text-subtitle">{t("auth.email.create")}</Text>
             </Pressable>
         </StepLayout>
     );
 }
 
-function CreateStep({ client, email, route }: Flow) {
+function CreateStep(flow: Flow) {
     const t = useTranslation();
-    const fetchOptions = useFetchOptions();
-    const { busy, error, handlers, run } = useRequest<"create">();
-    const [password, setPassword] = useState("");
-    const signUp = useAtomAction(
-        signUpEmailCommand,
-        { ...handlers, onSuccess: () => goTo(route, "verify", email) },
-        SILENT
-    );
-
-    const ready = password.length >= MIN_PASSWORD_LENGTH;
-    const submit = () => run("create", () => signUp({ client, email, fetchOptions, password }));
+    const { busy, error, password, ready, setPassword, submit } = useCreateStep(flow);
 
     return (
-        <StepLayout lead={<Who email={email} />} title={t("auth.email.create.title")}>
+        <StepLayout lead={<Who email={flow.email} />} title={t("auth.email.create.title")}>
             <NewPasswordField
                 errorMessage={error ?? undefined}
                 onChangeText={setPassword}
@@ -239,132 +133,29 @@ function CreateStep({ client, email, route }: Flow) {
     );
 }
 
-function VerifyStep({ client, email }: Flow) {
-    const t = useTranslation();
-    const fetchOptions = useFetchOptions();
-    const { busy, error, handlers, run } = useRequest<"code" | "resend">();
-    const [code, setCode] = useState("");
-    const [resent, setResent] = useState(false);
-    const verifyEmail = useAtomAction(
-        verifyEmailCommand,
-        {
-            ...handlers,
-            onFailure: (failed) => {
-                handlers.onFailure(failed);
-                setCode("");
-            },
-        },
-        SILENT
-    );
-    const sendOtp = useAtomAction(
-        sendVerificationOtpCommand,
-        { ...handlers, onSuccess: () => setResent(true) },
-        SILENT
-    );
+function VerifyStep(flow: Flow) {
+    return <CodeEntryStep email={flow.email} {...useVerifyStep(flow)} />;
+}
 
+function ResetCodeStep(flow: Flow) {
+    return <CodeEntryStep email={flow.email} {...useResetCodeStep(flow)} />;
+}
+
+function CodeEntryStep({ email, ...entry }: CodeStep & { email: string }) {
+    const t = useTranslation();
     return (
         <StepLayout body={t("auth.email.verify.body", { email })} title={t("auth.email.verify.title")}>
-            <CodeEntry
-                busy={busy}
-                code={code}
-                error={error}
-                onChange={setCode}
-                onComplete={(otp) => run("code", () => verifyEmail({ client, email, fetchOptions, otp }))}
-                onResend={() =>
-                    run("resend", () => {
-                        setResent(false);
-                        sendOtp({ client, email, fetchOptions });
-                    })
-                }
-                resent={resent}
-            />
+            <CodeEntry {...entry} />
         </StepLayout>
     );
 }
 
-function ResetCodeStep({ client, email, route }: Flow) {
+function NewPasswordStep({ flow, otp }: { flow: Flow; otp: string }) {
     const t = useTranslation();
-    const fetchOptions = useFetchOptions();
-    const { busy, error, handlers, run } = useRequest<"code" | "resend">();
-    const [code, setCode] = useState("");
-    const [resent, setResent] = useState(false);
-    const checkCode = useAtomAction(
-        checkResetCodeCommand,
-        {
-            ...handlers,
-            onFailure: (failed) => {
-                handlers.onFailure(failed);
-                setCode("");
-            },
-            onSuccess: (otp) => {
-                // The new-password step can come back here for a fresh code.
-                setCode("");
-                goTo(route, "new-password", email, otp);
-            },
-        },
-        SILENT
-    );
-    const requestReset = useAtomAction(
-        requestPasswordResetCommand,
-        { ...handlers, onSuccess: () => setResent(true) },
-        SILENT
-    );
+    const { busy, codeFailed, error, password, ready, resend, setPassword, submit } = useNewPasswordStep(flow, otp);
 
     return (
-        <StepLayout body={t("auth.email.verify.body", { email })} title={t("auth.email.verify.title")}>
-            <CodeEntry
-                busy={busy}
-                code={code}
-                error={error}
-                onChange={setCode}
-                onComplete={(otp) => run("code", () => checkCode({ client, email, fetchOptions, otp }))}
-                onResend={() =>
-                    run("resend", () => {
-                        setResent(false);
-                        requestReset({ client, email, fetchOptions });
-                    })
-                }
-                resent={resent}
-            />
-        </StepLayout>
-    );
-}
-
-/** The reset itself opens no session, so the new password signs in straight after. */
-function NewPasswordStep({ client, email, otp }: Flow & { otp: string }) {
-    const t = useTranslation();
-    const fetchOptions = useFetchOptions();
-    const { busy, error, handlers, run } = useRequest<"reset" | "resend">();
-    const [password, setPassword] = useState("");
-    const [codeFailed, setCodeFailed] = useState(false);
-    const resetPassword = useAtomAction(
-        resetPasswordCommand,
-        {
-            ...handlers,
-            onFailure: (failed) => {
-                handlers.onFailure(failed);
-                // The code this step holds never changes, so a later network error or 429 must not hide the way out.
-                if (failedOnCode(failed)) {
-                    setCodeFailed(true);
-                }
-            },
-        },
-        SILENT
-    );
-    const navigation = useNavigation();
-    // The reset step sits right below, since a checked code is the only way here. Already back there, popping again
-    // would leave it.
-    const requestReset = useAtomAction(
-        requestPasswordResetCommand,
-        { ...handlers, onSuccess: () => navigation.isFocused() && router.back() },
-        SILENT
-    );
-
-    const ready = password.length >= MIN_PASSWORD_LENGTH;
-    const submit = () => run("reset", () => resetPassword({ client, email, fetchOptions, otp, password }));
-
-    return (
-        <StepLayout lead={<Who email={email} />} title={t("auth.email.newPassword.title")}>
+        <StepLayout lead={<Who email={flow.email} />} title={t("auth.email.newPassword.title")}>
             <NewPasswordField
                 errorMessage={error ?? undefined}
                 label={t("auth.email.newPassword")}
@@ -372,13 +163,7 @@ function NewPasswordStep({ client, email, otp }: Flow & { otp: string }) {
                 onSubmitEditing={ready ? submit : undefined}
                 value={password}
             />
-            {codeFailed ? (
-                <Link
-                    disabled={busy !== null}
-                    label={t("auth.email.resend")}
-                    onPress={() => run("resend", () => requestReset({ client, email, fetchOptions }))}
-                />
-            ) : null}
+            {codeFailed ? <Link disabled={busy !== null} label={t("auth.email.resend")} onPress={resend} /> : null}
             <Action
                 busy={busy === "reset"}
                 busyLabel="auth.signIn.pending"
@@ -502,23 +287,7 @@ function NewPasswordField({ label, ...input }: InputProps & { label?: string }) 
     );
 }
 
-function CodeEntry({
-    code,
-    onChange,
-    onComplete,
-    onResend,
-    busy,
-    error,
-    resent,
-}: {
-    code: string;
-    onChange: (code: string) => void;
-    onComplete: (code: string) => void;
-    onResend: () => void;
-    busy: "code" | "resend" | null;
-    error: string | null;
-    resent: boolean;
-}) {
+function CodeEntry({ busy, code, complete, error, resend, resent, setCode }: CodeStep) {
     const t = useTranslation();
     const colors = useColors();
     const checking = useLongWait(busy === "code");
@@ -531,8 +300,8 @@ function CodeEntry({
                 cellClassName="bg-fr-card h-16 w-[46px] rounded-[14px]"
                 errorMessage={error ?? undefined}
                 length={CODE_LENGTH}
-                onChangeText={(next) => busy !== "code" && onChange(next)}
-                onComplete={onComplete}
+                onChangeText={(next) => busy !== "code" && setCode(next)}
+                onComplete={complete}
                 selectionColor="transparent"
                 style={{ color: "transparent", opacity: 1 }}
                 value={code}
@@ -542,7 +311,7 @@ function CodeEntry({
                     {t("auth.email.checking")}
                 </BusyText>
             ) : (
-                <Link disabled={busy !== null} label={t("auth.email.resend")} onPress={onResend} />
+                <Link disabled={busy !== null} label={t("auth.email.resend")} onPress={resend} />
             )}
             {resent ? <Text className="text-fr-muted text-footnote">{t("auth.email.resent")}</Text> : null}
         </>

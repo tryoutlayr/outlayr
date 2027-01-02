@@ -298,7 +298,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 titleKey: "nav.subcategory",
             },
             { chrome: "pickerSheet", name: "settings/category-symbol", titleKey: "transaction.identity.hero.icon" },
-            { chrome: "firstRunStep", name: "settings/email" },
+            { chrome: "titled", name: "settings/email", titleKey: "settings.account.signIn" },
             { chrome: "firstRunStep", name: "product-news" },
             { chrome: "modal", name: "debts/new", titleKey: "debts.new.title" },
             { chrome: "modal", name: "debts/owe", titleKey: "debts.owe.title" },

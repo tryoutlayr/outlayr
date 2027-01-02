@@ -2,7 +2,7 @@ import { useTheme } from "panelui-native/theme";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { SIGN_IN_BUTTON_HEIGHT } from "@/components/account/apple-sign-in-button";
+import { SIGN_IN_BUTTON_FRAME } from "@/components/account/apple-sign-in-button";
 import { BusyText } from "@/components/busy-text";
 import { Text } from "@/components/text";
 import { useTranslation } from "@/i18n/context";
@@ -56,25 +56,27 @@ export function GoogleSignInButton({
             accessibilityLabel={t("auth.google.continue")}
             accessibilityRole="button"
             accessibilityState={{ busy: pending, disabled }}
-            className="w-full flex-row items-center justify-center gap-3 rounded-full border active:opacity-70"
+            className="w-full flex-row items-center justify-center gap-3 border px-5 py-3 active:opacity-70"
             disabled={disabled}
             onPress={onPress}
             style={{
+                ...SIGN_IN_BUTTON_FRAME,
                 backgroundColor: brand.background,
                 borderColor: brand.border,
-                height: SIGN_IN_BUTTON_HEIGHT,
                 opacity: disabled && !pending ? 0.4 : 1,
             }}
         >
             {pending ? (
-                <BusyText className="font-sans-medium text-callout" color={brand.label}>
-                    {t("auth.signIn.pending")}
-                </BusyText>
+                <View className="shrink">
+                    <BusyText className="font-sans-medium text-callout text-center" color={brand.label}>
+                        {t("auth.signIn.pending")}
+                    </BusyText>
+                </View>
             ) : (
                 <>
                     <GoogleLogo />
-                    <View>
-                        <Text className="font-sans-medium text-callout" style={{ color: brand.label }}>
+                    <View className="shrink">
+                        <Text className="font-sans-medium text-callout text-center" style={{ color: brand.label }}>
                             {t("auth.google.continue")}
                         </Text>
                     </View>
