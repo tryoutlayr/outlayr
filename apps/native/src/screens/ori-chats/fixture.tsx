@@ -65,6 +65,7 @@ export function FixtureChats({ state }: { state: (typeof FIXTURES)[number] }) {
             chats={waiting ? undefined : chats.slice(0, shown)}
             failed={state === "failed"}
             loadMore={() => setShown((count) => count + PAGE_SIZE)}
+            more={shown < chats.length}
             offline={state === "offline" || state === "offline-list"}
             overChat
             remove={(threadId) =>

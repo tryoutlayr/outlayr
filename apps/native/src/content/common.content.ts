@@ -368,11 +368,12 @@ const common = {
             "pt-PT": "Laboratório de funcionalidades",
         }),
         "nav.settings.integrations": t({
-            en: "Integrations",
-            de: "Integrationen",
-            es: "Integraciones",
-            fr: "Intégrations",
-            pt: "Integrações",
+            en: "Automation and AI",
+            de: "Automatisierung und KI",
+            es: "Automatización e IA",
+            fr: "Automatisation et IA",
+            pt: "Automação e IA",
+            "pt-PT": "Automatização e IA",
         }),
         "nav.settings.notifications": t({
             en: "Notifications",

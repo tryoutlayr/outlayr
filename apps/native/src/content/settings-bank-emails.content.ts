@@ -1892,14 +1892,6 @@ const settingsBankEmails = {
             pt: "Digite o valor que o e-mail não mostra.",
             "pt-PT": "Introduza o valor que o e-mail não mostra.",
         }),
-        "settings.bankEmails.hub.detail": t({
-            en: "Forward alerts to create entries",
-            de: "Benachrichtigungen weiterleiten, Einträge erhalten",
-            es: "Reenvía avisos y crea registros",
-            fr: "Transférez des alertes pour créer des opérations",
-            pt: "Encaminhe avisos para criar lançamentos",
-            "pt-PT": "Encaminhe avisos para criar registos",
-        }),
         "settings.bankEmails.withdrawn.stillOn": t({
             en: "Bank emails are still on",
             de: "Bank-E-Mails sind noch aktiv",

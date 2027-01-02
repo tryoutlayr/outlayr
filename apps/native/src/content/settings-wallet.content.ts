@@ -538,14 +538,6 @@ const settingsWallet = {
             pt: "Último lançamento",
             "pt-PT": "Último registo",
         }),
-        "settings.wallet.lastTap": t({
-            en: "Last used {when}",
-            de: "Zuletzt genutzt {when}",
-            es: "Último uso {when}",
-            fr: "Dernière utilisation : {when}",
-            pt: "Último uso em {when}",
-            "pt-PT": "Última utilização em {when}",
-        }),
         "settings.wallet.lead": t({
             en: "Every card tap lands on the Log, filed under the account it matches.",
             de: "Jede Kartenzahlung landet im Verlauf, abgelegt im passenden Konto.",

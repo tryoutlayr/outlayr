@@ -10,13 +10,6 @@ const settingsMercadoPago = {
             fr: "Mercado Pago",
             pt: "Mercado Pago",
         }),
-        "settings.mercadoPago.hub.imports": t({
-            en: "Imports payments and transfers",
-            de: "Importiert Zahlungen und Überweisungen",
-            es: "Importa pagos y transferencias",
-            fr: "Importe les paiements et les transferts",
-            pt: "Importa pagamentos e transferências",
-        }),
         "settings.mercadoPago.hub.importing": t({
             en: "Importing activity…",
             de: "Importiert Bewegungen…",

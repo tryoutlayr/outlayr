@@ -1,23 +1,17 @@
 import { and, eq, isNull } from "drizzle-orm";
-import * as Cause from "effect/Cause";
 import { View } from "react-native";
 
-import { PickerRow, SettingsSection } from "@/components/list/list-row";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useBankAccounts } from "@/data/accounts";
-import { useGlobalCurrency, useMeta } from "@/data/app-meta";
+import { useGlobalCurrency } from "@/data/app-meta";
 import { useLiveQuery } from "@/data/live-query";
-import { cardStatus } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
-import { formatChargeDate, formatSentenceDate, formatTime } from "@/domain/dates";
+import { formatChargeDate, formatTime } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { SILENT } from "@/state/atom-command";
-import { pickCardAccountCommand } from "@/state/lifecycle-commands";
-import { useAtomAction } from "@/state/use-atom-action";
 
 export function LastEntry({ db, txId }: { db: Database; txId: string }) {
     const t = useTranslation();
@@ -68,65 +62,6 @@ export function ProofBlock({ title, detail, label }: { detail: string; label?: s
                 {detail}
             </Text>
         </View>
-    );
-}
-
-const NO_ACCOUNT = "";
-const UNPICKED = "unpicked";
-
-/** Without `showEmpty`, nothing renders until a card has been seen. */
-export function CardsSection({ db, showEmpty }: { db: Database; showEmpty: boolean }) {
-    const t = useTranslation();
-    const pickCardAccount = useAtomAction(
-        pickCardAccountCommand,
-        { onFailure: (cause) => console.warn("[outlayr] card pick failed", Cause.squash(cause)) },
-        SILENT
-    );
-    const { language } = useLanguage();
-    const accounts = useBankAccounts(db);
-    const cards = [...useMeta(db, "walletCards")].sort((a, b) => b.lastAt - a.lastAt);
-    const options = [
-        ...accounts.map((account) => ({ label: account.name, value: account.id })),
-        { label: t("settings.wallet.unattached"), value: NO_ACCOUNT },
-    ];
-    if (cards.length === 0 && !showEmpty) {
-        return null;
-    }
-
-    return (
-        <SettingsSection footer={t("settings.wallet.cardsFooter")} title={t("settings.wallet.cardsSection")}>
-            {cards.length === 0 ? (
-                <Text className="text-muted text-body py-3.5">{t("settings.wallet.noCards")}</Text>
-            ) : (
-                cards.map((card) => {
-                    const { account, asks: unpicked } = cardStatus(card.text, cards, accounts);
-                    const accountId = account?.id ?? (unpicked ? UNPICKED : NO_ACCOUNT);
-                    return (
-                        <PickerRow
-                            attention={!account}
-                            detail={t("settings.wallet.lastTap", {
-                                when: formatSentenceDate(new Date(card.lastAt), language),
-                            })}
-                            icon="CreditCard"
-                            key={card.text}
-                            onChange={(next) => {
-                                if (next === UNPICKED) {
-                                    return;
-                                }
-                                pickCardAccount({ accountId: next || null, db, text: card.text });
-                            }}
-                            options={
-                                unpicked
-                                    ? [{ label: t("settings.wallet.chooseAccount"), value: UNPICKED }, ...options]
-                                    : options
-                            }
-                            title={card.text}
-                            value={accountId}
-                        />
-                    );
-                })
-            )}
-        </SettingsSection>
     );
 }
 

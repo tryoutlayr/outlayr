@@ -27,6 +27,8 @@ export interface OriChats {
     readonly failed: boolean;
     /** Asks for the next page, if there is one and none is on its way. */
     readonly loadMore: () => void;
+    /** There are chats past the ones in `chats`. */
+    readonly more: boolean;
     readonly offline: boolean;
     readonly remove: (threadId: string) => Promise<void>;
 }
@@ -51,6 +53,7 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
                 loadMore(PAGE_SIZE);
             }
         },
+        more: canLoadMore,
         offline,
         remove: async (threadId) => {
             await remove({ threadId });
@@ -65,6 +68,7 @@ const NO_CHATS: OriChats = {
     chats: [],
     failed: false,
     loadMore: () => undefined,
+    more: false,
     offline: false,
     remove: () => Promise.resolve(),
 };

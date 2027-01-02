@@ -1522,6 +1522,20 @@ export const features = {
             { see: "Copy setup prompt" },
         ],
     },
+    "automation-connections": {
+        link: "/dev/automation?show=many&free=4",
+        proves: "The hub lists what is connected with its state, counts the free automatic entries, and a tile that connects leaves the grid for the list.",
+        says: ["connected apps", "expired connection", "paused bank emails", "10 free automatic entries"],
+        steps: [
+            { see: "4 entries logged this month" },
+            { see: "Reconnect" },
+            { see: "Paused" },
+            { scroll: "down" },
+            { see: "4 of 10" },
+            { press: 'label="Gemini"' },
+            { see: "Gemini, Active" },
+        ],
+    },
     webhooks: {
         link: "/settings/integrations/webhooks",
         proves: "A Pro account with sync on and no inbound token yet creates one and sees it once.",
