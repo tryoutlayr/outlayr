@@ -409,7 +409,7 @@ function limitOf(flow: PaywallFlow, limit: LimitOffer | null, wide: boolean, t: 
     const line = t(limitLineKey(limit));
     return {
         // The wide band already carries the line about Pro under its heading.
-        block: <LimitBlock lead={wide ? null : line} limit={limit} />,
+        block: <LimitBlock lead={wide ? null : line} limit={limit} trigger={flow.trigger} />,
         copy: { heading: t(limitHeadingKey(limit)), sub: line },
     };
 }
