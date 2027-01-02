@@ -102,6 +102,7 @@ export function BudgetDetailView({
     const reduceMotion = useReducedMotion();
     const { pendingCuotas, pendingId, requestDelete } = usePendingRowDelete(db);
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
+    const listRef = useRef<SectionListRef>(null);
     const rows = transactions.filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
     const sections = groupByDay(rows, currency, rates, window.zone);
     const note = coverageNote(
@@ -113,7 +114,6 @@ export function BudgetDetailView({
         t
     );
 
-    const listRef = useRef<SectionListRef>(null);
     const zone = window.zone ?? DEVICE_ZONE;
     const crossed = step?.kind === "over" ? zonedCalendar(zone).startOfLocalDay(step.day.getTime()) : null;
     const crossedSection = crossed === null ? -1 : sections.findIndex(({ day }) => day.getTime() === crossed);
